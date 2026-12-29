@@ -52,6 +52,20 @@ export async function seedIntegration(): Promise<void> {
     const { error } = await secret.schema('api').rpc(fn, args);
     if (error) throw new Error(`${fn}: ${error.code} ${error.message}`);
   };
+  // The fixed personas edit their own tenant and no other. Tests that make tenants of their own add a
+  // persona to them and leave it there, and an editor of two tenants signs in to the tenant picker and
+  // sees both: the next suite on the same stack starts from the fixtures again.
+  await ownerQuery(
+    `delete from cms.memberships m using unnest($1::uuid[], $2::uuid[]) as p (user_id, tenant_id)
+     where m.user_id = p.user_id and m.tenant_id is distinct from p.tenant_id`,
+    [
+      PERSONA_NAMES.map((name) => PERSONAS[name].id),
+      PERSONA_NAMES.map((name) => {
+        const { membership } = PERSONAS[name];
+        return membership && TENANT[membership];
+      }),
+    ],
+  );
   for (const name of PERSONA_NAMES) {
     const p: { id: string; membership: keyof typeof TENANT | null } = PERSONAS[name];
     if (p.membership) await rpc('admin_add_membership', { p_tenant_id: TENANT[p.membership], p_user_id: p.id });

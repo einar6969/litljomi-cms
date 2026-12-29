@@ -3,6 +3,9 @@
 // CLI through it. It runs `supabase <args>` from the repository root with the slot's config
 // overrides and telemetry off, and passes the CLI's output and exit status through unchanged.
 //
+// `start` leaves out the services nothing here uses (UNUSED_SERVICES), in CI as locally. Your own `-x`
+// or `--exclude` replaces the list: `pnpm db:start -x vector` brings Studio and the rest back.
+//
 // Local stack only: it refuses `--linked` and `--db-url` (a hosted or other database), and
 // `stop --all`, which would stop every stack on the machine, the other slot's too.
 import { spawnSync } from 'node:child_process';
@@ -22,6 +25,19 @@ export function refusal(args: readonly string[]): string | null {
   return null;
 }
 
+/**
+ * What `start` leaves out: no test, no script and no page of the CMS uses Studio, Realtime, edge
+ * functions, analytics or pg-meta. They are three quarters of a stack's memory (1.2 of 1.6 GB on
+ * 2026-12-29), which two stacks at once need for the browser suite's two halves.
+ */
+export const UNUSED_SERVICES = ['studio', 'realtime', 'edge-runtime', 'logflare', 'vector', 'postgres-meta'] as const;
+
+/** The arguments the CLI gets: `start` without an exclusion of its own gets UNUSED_SERVICES. */
+export function cliArgs(args: readonly string[]): string[] {
+  const own = args.some((a) => a.startsWith('-x') || a === '--exclude' || a.startsWith('--exclude='));
+  return args[0] === 'start' && !own ? [...args, '-x', UNUSED_SERVICES.join(',')] : [...args];
+}
+
 /** The environment the CLI runs with: the slot's overrides, telemetry off. */
 export function cliEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return { ...supabaseCliEnv(base), SUPABASE_TELEMETRY_DISABLED: '1' };
@@ -34,7 +50,7 @@ export function runSupabase(args: readonly string[], base: NodeJS.ProcessEnv = p
     console.error(`supabase.ts: ${refused}`);
     return 1;
   }
-  const result = spawnSync('supabase', args, { cwd: repoRoot, stdio: 'inherit', env: cliEnv(base) });
+  const result = spawnSync('supabase', cliArgs(args), { cwd: repoRoot, stdio: 'inherit', env: cliEnv(base) });
   if (result.error) {
     console.error(`supabase.ts: could not run the Supabase CLI (${result.error.message}). Is \`supabase\` installed and on PATH?`);
     return 1;

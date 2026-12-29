@@ -76,8 +76,10 @@ const clientFor = (token: string): SupabaseClient<any, 'api'> =>
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
 
-async function rows(client: SupabaseClient<any, 'api'>, view: string): Promise<Record<string, unknown>[]> {
-  const { data, error } = await client.from(view).select('*');
+/** A view's rows; `tenants`: of these tenants only, so that the API's row limit can't cut them off on a used database. */
+async function rows(client: SupabaseClient<any, 'api'>, view: string, tenants?: string[]): Promise<Record<string, unknown>[]> {
+  const all = client.from(view).select('*');
+  const { data, error } = await (tenants ? all.in(view === 'console_tenants' ? 'id' : 'tenant_id', tenants) : all);
   if (error) throw new Error(`${view}: ${error.code} ${error.message}`);
   return data;
 }
@@ -142,23 +144,24 @@ describe('console views over the Data API (M4-03)', () => {
   it('an admin at aal2 sees every tenant, in the non-secret columns', async () => {
     expect(await rows(adminAal2, 'console_admin')).toEqual([{ user_id: adminUser.id }]);
 
-    const tenantIds = (await rows(adminAal2, 'console_tenants')).map((t) => t.id);
-    expect(tenantIds).toEqual(expect.arrayContaining([TENANT.labak, TENANT.demo, a.tenantId, b.tenantId]));
+    const asked = [TENANT.labak, TENANT.demo, a.tenantId, b.tenantId];
+    const tenantIds = (await rows(adminAal2, 'console_tenants', asked)).map((t) => t.id);
+    expect(tenantIds.sort()).toEqual([...asked].sort());
 
     for (const view of ['console_requests', 'console_releases', 'console_sites', 'console_deliveries', 'console_audit']) {
-      const seen = new Set((await rows(adminAal2, view)).map((r) => r.tenant_id));
+      const seen = new Set((await rows(adminAal2, view, [a.tenantId, b.tenantId])).map((r) => r.tenant_id));
       expect(seen.has(a.tenantId) && seen.has(b.tenantId), view).toBe(true);
     }
 
-    const sites = (await rows(adminAal2, 'console_sites')).filter((s) => s.tenant_id === a.tenantId);
+    const sites = await rows(adminAal2, 'console_sites', [a.tenantId]);
     expect(sites).toEqual([{ id: a.siteId, tenant_id: a.tenantId, base_url: 'http://localhost:3299/a', active: true }]);
-    const delivery = (await rows(adminAal2, 'console_deliveries')).find((d) => d.tenant_id === b.tenantId);
+    const delivery = (await rows(adminAal2, 'console_deliveries', [b.tenantId]))[0];
     expect(delivery).toMatchObject({ release_id: b.releaseId, site_id: b.siteId, notify_status: 'failed', notify_attempts: 4, last_error_code: 'notify_failed', last_error_status: '500', release_number: 1 });
-    const release = (await rows(adminAal2, 'console_releases')).find((r) => r.tenant_id === b.tenantId);
+    const release = (await rows(adminAal2, 'console_releases', [b.tenantId]))[0];
     expect(release).toMatchObject({ id: b.releaseId, error_code: 'build_failed', error_step: 'previous_bundle' });
-    const request = (await rows(adminAal2, 'console_requests')).find((r) => r.tenant_id === b.tenantId);
+    const request = (await rows(adminAal2, 'console_requests', [b.tenantId]))[0];
     expect(request).toMatchObject({ status: 'failed', error_code: 'invalid_data' });
-    const audit = (await rows(adminAal2, 'console_audit')).find((e) => e.tenant_id === b.tenantId && e.action === 'publish_request.created');
+    const audit = (await rows(adminAal2, 'console_audit', [b.tenantId])).find((e) => e.action === 'publish_request.created');
     expect(audit).toMatchObject({ actor_id: PERSONAS.editor_labak.id, target_type: expect.any(String) });
     expect(audit).not.toHaveProperty('details');
   });
@@ -173,7 +176,11 @@ describe('console views over the Data API (M4-03)', () => {
   });
 
   it('no view hands the free text of an error to an admin at aal2', async () => {
-    for (const view of VIEWS) expect(JSON.stringify(await rows(adminAal2, view)), view).not.toContain(LEAKED);
+    for (const view of VIEWS) {
+      const seen = await rows(adminAal2, view, view === 'console_admin' ? undefined : [a.tenantId, b.tenantId]);
+      expect(seen, view).not.toHaveLength(0);
+      expect(JSON.stringify(seen), view).not.toContain(LEAKED);
+    }
   });
 
   it('the views are read-only for an admin at aal2 (42501)', async () => {

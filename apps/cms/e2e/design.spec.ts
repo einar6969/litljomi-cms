@@ -753,7 +753,8 @@ test.describe('the tenant overview, with a picture', () => {
     await page.getByLabel(TITLE).fill(title);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     await supersedePublish(entryId);
-    await page.goto('/t/labak');
+    // Every entry that waits, since a used database may hold more than the eight the page shows first.
+    await page.goto('/t/labak?breytingar=1');
     const row = page.locator('.home-work-row').filter({ hasText: title });
     await expect(row.locator('.home-tag')).toHaveText(t.publish.superseded);
     await expect(row.locator('.row-thumb')).toHaveCount(1);

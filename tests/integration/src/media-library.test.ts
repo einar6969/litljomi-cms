@@ -313,8 +313,8 @@ describe('asset_summary', () => {
     };
     const before = await read();
     expect(Object.keys(before).sort()).toEqual(['archived', 'bytes', 'documents', 'files', 'images', 'missing_alt', 'unused']);
-    expect(before.documents).toBe(0);
-    expect(before.images).toBe(before.files);
+    // Every file is one or the other; the CMS's own suite leaves PDF documents in this tenant.
+    expect(before.images + before.documents).toBe(before.files);
 
     const withAlt = await register('editor_labak', 'kaka', 3000);
     const noAlt = await register('editor_labak', 'vinarbraud', 4000);

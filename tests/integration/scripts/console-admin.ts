@@ -483,7 +483,9 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   },
 
   // An entry's latest publish, refused because its draft changed after „Birta“, as the worker records
-  // it: the overview's longest message, for design.spec.ts.
+  // it: the overview's longest message, for design.spec.ts. The overview lists a bounded number of what
+  // waits, in no order of its own, so what earlier tests left refused and never published in the tenant is
+  // archived first.
   async 'supersede-publish'(entryId) {
     const rows = await ownerQuery(
       `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, status, error)
@@ -492,6 +494,12 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
       [entryId, { code: 'superseded' }],
     );
     if (rows.length !== 1) throw new Error('no such entry');
+    await ownerQuery(
+      `update cms.entries e set archived_at = now()
+       where e.tenant_id = (select tenant_id from cms.entries where id = $1) and e.id <> $1 and e.archived_at is null and e.first_published_at is null
+         and exists (select 1 from cms.publish_requests r where r.entry_id = e.id and r.status in ('failed_validation', 'superseded', 'rejected', 'failed'))`,
+      [entryId],
+    );
     return { superseded: true };
   },
 

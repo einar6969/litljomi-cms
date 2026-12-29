@@ -1,7 +1,7 @@
 // The Delivery suite (spec §8.5 Delivery row; plan M3-16): `pnpm test:delivery` runs only the tests
 // that delivery-suite.ts maps to the row's cases, against the local
-// stack, with the integration settings (global setup, one process). CI runs the same tests inside
-// `pnpm test:integration`.
+// stack, with the integration settings (global setup, one process). CI runs the same tests in the parts
+// of its database job that run the CMS's integration tests.
 import { defineConfig, mergeConfig } from 'vitest/config';
 import type { Reporter } from 'vitest/reporters';
 import integration from './vitest.integration.config.ts';

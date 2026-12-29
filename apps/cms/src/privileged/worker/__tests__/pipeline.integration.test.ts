@@ -29,7 +29,7 @@ import { t } from '@/i18n/is';
 import { processPendingRequests, processRequestById } from '../process-request';
 import { removeExpiredReleaseFiles } from '../retention';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite } from './fake-site';
-import { labakNewsPage } from './labak-pages';
+import { labakNewsPage, labakNewsPageOf } from './labak-pages';
 import { prepareLabak, settleEntryChecks } from './labak-setup';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
 
@@ -280,7 +280,10 @@ describe('processAndDeliver', () => {
     expect(entry?.slug).toBe(published.slug);
     expect(rendered?.release).toBe(d.number);
     expect(site.hits(`/frettir/${published.slug}`)).toBeGreaterThan(0);
-    expect(site.hits('/frettir')).toBeGreaterThan(0);
+    // The page that lists it: with a day's other news from earlier runs on the stack, not always the first.
+    const listPage = labakNewsPageOf(news(), published.entryId);
+    expect(listPage).not.toBeNull();
+    expect(site.hits(listPage!)).toBeGreaterThan(0);
     // M3-08: the release records its pointer lag. The local stack has no CDN in front of Storage,
     // so the public pointer serves the release within the bound (fresh).
     const [lag] = await ownerQuery<{ pointer_lag_ms: number | null; pointer_fresh: boolean | null }>(

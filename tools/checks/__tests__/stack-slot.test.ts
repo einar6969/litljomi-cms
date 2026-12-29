@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cliEnv, refusal } from '../../stack/supabase.ts';
+import { cliArgs, cliEnv, refusal, UNUSED_SERVICES } from '../../stack/supabase.ts';
 import { MANAGED_CLI_VARIABLES, slotOf, stackSlot, supabaseCliEnv, type StackSlot } from '../../stack/slot.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -164,6 +164,14 @@ describe('tools/stack/supabase.ts', () => {
     (args) => expect(refusal(args)).toBeNull(),
   );
 
+  it('starts without the services nothing uses, unless the call names its own exclusion', () => {
+    expect(cliArgs(['start'])).toEqual(['start', '-x', UNUSED_SERVICES.join(',')]);
+    for (const own of [['-x', 'vector'], ['-xvector'], ['--exclude', 'vector'], ['--exclude=vector']]) {
+      expect(cliArgs(['start', ...own])).toEqual(['start', ...own]);
+    }
+    for (const args of [['stop'], ['db', 'reset'], ['status', '-o', 'env']]) expect(cliArgs(args)).toEqual(args);
+  });
+
   it('runs the CLI with telemetry off and the slot’s overrides', () => {
     expect(cliEnv({})).toMatchObject({ SUPABASE_TELEMETRY_DISABLED: '1' });
     expect(cliEnv({})).not.toHaveProperty('SUPABASE_PROJECT_ID');
@@ -217,6 +225,7 @@ describe('tools/stack/supabase.ts', () => {
     const result = run(script, bin, ['start'], { CMS_STACK_SLOT: '2' });
     expect(result.status, result.stderr).toBe(0);
     expect(recorded().env).toMatchObject(slot2.cliEnv);
+    expect(recorded().args).toEqual(cliArgs(['start']));
   });
 
   it('passes the CLI’s exit status through', () => {
