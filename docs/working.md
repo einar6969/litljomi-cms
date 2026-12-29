@@ -143,7 +143,7 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 | A part of an integration branch | The specs of what it changed. The full suite waits for the branch |
 | An integration branch (`CLAUDE.md`) | The full suite, once, on the branch, when every part is in and its review's fixes are made |
 
-- **Everything else is CI's.** Locally, run what covers the change, with typecheck and lint, and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). Run one of CI's suites here only while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed or the stack holds data that breaks a test.
+- **Everything else is CI's.** Locally, run what covers the change, with typecheck and lint, and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). Run one of CI's suites here only while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed. A test that a used database breaks is fixed, not reset around.
 - **The order that wastes least:** open a draft pull request at the first commit, so CI runs meanwhile. Look at the pictures (below) before anything slow. Then the review; gather its fixes; then the full suite, and rerun the specs its own fixes touch, once, on the commit to be merged. A review that is likely to find little can run beside the suite.
 - **The full suite runs once for a release, and a second time only** when something since could reach further than the specs you can name: shared code (`ui/`, the editor's frame or form, the base styles, sessions, a dependency), the suite's own configuration, or what came in with `main`. Say on the pull request which commit the full run was on, what changed since, and what was rerun.
 - **One spec,** from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
@@ -170,7 +170,7 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 - **There are two,** picked by `CMS_STACK_SLOT`: unset or `1`, and `2`, with its own containers, inbox and ports (`pnpm db:slot` prints them). Run slot 2 from a worktree of its own.
 - Restart the stack after anything changes `supabase/templates/` or `config.toml`, a branch switch included. Otherwise it serves the old files, and Auth silently falls back to English templates.
 - **It starts without Studio, Realtime, edge functions, analytics and pg-meta,** as CI's does: nothing here uses them, and they are most of its memory. `pnpm db:start -x vector` brings them back, Studio among them, after a `pnpm db:stop`.
-- On a full rebuild, tests can depend on leftover data: see R9 in [status.md](status.md).
+- **A test makes the rows it looks at, and passes on a used database.** It doesn't count everything there is, take a tenant to be empty, or read a whole view, which the API cuts at 1,000 rows. The seed puts the fixed personas back in their own tenant before each suite, and no other.
 
 ## Traps
 
