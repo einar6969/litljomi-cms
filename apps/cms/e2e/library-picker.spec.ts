@@ -82,7 +82,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
     await options(page).filter({ hasText: `val-${token}.jpg` }).click();
-    const alt = picker(page).getByLabel(t.editor.alt.label);
+    const alt = picker(page).getByRole('textbox', { name: t.editor.alt.label });
     await expect(alt).toHaveValue(`Rúgbrauð ${token}`);
     await expect(picker(page).getByTestId('picker-pane')).toContainText(t.editor.alt.fromLibrary);
     // „Hætta við“ changes nothing.
@@ -94,7 +94,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
     await options(page).filter({ hasText: `val-${token}.jpg` }).click();
-    await picker(page).getByLabel(t.editor.alt.label).fill(`Brauð á borði ${token}`);
+    await picker(page).getByRole('textbox', { name: t.editor.alt.label }).fill(`Brauð á borði ${token}`);
     await picker(page).getByRole('button', { name: t.picker.confirmOne }).click();
     await expect(page.locator('#field-image-alt')).toHaveValue(`Brauð á borði ${token}`);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
@@ -221,7 +221,7 @@ test.describe('on a phone', () => {
     const back = picker(page).getByRole('button', { name: t.library.title });
     await expect(back).toBeFocused();
     await expect(chosen).toBeHidden();
-    await picker(page).getByLabel(t.editor.alt.label).fill(`Brauð ${token}`);
+    await picker(page).getByRole('textbox', { name: t.editor.alt.label }).fill(`Brauð ${token}`);
     // Escape, as a phone's back gesture, goes back one step.
     await page.keyboard.press('Escape');
     await expect(chosen).toBeVisible();

@@ -226,12 +226,12 @@ test.describe('on a touch screen', () => {
     // A phone shows the chosen image in a second step: the bar at the bottom opens it, and a's alt text is written there.
     await picker.getByTestId('picker-chosen').tap();
     await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-a.jpg`);
-    await picker.getByLabel(t.editor.alt.label).fill(`Fyrsta ${run}`);
+    await picker.getByRole('textbox', { name: t.editor.alt.label }).fill(`Fyrsta ${run}`);
     await picker.getByRole('button', { name: t.editor.gallery.next }).tap();
     await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-b.jpg`);
-    await picker.getByLabel(t.editor.alt.label).fill(`Önnur ${run}`);
+    await picker.getByRole('textbox', { name: t.editor.alt.label }).fill(`Önnur ${run}`);
     await picker.getByRole('button', { name: t.editor.gallery.previous }).tap();
-    await expect(picker.getByLabel(t.editor.alt.label)).toHaveValue(`Fyrsta ${run}`);
+    await expect(picker.getByRole('textbox', { name: t.editor.alt.label })).toHaveValue(`Fyrsta ${run}`);
     // Back among the files the choice and its order are as they were.
     await picker.getByRole('button', { name: t.library.title }).tap();
     await expect(a.locator('.picker-mark')).toHaveText('1');

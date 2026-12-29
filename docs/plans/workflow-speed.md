@@ -8,7 +8,7 @@ The rules are applied to the next two initiatives of several parts and to one sm
 
 | | Before (four sessions in December 2026) | Target |
 |---|---|---|
-| Full browser runs for a release | 2 to 4 | 1, at most 2 |
+| Full browser runs for an integrated change | 2 to 4 | 1, at most 2 |
 | One full browser run | 14 to 21 min on one slot; about 8 split | Under 9 min |
 | Rehearsals for a release | Up to 3 | 1 |
 | CI's database suites | 8.5 min (median of about 80 runs), 10.3 at most | Under 5.5 min |
@@ -23,7 +23,7 @@ The rules are applied to the next two initiatives of several parts and to one sm
 
 `.github/workflows/browser-trial.yml`. **It is evidence for nothing:** the local run decides (architecture §8.5). It answers one question: could GitHub's runners replace the local run?
 
-- **Start it when the release's full local run starts,** on the same commit: `gh workflow run browser-trial --ref <branch>`. Don't wait for it.
+- **Start it when the full local run starts,** on the same commit: `gh workflow run browser-trial --ref <branch>`. Don't wait for it.
 - **Write a line here afterwards,** whatever it said, and explain a difference from the local run as any other failure is explained.
 - **After about ten runs** the figures go to Einar with a recommendation. What would speak for it: the same verdict as the local run each time, no failure that was the runner's own, and under 12 minutes.
 

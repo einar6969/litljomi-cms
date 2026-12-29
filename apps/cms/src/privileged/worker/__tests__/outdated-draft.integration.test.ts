@@ -23,7 +23,10 @@ beforeAll(async () => {
   editor = await editorApiClient('editor_demo');
 });
 afterAll(async () => {
-  // Withdrawn and archived, so later demo builds and lists do not carry them.
+  // Withdrawn and archived, so later demo builds and lists do not carry them. No release is built here,
+  // so the committed publish is closed too: the next demo release would take it up, find the entry
+  // gone and never be confirmed (`delivery_failed`), and with it whatever a browser test published.
+  await ownerQuery(`update cms.publish_requests set status = 'failed' where entry_id = any($1::uuid[]) and status = 'committed' and release_id is null`, [created]);
   await ownerQuery(
     'update cms.entries set published_rev_id = null, published_draft_version = null, archived_at = coalesce(archived_at, now()) where id = any($1::uuid[])',
     [created],

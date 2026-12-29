@@ -30,15 +30,15 @@ Don't read the long documents whole. Open the section your task names.
 - **Check an assumption about Supabase, Vercel or Next.js before building on it,** on a local stack or against the real service. Several plans were wrong in ways only a probe showed: the CDN ignores cache headers, and Auth calls every emailed link `otp`. Next.js here is newer than most training data: read `apps/cms/node_modules/next/dist/docs/`.
 - A large or risky piece of work gets a short plan in `docs/plans/`, opening with its status. When it ends, its outcome goes where it belongs (`status.md`, `history.md`, the architecture, perhaps a decision) and the plan is deleted.
 - If the architecture and the code disagree, or a request conflicts with a Guarantee, say so and ask. Don't settle it by editing one to match the other.
-- **A feature whose states can meet in many orders gets its rule in writing first** (decision 115): saving, drafts, conflicts, undo, anything shared between tabs or left half done. Write what must always hold, in a few sentences, and a test that tries random orders of events against it, before the first review. After a second failed review for the same kind of fault, stop repairing: make the design simpler, or put it to Einar.
-- **How much to set up follows the work** (decision 115):
+- **A feature whose states can meet in many orders gets its rule in writing first** (decision 115): saving, drafts, conflicts, undo, anything shared between tabs or left half done. Write what must always hold, in a few sentences, and a test that tries random orders of events against it, before the first review. After a second failed review, stop repairing: make the design simpler, or put it to Einar.
+- **How much to set up follows the work** (decision 115). Which review a change needs is in the table under [Review](#review), and whether it needs the full browser run in the one under [Testing](#testing); this one adds to neither and takes from neither:
 
-  | Work | Who builds | What is checked |
+  | Work | Who builds | What is checked, and how often |
   |---|---|---|
   | Looks only | You | [The presentation lane](#the-presentation-lane) |
-  | One change, or several in one area | You, with no builders | One review; one full browser run; CI |
-  | The security boundary or a migration | You, or one builder | Security and architecture reviews; one rehearsal; one full browser run; CI |
-  | Several independent parts | Two or three builders at most, each in its own worktree | Each part: its review, a security review where it is at the boundary, and its specs. The integration branch: a review of how the parts meet, one rehearsal, one full browser run, CI |
+  | One change, or several in one area | You, with no builders | Its review; the full browser run once, where it needs one; CI |
+  | The security boundary or a migration | You, or one builder | Security and architecture reviews; one rehearsal of its migrations; the full browser run once, where it needs one; CI |
+  | Several independent parts | Two or three builders at most, each in its own worktree | Each part: its review, a security review where it is at the boundary, and its specs. The integration branch: a review of how the parts meet, one rehearsal of its migrations, one full browser run, CI |
 
   Start the next part when one is committed, and have each reviewed at once, so that fixes are made while the next is built. `cms-implementer` runs on Sonnet; pass `model: opus` for a part at the security boundary or one whose design isn't settled.
 - Improve the platform rather than working around it, and build for every client: nothing shaped for one of them goes in core.
@@ -145,15 +145,15 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 
 - **Everything else is CI's.** Locally, run what covers the change, with typecheck and lint, and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). Run one of CI's suites here only while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed. A test that a used database breaks is fixed, not reset around.
 - **The order that wastes least:** open a draft pull request at the first commit, so CI runs meanwhile. Look at the pictures (below) before anything slow. Then the review; gather its fixes; then the full suite, and rerun the specs its own fixes touch, once, on the commit to be merged. A review that is likely to find little can run beside the suite.
-- **The full suite runs once for a release, and a second time only** when something since could reach further than the specs you can name: shared code (`ui/`, the editor's frame or form, the base styles, sessions, a dependency), the suite's own configuration, or what came in with `main`. Say on the pull request which commit the full run was on, what changed since, and what was rerun.
+- **The full suite runs once for each integrated change that needs it, before it merges, and a second time only** when something since could reach further than the specs you can name: shared code (`ui/`, the editor's frame or form, the base styles, sessions, a dependency), a migration, the suite's own configuration, or what came in with `main`. An integrated change is what one pull request brings to `main`: an integration branch with all its parts, or a change on its own. Say on the pull request which commit the full run was on, what changed since, and what was rerun.
 - **One spec,** from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
 - **The full suite is run in two halves at once, from worktrees of its own,** so it takes half the time and you can go on working in yours. Keep both slots free for it: no builder holds one then. Both halves must pass.
 
   ```sh
-  for n in 1 2; do git worktree add --detach .claude/worktrees/full-$n <commit> && (cd .claude/worktrees/full-$n && pnpm install --frozen-lockfile && CMS_STACK_SLOT=$n pnpm db:start && CMS_STACK_SLOT=$n pnpm db:reset); done
+  for n in 1 2; do git worktree add --detach .claude/worktrees/full-$n <commit> && (cd .claude/worktrees/full-$n && pnpm install --frozen-lockfile && export CMS_STACK_SLOT=$n && pnpm db:stop && pnpm db:start && pnpm db:reset); done
   ```
 
-  Then at the same time, each in the background: `CMS_STACK_SLOT=1 npx playwright test --shard=1/2` in `full-1/apps/cms`, and `CMS_STACK_SLOT=2 npx playwright test --shard=2/2` in `full-2/apps/cms`. Remove the worktrees afterwards. Never two runs, or more than one worker, on one slot: the tests share its tenants.
+  Then at the same time, each in the background: `CMS_STACK_SLOT=1 npx playwright test --shard=1/2` in `full-1/apps/cms`, and `CMS_STACK_SLOT=2 npx playwright test --shard=2/2` in `full-2/apps/cms`. The `db:stop` matters: a stack that is already running keeps the templates and the configuration of the checkout that started it. Afterwards stop both stacks and remove the worktrees. While the trial on GitHub's runners lasts, start it on the same commit ([plans/workflow-speed.md](plans/workflow-speed.md)); it decides nothing. Never two runs, or more than one worker, on one slot: the tests share its tenants.
 - **Safari's engine:** `npx playwright test -c playwright.webkit.config.ts <specs>`, once, with the specs of what changed, when a change touches focus, the keyboard, touch, dialogs or how a page is laid out. In specs, press Tab with `pressTab` (`e2e/support/keyboard.ts`): Safari passes over buttons with Tab alone.
 - **Pictures:** `npx playwright test -c playwright.look.config.ts` makes content and takes each screen in `e2e/look/screens.look.ts` at 1440 and 375 px, into `e2e-screenshots/look/`. Add a line for what you changed instead of writing a script of your own. `--no-deps -g "picker"` takes some again in seconds. It runs on the same port as the suite, so not at the same time on one slot.
 - **A failure is explained, never made to go away.** Not skipped, not loosened, not run again until it passes, and no limit raised to fit it. Find which it is: the product, the test, or data left on the stack. The same spec on `main` tells whether the change did it. A test that fails now and then is fixed at its cause, or written in [status.md](status.md) (R6, R9). `test.skip` is only for an engine that lacks what the test needs, with the reason in it, while Chromium still runs it.
@@ -227,6 +227,6 @@ Bring them up to date about once a month, in a change of their own, and look at 
 
 - Short and plain. Lead with the answer, then what is needed.
 - Bring a recommendation, and say when you're unsure: the advice often becomes the decision. If an instruction would remove a safeguard, say so before acting.
-- Let work run without check-ins, and don't reopen what Einar has closed. **End a turn with a question only when something that binds calls for his answer,** also when the app you run in has a place for one. What needs him goes in two messages at most ("Ask twice at most").
+- Let work run without check-ins, and don't reopen what Einar has closed. **End a turn with a question only when something that binds calls for his answer,** also when the app you run in has a place for one. What needs him goes in two messages where that is practical ("Ask twice").
 - Client communication is drafted here and sent by Einar.
 - A command for Einar to run is complete, with every value but secrets filled in ([operations.md](operations.md), section 1).
