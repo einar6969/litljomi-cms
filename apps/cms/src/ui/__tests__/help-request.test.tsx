@@ -208,16 +208,22 @@ describe('while a request is on its way', () => {
 
   // The pressed button is disabled while it sends, so the focus falls to the page and Escape is not the
   // dialog's to hear: the browser would close it by itself, whatever the page's own lock says.
+  // It goes no further either: below the sidebar's breakpoint the drawer behind the dialog closes on it.
   it('Escape pressed outside it is stopped too, and only then', async () => {
     await sending();
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
     const press = () => {
       const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
       document.body.dispatchEvent(event);
       return event.defaultPrevented;
     };
     expect(press()).toBe(true);
+    expect(behind).not.toHaveBeenCalled();
     await act(async () => done({ ok: false, code: 'send_failed' }));
     expect(press()).toBe(false);
+    expect(behind).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', behind);
   });
 
   it('a browser that closes it all the same finds it opened again', async () => {

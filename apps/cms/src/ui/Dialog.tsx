@@ -102,13 +102,16 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
     // Once, as it opens.
   }, []);
 
-  // While locked, Escape is stopped wherever it is pressed. The control that sent the request is disabled
+  // While locked, Escape does nothing, wherever it is pressed: neither the browser closes the dialog by
+  // it, nor does what stands behind it hear it (the sidebar's drawer, a file's panel). The control that sent the request is disabled
   // meanwhile, so the focus is on the page and not in the dialog, whose own handler then hears no key; and
   // a browser that was refused one close lets the next Escape through, without asking.
   useEffect(() => {
     if (!locked) return;
     const stop = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') event.preventDefault();
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
     };
     document.addEventListener('keydown', stop, true);
     return () => document.removeEventListener('keydown', stop, true);
