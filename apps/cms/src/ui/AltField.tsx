@@ -7,6 +7,8 @@ import { LostText, useLostPaste } from './LostText';
 
 type Props = {
   id: string;
+  /** Which image the text is for, where one control is shown for more than one. */
+  about?: string;
   /** This use's alt text. */
   value: string;
   /** It stands as the library has it (the file's default), not typed for this use. */
@@ -24,9 +26,9 @@ type Props = {
  * is hard, since the text may become the file's own, in a column with that limit: a paste that does
  * not fit is cut with what was left out shown under it (WR-03).
  */
-export function AltField({ id, value, fromLibrary, maxLength, onChange, name, testId }: Props) {
+export function AltField({ id, about, value, fromLibrary, maxLength, onChange, name, testId }: Props) {
   const a = t.editor.alt;
-  const paste = useLostPaste(maxLength);
+  const paste = useLostPaste(maxLength, true, about);
   const missing = value.trim() === '';
   return (
     <div className="fld">

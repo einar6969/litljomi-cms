@@ -125,6 +125,26 @@ describe('RichTextField without the images option', () => {
 });
 
 describe('RichTextField with the images option', () => {
+  it('a paste the alt text or caption had no room for is said of that image only', async () => {
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, ''), img(B, ''), para('b')] }} onChange={vi.fn()} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    const lost = (what: 'alt' | 'caption') => container.querySelector(`[data-testid="field-x-image-${what}-lost"]`);
+    const paste = async (what: 'alt' | 'caption') => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => 'x'.repeat(1001) } });
+      await act(async () => container.querySelector(`#field-x-image-${what}`)!.dispatchEvent(event));
+    };
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await paste('alt');
+    await paste('caption');
+    expect([lost('alt'), lost('caption')]).not.toContain(null);
+    await act(async () => void editorOf().commands.setNodeSelection(4));
+    expect([lost('alt'), lost('caption')]).toEqual([null, null]);
+    // Nor does it come back with the first.
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    expect([lost('alt'), lost('caption')]).toEqual([null, null]);
+  });
+
   it("adds the image button after today's toolbar", async () => {
     await render(<RichTextField {...field} images value={undefined} onChange={vi.fn()} />);
     await until(() => expect(container.querySelector('[role="toolbar"]')).not.toBeNull());

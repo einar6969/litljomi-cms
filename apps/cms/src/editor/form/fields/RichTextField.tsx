@@ -227,8 +227,10 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
   };
   // An image's alt text and caption keep the library's limits: a paste that does not fit is cut with
   // what was left out shown (WR-03), never silently.
-  const altPaste = useLostPaste(MAX_ALT_LENGTH);
-  const captionPaste = useLostPaste(MAX_CAPTION_LENGTH);
+  // What did not fit is one image's: forgotten when another, or none, is selected.
+  const pastedInto = image ? `${image.pos}:${image.ref}` : '';
+  const altPaste = useLostPaste(MAX_ALT_LENGTH, true, pastedInto);
+  const captionPaste = useLostPaste(MAX_CAPTION_LENGTH, true, pastedInto);
   // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
   // or '' when it is still the previous file's default (altOnReplace), once that default is known.
   const [keptAlt, setKeptAlt] = useState('');

@@ -486,6 +486,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
         </div>
         <AltField
           id={`${uid}-alt`}
+          about={paneFile.id}
           value={value}
           fromLibrary={!alts.has(paneFile.id) && currentAlt.trim() === ''}
           maxLength={MAX_ALT_LENGTH}

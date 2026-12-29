@@ -340,6 +340,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
       <AltField
         id={`${id}-alt`}
         name={`${id}-alt`}
+        about={`${id}:${of._ref}`}
         value={of.alt}
         fromLibrary={preview !== null && of.alt === (preview.defaultAlt ?? '')}
         maxLength={MAX_ALT_LENGTH}
