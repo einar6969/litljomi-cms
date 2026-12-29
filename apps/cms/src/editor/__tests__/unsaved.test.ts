@@ -28,6 +28,14 @@ describe('the unsaved store', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('keeps whether the copy goes over another version, and reads anything but `true` as not', () => {
+    const store = unsavedStore(USER);
+    store.write(ENTRY, { version: 4, data: { title: 'Mitt' }, over: true });
+    expect(store.read(ENTRY)).toEqual({ version: 4, data: { title: 'Mitt' }, over: true });
+    sessionStorage.setItem(unsavedKey(USER, ENTRY), JSON.stringify({ version: 4, data: {}, over: 'já' }));
+    expect(store.read(ENTRY)).toEqual({ version: 4, data: {} });
+  });
+
   it.each([
     ['broken JSON', '{'],
     ['no data', JSON.stringify({ version: 2 })],

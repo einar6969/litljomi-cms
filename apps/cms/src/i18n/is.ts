@@ -471,7 +471,8 @@ export const is = {
       reloadTheirs: 'Hlaða nýju útgáfunni',
       reloadTheirsHint: 'Breytingarnar þínar hverfa og nýja útgáfan birtist í forminu.',
       keepMine: 'Halda minni útgáfu',
-      keepMineHint: 'Þín útgáfa er vistuð ofan á nýju útgáfuna og kemur í stað hennar í reitunum sem eru ólíkir.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: the second sentence.
+      keepMineHint: 'Þín útgáfa er vistuð ofan á nýju útgáfuna og kemur í stað hennar í reitunum sem eru ólíkir. Hin útgáfan er áfram til undir „Fyrri útgáfur“ í sjö daga.',
       empty: '(tómt)',
       yes: 'Já',
       no: 'Nei',

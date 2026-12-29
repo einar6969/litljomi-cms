@@ -180,10 +180,10 @@ export function EntryForm({
   // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
   const savedGaps = useSavedGaps(initialVersion, initialGaps, initialData);
   const { saved: gapsSaved, forget: forgetGaps } = savedGaps;
-  const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown) =>
+  const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown, over?: true) =>
     noteSave(
       id,
-      saveDraftAction(id, version, values, userId).then((result) => {
+      (over ? saveDraftAction(id, version, values, userId, { over }) : saveDraftAction(id, version, values, userId)).then((result) => {
         // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
         if (result.ok) {
           noteVersion(id, result.version);

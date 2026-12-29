@@ -90,9 +90,14 @@ export async function openSingletonAction(tenantSlug: string, type: string): Pro
  * same session by the validator the worker and the preview run. It informs the form's readiness line
  * and decides nothing: publishing is exactly as strict as before, and `gapsOf` never throws, so it
  * cannot turn a save that was made into one answered as failed.
+ *
+ * `over`: the editor was shown a newer version and chose „Halda minni útgáfu“ over it. The same save, by
+ * the same version rule, through `api.save_draft_over`, which keeps the draft it replaces for seven days.
  */
-export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string): Promise<SaveDraftResult> {
-  const args = z.object({ id: entryId, expectedVersion: draftVersion, expectedUserId: z.uuid() }).safeParse({ id, expectedVersion, expectedUserId });
+export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string, options: { over?: boolean } = {}): Promise<SaveDraftResult> {
+  const args = z
+    .object({ id: entryId, expectedVersion: draftVersion, expectedUserId: z.uuid(), options: z.object({ over: z.boolean().optional() }) })
+    .safeParse({ id, expectedVersion, expectedUserId, options });
   if (!args.success) return { ok: false, code: 'invalid' };
   try {
     const client = await createEditorClient();
@@ -107,7 +112,7 @@ export async function saveDraftAction(id: string, expectedVersion: number, data:
       return { ok: false, code: 'invalid', issues };
     }
     const { title, sortAt, detail } = context.type.queryColumns(parsed.data);
-    const result = await client.rpc('save_draft', {
+    const result = await client.rpc(args.data.options.over === true ? 'save_draft_over' : 'save_draft', {
       p_entry_id: context.entryId,
       p_expected_version: args.data.expectedVersion,
       p_data: parsed.data,

@@ -159,6 +159,17 @@ describe('saveDraftAction', () => {
     expect(args.p_title).toBe(TYPE.queryColumns({ [title]: 'Brauð ársins 2025' }).title);
   });
 
+  it('WR-16: „Halda minni útgáfu“ is the same save through save_draft_over; anything but a plain yes or no is invalid', async () => {
+    state.rpc.save_draft_over = { data: 4 };
+    await expect(saveDraftAs(ENTRY, 3, { [title]: 'Mitt' }, USER, { over: true })).resolves.toMatchObject({ ok: true, version: 4 });
+    expect(state.calls.map((c) => c.name)).toContain('save_draft_over');
+    expect(state.calls.map((c) => c.name)).not.toContain('save_draft');
+    expect(state.calls[0]!.args).toMatchObject({ p_entry_id: ENTRY, p_expected_version: 3, p_data: { [title]: 'Mitt' }, p_schema_version: TYPE.version });
+    state.calls.length = 0;
+    await expect(saveDraftAs(ENTRY, 3, {}, USER, { over: 'yes' } as never)).resolves.toEqual({ ok: false, code: 'invalid' });
+    expect(state.calls).toEqual([]);
+  });
+
   it('WR-05: the gaps are of the parsed draft that was saved, by code and path only, and a save that fails carries none', async () => {
     const result = await saveDraftAction(ENTRY, 3, { notAField: 'x' });
     if (!result.ok) throw new Error('expected a save');

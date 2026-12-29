@@ -414,7 +414,7 @@ describe('conflict resolution (M2-11)', () => {
     expect(save).toHaveBeenCalledTimes(1);
     c.keepMine();
     await pause(0);
-    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 6, { title: 'Mitt, lengra' });
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 6, { title: 'Mitt, lengra' }, true);
     expect(c.getSnapshot()).toEqual({ version: 7, state: 'saved', theirs: undefined });
   });
 
@@ -423,8 +423,68 @@ describe('conflict resolution (M2-11)', () => {
     const { c, save } = await inConflict(load, { ok: false, code: 'version_conflict' });
     c.keepMine();
     await pause(0);
-    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 6, { title: 'Mitt' });
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 6, { title: 'Mitt' }, true);
     expect(c.getSnapshot()).toEqual({ version: 6, state: 'conflict', theirs: { status: 'ready', version: 8, data: { title: 'Þriðja' } } });
+  });
+
+  it('WR-16: "keep mine" says it goes over their version until a save lands: also after a failed save, and after more edits', async () => {
+    const save = saveAnswering({ ok: false, code: 'version_conflict' }, { ok: false, code: 'error' }, { ok: true, version: 6 }, { ok: true, version: 7 });
+    const c = controllerFor(save, { loadLatest: async () => ({ ok: true, version: 5, data: { title: 'Þeirra' } }) });
+    c.schedule({ title: 'Mitt' });
+    await pause();
+    c.keepMine();
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 5, { title: 'Mitt' }, true);
+    c.schedule({ title: 'Mitt, lengra' });
+    await pause();
+    expect(save).toHaveBeenNthCalledWith(3, ENTRY, 5, { title: 'Mitt, lengra' }, true);
+    c.schedule({ title: 'Næsta' });
+    await pause();
+    expect(save).toHaveBeenNthCalledWith(4, ENTRY, 6, { title: 'Næsta' });
+  });
+
+  it('WR-16: "keep mine" whose save failed is still over their version after a reload', async () => {
+    const copies = new Map<string, UnsavedCopy>();
+    const store: UnsavedStore = { read: (id) => copies.get(id) ?? null, write: (id, copy) => void copies.set(id, copy), clear: (id) => void copies.delete(id) };
+    const before = controllerFor(saveAnswering({ ok: false, code: 'version_conflict' }, { ok: false, code: 'error' }), {
+      store,
+      loadLatest: async () => ({ ok: true, version: 5, data: { title: 'Þeirra' } }),
+    });
+    before.schedule({ title: 'Mitt' });
+    await pause();
+    before.keepMine();
+    await pause(0);
+    expect(copies.get(ENTRY)).toEqual({ version: 5, data: { title: 'Mitt' }, over: true });
+
+    const save = saveAnswering({ ok: true, version: 6 });
+    const after = controllerFor(save, { store, initialVersion: 5 });
+    after.start();
+    after.saveRestored();
+    await pause(0);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 5, { title: 'Mitt' }, true);
+    expect(copies.size).toBe(0);
+  });
+
+  it('WR-16: a choice given up is over nothing: "reload theirs" after a second conflict, and a dropped copy', async () => {
+    const save = saveAnswering({ ok: false, code: 'version_conflict' }, { ok: false, code: 'version_conflict' }, { ok: true, version: 6 });
+    const c = controllerFor(save, { loadLatest: async () => ({ ok: true, version: 5, data: { title: 'Þeirra' } }) });
+    c.schedule({ title: 'Mitt' });
+    await pause();
+    c.keepMine();
+    await pause(0);
+    expect(c.takeTheirs()).toEqual({ title: 'Þeirra' });
+    c.schedule({ title: 'Þeirra, breytt' });
+    await pause();
+    expect(save).toHaveBeenNthCalledWith(3, ENTRY, 5, { title: 'Þeirra, breytt' });
+
+    const kept: UnsavedStore = { read: () => ({ version: 5, data: { title: 'Mitt' }, over: true }), write: () => undefined, clear: () => undefined };
+    const again = saveAnswering({ ok: true, version: 6 });
+    const dropped = controllerFor(again, { store: kept, initialVersion: 5 });
+    dropped.start();
+    dropped.discardRestored();
+    dropped.schedule({ title: 'Nýtt' });
+    await pause();
+    expect(again).toHaveBeenCalledExactlyOnceWith(ENTRY, 5, { title: 'Nýtt' });
   });
 
   it('"reload theirs" returns their data, drops the pending data and continues from their version', async () => {
@@ -572,7 +632,7 @@ describe('session expiry loses no work (M2-17)', () => {
     await pause();
     expect(copies.get(ENTRY)).toEqual({ version: 3, data: { title: 'Mitt' } });
     a.keepMine();
-    expect(copies.get(ENTRY)).toEqual({ version: 5, data: { title: 'Mitt' } });
+    expect(copies.get(ENTRY)).toEqual({ version: 5, data: { title: 'Mitt' }, over: true });
 
     const b = controllerFor(saveAnswering({ ok: false, code: 'version_conflict' }), { store, loadLatest });
     b.schedule({ title: 'Mitt' });

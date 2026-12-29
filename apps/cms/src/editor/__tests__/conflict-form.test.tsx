@@ -161,7 +161,7 @@ describe('the conflict view (M2-11)', () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await act(async () => button(r.keepMine)!.click());
     await pause(0);
-    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, { title: 'Minn titill', excerpt: 'Inngangur' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, { title: 'Minn titill', excerpt: 'Inngangur' }, USER, { over: true });
     expect(alert()).toBeNull();
     expect(container.querySelector('[role="status"]')?.textContent).toBe(t.editor.saved);
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Minn titill');

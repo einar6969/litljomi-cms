@@ -4,8 +4,11 @@ import type { UnsavedStore } from './unsaved';
 
 export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored';
 
-/** One save of the entry's draft: `saveDraftAction` with the form's user bound to it. */
-export type SaveDraft = (entryId: string, expectedVersion: number, data: unknown) => Promise<SaveDraftResult>;
+/**
+ * One save of the entry's draft: `saveDraftAction` with the form's user bound to it. `over`: the editor
+ * chose „Halda minni útgáfu“ over the version named, so the draft it replaces is kept (§5.5).
+ */
+export type SaveDraft = (entryId: string, expectedVersion: number, data: unknown, over?: true) => Promise<SaveDraftResult>;
 
 export type AutosaveOptions = {
   entryId: string;
@@ -91,6 +94,12 @@ export class AutosaveController {
   private restoreChecked = false;
   private resuming = false;
   private closed = false;
+  /**
+   * „Halda minni útgáfu“ was chosen and no save has landed since: what is saved next goes over somebody
+   * else's version, and says so. It survives a failed save, a lost session and a reload (the tab's copy
+   * carries it); only a save that lands or giving up what is pending ends it.
+   */
+  private over = false;
   /** The seq of the data the last successful save sent. */
   private savedSeq = 0;
   /** The save in flight, to wait for. */
@@ -193,6 +202,7 @@ export class AutosaveController {
   keepMine(): void {
     const theirs = this.snapshot.theirs;
     if (this.snapshot.state !== 'conflict' || theirs?.status !== 'ready') return;
+    this.over = true;
     this.set({ version: theirs.version, state: 'idle', theirs: undefined });
     this.persist();
     this.clearTimer();
@@ -208,6 +218,7 @@ export class AutosaveController {
     if (this.snapshot.state !== 'conflict' || theirs?.status !== 'ready') return null;
     this.clearTimer();
     this.pending = null;
+    this.over = false;
     this.seq += 1;
     this.persist();
     this.set({ version: theirs.version, state: 'idle', theirs: undefined });
@@ -245,6 +256,7 @@ export class AutosaveController {
     const copy = this.o.store?.read(this.o.entryId);
     if (!copy) return;
     this.pending = { data: copy.data };
+    this.over = copy.over === true;
     this.seq += 1;
     this.set({ version: copy.version, state: 'restored' });
     this.o.onRestore?.(copy.data);
@@ -265,6 +277,7 @@ export class AutosaveController {
   discardRestored(): void {
     if (this.closed || this.snapshot.state !== 'restored') return;
     this.pending = null;
+    this.over = false;
     this.seq += 1;
     this.set({ version: this.o.initialVersion, state: 'idle' });
     this.persist();
@@ -445,10 +458,12 @@ export class AutosaveController {
       // One save is a server action that reads the session, the entry and its tenant before the
       // RPC, all with the editor's own session (Task 23 security design). Do not "optimise" it into
       // a save that trusts a tenant or type the browser sends.
-      const result = await this.o.save(this.o.entryId, this.snapshot.version, data);
+      const { version } = this.snapshot;
+      const result = await (this.over ? this.o.save(this.o.entryId, version, data, true) : this.o.save(this.o.entryId, version, data));
       if (result.ok) {
         const clean = sent === this.seq;
         if (clean) this.pending = null;
+        this.over = false;
         this.savedSeq = sent;
         next = { version: result.version, state: clean ? 'saved' : 'idle' };
         persistAfter = true;
@@ -499,7 +514,7 @@ export class AutosaveController {
     if (!store || this.closed) return;
     const data = this.pending?.data;
     if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
-      store.write(this.o.entryId, { version: this.snapshot.version, data: data as Record<string, unknown> });
+      store.write(this.o.entryId, { version: this.snapshot.version, data: data as Record<string, unknown>, ...(this.over ? { over: true as const } : {}) });
     } else {
       store.clear(this.o.entryId);
     }

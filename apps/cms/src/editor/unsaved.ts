@@ -12,8 +12,13 @@
  * still holds the values on the screen, so nothing here may throw.
  */
 
-/** The changes, and the draft version they were made on: the version the save will expect. */
-export type UnsavedCopy = { version: number; data: Record<string, unknown> };
+/**
+ * The changes, and the draft version they were made on: the version the save will expect. `over`: the
+ * editor chose „Halda minni útgáfu“ over that version and it is not saved yet, so the save that sends
+ * them must still say so (`saveDraftAction`), also after a reload: the version they go over is somebody
+ * else's, and is copied only when the save says it.
+ */
+export type UnsavedCopy = { version: number; data: Record<string, unknown>; over?: true };
 
 export type UnsavedStore = {
   read: (entryId: string) => UnsavedCopy | null;
@@ -45,7 +50,7 @@ function parse(raw: string | null): UnsavedCopy | null {
     if (!isObject(value) || !isObject(value.data)) return null;
     const { version } = value;
     if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return null;
-    return { version, data: value.data };
+    return { version, data: value.data, ...(value.over === true ? { over: true as const } : {}) };
   } catch {
     return null;
   }

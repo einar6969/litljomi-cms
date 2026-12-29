@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-29 | „Halda minni útgáfu“ loses nothing | **Every tenant:** when another editor's save is replaced after „Annar notandi breytti færslunni“, that save is kept for seven days, and the choice says so |
 | 2026-12-29 | A help page, „Hjálp“ | **Every tenant:** „Hjálp“ opens the same dialog, now with a link, „Leiðbeiningar um vefstjórnina“, to a page of short instructions for the tasks this tenant has, the site's own notes, whom to contact and what is included. A quiet „Leiðbeiningar“ leads to the right task from the library, the trash, „Tölfræði“, a hand-ordered list, the account page, „Fyrri útgáfur“ and an entry's „Meira“, which every entry now has. The dialog's own sentence now names the studio: „…geturðu sent Litljóma tölvupóst.“ (it said „sent mér“) |
 | 2026-12-29 | A request for help from „Hjálp“ | **No tenant yet** (the switch `help_request` is off): the dialog gains a short form, „Lýstu því sem þig vantar aðstoð við“. The request reaches Litljómi by mail with the page it was written on, the browser and the window's size, and the editor gets a receipt by mail. The address stays in the dialog as the other way |
 | 2026-12-29 | A mail when a publish has not arrived | **No tenant yet** (the switch `publish_mail` is off): an editor is mailed when a publish of theirs is still unconfirmed on the site an hour later, and once more when the site confirms it |
