@@ -138,4 +138,4 @@ const importDeps: Omit<ImportDeps, 'loadModule'> = {
 
 // Failing until runCli returns: if the runtime ends the process early, it never reports success.
 process.exitCode = 1;
-process.exitCode = await runCli(process.argv.slice(2), { log: console.log, error: console.error, provision, boundaryCheck, migrateDrafts, checkSchema, import: importDeps });
+process.exitCode = await runCli(process.argv.slice(2), { log: console.log, error: console.error, provision, boundaryCheck, migrateDrafts, friction, checkSchema, import: importDeps });
