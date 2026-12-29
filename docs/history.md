@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-29 | A reload right after typing | **Every tenant, rarely:** a page that is reloaded in the middle of a sentence always shows the last words. Before, it could show the text from before them, and the next edit was then met by „Annar notandi breytti færslunni“, though nobody else had |
 | 2026-12-29 | „Afrita færslu“ | **Every tenant, every list of entries:** „Meira“ in an entry, and „Leita“, make a new entry from it: the whole text with its pictures and links, always an uppkast, never published and with no earlier versions. The copy says what to look over (the title, dates, numbers and texts, and what the site's own fields call for), over the form and under each field; changing a value or „Á enn við“ settles it |
 | 2026-12-29 | „Birta“ asks about a copy | **Every tenant:** a copied entry with something not yet looked over asks first and names it, with „Birta án yfirferðar“. Where „XX“ stands too, one question asks about both |
 | 2026-12-29 | A new entry is made when you write in it | **Every tenant, every list of entries:** „Ný færsla“ opens an empty form, and the entry is made with the first thing written or chosen in it. One that is left untouched leaves nothing in the list; before, each was an „Án titils“ to clear away. Until something is written, the form says „Færslan verður til þegar þú byrjar að skrifa.“, and „Birta“, „Forskoða“ and „Fyrri útgáfur“ wait |

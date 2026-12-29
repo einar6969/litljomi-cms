@@ -175,3 +175,86 @@ test('a reload in the middle of a sentence: the words are there, saved or offere
   await expect(page.getByTestId('left-unsaved')).toHaveCount(0);
   await expect(page.getByRole('alert').filter({ hasText: t.editor.conflict })).toHaveCount(0);
 });
+
+const PUT_AWAY = 'the copy is put away';
+
+/**
+ * Reloads with `words` typed and not saved, and the new page read from the server just before they land, which
+ * the database answers in either order when they come milliseconds apart. `heard`: the page that is left still hears
+ * that they are saved, and puts the tab's copy of them away; otherwise it is gone before the answer.
+ */
+async function reloadJustBeforeTheSaveLands(page: Page, words: string, heard: boolean): Promise<void> {
+  let pageRead!: () => void;
+  const read = new Promise<void>((resolve) => (pageRead = resolve));
+  let saveLanded!: () => void;
+  const landed = new Promise<void>((resolve) => (saveLanded = resolve));
+  await page.route('**/save-draft', async (route) => {
+    await read;
+    const response = await route.fetch();
+    if (!heard) return saveLanded(); // never answered
+    const answered = page.waitForResponse((one) => one.url().endsWith('/save-draft'));
+    await route.fulfill({ response });
+    await (await answered).finished();
+    // The page has put its copy away: from here on the tab says nothing of the words themselves.
+    await putAway;
+    saveLanded();
+  });
+  let first = true;
+  await page.route(page.url(), async (route) => {
+    if (!first || route.request().resourceType() !== 'document') return route.fallback();
+    first = false;
+    const response = await route.fetch();
+    const body = await response.body();
+    pageRead();
+    await landed;
+    await route.fulfill({ response, body });
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+  // A page that is being left answers no questions, so it says itself when the copy is gone.
+  await page.evaluate((said) => {
+    const removeItem = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      removeItem.call(this, key);
+      if (key.startsWith('litljomi-cms:unsaved:')) console.debug(said);
+    };
+  }, PUT_AWAY);
+  await page.getByLabel(TITLE).fill(words);
+  const putAway = page.waitForEvent('console', { predicate: (message) => message.text() === PUT_AWAY, timeout: heard ? 10_000 : 0 });
+  putAway.catch(() => undefined); // in the other case nothing waits for it
+  await page.reload();
+  await untilHydrated(page);
+}
+
+const inTheDraft = async (context: BrowserContext, url: string): Promise<string> => {
+  const other = await openAgain(context, url);
+  const value = await other.getByLabel(TITLE).inputValue();
+  await other.close();
+  return value;
+};
+
+test('a page read just before the last words landed is read again: it shows them, and typing on is no conflict', async ({ page, context }) => {
+  await openNews(page);
+  await page.getByLabel(TITLE).fill('Upphaf');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await reloadJustBeforeTheSaveLands(page, 'Upphaf og síðustu orðin', true);
+  await expect(page.getByLabel(TITLE)).toHaveValue('Upphaf og síðustu orðin');
+  await untilHydrated(page);
+  await page.getByLabel(TITLE).fill('Upphaf og síðustu orðin, og fleiri');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await expect(page.getByRole('alert').filter({ hasText: t.editor.conflict })).toHaveCount(0);
+  expect(await inTheDraft(context, page.url())).toBe('Upphaf og síðustu orðin, og fleiri');
+});
+
+test('last words that landed with nobody to hear it are offered, and saving them is no conflict with oneself', async ({ page, context }) => {
+  await openNews(page);
+  await page.getByLabel(TITLE).fill('Upphaf');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await reloadJustBeforeTheSaveLands(page, 'Upphaf og síðustu orðin', false);
+  await expect(page.getByLabel(TITLE)).toHaveValue('Upphaf og síðustu orðin');
+  await page.getByRole('button', { name: t.editor.restoredCopySave }).click();
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await page.getByLabel(TITLE).fill('Upphaf og síðustu orðin, og fleiri');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await expect(page.getByRole('alert').filter({ hasText: t.editor.conflict })).toHaveCount(0);
+  expect(await inTheDraft(context, page.url())).toBe('Upphaf og síðustu orðin, og fleiri');
+});

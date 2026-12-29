@@ -70,6 +70,11 @@ export type AutosaveOptions = {
   left?: LeftStore;
   /** At the next visit: what was typed last did not land when a page was left, or it is not known whether it did. Said once. */
   onLeftUnsaved?: (said: LeftSaid[]) => void;
+  /**
+   * Whether the page this form opened on is older than a draft this tab has saved. Such a form is put aside at once
+   * for one on a new reading (form/CurrentEntryForm.tsx), and leaves what the tab kept for that one to start on.
+   */
+  outOfDate?: () => boolean;
 };
 
 /** The newer version a conflict met, while the state is `conflict` and `loadLatest` is given. */
@@ -133,7 +138,8 @@ export const RESUME_POLL_MS = 5000;
  *
  * A save whose answer never came may have landed (a phone that put the page to sleep, a network that
  * dropped). The retry is then refused at the old version, and it is no conflict: when the newer draft is the
- * next version and holds exactly what that save sent, it is this form's own (`landedUnseen`).
+ * next version and holds exactly what that save sent, it is this form's own (`landedUnseen`). A copy the tab kept
+ * counts as such a save: the page that kept it may have sent it as it was left.
  *
  * A form with no entry yet (`fresh`, WR-12; spec §5.5): the first save makes the entry, with what was
  * written, and from its answer on this is any other form. While nothing is written nothing is sent, and what
@@ -417,7 +423,7 @@ export class AutosaveController {
   start(): void {
     this.disposed = false;
     if (this.leftAt !== null) this.returned();
-    if (this.restoreChecked || this.closed) return;
+    if (this.restoreChecked || this.closed || this.o.outOfDate?.()) return;
     this.restoreChecked = true;
     const copy = this.o.store?.read(this.place()) ?? null;
     // Made in a form of another version of the type: it can be neither shown in this one nor saved.
@@ -439,6 +445,9 @@ export class AutosaveController {
     this.base = null;
     this.loose.add(digestOf(copy.data)); // the page before may have sent it
     this.seq += 1;
+    // And its save may have landed with nobody there to hear it, or may still: then the draft that refuses this
+    // form's save is its own (`landedUnseen`), and no conflict.
+    if (this.id !== null) this.unanswered = { version: copy.version, data: copy.data, seq: this.seq };
     this.set({ version: copy.version, state: 'restored' });
     this.o.onRestore?.(copy.data);
   }
@@ -514,6 +523,7 @@ export class AutosaveController {
   discardRestored(): void {
     if (this.closed || this.snapshot.state !== 'restored') return;
     this.pending = null;
+    this.unanswered = null; // thrown away: a draft that holds it is no longer this form's to go on from
     this.over = false;
     this.key = this.o.fresh?.key ?? '';
     this.stored = this.o.initialData ?? null;

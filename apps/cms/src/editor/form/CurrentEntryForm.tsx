@@ -1,8 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { lastSeenVersion, saveOnItsWay } from '../seen-versions';
+import { useEffect, useLayoutEffect, useState, type ComponentProps } from 'react';
+import { lastSeenVersion, recallSavedVersion, saveOnItsWay } from '../seen-versions';
 import { EntryForm } from './EntryForm';
 import { OpeningForm } from './OpeningForm';
 
@@ -13,6 +13,10 @@ import { OpeningForm } from './OpeningForm';
  * had changed the entry. Such a page is read again first, and once more if a save this tab was sending
  * landed after that reading; while one is on its way, nothing is opened. Once open, the form stays: its own saves
  * move the version on, and nothing here replaces what is on the screen.
+ *
+ * A reload brings a page from the server, but it may have been read just before the last save of the page it
+ * replaces landed. What that page heard is kept in the tab (`recallSavedVersion`). The server doesn't know it, so
+ * it is looked at once the page is there, before anything can be typed in it.
  */
 export function CurrentEntryForm(props: ComponentProps<typeof EntryForm> & { entryId: string }) {
   const { entryId, initialVersion } = props;
@@ -21,6 +25,10 @@ export function CurrentEntryForm(props: ComponentProps<typeof EntryForm> & { ent
   const [open, setOpen] = useState(isCurrent);
   const current = open || isCurrent();
   const [answered, setAnswered] = useState(0);
+  useLayoutEffect(() => {
+    if (initialVersion < recallSavedVersion(entryId)) setOpen(false);
+    // Only as the page opens: from then on the form's own saves move the version on.
+  }, []);
   useEffect(() => {
     if (open) return;
     if (current) {

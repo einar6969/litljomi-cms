@@ -2052,6 +2052,19 @@ describe('a request that outlives the page (WR-13)', () => {
       expect(seen).not.toContain('conflict');
     });
 
+    it('leaves what the tab kept to the next form, when its page is older than what this tab has saved', async () => {
+      const kept = { version: 4, data: { title: 'Upphaf' } };
+      const store = { read: vi.fn(() => kept), write: vi.fn(), clear: vi.fn() };
+      const left = { read: vi.fn(() => []), write: vi.fn(), clear: vi.fn() };
+      const loadLatest = vi.fn(async () => ({ ok: true as const, version: 4, data: { title: 'Meira' } }));
+      // The copy holds what this old page shows, which is not what the draft holds: it is not to be taken for landed.
+      const c = new AutosaveController({ entryId: ENTRY, initialVersion: 3, initialData: { title: 'Upphaf' }, save: vi.fn<Save>(), store, left, loadLatest, outOfDate: () => true });
+      c.start();
+      c.dispose();
+      await pause();
+      expect([store.read, store.write, store.clear, left.read, left.write, left.clear, loadLatest].map((one) => one.mock.calls.length)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    });
+
     it('had landed, with nothing typed since: it is saved, and nothing is sent again', async () => {
       const save = lost({ ok: false, code: 'version_conflict' });
       const c = controllerFor(save, { loadLatest: async () => ({ ok: true, version: 4, data: { title: 'Mitt' } }) });
