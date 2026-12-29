@@ -6,19 +6,17 @@
 // only the assets the database's reference extraction found, so the copy shows the asset reference
 // inside the video, inside the list, inside the group, was found.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { t } from '../src/i18n/is';
 import { demoPointer, getJson, newDemoEvent } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
 import { editorHeadersOf, entryDetail, supabaseGet } from './support/editor-api';
 import { SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 10_000 };
 /** The worker's build and pointer write (the publish spec waits up to this long for a release). */
 const RELEASED = { timeout: 120_000, intervals: [1000] };
@@ -70,7 +68,7 @@ test('a video in a list in a group: address recognised, title and still, autosav
   await item.getByRole('textbox', { name: v.title, exact: true }).fill('Opnunin');
 
   const uploadRequest = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX));
-  await item.locator('input[type="file"]').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: JPEG });
+  await item.locator('input[type="file"]').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: rugbraud() });
   const request = await uploadRequest;
   const editor = await editorHeadersOf(request);
   const [, assetId, filename] = decodeURIComponent(request.url().slice(UPLOAD_PREFIX.length)).split('/');

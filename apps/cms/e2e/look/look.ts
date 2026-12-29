@@ -1,5 +1,7 @@
 // What the content setup leaves for the pictures, and where the pictures go (both gitignored).
 import { join } from 'node:path';
+import sharp from 'sharp';
+import { withComment } from '../support/pictures';
 import { SESSION_DIR } from '../support/session';
 
 /**
@@ -8,10 +10,11 @@ import { SESSION_DIR } from '../support/session';
  * `pending`: another file, with a change on its way to the site (stage 6); `bare`: a draft with no picture,
  * so not all that publishing needs (the readiness line).
  * `lost`, `unsure`: projects of the two notices about what was left unsaved, which nothing else saves into.
+ * `scan`: a PDF of pictures alone. `run`: what the pictures of this content were made with (`picture`).
  * `clean`, `dirty`, `refused`, `waiting`:
  * projects with a week's history (stage 7; console-admin's look-history).
  */
-export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string };
+export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; scan: string; run: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 /**
@@ -24,3 +27,10 @@ export type LookDemoIds = { help: string; near: string; over: string; target: st
 export const LOOK_DEMO_SESSION = join(SESSION_DIR, 'look-demo.json');
 export const LOOK_DEMO_IDS = join(SESSION_DIR, 'look-demo-ids.json');
 export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');
+
+/** The content's pictures: the same bytes for the same run, so one can be chosen again and be recognised, and others for the next. */
+export const picture = async (i: number, run: string) => {
+  const hill = (y: number, light: number) => `<path d="M0 ${y} Q ${250 + i * 70} ${y - 220} 640 ${y - 20} T 1200 ${y - 60} V 900 H 0 Z" fill="hsl(${90 + i * 14} 30% ${light}%)"/>`;
+  const jpeg = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="hsl(${195 + i * 6} 45% 80%)"/>${hill(520, 58)}${hill(640, 44)}${hill(780, 30)}</svg>`)).jpeg().toBuffer();
+  return withComment(jpeg, run);
+};

@@ -8,20 +8,18 @@
 //
 // Every URL this file reaches is loopback (the browser context aborts anything else, support/test.ts).
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { apiRows, editorHeadersOf } from './support/editor-api';
 import { SUPABASE_URL } from './support/local';
 import { unpublishFromBar } from './support/entry-bar';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 10_000 };
 const UPLOADED = { timeout: 60_000 };
 // The worker's build, notification and live check (polling up to 60 s, §7.4), plus the 2 s poll.
@@ -52,7 +50,7 @@ test('an edit undone after publishing reads „Birt á vef" again, without publi
   // A photo in the gallery, with no alt text, as DLD's images had when published.
   const uploadRequest = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX));
   await gallery.getByRole('button', { name: t.editor.gallery.add }).click();
-  await picker.locator('input[type="file"]').setInputFiles({ name: `Óbreytt ${randomBytes(3).toString('hex')}.jpg`, mimeType: 'image/jpeg', buffer: JPEG });
+  await picker.locator('input[type="file"]').setInputFiles({ name: `Óbreytt ${randomBytes(3).toString('hex')}.jpg`, mimeType: 'image/jpeg', buffer: rugbraud() });
   await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultOne.replace('{n}', '1'), UPLOADED);
   await picker.getByRole('button', { name: t.picker.confirmOne }).click();
   await expect(picker).toHaveCount(0);

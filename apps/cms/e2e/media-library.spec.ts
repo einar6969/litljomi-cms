@@ -4,26 +4,24 @@
 // local CMS and stack. The local database keeps earlier runs' files, so every file name carries a
 // per-run token and the library is searched for it.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { createNews, NEWS_ENTRY_URL } from './support/editor';
 import { apiRows, editorHeadersOf } from './support/editor-api';
 import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 15_000 };
 const TITLE = 'Titill';
 const WIDTHS = [1440, 768, 375] as const;
 const UPLOAD_PREFIX = `${SUPABASE_URL}/storage/v1/object/media-private/`;
 
-const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: JPEG });
+const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: rugbraud() });
 const cards = (page: Page) => page.getByTestId('library-grid').getByRole('link');
 /** A counted tab of the library's toolbar, named by its label and its count. */
 const tab = (page: Page, label: string) => page.getByRole('navigation', { name: t.library.filter.label }).getByRole('link', { name: new RegExp(`^${label} \\d+$`) });
@@ -114,7 +112,7 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
       await expect(tab(page, t.library.filter.unused)).toHaveAttribute('aria-current', 'true');
       await expect(tab(page, t.library.filter.unused)).toHaveAccessibleName(`${t.library.filter.unused} 2`);
       await expect(cards(page)).toHaveCount(2);
-      await expect(cards(page).filter({ hasText: `notkun-${token}` })).toHaveCount(0);
+      await expect(cards(page).filter({ hasText: `Notkun ${token}` })).toHaveCount(0);
       await tab(page, t.library.filter.missingAlt).click();
       await expect(page).toHaveURL(/filter=missing-alt/);
       await expect(cards(page)).toHaveCount(3);
@@ -125,19 +123,19 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
       await expect(page).toHaveURL(/view=list/);
       const table = page.getByRole('table');
       await expect(table.getByRole('row')).toHaveCount(4);
-      const usedRow = table.getByRole('row').filter({ hasText: `notkun-${token}.jpg` });
+      const usedRow = table.getByRole('row').filter({ hasText: `Notkun ${token}.jpg` });
       await expect(usedRow.getByRole('cell').nth(4)).toHaveText(/^\d{1,2}\. [a-zþæöðáéíóúý]{3}\.? \d{4}$/);
       if (width >= 768) await expect(usedRow.getByRole('cell').nth(5)).toHaveText('1');
       await page.getByRole('link', { name: t.library.view.grid }).click();
       await expect(cards(page)).toHaveCount(3);
 
       // A file's details: from 1024 px beside the files, below in a sheet over them (Phase C, M1).
-      await cards(page).filter({ hasText: `notkun-${token}` }).click();
+      await cards(page).filter({ hasText: `Notkun ${token}` }).click();
       await expect(page).toHaveURL(new RegExp(`file=${used}`));
       const panel = page.getByTestId('asset-panel');
       const sheet = page.getByTestId('asset-sheet');
       if (width >= 1024) await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
-      else await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(`notkun-${token}.jpg`);
+      else await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(`Notkun ${token}.jpg`);
       await expect(sheet).toBeVisible({ visible: width < 1024 });
       await expect(page.getByTestId('library-grid')).toBeAttached();
       const usage = page.getByTestId('asset-usage');
@@ -157,7 +155,7 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
       if (width >= 1024) await panel.getByRole('link', { name: t.library.detail.close }).click();
       else await sheet.getByRole('button', { name: t.app.helpDialog.close }).click();
       await expect(page).not.toHaveURL(/file=/);
-      await expect(cards(page).filter({ hasText: `notkun-${token}` })).toBeFocused();
+      await expect(cards(page).filter({ hasText: `Notkun ${token}` })).toBeFocused();
     });
   }
 
@@ -185,7 +183,7 @@ async function pastePicture(page: Page, name: string, toFocus = false): Promise<
       ((toFocus ? document.activeElement : null) ?? document.body).dispatchEvent(event);
       return event.defaultPrevented;
     },
-    { bytes: JPEG.toString('base64'), name, toFocus },
+    { bytes: rugbraud().toString('base64'), name, toFocus },
   );
 }
 
@@ -205,13 +203,13 @@ test('an upload keeps the view in use and offers the newest files; a pasted pict
     await expect(page.getByRole('searchbox', { name: t.library.search })).toHaveValue(token);
     // The one that matches the search has joined the rows, in the sort in use; the other is not shown here.
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(3);
-    await expect(page.getByRole('table')).not.toContainText('utan-leitar');
+    await expect(page.getByRole('table')).not.toContainText('Utan leitar');
   });
 
   await test.step('the way to the newest files leads to newest first with nothing narrowed, in the same view', async () => {
     await page.getByTestId('upload-queue').getByRole('link', { name: t.upload.showNewest }).click();
     await expect(page).toHaveURL(/\/t\/labak\/assets\?view=list$/);
-    await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText(/utan-leitar|annar-/);
+    await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText(/Utan leitar|Annar /);
     await expect(page.getByTestId('upload-summary')).toHaveText('2 skrár eru komnar í safnið.');
     await expect(page.getByRole('link', { name: t.upload.showNewest })).toHaveCount(0);
   });
@@ -251,6 +249,61 @@ test('an upload keeps the view in use and offers the newest files; a pasted pict
     expect(await pastePicture(page, 'image.jpg')).toBe(true);
     await expect(page.getByTestId('field-image-preview')).toBeVisible(SAVED);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  });
+});
+
+test('a file the library already has is found at once, a file is renamed, and the files are seen by the entries that use them', async ({ page }) => {
+  const token = randomBytes(3).toString('hex');
+  const picture = jpeg(`Bolla ${token}.jpg`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // An entry's image, uploaded in its form.
+  await createNews(page);
+  await page.getByLabel(TITLE).fill(`Bollufrétt ${token}`);
+  await page.locator('#field-image').setInputFiles(picture);
+  await expect(page.getByTestId('field-image-preview')).toBeVisible(SAVED);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+
+  await test.step('the same picture under another name is not uploaded: the way to it, or another copy', async () => {
+    await page.goto('/t/labak/assets');
+    const uploads: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX)) uploads.push(r.url());
+    });
+    await uploadInLibrary(page, [{ ...picture, name: `Afrit ${token}.jpg` }], '1 skrá var þegar í safninu.');
+    const row = queueRow(page, `Afrit ${token}.jpg`);
+    await expect(row).toContainText(`Bolla ${token}.jpg`);
+    expect(uploads).toEqual([]);
+    await row.getByRole('link', { name: t.upload.see }).click();
+    await expect(page.getByTestId('asset-panel').getByTestId('asset-filename')).toHaveText(`Bolla ${token}.jpg`);
+  });
+
+  await test.step('it is renamed: every list shows the new name, and its own is kept beside it', async () => {
+    const panel = page.getByTestId('asset-panel');
+    await panel.locator('#asset-name').fill(`Rjómabolla ${token}`);
+    await panel.getByRole('button', { name: t.library.detail.save }).click();
+    await expect(panel.getByTestId('asset-filename')).toHaveText(`Rjómabolla ${token}`, SAVED);
+    await expect(panel.getByTestId('asset-own-name')).toHaveText(`bolla-${token}.jpg`);
+    await expect(cards(page).filter({ hasText: `Rjómabolla ${token}` })).toHaveCount(1);
+    // The search finds it by either name.
+    for (const q of [`Rjómabolla ${token}`, `bolla-${token}`]) {
+      await page.goto(`/t/labak/assets?q=${encodeURIComponent(q)}`);
+      await expect(cards(page)).toHaveCount(1);
+    }
+  });
+
+  await test.step('by entry: the file stands under the news that uses it', async () => {
+    await page.goto(`/t/labak/assets?q=${token}`);
+    await page.getByRole('link', { name: t.library.view.entries }).click();
+    await expect(page).toHaveURL(/view=entries/);
+    const section = page.getByRole('region', { name: `Bollufrétt ${token}` });
+    await expect(section.getByRole('link', { name: new RegExp(`^Rjómabolla ${token}`) })).toBeVisible();
+    await section.getByRole('link', { name: new RegExp(`^Rjómabolla ${token}`) }).click();
+    await expect(page.getByTestId('asset-panel').getByRole('heading', { level: 2 })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(section.getByRole('link', { name: new RegExp(`^Rjómabolla ${token}`) })).toBeFocused();
+    await section.getByRole('link', { name: `Bollufrétt ${token}`, exact: true }).click();
+    await expect(page.getByLabel(TITLE)).toHaveValue(`Bollufrétt ${token}`);
   });
 });
 

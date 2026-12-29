@@ -16,12 +16,13 @@ import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, countLibraryFiles, loadLibraryByEntry, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts, type ListedFile } from '@/editor/server/library';
 import { readFilePublication } from '@/editor/media/publication-reads';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
+import { entryName } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getModule, getType } from '@/modules/registry';
+import { getModule } from '@/modules/registry';
 import { HelpLink } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
@@ -114,8 +115,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
       ? listed.entries.map((e) => ({
           entryId: e.entryId,
           href: entryHref(tenant.slug, e.type, { id: e.entryId }),
-          title: e.title,
-          typeLabel: getType(tenant.slug, e.type)?.label ?? e.type,
+          ...entryName(tenant.slug, e.type, e.title),
           count: e.whole ? e.files.length : null,
           files: e.files.map(shown),
         }))
@@ -233,7 +233,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               key={detail.file.id}
               file={detail.file}
               url={detail.url}
-              usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof, autoReleases ? detail.publication : undefined))}
+              usage={detail.usage.map((row) => assetUse(row, tenant.slug, detail.proof, autoReleases ? detail.publication : undefined))}
               originalHref={`${base}/${detail.file.id}/original`}
               closeHref={closeHref}
               trash={{ tenantSlug: tenant.slug, libraryHref: closeHref }}

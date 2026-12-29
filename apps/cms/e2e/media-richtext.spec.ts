@@ -1,19 +1,17 @@
 // Task 24: a private image upload and the rich-text field, as editor_labak (the session saved by
 // the editor-session setup project), against the local CMS and stack. Loopback only; the image is
 // the repository's own fixture.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { richTextDocSchema } from '@litljomi/rich-text';
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, supabaseGet } from './support/editor-api';
 import { SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 // Task 14's Word-like paste fixture (packages/rich-text/src/__tests__/tiptap.test.ts, review focus 2).
 const WORD_LIKE = '<table><tr><td>x</td></tr></table><p style="color:red"><s>y</s></p>';
 const BODY = 'Meginmál';
@@ -32,6 +30,7 @@ async function notFoundStatus(response: Response): Promise<string> {
 }
 
 test('uploads a JPEG privately, previews it, and saves a pasted Word-like body that validates', async ({ page }) => {
+  const JPEG = rugbraud();
   const entryId = await createNews(page);
   const tenantSlug = new URL(page.url()).pathname.split('/')[2]!;
 

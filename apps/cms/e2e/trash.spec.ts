@@ -11,12 +11,13 @@
 //
 // Every URL this file reaches is loopback (the browser context aborts anything else, support/test.ts).
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { createNews } from './support/editor';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 import { chooseFromMenu } from './support/entry-bar';
@@ -30,7 +31,6 @@ async function askTrash(page: Page) {
 const SAVED = { timeout: 15_000 };
 // The worker's build, notification and live check (polling up to 60 s, §7.4), plus the 2 s poll.
 const CONFIRMED = { timeout: 150_000 };
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SHOTS = process.env.TRASH_SHOTS_DIR;
 const d = t.trash;
 
@@ -160,7 +160,7 @@ test.describe('entries', () => {
 test.describe('files', () => {
   test.use({ storageState: sessionState('editor_labak') });
 
-  const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: JPEG });
+  const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: rugbraud() });
   const cards = (page: Page) => page.getByTestId('library-grid').getByRole('link');
 
   /** The library searched for the token, in the grid. */
@@ -189,12 +189,12 @@ test.describe('files', () => {
     await (await chooser).setFiles([jpeg(`Laus ${token} a.jpg`), jpeg(`Laus ${token} b.jpg`), jpeg(`Laus ${token} c.jpg`)]);
     await expect(page.getByTestId('upload-summary')).toHaveText('3 skrár eru komnar í safnið.', SAVED);
     // The library reads itself again after an upload. Leaving before that is done collides with it in WebKit.
-    for (const x of ['a', 'b', 'c']) await expect(cards(page).filter({ hasText: `laus-${token}-${x}.jpg` })).toHaveCount(1);
+    for (const x of ['a', 'b', 'c']) await expect(cards(page).filter({ hasText: `Laus ${token} ${x}.jpg` })).toHaveCount(1);
 
     await library(page, token);
     await expect(cards(page)).toHaveCount(4);
-    const used = `notud-${token}.jpg`;
-    const [a, b, c] = ['a', 'b', 'c'].map((x) => `laus-${token}-${x}.jpg`) as [string, string, string];
+    const used = `Notud ${token}.jpg`;
+    const [a, b, c] = ['a', 'b', 'c'].map((x) => `Laus ${token} ${x}.jpg`) as [string, string, string];
     const usedId = await fileId(page, used);
     const bId = await fileId(page, b);
 

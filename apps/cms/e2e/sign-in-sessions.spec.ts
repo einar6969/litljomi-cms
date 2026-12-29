@@ -5,8 +5,6 @@
 //
 // The local Auth container reads its templates when it starts: restart the stack (`pnpm db:stop`,
 // `pnpm db:start`) so that it mails the current email_change.html.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { SESSION_MAX_AGE } from '../src/lib/supabase/session-cookies';
@@ -15,12 +13,12 @@ import { createNews } from './support/editor';
 import { CMS_URL, SUPABASE_URL } from './support/local';
 import { confirmLinkOf, waitForNewMessage } from './support/mailpit';
 import { PERSONA_EMAILS } from './support/personas';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { accessToken, expectRefreshRefused, expireSession, expOf, sessionCookies } from './support/session-cookies';
 import { signIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 10_000 };
 
 /** Collects what the browser reports when the policy blocks something on `page`. */
@@ -146,7 +144,7 @@ test.describe('the pages under the policy', () => {
       await page.keyboard.type('Texti');
       await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
 
-      await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: JPEG });
+      await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: rugbraud() });
       const preview = page.getByTestId('field-image-preview');
       await expect.poll(() => preview.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0)), SAVED).toBe(64);
 

@@ -13,8 +13,6 @@
 //
 // Every URL this file reaches is loopback (support/test.ts): the CMS, the demo site and the stack.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent } from './support/demo-release';
@@ -23,12 +21,12 @@ import { createNews } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { requireLoopback, SUPABASE_URL } from './support/local';
 import { unpublishFromBar } from './support/entry-bar';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, newLoopbackContext, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 15_000 };
 // The worker's build, notification and live check (polling up to 60 s, §7.4), plus the 2 s poll.
 const CONFIRMED = { timeout: 150_000 };
@@ -48,7 +46,7 @@ const images = (doc: Doc | undefined) => (doc?.content ?? []).filter((b): b is I
 /** Uploads a file inside the open picker and confirms it; returns its asset id and the editor's API headers. */
 async function uploadInPicker(page: Page, name: string): Promise<{ assetId: string; editor: EditorHeaders }> {
   const upload = page.waitForRequest((req) => req.method() === 'POST' && req.url().startsWith(UPLOAD_PREFIX));
-  await picker(page).locator('input[type="file"]').setInputFiles({ name, mimeType: 'image/jpeg', buffer: JPEG });
+  await picker(page).locator('input[type="file"]').setInputFiles({ name, mimeType: 'image/jpeg', buffer: rugbraud() });
   const request = await upload;
   await expect(picker(page).getByTestId('upload-summary')).toHaveText(t.upload.resultOne.replace('{n}', '1'), SAVED);
   await picker(page).getByTestId('picker-confirm').click();
@@ -132,7 +130,7 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
     expect(images(await draft(first.editor))).toEqual([]);
 
     await imageButton.click();
-    await chooseInPicker(page, `fyrsta-${token}`);
+    await chooseInPicker(page, `Fyrsta ${token}`);
     await expect(body.locator('.rt-img img')).toBeVisible(SAVED);
     // Focus came back to the text, with the new image selected.
     await expect(body).toBeFocused();
@@ -145,7 +143,7 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
 
   await test.step('at 375 px the toolbar and the image controls fit', async () => {
     await imageButton.click();
-    await chooseInPicker(page, `annar-${token}`);
+    await chooseInPicker(page, `Annar ${token}`);
     await alt.fill(FINAL_ALT);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     await page.setViewportSize({ width: 375, height: 800 });
@@ -180,7 +178,7 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
     // The public copy (§5.6): the worker copied the file to media-public at publish.
     const copy = await fetch(requireLoopback(src), { redirect: 'error' });
     expect(copy.status).toBe(200);
-    expect(Buffer.from(await copy.arrayBuffer()).equals(JPEG)).toBe(true);
+    expect(Buffer.from(await copy.arrayBuffer()).equals(rugbraud())).toBe(true);
     // The demo site renders the projection with the renderer's RichText.
     const site = await fetch(requireLoopback(`${DEMO_SITE_URL}/events/${slug}`), { redirect: 'manual', cache: 'no-store' });
     expect(site.status).toBe(200);

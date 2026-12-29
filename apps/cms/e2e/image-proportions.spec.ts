@@ -29,7 +29,8 @@ type Shape = (typeof SHAPES)[number];
 const picture = async ({ name, width, height }: Shape, token: string) => ({
   name: `${name}-${token}.png`,
   mimeType: 'image/png',
-  buffer: await sharp({ create: { width, height, channels: 3, background: '#7a9' } })
+  // A colour of the run's own: the library asks before it takes a file it already has.
+  buffer: await sharp({ create: { width, height, channels: 3, background: `#${token}` } })
     .png()
     .toBuffer(),
 });

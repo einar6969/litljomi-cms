@@ -6,21 +6,19 @@
 // fills the screen at 375 px. The local database keeps earlier runs' files, so every file name
 // carries a per-run token and the picker is searched for it. The list case is in list-group.spec.ts.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
 import { pressTab } from './support/keyboard';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 15_000 };
 const TITLE = 'Titill';
-const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: JPEG });
+const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: rugbraud() });
 
 const picker = (page: Page) => page.getByTestId('library-picker');
 const options = (page: Page) => picker(page).getByRole('option');
@@ -48,7 +46,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await picker(page).locator('input[type="file"]').setInputFiles(jpeg(`Val ${token}.jpg`));
     await expect(picker(page).getByTestId('upload-summary')).toHaveText(t.upload.resultOne.replace('{n}', '1'), SAVED);
     await expect(options(page).first()).toHaveAttribute('aria-selected', 'true');
-    await expect(options(page).first()).toHaveAccessibleName(`val-${token}.jpg`);
+    await expect(options(page).first()).toHaveAccessibleName(`Val ${token}.jpg`);
     await picker(page).getByTestId('picker-confirm').click();
     await expect(picker(page)).toHaveCount(0);
     await expect(page.getByTestId('field-image-preview')).toBeVisible(SAVED);
@@ -68,7 +66,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
     await expect(options(page)).toHaveCount(1);
-    await expect(options(page).first()).toHaveAccessibleName(`val-${token}.jpg, Rúgbrauð ${token}`);
+    await expect(options(page).first()).toHaveAccessibleName(`Val ${token}.jpg, Rúgbrauð ${token}`);
     await options(page).first().click();
     await picker(page).getByRole('button', { name: t.picker.confirmOne }).click();
     await expect(page.locator('#field-image-alt')).toHaveValue(`Rúgbrauð ${token}`);
@@ -81,7 +79,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await page.getByLabel(TITLE).fill(`Myndaval 3 ${token}`);
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
-    await options(page).filter({ hasText: `val-${token}.jpg` }).click();
+    await options(page).filter({ hasText: `Val ${token}.jpg` }).click();
     const alt = picker(page).getByRole('textbox', { name: t.editor.alt.label });
     await expect(alt).toHaveValue(`Rúgbrauð ${token}`);
     await expect(picker(page).getByTestId('picker-pane')).toContainText(t.editor.alt.fromLibrary);
@@ -93,7 +91,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     // Chosen with an alt text of its own, the field takes it.
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
-    await options(page).filter({ hasText: `val-${token}.jpg` }).click();
+    await options(page).filter({ hasText: `Val ${token}.jpg` }).click();
     await picker(page).getByRole('textbox', { name: t.editor.alt.label }).fill(`Brauð á borði ${token}`);
     await picker(page).getByRole('button', { name: t.picker.confirmOne }).click();
     await expect(page.locator('#field-image-alt')).toHaveValue(`Brauð á borði ${token}`);
@@ -101,7 +99,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     // The file's default alt text is as it was.
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
-    await expect(options(page).filter({ hasText: `val-${token}.jpg` })).toHaveAccessibleName(`val-${token}.jpg, Rúgbrauð ${token}`);
+    await expect(options(page).filter({ hasText: `Val ${token}.jpg` })).toHaveAccessibleName(`Val ${token}.jpg, Rúgbrauð ${token}`);
     await picker(page).getByRole('button', { name: t.trash.cancel }).click();
   });
 
@@ -125,7 +123,7 @@ test('a file dropped on the empty image box is uploaded', async ({ page }) => {
       data.items.add(new File([new Uint8Array(bytes)], name, { type: 'image/jpeg' }));
       return data;
     },
-    { bytes: [...JPEG], name: `Sleppt ${token}.jpg` },
+    { bytes: [...rugbraud()], name: `Sleppt ${token}.jpg` },
   );
   await box.dispatchEvent('dragover', { dataTransfer: transfer });
   await expect(box).toHaveAttribute('data-over', 'true');
@@ -193,7 +191,7 @@ test.describe('on a phone', () => {
     // Enough files of its own to scroll, left unused, one after another.
     for (let i = 0; i < 8; i++) {
       await picker(page).locator('input[type="file"]').setInputFiles(jpeg(`Skref ${token} ${i}.jpg`));
-      await expect(options(page).first()).toHaveAccessibleName(`skref-${token}-${i}.jpg`, SAVED);
+      await expect(options(page).first()).toHaveAccessibleName(`Skref ${token} ${i}.jpg`, SAVED);
     }
     await picker(page).getByRole('button', { name: t.library.detail.close }).tap();
     await expect(picker(page)).toHaveCount(0);

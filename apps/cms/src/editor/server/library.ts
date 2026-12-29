@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl } from '../upload';
+import { entryName } from '../entry-name';
 import { entryHref } from '../entry-url';
 import type { AssetFile, AssetUse } from '../media/AssetDetail';
 import { applyLibraryFilter, LIBRARY_PAGE_SIZE, libraryRange, orderLibrary, type LibraryFilter, type LibraryQuery, type LibraryState } from '../media/library-filter';
@@ -206,21 +207,19 @@ export async function loadUsageCounts(client: SupabaseClient, tenantId: string, 
 export type UsageRow = { entry_id: string; type: string; title: string | null; in_draft: boolean; in_published: boolean };
 
 /**
- * A usage row as the panel shows it: a link to the entry, its type's label, whether its published
+ * A usage row as the panel shows it: a link to the entry, by its name, whether its published
  * revision uses the file, and the pill: "Á vefnum" only for a publish proven live (§7.4, `proof`), „Á
  * leiðinni“ while a change of the file's (`file`, its row of `api.asset_publication`) is on its way.
  */
 export const assetUse = (
   row: UsageRow,
   tenantSlug: string,
-  typeLabel: (type: string) => string | undefined,
   proof: Read<StatusSummary>,
   file?: PublicationRow,
 ): AssetUse => ({
   entryId: row.entry_id,
   href: entryHref(tenantSlug, row.type, { id: row.entry_id }),
-  title: row.title,
-  typeLabel: typeLabel(row.type) ?? row.type,
+  ...entryName(tenantSlug, row.type, row.title),
   live: row.in_published,
   state: usagePill(row, file, proof),
 });

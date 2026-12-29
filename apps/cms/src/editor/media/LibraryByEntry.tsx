@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { t } from '@/i18n/is';
 import { LibraryFiles, type LibraryFile } from './LibraryFiles';
 import { filesLine } from './library-format';
 import type { FileRow } from './publication-state';
 import { useLibraryBadges } from './use-library-badges';
 
-/** An entry and the files it uses, in its draft or on the site. `count` is null while more of them may follow. */
-export type EntryFiles = { entryId: string; href: string; title: string | null; typeLabel: string; count: number | null; files: LibraryFile[] };
+/** An entry and the files it uses, in its draft or on the site. `typeLabel` is null where the title is the type's own; `count` while more files may follow. */
+export type EntryFiles = { entryId: string; href: string; title: string | null; typeLabel: string | null; count: number | null; files: LibraryFile[] };
 
 type Props = {
   entries: EntryFiles[];
@@ -30,15 +31,12 @@ export function LibraryByEntry({ entries, activeId, publication }: Props) {
   return (
     <div className="lib-entries" data-testid="library-entries">
       {entries.map((entry) => (
-        <section key={entry.entryId} aria-labelledby={`lib-entry-${entry.entryId}`}>
+        <section key={entry.entryId} aria-labelledby={`lib-entry-${entry.entryId}`} style={{ '--files': entry.files.length } as CSSProperties}>
           <div className="lib-entry-h">
             <h2 id={`lib-entry-${entry.entryId}`}>
               <Link href={entry.href}>{entry.title ?? t.entries.untitled}</Link>
             </h2>
-            <span className="help">
-              {entry.typeLabel}
-              {entry.count === null ? null : ` · ${filesLine(entry.count)}`}
-            </span>
+            <span className="help">{[entry.typeLabel, entry.count === null ? null : filesLine(entry.count)].filter(Boolean).join(' · ')}</span>
           </div>
           <LibraryFiles view="grid" files={entry.files} activeId={activeId} badges={badges} group={entry.entryId} />
         </section>

@@ -1,18 +1,16 @@
 // Media library L2 (docs-1.0:docs/plans/media-library.md sections 5 and 8): an image field and the asset
 // detail show the file's thumbnail, and the browser never requests the original after uploading
 // it, as editor_labak against the local CMS and stack.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { BrowserContext, Request } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
 import { SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 15_000 };
 const UPLOAD_PREFIX = `${SUPABASE_URL}/storage/v1/object/media-private/`;
 const THUMBNAIL = /\/object\/sign\/media-private\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/thumb\/480\.webp\?/;
@@ -34,7 +32,7 @@ test('an image field and the asset detail show the thumbnail and never request t
   const requests = storageRequests(page.context());
   await createNews(page);
   const uploadRequest = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX));
-  await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: JPEG });
+  await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: rugbraud() });
   const originalPath = decodeURIComponent((await uploadRequest).url().slice(UPLOAD_PREFIX.length));
   expect(originalPath).toMatch(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/rugbraud\.jpg$/);
 

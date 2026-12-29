@@ -55,7 +55,7 @@ export type AssetFile = {
  * publish note), `state` the pill as the page read it, which says "Á vefnum" only for a publish proven
  * live (§7.4) and „Á leiðinni“ while a change of the file's is on its way (`usagePill`).
  */
-export type AssetUse = { entryId: string; href: string; title: string | null; typeLabel: string; live: boolean; state: { label: string; tone: BadgeTone } };
+export type AssetUse = { entryId: string; href: string; title: string | null; typeLabel: string | null; live: boolean; state: { label: string; tone: BadgeTone } };
 
 type Props = {
   file: AssetFile;
@@ -566,7 +566,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
                     <Link href={use.href} className={use.title ? 't' : 't text-muted'}>
                       {use.title ?? t.entries.untitled}
                     </Link>
-                    <span className="help">{use.typeLabel}</span>
+                    {use.typeLabel ? <span className="help">{use.typeLabel}</span> : null}
                   </span>
                   <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
                 </li>

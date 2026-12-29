@@ -10,7 +10,6 @@ import { assetUse, loadLibraryFile } from '@/editor/server/library';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getType } from '@/modules/registry';
 import { Icon } from '@/ui/Icon';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
@@ -65,7 +64,7 @@ export default async function AssetPage({ params }: Props) {
         <AssetDetail
           file={detail.file}
           url={detail.url}
-          usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof, autoReleases ? detail.publication : undefined))}
+          usage={detail.usage.map((row) => assetUse(row, tenant.slug, detail.proof, autoReleases ? detail.publication : undefined))}
           originalHref={`${libraryPath}/${detail.file.id}/original`}
           trash={{ tenantSlug: tenant.slug, libraryHref: libraryPath }}
           autoReleases={autoReleases}

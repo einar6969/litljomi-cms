@@ -6,11 +6,10 @@
 // published revision (the history in `RevisionHistory`, a client component), the start page („Virkni“,
 // whose days and times are written on the server), and the media library
 // (the upload date, written on the server and handed to the client components).
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { ConsoleMessage, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { newDemoEvent } from './support/demo-release';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { openHistory } from './support/entry-bar';
 import { expect, test } from './support/test';
@@ -19,7 +18,6 @@ test.use({ storageState: sessionState('editor_demo') });
 
 const h = t.editor.history;
 const SAVED = { timeout: 15_000 };
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 
 /** React's hydration errors, as the production build words them (`Minified React error #418`) and the development build. */
 const HYDRATION = /error #(418|423|425)\b|hydrat/i;
@@ -80,7 +78,7 @@ test('a full load of an entry page with a history, of the start page and of the 
   const chooser = page.waitForEvent('filechooser');
   await page.goto('/t/demo/assets');
   await page.getByRole('button', { name: t.library.upload }).click();
-  await (await chooser).setFiles([{ name: `Dagsetning ${Date.now()}.jpg`, mimeType: 'image/jpeg', buffer: JPEG }]);
+  await (await chooser).setFiles([{ name: `Dagsetning ${Date.now()}.jpg`, mimeType: 'image/jpeg', buffer: rugbraud() }]);
   await expect(page.getByTestId('upload-summary')).toHaveText(t.upload.resultOne.replace('{n}', '1'), SAVED);
   errors.length = 0;
   await page.goto('/t/demo/assets?view=list');
