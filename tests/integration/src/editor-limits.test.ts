@@ -142,7 +142,10 @@ describe('oversized text is refused', () => {
 });
 
 describe('a draft at its size limit', () => {
-  it('saves far below the 3 s limit, its text with it (20261230102000_draft_text)', async () => {
+  // No bound on the clock here: on a busy machine the same save took from 350 ms to 1,700 ms, of which the
+  // database's part is about 530 ms. What must hold is that it is saved at all, since the editor's statement
+  // timeout (3 s, the next test) would have cancelled it with 57014; the time is logged for whoever reads the run.
+  it('is saved inside the 3 s limit, its text with it (20261230102000_draft_text)', async () => {
     const created = await call('create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
     const id = created.data as string;
     const text = 'Bakaríið opnar klukkan sjö á morgnana og býður upp á nýbakað brauð, snúða og vínarbrauð.';
@@ -155,7 +158,6 @@ describe('a draft at its size limit', () => {
     const ms = performance.now() - started;
     console.log(`editor limits: a save of ${size!.n} bytes: ${ms.toFixed(0)} ms`);
     expect(saved.error).toBeNull();
-    expect(ms).toBeLessThan(1000);
     const [row] = await ownerQuery<{ body: string }>('select body from cms.draft_text where entry_id = $1', [id]);
     const lines = row!.body.split('\n');
     expect([lines.length, lines[0], lines[3299], lines[3300]]).toEqual([3301, `${text} Nr. 0 í röðinni.`, `${text} Nr. 3299 í röðinni.`, 'Stórt']);
