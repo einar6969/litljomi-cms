@@ -407,6 +407,20 @@ export const is = {
       // FOR EINAR'S APPROVAL (stage 6 fixes): `notSeen` without its last clause, for an order whose proof ran
       // out, where nothing tries again and „Kerfið reynir aftur.“ would not be true.
       notSeenFinal: 'Nýja röðin hefur ekki enn sést á vefnum.',
+      // Phase V, increment 1 (NV-01), DRAFT for Einar's batch: „Færa efst“ and „Færa í sæti…“. `more` names
+      // the menu on a row or card; `toFront` is `toTop` on cards, whose buttons say „framar“ and „aftar“.
+      // The dialog: its heading, the field with the line under it, what a wrong number answers, its button.
+      more: 'Fleiri leiðir til að færa „{title}“',
+      toTop: 'Færa efst',
+      toFront: 'Færa fremst',
+      toPlace: 'Færa í sæti…',
+      placeTitle: 'Færa í sæti',
+      placeLabel: 'Sæti',
+      placeHelp: 'Tala frá 1 til {total}. Færslan er nú í sæti {n}.',
+      placeInvalid: 'Sláðu inn tölu frá 1 til {total}.',
+      placeSame: 'Færslan er þegar í sæti {n}.',
+      placeMove: 'Færa',
+      placeMoving: 'Færi…',
     },
   },
   editor: {
@@ -1127,6 +1141,9 @@ export const is = {
     failedOne: 'Ekki tókst að hlaða upp {f} skrá.',
     failedMany: 'Ekki tókst að hlaða upp {f} skrám.',
     tooMany: 'Mest er hægt að hlaða upp {max} skrám í einu. Þeim sem voru umfram var sleppt.',
+    // Phase V, increment 1 (OB-03), DRAFT for Einar's batch: after the sentence that says how many arrived,
+    // where the search, the filter or the sort in use may hide the new files. Leads to the library, newest first.
+    showNewest: 'Sýna nýjustu skrárnar',
   },
   // Media library L6: the library picker in forms, DRAFT. `{n}` is filled in by the code; which of
   // a pair of words applies is decided in editor/media/picker-selection.ts.
@@ -1141,9 +1158,6 @@ export const is = {
     // The picker's files failed to load. Not in the plan's list.
     loadError: 'Ekki tókst að sækja myndirnar. Reyndu aftur.',
     // Phase C WS2 copy batch (DRAFT): the pane beside the files, and this use's alt text in it.
-    // Phase V, increment 1 (OB-03), DRAFT for Einar's batch: after the sentence that says how many arrived,
-    // where the search, the filter or the sort in use may hide the new files. Leads to the library, newest first.
-    showNewest: 'Sýna nýjustu skrárnar',
     pane: 'Valin mynd',
     // Nothing chosen: where a file can be dragged in, and on a touch screen, where it can't.
     paneEmpty: 'Veldu mynd eða dragðu hana hingað', // Phase II.1, approved by Einar on 2026-12-18

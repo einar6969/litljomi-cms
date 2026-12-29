@@ -7,6 +7,7 @@ import { dropPlace, type Place } from './entry-order';
 import { entryRowId } from './entry-url';
 import { EntryCells, type ListRow } from './EntryCells';
 import type { Pictures } from './EntryThumb';
+import { useOrderJump, type OrderJump } from './OrderJump';
 import type { EntryMoves } from './use-entry-moves';
 
 type Drag = { id: string; over: { id: string; place: Place } | null };
@@ -28,15 +29,20 @@ type Props = {
   dateLabel: string | null;
   /** For a type ordered by hand: the order column. */
   moves: EntryMoves | null;
+  /** „Færa efst“ and „Færa í sæti…“ are offered: the whole list in its own order, with nothing narrowing it. */
+  jumps?: boolean;
 };
 
 /**
  * A list as a table. For a type ordered by hand each row has a handle (drag it with a mouse, a pen or
  * a finger, or press its up and down arrow keys) and move-up and move-down buttons, 44 px each at every
  * width; what a move does is `useEntryMoves`'s. The controls are disabled until the page is hydrated.
+ * Where the list is whole (`jumps`), a menu after them moves the entry to the top or to a numbered
+ * place (`OrderJump.tsx`).
  */
-export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel, moves }: Props) {
+export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel, moves, jumps = false }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  const jump = useOrderJump(moves, rows, jumps);
 
   const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -72,7 +78,7 @@ export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel
     if (done?.over) void moves?.save({ entryId: done.id, targetId: done.over.id, place: done.over.place });
   };
 
-  const orderTools = (row: ListRow, index: number, { step, disabled }: EntryMoves) => (
+  const orderTools = (row: ListRow, index: number, { step, disabled }: EntryMoves, more: OrderJump['menu']) => (
     <td role="cell" className="c-order">
       <span className="order-tools">
         <button
@@ -103,6 +109,7 @@ export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel
         ) : (
           <span className="icbtn" aria-hidden="true" />
         )}
+        {more(row, index)}
       </span>
     </td>
   );
@@ -111,7 +118,7 @@ export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel
     <div className="card tbl-w">
       {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
           drop a table's semantics once it is no longer display:table, so the roles are stated. */}
-      <table ref={moves?.root as RefObject<HTMLTableElement | null> | undefined} role="table" className={moves ? 'tbl entry-table ordered' : 'tbl entry-table'} aria-describedby={moves ? 'entry-order-help' : undefined}>
+      <table ref={moves?.root as RefObject<HTMLTableElement | null> | undefined} role="table" className={moves ? (jump.offered ? 'tbl entry-table ordered jumps' : 'tbl entry-table ordered') : 'tbl entry-table'} aria-describedby={moves ? 'entry-order-help' : undefined}>
         <thead role="rowgroup">
           <tr role="row">
             {moves ? (
@@ -148,12 +155,13 @@ export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel
               data-drop={drag?.over?.id === row.id ? drag.over.place : undefined}
               className={drag?.id === row.id ? 'opacity-50' : undefined}
             >
-              {moves ? orderTools(row, index, moves) : null}
+              {moves ? orderTools(row, index, moves, jump.menu) : null}
               <EntryCells row={row} withDate={dateLabel !== null} withDetail={detailLabel !== null} fieldLabels={fieldLabels} pictures={pictures} />
             </tr>
           ))}
         </tbody>
       </table>
+      {jump.dialog}
     </div>
   );
 }

@@ -22,6 +22,8 @@ type MenuProps = {
   sideOffset?: number;
   /** Attributes for the trigger button, such as a test id. */
   triggerProps?: Record<string, string | undefined>;
+  /** The trigger is there and does nothing (a control that waits for the page to be ready). */
+  disabled?: boolean;
 };
 
 /**
@@ -29,11 +31,11 @@ type MenuProps = {
  * primitive (docs/design-system.md, "Interaction principles"). Radix gives the menu its roles, the arrow keys,
  * typeahead, Escape and focus back to the trigger.
  */
-export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps }: MenuProps) {
+export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps, disabled }: MenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} {...triggerProps} aria-label={content === undefined ? label : undefined} title={content === undefined ? label : undefined}>
+      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} {...triggerProps} disabled={disabled} aria-label={content === undefined ? label : undefined} title={content === undefined ? label : undefined}>
         {content ?? <Icon name="more" size={20} />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
