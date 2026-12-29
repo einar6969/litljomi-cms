@@ -165,11 +165,11 @@ export async function requestPublishAction(entryIdArg: string, expectedDraftVers
 
 /**
  * Counts a publish that was not requested in the friction record (SV-10), by its code alone; the answer is
- * passed on as it is. A lost session is not counted: only a signed-in editor can add to the record. What the
- * worker refuses later is told by the page that asked (`editor/friction.ts`).
+ * passed on as it is. A lost session is not counted, since only a signed-in editor can add to the record, nor
+ * is the generic error: a service that failed refused nothing. What the worker refuses later is told by the page that asked (`editor/friction.ts`).
  */
 async function countRefusal(answer: PublishActionResult): Promise<PublishActionResult> {
-  if (!('error' in answer) || answer.error === 'auth') return answer;
+  if (!('error' in answer) || answer.error === 'auth' || answer.error === 'error') return answer;
   try {
     recordFriction(await createEditorClient(), 'publish_refused', answer.error === 'version_conflict' ? 'version_conflict' : 'other');
   } catch {

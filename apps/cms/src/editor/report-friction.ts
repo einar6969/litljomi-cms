@@ -12,14 +12,15 @@ function send(action: () => Promise<void>): void {
   }
 }
 
-const refused = new Set<'type' | 'size'>();
+type UploadReason = Exclude<FrictionReason<'upload_rejected'>, 'other'>;
+const refused = new Set<UploadReason>();
 
 /**
- * A file the check before upload refused. Files refused together (a drop of forty) are one refusal per
+ * A file the check before upload refused, by the word `uploadRefusalOf` gives. Files refused together (a drop of forty) are one refusal per
  * reason: the record counts how often an editor is stopped, and server actions go one at a time, so forty
  * would hold up a save.
  */
-export function reportUploadRejected(reason: 'type' | 'size'): void {
+export function reportUploadRejected(reason: UploadReason): void {
   if (refused.size === 0)
     queueMicrotask(() => {
       const reasons = [...refused];

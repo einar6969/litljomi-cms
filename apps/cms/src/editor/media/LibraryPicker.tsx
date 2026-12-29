@@ -14,6 +14,7 @@ import { PHONE, useMedia } from '@/ui/use-media';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
 import { pasteInto, pasteOf } from '../paste-files';
 import { useEditorTenant } from '../form/tenant-context';
+import { uploadRefusalOf } from '../friction';
 import { reportUploadRejected } from '../report-friction';
 import { StatusTabs } from '../StatusTabs';
 import { MAX_ALT_LENGTH } from './asset-metadata';
@@ -175,7 +176,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
           // A document picker takes PDFs only; an image picker, images only.
           const prepared = documents && !isPdfMime(file.type) ? ({ ok: false, reason: 'type' } as const) : prepareUpload(file, tenant.id, documents);
           if (prepared.ok) fileOfPath.current.set(prepared.path, file);
-          else reportUploadRejected(prepared.reason);
+          else reportUploadRejected(uploadRefusalOf(file, prepared.reason));
           return prepared;
         },
         upload: (path, file, onProgress) => uploadWithProgress(client, path, file, onProgress),

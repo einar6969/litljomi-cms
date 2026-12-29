@@ -376,6 +376,8 @@ describe('LibraryPicker', () => {
     Object.defineProperty(input, 'files', { configurable: true, value: [new File([new Uint8Array(8)], 'a.heic', { type: 'image/heic' })] });
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
     await until(() => expect(dialog().querySelector('li[data-state="failed"] [role="alert"]')?.textContent).toBe(t.editor.image.type));
+    // Counted by the one word, with nothing of the file (SV-10).
+    expect(reports.reportUploadRejected.mock.lastCall).toEqual(['type_heic']);
     expect(dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.disabled).toBe(true);
   });
 

@@ -4,7 +4,7 @@
 -- across users, and who may write and read.
 begin;
 \ir _helpers.sql
-select plan(41);
+select plan(43);
 select tests.seed();
 
 -- ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ insert into pairs values
   ('publish_refused', 'missing_value'), ('publish_refused', 'too_long'), ('publish_refused', 'invalid_value'),
   ('publish_refused', 'invalid_reference'), ('publish_refused', 'slug_required'), ('publish_refused', 'asset_missing'),
   ('publish_refused', 'asset_mismatch'), ('publish_refused', 'projection_failed'), ('publish_refused', 'other'),
-  ('upload_rejected', 'type'), ('upload_rejected', 'size'), ('upload_rejected', 'other'),
+  ('upload_rejected', 'type'), ('upload_rejected', 'type_heic'), ('upload_rejected', 'size'), ('upload_rejected', 'other'),
   ('search_empty', 'none'), ('search_empty', 'other'), ('page_error', 'page'), ('page_error', 'other');
 grant select on pairs to authenticated;
 select tests.act_as(tests.persona('editor_labak'));
@@ -85,7 +85,7 @@ select throws_ok($$ select api.record_friction('publish_refused', 'other ') $$, 
 select throws_ok($$ select api.record_friction(null, 'other') $$, '23502', null, 'no kind is refused');
 select throws_ok($$ select api.record_friction('page_error', null) $$, '23502', null, 'no reason is refused');
 select tests.act_as_owner();
-select is((select count(*)::int from cms.friction_counts), 19, 'and none of those left a row');
+select is((select count(*)::int from cms.friction_counts), 20, 'and none of those left a row');
 select throws_ok($$ insert into cms.friction_counts values (current_date, 'page_error', 'a name', 1) $$, '23514', null,
   'the check holds for the table''s owner too');
 select throws_ok($$ update cms.friction_counts set count = 0 $$, '23514', null, 'a count is above zero');
@@ -99,6 +99,14 @@ select lives_ok($$ select api.record_friction('search_empty', 'none') $$, 'and t
 select tests.act_as_owner();
 select results_eq($$ select count from cms.friction_counts where kind = 'search_empty' and reason = 'none' $$, array[3],
   'one row holds the three, and does not say whose');
+
+-- A suspended tenant's editor is not refused: the record names no tenant to ask about (§4.6).
+update cms.tenants set status = 'suspended' where id = tests.tenant('demo');
+select tests.act_as(tests.persona('editor_demo'));
+select lives_ok($$ select api.record_friction('search_empty', 'none') $$, 'a suspended tenant''s editor is counted too');
+select tests.act_as_owner();
+select results_eq($$ select count from cms.friction_counts where kind = 'search_empty' and reason = 'none' $$, array[4],
+  'in the same row');
 
 -- ---------------------------------------------------------------------------
 -- 4. Who may not.

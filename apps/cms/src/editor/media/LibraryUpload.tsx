@@ -11,6 +11,7 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { UploadReason } from './upload-queue';
 import { pasteOf } from '../paste-files';
+import { uploadRefusalOf } from '../friction';
 import { reportUploadRejected } from '../report-friction';
 import { acceptFor, prepareUpload, uploadWithProgress } from '../upload';
 import { uploadResult } from './library-format';
@@ -95,7 +96,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
       queue.current = new UploadQueue({
         prepare: (file) => {
           const prepared = prepareUpload(file, tenantId, documents);
-          if (!prepared.ok) reportUploadRejected(prepared.reason);
+          if (!prepared.ok) reportUploadRejected(uploadRefusalOf(file, prepared.reason));
           return prepared;
         },
         upload: (path, file, onProgress) => uploadWithProgress(client, path, file, onProgress),

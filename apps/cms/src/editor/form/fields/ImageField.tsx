@@ -11,6 +11,7 @@ import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { pasteOf } from '@/editor/paste-files';
+import { uploadRefusalOf } from '@/editor/friction';
 import { reportUploadRejected } from '@/editor/report-friction';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
@@ -171,7 +172,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
   const upload = async (file: File) => {
     const prepared = prepareUpload(file, tenant.id);
     if (!prepared.ok) {
-      reportUploadRejected(prepared.reason);
+      reportUploadRejected(uploadRefusalOf(file, prepared.reason));
       setNotice(prepared.reason);
       return;
     }

@@ -154,7 +154,7 @@ describe('requestPublishAction', () => {
     expect(state.after).toEqual([]);
   });
 
-  it('counts each refused publish once, by its code alone; not a lost session, a request made, or a withdrawal (SV-10)', async () => {
+  it('counts each refused publish once, by its code alone; not a lost session, a failure that is no refusal, a request made, or a withdrawal (SV-10)', async () => {
     const answers: Answer[] = [
       { error: { code: 'P0001', message: 'version_conflict' } },
       { error: { code: 'P0001', message: 'tenant_inactive' } },
@@ -166,10 +166,10 @@ describe('requestPublishAction', () => {
       state.rpc.request_publish = answer;
       await requestPublishAction(ENTRY, 3);
     }
-    expect(counted).toEqual([['publish_refused', 'version_conflict'], ['publish_refused', 'other'], ['publish_refused', 'other']]);
+    expect(counted).toEqual([['publish_refused', 'version_conflict'], ['publish_refused', 'other']]);
     state.rpc.request_unpublish = { error: { code: 'P0001', message: 'not_published' } };
     await requestUnpublishAction(ENTRY);
-    expect(counted).toHaveLength(3);
+    expect(counted).toHaveLength(2);
   });
 
   it('answers the editor the same when the refusal cannot be counted', async () => {

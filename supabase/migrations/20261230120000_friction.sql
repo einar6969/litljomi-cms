@@ -4,8 +4,8 @@
 -- It gives the studio numbers to rank work by. **Einar's ruling (2026-12-29): it is strictly anonymous
 -- and holds no editorial content and no identifying information.** So a row is a day (UTC), a kind, a
 -- reason and a count, and nothing else. It names no user, no tenant (a tenant with one editor would
--- name that person), no entry, file, path, address, search, message or text, and no time finer than
--- the day.
+-- name that person), nothing of any entry, file, path, address, search, message or text, and no time
+-- finer than the day.
 --
 --   1. cms.friction_counts: one row per day, kind and reason. A check lists every pair allowed, so
 --      nothing free-form can be stored, whoever writes. No tenant_id: it is not a tenant table (§4.3).
@@ -13,10 +13,13 @@
 --   3. api.admin_friction(p_since): reads the counts from a day on. For `service_role` only, as the
 --      other admin_* functions; the operator's command is `friction` (tools/cli).
 --
--- **What is not a reason of its own.** A reason that only some clients can produce, or that follows from
--- something recorded elsewhere about one client or person, would point at them. So a locked PDF is
+-- **What is not a reason of its own.** A reason that only some clients can produce, or that tells a
+-- tenant's or a membership's state, would point at them. So a locked PDF is
 -- `type` (few modules take documents), and a suspended tenant, a membership ended before the commit, a
 -- file used as the wrong kind and a draft of another schema version are `other`.
+--
+-- `type_heic` is one named format, a photo in HEIC or HEIF, which anyone's phone can make. The browser
+-- decides it and sends that word alone, never the file's type or name. Every other wrong type is `type`.
 --
 -- **Who may write.** A signed-in user with a membership, whichever it is: the policies ask that one
 -- exists, and nothing of it is stored. An account that edits nothing is nobody the record is about,
@@ -45,7 +48,7 @@ create table cms.friction_counts (
     (kind = 'publish_refused' and reason in (
       'version_conflict', 'superseded', 'trashed', 'missing_value', 'too_long', 'invalid_value', 'invalid_reference',
       'slug_required', 'asset_missing', 'asset_mismatch', 'projection_failed', 'other'))
-    or (kind = 'upload_rejected' and reason in ('type', 'size', 'other'))
+    or (kind = 'upload_rejected' and reason in ('type', 'type_heic', 'size', 'other'))
     or (kind = 'search_empty' and reason in ('none', 'other'))
     or (kind = 'page_error' and reason in ('page', 'other')))
 );

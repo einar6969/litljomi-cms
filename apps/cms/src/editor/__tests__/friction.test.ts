@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { FRICTION, publishRefusalOf, type Friction } from '../friction';
+import { FRICTION, publishRefusalOf, uploadRefusalOf, type Friction } from '../friction';
 
 const migration = readFileSync(fileURLToPath(new URL('../../../../../supabase/migrations/20261230120000_friction.sql', import.meta.url)), 'utf8');
 
@@ -25,8 +25,28 @@ describe('the pairs', () => {
   });
 });
 
+describe('uploadRefusalOf', () => {
+  it.each([
+    ['IMG_1.HEIC', 'image/heic'],
+    ['a', 'image/heif'],
+    ['a.jpg', 'image/heic-sequence'],
+    ['IMG_1.HEIC', ''],
+    ['b.heif', ''],
+  ])('%s of type "%s" is a HEIC photo', (name, type) => expect(uploadRefusalOf({ name, type }, 'type')).toBe('type_heic'));
+
+  it.each([
+    ['a.gif', 'image/gif'],
+    ['a.heic', 'image/gif'],
+    ['heic', ''],
+    ['a.heic.zip', ''],
+    ['a.avif', 'image/avif'],
+  ])('%s of type "%s" is not', (name, type) => expect(uploadRefusalOf({ name, type }, 'type')).toBe('type'));
+
+  it('is asked only of a wrong type', () => expect(uploadRefusalOf({ name: 'a.heic', type: 'image/heic' }, 'size')).toBe('size'));
+});
+
 describe('publishRefusalOf', () => {
-  const refused = (error: unknown, status: 'failed_validation' | 'superseded' | 'rejected' | 'failed' = 'failed_validation') => publishRefusalOf({ action: 'publish', status, error });
+  const refused = (error: unknown, status: 'failed_validation' | 'superseded' | 'rejected' = 'failed_validation') => publishRefusalOf({ action: 'publish', status, error });
   const invalid = (...codes: string[]) => refused({ code: 'invalid_data', issues: codes.map((code) => ({ code, path: ['title'], message: 'Leyndarmál' })) });
 
   it('tells the validator\'s refusal by its first problem\'s kind', () => {
@@ -47,13 +67,13 @@ describe('publishRefusalOf', () => {
   });
 
   it('is other for what would point at a client or a person, and for whatever it does not know', () => {
-    for (const code of ['tenant_inactive', 'forbidden', 'asset_kind', 'draft_outdated', 'unknown_type', 'too_deep', 'unexpected', 'Fyrirsögn', 7, undefined]) expect(refused({ code }, 'rejected')).toBe('other');
-    expect(refused(null, 'failed')).toBe('other');
-    expect(refused('text', 'failed')).toBe('other');
+    for (const code of ['tenant_inactive', 'forbidden', 'asset_kind', 'draft_outdated', 'unknown_type', 'too_deep', 'Fyrirsögn', 7, undefined]) expect(refused({ code }, 'rejected')).toBe('other');
+    expect(refused(null)).toBe('other');
+    expect(refused('text')).toBe('other');
   });
 
-  it('is nothing for a request undecided or committed, or that was no publish', () => {
-    for (const status of ['pending', 'validating', 'committed'] as const) expect(publishRefusalOf({ action: 'publish', status, error: null })).toBeNull();
+  it('is nothing for a request undecided or committed, that a failing service ended, or that was no publish', () => {
+    for (const status of ['pending', 'validating', 'committed', 'failed'] as const) expect(publishRefusalOf({ action: 'publish', status, error: { code: 'unexpected' } })).toBeNull();
     for (const action of ['unpublish', 'redeliver'] as const) expect(publishRefusalOf({ action, status: 'rejected', error: { code: 'forbidden' } })).toBeNull();
   });
 });
