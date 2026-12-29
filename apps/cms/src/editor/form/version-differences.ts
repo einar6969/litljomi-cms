@@ -47,6 +47,8 @@ export type ImageChanges = {
   reordered: boolean;
   /** The images both have whose alt text differs. */
   altered: { index: number; a: ImageUse; b: ImageUse }[];
+  /** The images both have whose caption differs: set, changed or taken away (an image in a text, MD-06). */
+  captioned: { index: number; a: ImageUse; b: ImageUse }[];
 };
 
 export function imageChanges(a: readonly ImageUse[], b: readonly ImageUse[]): ImageChanges {
@@ -64,10 +66,17 @@ export function imageChanges(a: readonly ImageUse[], b: readonly ImageUse[]): Im
       const i = matched[index];
       return i === undefined || b[i]!.alt === use.alt ? [] : [{ index, a: use, b: b[i]! }];
     }),
+    captioned: a.flatMap((use, index) => {
+      const i = matched[index];
+      return i === undefined || captionOf(b[i]!) === captionOf(use) ? [] : [{ index, a: use, b: b[i]! }];
+    }),
   };
 }
 
-export const imagesDiffer = (c: ImageChanges): boolean => c.added.includes(true) || c.removed > 0 || c.reordered || c.altered.length > 0;
+/** A use's caption; '' where it has none. */
+export const captionOf = (use: ImageUse): string => use.caption ?? '';
+
+export const imagesDiffer = (c: ImageChanges): boolean => c.added.includes(true) || c.removed > 0 || c.reordered || c.altered.length > 0 || c.captioned.length > 0;
 
 /** Whether pictures are all the field has: an image, or a list of them. */
 export const isPictures = (field: FieldDescriptor): boolean => field.kind === 'image' || (field.kind === 'list' && field.of?.kind === 'image');

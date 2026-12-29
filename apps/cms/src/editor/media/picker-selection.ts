@@ -9,11 +9,12 @@ export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
 
 /**
  * A file as the picker hands it to a form: its id, its default alt text, `filename` when the picker
- * listed it (a document link names it, LB-32), and `alt`, the alt text for this use as the picker's
- * pane left it, when the pane showed the file (Phase C, M2). The default alt text is never written
- * from the picker.
+ * listed it (a document link names it, LB-32), `alt`, the alt text for this use as the picker's
+ * pane left it, when the pane showed the file (Phase C, M2), and `caption`, an image's own caption
+ * where it has one, which an image in a text starts from (MD-06). Neither the default alt text nor
+ * the caption is ever written from the picker.
  */
-export type PickedFile = { id: string; defaultAlt: string | null; filename?: string; alt?: string };
+export type PickedFile = { id: string; defaultAlt: string | null; filename?: string; alt?: string; caption?: string | null };
 
 /** One file for an image field, or several for a list of images. */
 export type PickMode = 'one' | 'many';

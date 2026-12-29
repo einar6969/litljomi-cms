@@ -19,9 +19,11 @@ const nullable = <T extends 'string' | 'number'>(value: unknown, type: T): boole
 /** The route's answer for one file, if it is one; anything else is no preview. */
 function previewOf(value: unknown): AssetPreview | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { url, thumbnail, defaultAlt, focalX, focalY } = value as Partial<AssetPreview>;
+  const { url, thumbnail, defaultAlt, focalX, focalY, caption } = value as Partial<AssetPreview>;
   if (typeof url !== 'string' || typeof thumbnail !== 'boolean' || !nullable(defaultAlt, 'string') || !nullable(focalX, 'number') || !nullable(focalY, 'number')) return null;
-  return { url, thumbnail, defaultAlt: defaultAlt ?? null, focalX: focalX ?? null, focalY: focalY ?? null };
+  // The caption only where the answer has one, or says there is none: an answer without it (a server of before) is still a preview.
+  const known = caption === null || typeof caption === 'string' ? { caption } : {};
+  return { url, thumbnail, defaultAlt: defaultAlt ?? null, focalX: focalX ?? null, focalY: focalY ?? null, ...known };
 }
 
 async function send(tenantSlug: string, asked: readonly [string, Settle[]][]): Promise<void> {

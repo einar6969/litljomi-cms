@@ -206,6 +206,29 @@ describe('pictures', () => {
     expect(container.querySelector('a')?.getAttribute('href')).toBe('/t/acme/trash');
   });
 
+  // MD-06: a caption is all that differs. The field is named as changed, so what differs must be shown and named.
+  it('shows a caption that differs on an image of a text, named, with both sides, and among what a restore takes', async () => {
+    const file = '00000000-0000-4000-8000-0000000000a1';
+    const body = (caption?: string) => ({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Sagan' }] },
+        { type: 'image', attrs: { asset: { _ref: file, _kind: 'asset' }, alt: 'Hús', ...(caption === undefined ? {} : { caption }) } },
+      ],
+    });
+    await open(answer({ body: body('Gamli textinn') }, { body: body() }, { body: body('Nýi textinn') }, { files: { [file]: live() } }), { fields: [...FIELDS, field('body', 'Texti', 'richText')] });
+    const shown = field$('body')!;
+    expect(shown.textContent).toContain(`${t.editor.caption.label}, ${t.editor.resolve.image} 1`);
+    expect(shown.textContent).toContain('Gamli textinn');
+    // The other side has none.
+    expect(shown.querySelector('.vc-alt .vc-empty')?.textContent).toBe(t.editor.resolve.empty);
+    // The words of the text are the same on both sides, and are not shown as if they differed.
+    expect(shown.textContent).not.toContain('Sagan');
+    expect(shown.textContent).not.toContain(t.editor.alt.label);
+    // What a restore would take from the draft: the caption written since.
+    expect(lost()!.textContent).toContain(`${t.editor.caption.label}: Nýi textinn`);
+  });
+
   it('says it in words of a single image and an entry that are gone', async () => {
     await open(answer({ cover: img('a'), related: { _ref: 'e', _kind: 'entry' } }, { cover: img('b') }, undefined, { files: { a: { state: 'gone' }, b: live() }, entries: { e: { state: 'gone' } } }));
     expect(field$('cover')!.textContent).toContain(h.imageGone);

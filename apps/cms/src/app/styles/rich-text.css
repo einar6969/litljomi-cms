@@ -28,7 +28,7 @@
     gap: 2px;
   }
 
-  /* The link's input, and a selected image's alt text, replace and remove (a field with images). */
+  /* The link's address and targets, and a selected image's alt text, caption, replace and remove (a field with images). */
   .rt-box [role='toolbar'] .rt-link,
   .rt-box [role='toolbar'] .rt-image {
     display: flex;
@@ -104,6 +104,15 @@
   .rt-content .tiptap .rt-img[data-selected] .thumb {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+
+  /* An image's caption, under it, as a site shows it; it is written in the image's controls. */
+  .rt-content .tiptap .rt-img .rt-cap {
+    max-width: min(100%, 480px);
+    margin-top: 6px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
   }
 
   .rt-content .tiptap blockquote {

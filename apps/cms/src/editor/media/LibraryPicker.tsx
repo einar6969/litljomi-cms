@@ -221,7 +221,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     const file = known.current.get(id);
     const base: PickedFile = { id, defaultAlt: file?.defaultAlt ?? null, ...(documents && file ? { filename: file.filename } : {}) };
     if (documents) return base;
-    return { ...base, alt: altOf(id) };
+    // With the file's own caption where it has one: an image put into a text starts from it (MD-06).
+    return { ...base, alt: altOf(id), ...(file?.caption ? { caption: file.caption } : {}) };
   };
 
   const confirm = (ids: readonly string[], close: () => void) => {

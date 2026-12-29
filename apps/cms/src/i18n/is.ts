@@ -558,6 +558,8 @@ export const is = {
       save: 'Vista strax',
       show: 'Sýna flýtilykla',
       text: 'Í texta',
+      // Phase V, increment 2 (DRAFT, WR-01): ⌘K in a text, which is the search's everywhere else.
+      link: 'Tengill, með orð valin eða bendilinn í tengli',
       undo: 'Afturkalla',
       redo: 'Endurgera',
       typed: 'Í texta, slegið inn í byrjun línu',
@@ -782,6 +784,11 @@ export const is = {
       here: 'Gildir aðeins hér.',
       fromLibrary: 'Úr safninu. Breyting gildir aðeins hér.',
     },
+    // Phase V, increment 2 (DRAFT, MD-06): what a caption is called where two versions of a text are
+    // compared („Myndatexti, Mynd 2“), as `alt.label` is for an alt text.
+    caption: {
+      label: 'Myndatexti',
+    },
     image: {
       // Media library L6, DRAFT: changes the approved "Velja mynd", so the two buttons read apart.
       choose: 'Hlaða upp mynd',
@@ -795,6 +802,8 @@ export const is = {
       uploadError: 'Ekki tókst að hlaða myndinni upp. Reyndu aftur.',
       previewError: 'Ekki tókst að sýna myndina.',
       alt: 'Alt-texti (lýsing myndarinnar hér)',
+      // Phase V, increment 2 (DRAFT, MD-06): the caption of one image in a text, in its controls.
+      caption: 'Myndatexti (undir myndinni hér)',
       // Phase C copy batch: an image used without alt text (the badge).
       altMissing: 'Alt-texta vantar',
       saveDefaultAlt: 'Nota sem sjálfgefinn alt-texta myndarinnar',
@@ -853,6 +862,12 @@ export const is = {
       linkFile: 'Tengja við skjal',
       pickFile: 'Velja skjal', // the document picker's title and its confirm button (Einar, 2026-12-12)
       fileLinked: 'Tengill á skjalið {heiti}',
+      // Phase V, increment 2 (DRAFT, WR-02): a link from a text to another entry. `linkEntry` is the
+      // control's button and the picker's title; `entryLinked` names the entry a link leads to
+      // (`{heiti}`: its title in „ “), and `entryLinkedOther` stands where the title is not known.
+      linkEntry: 'Tengja við færslu',
+      entryLinked: 'Tengill á færsluna {heiti}',
+      entryLinkedOther: 'Tengill á aðra færslu',
       noFiles: 'Engin PDF-skjöl eru í safninu. Hladdu upp PDF-skjölum í safnið.',
       // LABAK stage 3 (DRAFT): the toolbar's button that inserts an image from the library, in a
       // field that allows images.
