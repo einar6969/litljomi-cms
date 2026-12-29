@@ -47,6 +47,25 @@ function Offered({ offer, onSending }: { offer: Offer; onSending: OnSending }) {
   return on ? <Form send={offer.send} onSending={onSending} /> : null;
 }
 
+/**
+ * The longest the form waits for an answer. The dialog is locked meanwhile, and a connection that hangs
+ * would keep it so until the page is reloaded.
+ */
+const WAIT_MS = 30_000;
+
+/** The answer, or a failure once the wait is over; an answer that comes later is not heard. */
+async function answerWithin(answer: Promise<HelpResult>): Promise<HelpResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<HelpResult>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, code: 'error' }), WAIT_MS);
+  });
+  try {
+    return await Promise.race([answer, over]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 type State = 'writing' | 'sending' | 'sent' | 'failed' | 'rate_limited' | 'unavailable';
 type Failure = Extract<HelpResult, { ok: false }>['code'];
 
@@ -66,7 +85,7 @@ function Form({ send, onSending }: { send: Offer['send']; onSending: OnSending }
     onSending(true);
     let result: HelpResult;
     try {
-      result = await send({ text, path: window.location.pathname, width: window.innerWidth, height: window.innerHeight });
+      result = await answerWithin(send({ text, path: window.location.pathname, width: window.innerWidth, height: window.innerHeight }));
     } catch {
       result = { ok: false, code: 'error' };
     }

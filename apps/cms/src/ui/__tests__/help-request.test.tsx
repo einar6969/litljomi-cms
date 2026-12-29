@@ -254,6 +254,25 @@ describe('while a request is on its way', () => {
     expect(native).toHaveBeenCalledTimes(1);
   });
 
+  it('a connection that hangs lets go after half a minute, says so, and a late answer changes nothing', async () => {
+    vi.useFakeTimers();
+    try {
+      await sending();
+      await act(async () => vi.advanceTimersByTimeAsync(29_000));
+      expect(submit().textContent).toBe(r.sending);
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(dialog().textContent).toContain(r.failed);
+      expect(dialog().querySelector('code')!.textContent).toBe(t.app.helpEmail);
+      expect(box().value).toBe('Myndin birtist ekki.');
+      expect(closeButton().disabled).toBe(false);
+      await act(async () => done({ ok: true }));
+      expect(dialog().textContent).toContain(r.failed);
+      expect(box().value).toBe('Myndin birtist ekki.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('nothing can be added to the words, which would be gone when it arrives', async () => {
     await sending();
     expect(box().readOnly).toBe(true);
