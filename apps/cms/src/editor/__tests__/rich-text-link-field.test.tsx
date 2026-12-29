@@ -790,6 +790,7 @@ describe('the text takes the focus back with its selection', () => {
   it.each([
     ['the first place in the words', () => void editorOf().commands.setTextSelection(2)],
     ['the image the text begins with', () => void editorOf().commands.setNodeSelection(0)],
+    ['the gap before that image, as a caret at the very start is read', () => editorOf().view.dispatch(editorOf().state.tr.setSelection(new GapCursor(editorOf().state.doc.resolve(0))))],
   ])('in a text that begins with an image, a jump to %s is a jump to the start', async (_name, jump) => {
     const image = { type: 'image', attrs: { asset: { _ref: IMAGE, _kind: 'asset' }, alt: '' } };
     await mount({ type: 'doc', content: [image, { type: 'paragraph', content: [text('Sjá verkin okkar')] }] }, { images: true });

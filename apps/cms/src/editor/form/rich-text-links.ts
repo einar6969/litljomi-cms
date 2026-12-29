@@ -104,7 +104,9 @@ export function focusText(editor: Editor, focus: () => void = () => void editor.
   const settle = () => {
     if (editor.isDestroyed || editor.state.doc !== doc) return;
     const now = editor.state.selection;
-    if (!now.eq(selection) && starts.some((start) => start !== null && now.eq(start)) && editor.view.hasFocus()) {
+    // Position 0 is a caret only before a leading image (a gap cursor), as a caret at the very start is read there.
+    const atStart = (now.empty && now.from === 0) || starts.some((start) => start !== null && now.eq(start));
+    if (!now.eq(selection) && atStart && editor.view.hasFocus()) {
       editor.view.dispatch(editor.state.tr.setSelection(selection));
       return;
     }
