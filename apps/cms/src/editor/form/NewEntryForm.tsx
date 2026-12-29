@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { entryHref } from '../entry-url';
 import { historyPlace, madeFrom, newEntryHref, newSlot } from '../new-entry';
 import { saveOnItsWay } from '../seen-versions';
@@ -20,7 +20,10 @@ type Props = Omit<ComponentProps<typeof EntryForm>, 'entryId' | 'fresh' | 'initi
  * just before may still be sending what was written in it: this one then waits for the answer, so that what
  * could not be saved is offered here (the tab's copy) and what was saved is not.
  */
-export function NewEntryForm({ pageId, type, ...props }: Props) {
+export function NewEntryForm({ pageId: read, type, ...props }: Props) {
+  // The id it was opened with, though Next.js should read the page again under it: that is no other form, and
+  // what is typed in it stays. Another new entry is another page (`anotherNewHref`).
+  const [pageId] = useState(read);
   const router = useRouter();
   const slot = newSlot(props.tenant.id, type);
   const [open, setOpen] = useState(() => madeFrom(pageId) === undefined && saveOnItsWay(slot) === undefined);
@@ -28,13 +31,16 @@ export function NewEntryForm({ pageId, type, ...props }: Props) {
   // Which entry was made at this place in the history, though its page has been read again since.
   const [there, setThere] = useState<string | undefined>();
   useEffect(() => {
-    const entryId = madeFrom(historyPlace() ?? pageId);
+    const entryId = madeFrom(pageId) === undefined ? madeFrom(historyPlace() ?? pageId) : undefined;
     if (entryId === undefined) return;
     setThere(entryId);
     setOpen(false);
   }, [pageId]);
+  // Asked for once: a second reading would come after the entry's form is open, and could take its place
+  // under what is being typed.
+  const asked = useRef(false);
   useEffect(() => {
-    if (open) return;
+    if (open || asked.current) return;
     const save = saveOnItsWay(slot);
     if (save) {
       let here = true;
@@ -51,6 +57,7 @@ export function NewEntryForm({ pageId, type, ...props }: Props) {
       setOpen(true);
       return;
     }
+    asked.current = true;
     const href = entryHref(props.tenant.slug, type, { id: entryId });
     // The address may be the entry's already, over the page as it was: then it is the page that is read again.
     if (window.location.pathname === href) router.refresh();

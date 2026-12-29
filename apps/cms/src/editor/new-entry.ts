@@ -7,13 +7,15 @@ export const NEW_KEY = '_new';
 
 export const newEntryHref = (tenantSlug: string, type: string): string => `/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(type)}/${NEW_KEY}`;
 
+/** The query that tells one new entry's page from the next. */
+export const ANOTHER_PARAM = 'n';
 let asked = 0;
 /**
  * The same for a way there that may start from an entry just made in such a form (the search): under its own
  * address that page is still `_new` to Next.js, which would leave the form as it is and change the address
  * alone. A query of its own makes it another page. It goes with the address once the entry is made.
  */
-export const anotherNewHref = (tenantSlug: string, type: string): string => `${newEntryHref(tenantSlug, type)}?n=${(asked += 1)}`;
+export const anotherNewHref = (tenantSlug: string, type: string): string => `${newEntryHref(tenantSlug, type)}?${ANOTHER_PARAM}=${(asked += 1)}`;
 
 /** Where the tab keeps what is written in one until it is saved (unsaved.ts), and what a save on its way is known by. */
 export const newSlot = (tenantId: string, type: string): string => `new:${tenantId}:${type}`;
