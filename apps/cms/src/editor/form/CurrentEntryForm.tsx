@@ -49,5 +49,5 @@ export function CurrentEntryForm(props: ComponentProps<typeof EntryForm> & { ent
       here = false;
     };
   }, [open, current, initialVersion, answered, entryId, router]);
-  return current ? <EntryForm openPage={(href) => router.push(href)} {...props} /> : <OpeningForm inline={props.inline !== undefined} />;
+  return current ? <EntryForm openPage={(href) => router.push(href)} {...props} outOfDate={() => initialVersion < lastSeenVersion(entryId)} /> : <OpeningForm inline={props.inline !== undefined} />;
 }

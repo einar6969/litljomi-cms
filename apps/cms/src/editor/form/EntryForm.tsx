@@ -24,7 +24,7 @@ import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
 import { AskFirst } from '../publish/AskFirst';
 import { usePublication, type Publication } from '../publish/use-publication';
-import { lastSeenVersion, noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
+import { noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
 import { historyPlace, moveAddress, noteMade } from '../new-entry';
 import { leftStore, type LeftSaid } from '../left-unsaved';
@@ -126,6 +126,8 @@ type Props = {
   copyChecks?: readonly OpenCheck[];
   /** Goes to another page of the CMS: the copy just made. */
   openPage?: (href: string) => void;
+  /** Whether this form's page is older than what the tab has saved, from whoever then puts it aside (CurrentEntryForm.tsx). */
+  outOfDate?: () => boolean;
   /** The entries that refer to this one, as the page read them (ST-06). Null: the read failed. Absent: not asked. */
   uses?: readonly EntryUse[] | null;
   /** Reads the history again after a request this page saw committed, and each „Sýna eldri“. */
@@ -199,6 +201,7 @@ export function EntryForm({
   shortcuts = [],
   copyChecks = NO_CHECKS,
   openPage = (href) => window.location.assign(href),
+  outOfDate,
   uses,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
@@ -305,7 +308,7 @@ export function EntryForm({
   const [left] = useState(() => leftStore(userId));
   const [leftUnsaved, setLeftUnsaved] = useState<LeftSaid[]>([]);
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
-  const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, onLeftUnsaved: setLeftUnsaved, outOfDate: () => givenId !== null && initialVersion < lastSeenVersion(givenId) });
+  const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, onLeftUnsaved: setLeftUnsaved, outOfDate });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, savedVersion, abandon } = autosave;
   const entryId = givenId ?? autosave.madeId ?? null;
   // The form renders again on every edit, so whether one waits to be saved is read here.
