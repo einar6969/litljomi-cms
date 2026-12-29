@@ -403,7 +403,7 @@ export const is = {
       none: 'Engar færslur passa við leitina.',
     },
     // The list's summary line under its heading (Einar, 2026-12-13): how many entries the list holds
-    // under the search and status in force, and how many it shows when MAX_ROWS cuts it.
+    // under the search and status in force, and how many it shows when there are more („Sýna fleiri“).
     summary: {
       one: '{n} færsla',
       many: '{n} færslur',
@@ -414,6 +414,21 @@ export const is = {
     waiting: '{n} með óbirtum breytingum',
     draftOne: '{n} uppkast',
     draftMany: '{n} uppköst',
+    // Phase V, increment 5 (NV-02, NV-05), DRAFT for Einar's batch: the order an editor puts a list in. The menu
+    // stands where the column headings don't; {label} is a column's own name („Titill, A–Ö“). `notSiteOrder` and
+    // `siteOrder` are for a hand-ordered list shown in another order. `capped`: the list shows its last row.
+    sort: {
+      label: 'Raða eftir',
+      asc: '{label}, A–Ö',
+      desc: '{label}, Ö–A',
+      newest: '{label}, nýjast fyrst',
+      oldest: '{label}, elst fyrst',
+      drafts: 'Staða, uppköst fyrst',
+      live: 'Staða, birtar fyrst',
+      notSiteOrder: 'Listinn er ekki í sömu röð og á vefnum.',
+      siteOrder: 'Sýna röðina á vefnum',
+    },
+    capped: 'Aðeins fyrstu {n} færslurnar eru sýndar. Leitaðu til að finna aðrar.',
     // Phase V, increment 5 (ST-06), DRAFT for Einar's batch: the card under an entry's form with the entries
     // that refer to it. It says which version refers, never that the site shows it. `askOne` and `askMany` are
     // the line „Taka af vef“ and „Eyða færslu“ add to their questions.

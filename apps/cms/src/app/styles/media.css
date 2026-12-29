@@ -593,7 +593,8 @@
     white-space: nowrap;
   }
 
-  .lib-more {
+  .lib-more,
+  .list-more {
     align-self: center;
   }
 

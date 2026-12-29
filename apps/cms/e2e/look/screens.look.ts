@@ -105,6 +105,9 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   list: { path: '/project' },
+  // Phase V, increment 5: a hand-ordered list shown by its titles, and the same on cards, where the menu does it.
+  'list-sorted': { path: '/project?sort=title-asc' },
+  'list-cards-sorted': { path: '/project?sort=title-asc', open: (page) => page.getByRole('button', { name: t.library.view.grid }).click() },
   // NV-01: the menu of „Færa efst“ and „Færa í sæti…“ on a row of a hand-ordered list, the dialog that
   // asks for the place, and the same menu on the image cards (at 375 px, on the picture's corner).
   'list-jump': { path: '/project', open: (page) => openJump(page) },

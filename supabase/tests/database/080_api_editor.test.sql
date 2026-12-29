@@ -125,7 +125,7 @@ insert into editor_views values
   ('my_tenants', array['id', 'slug', 'name', 'status']),
   ('entry_list', array['id', 'tenant_id', 'type', 'slug', 'title', 'sort_at', 'draft_version', 'published_draft_version',
                        'status', 'archived_at', 'updated_at', 'first_published_at', 'order_position', 'preview_detail',
-                       'updated_by']), -- M2-10 appended first_published_at, A12 order_position, the list's contextual column preview_detail, the start page updated_by (20261218120000_home_activity.sql; 127_home_activity)
+                       'updated_by', 'title_order', 'detail_order', 'status_rank', 'search_text']), -- the last four: 20261230101000_entry_list_order.sql, 144_entry_list_order; M2-10 appended first_published_at, A12 order_position, the list's contextual column preview_detail, the start page updated_by (20261218120000_home_activity.sql; 127_home_activity)
   -- M5-02 removed data (20261105140100_view_data_removal.sql; 116_editor_limits).
   ('entry_detail', array['id', 'tenant_id', 'type', 'slug', 'schema_version', 'draft_version',
                          'published_draft_version', 'first_published_at', 'status']),

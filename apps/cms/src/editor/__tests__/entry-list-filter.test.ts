@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, titlePattern, type FilterableQuery } from '../entry-list-filter';
+import { applyEntryListFilter, bothSorts, entryListHref, isFiltered, MAX_LIST_PAGE, MAX_QUERY_LENGTH, nextSort, orderEntryList, parseEntryListFilter, parseEntryListState, STATUS_FILTERS, titlePattern, type EntryListState, type FilterableQuery, type ListOrder } from '../entry-list-filter';
 
 // A query that records the filter calls made on it, in order.
 type Call = [method: string, ...args: unknown[]];
@@ -76,5 +76,73 @@ describe('isFiltered', () => {
     expect(isFiltered({ q: '', status: null })).toBe(false);
     expect(isFiltered({ q: 'a', status: null })).toBe(true);
     expect(isFiltered({ q: '', status: 'draft' })).toBe(true);
+  });
+});
+
+const PLAIN: ListOrder = { keys: ['title', 'date', 'status', 'updated'], manual: false };
+const BY_HAND: ListOrder = { keys: ['title', 'detail', 'status', 'updated'], manual: true };
+
+describe('parseEntryListState', () => {
+  it('is the list\'s own order and its first page when the address says nothing', () => {
+    expect(parseEntryListState({}, PLAIN)).toEqual({ q: '', status: null, sort: null, page: 1 });
+  });
+  it('reads an order the list offers, beside the search and the status', () => {
+    expect(parseEntryListState({ q: 'a', status: 'draft', sort: 'title-desc', page: '3' }, PLAIN)).toEqual({ q: 'a', status: 'draft', sort: { key: 'title', dir: 'desc' }, page: 3 });
+    expect(parseEntryListState({ sort: ['date-asc', 'title-asc'] }, PLAIN).sort).toEqual({ key: 'date', dir: 'asc' });
+  });
+  it.each(['detail-asc', 'title', 'title-up', 'title_order-asc', 'constructor-asc', 'Title-asc', ' title-asc', ''])('ignores %j', (sort) => {
+    expect(parseEntryListState({ sort }, PLAIN).sort).toBeNull();
+  });
+  it('the latest change first is a plain list\'s own order, and a choice in one ordered by hand', () => {
+    expect(parseEntryListState({ sort: 'updated-desc' }, PLAIN).sort).toBeNull();
+    expect(parseEntryListState({ sort: 'updated-desc' }, BY_HAND).sort).toEqual({ key: 'updated', dir: 'desc' });
+  });
+  it.each([['0', 1], ['-2', 1], ['1.5', 1], ['2e3', 1], ['x', 1], ['2', 2], ['99999', MAX_LIST_PAGE]])('page %j is %i', (page, n) => {
+    expect(parseEntryListState({ page }, PLAIN).page).toBe(n);
+  });
+});
+
+describe('orderEntryList', () => {
+  const ordered = (sort: EntryListState['sort'], manual = false) => {
+    const calls: unknown[][] = [];
+    const query = { order: (...args: unknown[]) => (calls.push(args), query) };
+    orderEntryList(query, { sort }, manual);
+    return calls;
+  };
+  const ID = ['id', { ascending: true }];
+  it('unasked: the latest change first, or the order made by hand', () => {
+    expect(ordered(null)).toEqual([['updated_at', { ascending: false, nullsFirst: false }], ID]);
+    expect(ordered(null, true)).toEqual([['order_position', { ascending: true }], ID]);
+  });
+  it('orders texts by the Icelandic columns and a status by its rank, those without the value last, then by id', () => {
+    expect(ordered({ key: 'title', dir: 'desc' }, true)).toEqual([['title_order', { ascending: false, nullsFirst: false }], ID]);
+    expect(ordered({ key: 'detail', dir: 'asc' })).toEqual([['detail_order', { ascending: true, nullsFirst: false }], ID]);
+    expect(ordered({ key: 'status', dir: 'asc' })).toEqual([['status_rank', { ascending: true, nullsFirst: false }], ID]);
+    expect(ordered({ key: 'date', dir: 'desc' })).toEqual([['sort_at', { ascending: false, nullsFirst: false }], ID]);
+  });
+});
+
+describe('entryListHref', () => {
+  const state: EntryListState = { q: 'a&b', status: 'draft', sort: { key: 'title', dir: 'asc' }, page: 3 };
+  it('writes nothing for what the list does unasked', () => {
+    expect(entryListHref('/t/x/news', { q: '', status: null, sort: null, page: 1 })).toBe('/t/x/news');
+  });
+  it('keeps the search, the status and the order, and starts from the first page', () => {
+    expect(entryListHref('/l', state, { status: 'changed' })).toBe('/l?q=a%26b&status=changed&sort=title-asc');
+    expect(entryListHref('/l', state, { q: '', status: null })).toBe('/l?sort=title-asc');
+    expect(entryListHref('/l', state, { page: 4 })).toBe('/l?q=a%26b&status=draft&sort=title-asc&page=4');
+  });
+  it('is read back as it was written', () => {
+    const url = new URL(entryListHref('https://x/l', state, { page: 3 }));
+    expect(parseEntryListState(Object.fromEntries(url.searchParams), PLAIN)).toEqual(state);
+  });
+});
+
+describe('nextSort', () => {
+  it('starts a text from A and a date from the newest, and turns the order in force', () => {
+    expect(nextSort('title', null)).toEqual({ key: 'title', dir: 'asc' });
+    expect(nextSort('updated', { key: 'title', dir: 'asc' })).toEqual({ key: 'updated', dir: 'desc' });
+    expect(nextSort('title', { key: 'title', dir: 'asc' })).toEqual({ key: 'title', dir: 'desc' });
+    expect(bothSorts('date').map((s) => s.dir)).toEqual(['desc', 'asc']);
   });
 });

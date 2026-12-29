@@ -65,8 +65,11 @@ export type EntryMoves = {
  * A jump (`toTop`, `toPlace`) is one such move, relative to the entry that stands where it lands. It
  * can take the entry out of sight, so once it is saved its row is marked briefly, as the row one
  * comes back to is; the view scrolls to it with the focus.
+ *
+ * `total`: how many entries the whole list holds, for the line's „í sæti n af total“ where only the
+ * first of them are shown.
  */
-export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null): EntryMoves {
+export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null, total: number | null = null): EntryMoves {
   const hydrated = useHydrated();
   const [source, setSource] = useState(rows);
   const [order, setOrder] = useState(rows);
@@ -142,7 +145,7 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
       const n = next.findIndex((r) => r.id === move.entryId) + 1;
       const moved = byId.get(move.entryId)!;
       const title = moved.title ?? t.entries.untitled;
-      setStatus({ kind: 'moved', text: o.moved.replace('{title}', title).replace('{n}', String(n)).replace('{total}', String(next.length)) });
+      setStatus({ kind: 'moved', text: o.moved.replace('{title}', title).replace('{n}', String(n)).replace('{total}', String(Math.max(total ?? 0, next.length))) });
       // Only a published entry's move changes the order the site shows (and raises its version).
       const follows = follow !== null && moved.published === true;
       setFollowed(follows);
