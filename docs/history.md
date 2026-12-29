@@ -12,6 +12,12 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-29 | An address becomes a link | **Every tenant, every text:** an address that is typed becomes a link once a space or Enter ends it, and a pasted one is a link of itself; `www.…` and an address without `https://` get it, an email address becomes a mail link. Pasted over selected words, it links them and the words stay |
+| 2026-12-29 | ⌘K opens „Tengill“ in a text | **Every tenant, every text:** with words selected or the caret in a link, ⌘K (Ctrl+K) opens „Tengill“; everywhere else it is the search, as before. „Flýtilyklar“ lists it |
+| 2026-12-29 | „Tengill“ by the keyboard | **Every tenant, every text:** the address has the focus as the panel opens, Enter sets the link, Escape closes it and the text has the focus again. An address written as `www.…` is taken |
+| 2026-12-29 | A link to another entry | **Every tenant with types that have a page of their own:** „Tengja við færslu“ in „Tengill“ opens the entries to choose from; the panel then says „Tengill á færsluna „…““, and that an unpublished entry must be published first |
+| 2026-12-29 | Captions on images in a text | **Tenants with images in text:** a selected image has „Myndatexti“ beside its alt text, and the caption stands under the image. A picture chosen from the library starts from the file's own caption |
+| 2026-12-29 | Captions and images where versions are compared | **Every tenant:** a caption that differs is shown and named in „Fyrri útgáfur“; in the view of two conflicting versions, an image in a text is a line with its alt text and caption |
 | 2026-12-29 | A date and time is Icelandic time, wherever you are | **Every tenant, every date-time field:** the time typed and shown is Icelandic time, also on a computer abroad; the line under the field says „Íslenskur tími, hvar sem þú ert.“ instead of naming the computer's time zone. Times already saved show the same moment |
 | 2026-12-29 | Every date says its weekday and how far away it is | **Every tenant, every date and date-time field:** under the field, „föstudagur, eftir 6 daga“, „þriðjudagur, í dag“, „mánudagur, fyrir um 1 ári“; „um“ where the count is rounded |
 | 2026-12-29 | Saved on the way out | **Every tenant, an entry and a single page:** what was typed is saved at once when the tab is hidden (a laptop closed, another tab chosen), and the browser asks before a tab is closed or reloaded while something is not yet saved |
