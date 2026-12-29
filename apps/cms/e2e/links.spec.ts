@@ -28,7 +28,23 @@ const address = (page: Page) => page.getByLabel(r.linkUrl);
 const linkButton = (page: Page) => page.getByRole('button', { name: r.link, exact: true });
 const searchPalette = (page: Page) => page.getByTestId('search-palette');
 
-/** A paste as a browser delivers it: plain text on the clipboard, into the text where the selection is. */
+type Held = { state: { selection: { from: number; to: number; empty: boolean }; doc: { textBetween(from: number, to: number, separator?: string): string } } };
+
+/**
+ * What the editor holds as selected: the selected words, or, for a caret, the letter before it in
+ * brackets. ProseMirror reads the browser's selection when the browser says it changed
+ * (`selectionchange`), which comes a frame or so after the keys that moved it, and not when a key goes
+ * down or a paste arrives. A person is never that fast; keys sent from here are, and a paste then lands
+ * on the selection as it was: of four of five Shift+ArrowLeft, of one, or of none (2026-12-29, the
+ * same with a real ⌘V and for any paste, linked or not). So a step that pastes waits for this first.
+ */
+const held = (text: Locator) =>
+  text.evaluate((element) => {
+    const { selection, doc } = (element as HTMLElement & { editor: Held }).editor.state;
+    return selection.empty ? `[${doc.textBetween(Math.max(selection.from - 1, 0), selection.from)}]` : doc.textBetween(selection.from, selection.to, ' ');
+  });
+
+/** A paste as a browser delivers it: plain text on the clipboard, into the text where the selection is (`held`). */
 const pasteText = (into: Locator, text: string) =>
   into.evaluate((element, pasted) => {
     const data = new DataTransfer();
@@ -167,6 +183,7 @@ test('an address that is typed or pasted becomes a link, and one pasted over sel
 
   await test.step('pasted over selected words: they are linked, and stay as they were', async () => {
     for (let i = 0; i < 'meira'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+    await expect.poll(() => held(text)).toBe('meira');
     await pasteText(text, 'https://example.org/meira');
     await expect(text.locator('a[href="https://example.org/meira"]')).toHaveText('meira');
     await expect(text).toHaveText('Sjá www.example.com og meira');
@@ -175,6 +192,7 @@ test('an address that is typed or pasted becomes a link, and one pasted over sel
   await test.step('pasted with nothing selected: the address is a link of itself', async () => {
     await page.keyboard.press('ArrowRight');
     await page.keyboard.type(' ');
+    await expect.poll(() => held(text)).toBe('[ ]');
     await pasteText(text, 'example.net/a');
     await expect(text.locator('a[href="https://example.net/a"]')).toHaveText('example.net/a');
   });
@@ -250,4 +268,53 @@ test('a link from a text to another entry: chosen in the picker, named in the co
     await expect(description(page).locator('a')).toHaveCount(0);
     await expect(description(page)).toHaveText('Sjá opna húsið');
   });
+
+  await test.step('with nothing selected, the entry goes in by its title, linked, and what is typed next is not part of it', async () => {
+    const words = description(page);
+    await words.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' og ');
+    await expect(words).toHaveText('Sjá opna húsið og');
+    await linkButton(page).click();
+    const choose = linkControl(page).getByRole('button', { name: r.linkEntry });
+    await expect(choose).toBeEnabled();
+    await choose.click();
+    await picker.getByRole('searchbox').fill(target);
+    await picker.getByRole('option', { name: target }).click();
+    await picker.getByRole('button', { name: t.editor.cards.words.choose }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(linkControl(page)).toHaveCount(0);
+    await expect(words.locator('a')).toHaveText(target);
+    await expect(words).toBeFocused();
+    await page.keyboard.type('!');
+    await expect(words).toHaveText(`Sjá opna húsið og ${target}!`);
+    await expect(words.locator('a')).toHaveText(target);
+  });
+});
+
+// The same with the browser's own paste: the address on the system's clipboard and ⌘V, so the event
+// and what it carries are the browser's, not made here. It waits for the editor to hold the selection
+// as the step above does (`held`). Chromium only: clipboard permissions are granted by name there alone.
+test('⌘V of an address over words selected with the keyboard links exactly those words', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Clipboard permissions are granted by name in Chromium alone.');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await createEvent(page);
+  await page.getByLabel('Title').fill('Tengill límdur með lyklaborði');
+  const text = description(page);
+  await text.click();
+  await page.keyboard.type('Sjá og meira');
+  await expect(text).toHaveText('Sjá og meira');
+  await page.evaluate(() => navigator.clipboard.writeText('https://example.org/meira'));
+  for (let i = 0; i < 'meira'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+  await expect.poll(() => held(text)).toBe('meira');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(text.locator('a[href="https://example.org/meira"]')).toHaveText('meira');
+  await expect(text).toHaveText('Sjá og meira');
+  // And with nothing selected, the address is a link of itself.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type(' ');
+  await expect.poll(() => held(text)).toBe('[ ]');
+  await page.evaluate(() => navigator.clipboard.writeText('www.example.net'));
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(text.locator('a[href="https://www.example.net/"]')).toHaveText('www.example.net');
 });
