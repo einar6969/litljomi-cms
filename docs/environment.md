@@ -81,8 +81,8 @@ Set by hand. The local equivalents are in `supabase/config.toml` and pinned by `
 | Email provider | **On** | `[auth.email] enable_signup = true` | Turning it off disables email and password sign-in altogether (decision 17). It also keeps magic links and codes available, which the templates and the code length stop (decisions 72.1, 72.3) |
 | Other providers | All off: phone, anonymous, OAuth, SAML, WebAuthn, passkeys | defaults | Enabling any needs the hook's allow-list revisited |
 | Confirm email; secure email change | **On**, both | `enable_confirmations`, `double_confirm_changes` | An email change needs both addresses (decision 19). Without the first, the second has no effect |
-| Minimum password length | **6** | `minimum_password_length = 10`: the local stack is ahead of the hosted project until Einar changes the hosted setting (decision 113.8) | No rules beyond Auth's minimum (decision 72) |
-| Password requirements; leaked password protection | None; off | `password_requirements = ""` | Decision 72 |
+| Minimum password length | **10** | `minimum_password_length = 10` | A longer minimum for new passwords (decision 113.8). The CMS tells the editor this number; below |
+| Password requirements; leaked password protection | None; **on** | `password_requirements = ""`; the local Auth has no leaked-password check | No rule about which characters; a new password found among known leaked ones is refused (decision 113.8) |
 | Secure password change | **On** | `secure_password_change = true` | Decision 21; the behaviour is below |
 | Email OTP length | **10** | `otp_length = 10` | The longest Auth allows (decision 72.3) |
 | Email OTP expiration | **86400** s, 24 hours | `otp_expiry = 86400` | An invitation survives until it is read (Einar, 2026-11-17). It applies to every link and code, for every tenant. The dashboard's warning about it is expected: don't lower the value to clear it |
@@ -96,6 +96,12 @@ Set by hand. The local equivalents are in `supabase/config.toml` and pinned by `
 | Email templates | Section 3 | `supabase/templates/` | |
 
 `GET $NEXT_PUBLIC_SUPABASE_URL/auth/v1/settings` with the publishable key returns the public ones: `disable_signup` true, `mailer_autoconfirm` false, `external.email` true and every other provider false.
+
+**The two password settings** (decision 113.8) are on the email provider's settings in the dashboard, where the code length is (`/dashboard/project/<project-ref>/auth/providers?provider=Email`, „Minimum password length“ and „Prevent use of leaked passwords“; set there on 2026-12-29): the minimum password length, and the switch that prevents the use of leaked passwords, which Supabase offers from the Pro plan up. The required characters stay at none.
+
+- **They bind a password when it is set:** at an invitation, a reset, a change on the account page, and through the admin API. A password chosen before them still signs in, however short and whether or not it has leaked: Auth then says so beside the session (`weak_password`), which the CMS doesn't read (Auth v2.197.0, read in its source on 2026-12-29; the short one is tested locally in `tests/integration/src/auth-sign-in.test.ts`).
+- **The minimum is also in the CMS's text:** `PASSWORD_MIN_LENGTH` in `apps/cms/src/i18n/is.ts`, which the hint under the field and the refusal state. A repository check holds `config.toml` to it; nothing holds the dashboard to it. To change the number, deploy the code first and then change the setting. Auth counts bytes, so „þ“ or „ö“ counts as two: a password is never refused for being shorter than the hint allows. (One over 72 bytes is refused by Auth as invalid, as before, and the page then only says that it could not be saved.)
+- **The leaked-password check can't be tried locally.** Auth asks haveibeenpwned.org's list of leaked passwords; when that can't be reached within 5 seconds, Auth's default is to accept the password (v2.197.0), and whether the hosted project keeps that default isn't known. **With the check on, Auth also asks that list at every password sign-in,** to say `weak_password` beside the session; a failure there is only logged and never refuses the sign-in, at the cost of up to those 5 seconds (the same source). What the CMS says of such a refusal is tested against the installed auth-js with Auth's answer as its source writes it (`apps/cms/src/lib/supabase/__tests__/weak-password.test.ts`).
 
 **URL check.** Before any request to the hosted project, check that `$NEXT_PUBLIC_SUPABASE_URL` is a hosted project URL and is the hosted project's, and prints the target host (a local address is refused; `<project-ref>` comes from Einar's Supabase dashboard, never from a repository file). It exits 1 on a mismatch, so it runs at the start of the same shell command as the requests it guards, and nothing after it runs:
 
@@ -244,14 +250,13 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
   ```
   That the 10 s applies to requests over REST is tested locally (`tests/integration/src/service-role-timeout.test.ts`).
 
-**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. A session reads it with the Supabase connector (`get_advisors`, type `security`), which only reads, **after a deploy that brought a migration and after a change to an Auth setting.** Not with `supabase db advisors --linked`: that leaves out the `info` notices unless told otherwise, and sets up a login role on the project first. These are the accepted notices, all there were on 2026-12-28:
+**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. A session reads it with the Supabase connector (`get_advisors`, type `security`), which only reads, **after a deploy that brought a migration and after a change to an Auth setting.** Not with `supabase db advisors --linked`: that leaves out the `info` notices unless told otherwise, and sets up a login role on the project first. These are the accepted notices. On 2026-12-28 there was one more, `auth_leaked_password_protection`, which is no longer accepted: the leaked-password check is on (decision 113.8; section 2), so that notice now means it has been turned off.
 
 | Notice | Why it is accepted |
 |---|---|
 | `rls_enabled_no_policy` (info), `cms.invitations`, `cms.invitation_sends` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
 | `rls_enabled_no_policy` (info), `cms.release_expiries` | Meant so, in the same way: the worker's own record of when each release fell due for deletion, which only `service_role` reaches (decision 107; accepted by Einar, 2026-12-28) |
 | `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
-| `auth_leaked_password_protection` (warning) | No password rules beyond Auth's minimum (decision 72; section 2) |
 
 Any other is a finding: fix it, or put it to Einar. Accepting one is his, and adds a row here.
 
