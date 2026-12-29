@@ -41,15 +41,30 @@ export function helpText(raw: string): string {
     .trim();
 }
 
-// A path of the CMS's own: segments of URL-safe characters, nothing that climbs or carries a query.
+// A path of the CMS's own as the browser writes it: segments of URL-safe characters, and no query.
 const PATH = /^(\/[A-Za-z0-9._~%-]+)+$/;
 const PATH_MAX = 500;
 // Content type names (packages/schema: lower-case kebab), as the read routes check them.
 const TYPE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
-/** The path, when it is a page of this tenant's editor: `/t/<slug>` or under it. Anything else is no page. */
+/** Whether a segment of a path is a plain name once decoded: no `.` or `..`, no slash, control character or second encoding. */
+function plainSegment(segment: string): boolean {
+  try {
+    const name = decodeURIComponent(segment);
+    return name !== '.' && name !== '..' && !/[/\\%\u0000-\u001F\u007F]/.test(name);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The path, when it is a page of this tenant's editor: `/t/<slug>` or under it. Anything else is no page.
+ * It becomes a link in the mail to Litljómi, and an address is resolved when it is opened (`%2e%2e` climbs
+ * as `..` does), so it counts only when it stays as it is once resolved.
+ */
 export function tenantPath(slug: string, path: unknown): string | null {
-  if (typeof path !== 'string' || path.length > PATH_MAX || !PATH.test(path) || path.includes('/../') || path.endsWith('/..')) return null;
+  if (typeof path !== 'string' || path.length > PATH_MAX || !PATH.test(path)) return null;
+  if (!path.slice(1).split('/').every(plainSegment) || new URL(path, 'https://cms.invalid').pathname !== path) return null;
   const base = `/t/${slug}`;
   return path === base || path.startsWith(`${base}/`) ? path : null;
 }

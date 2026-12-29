@@ -230,6 +230,7 @@ describe('the context is the server\'s reading', () => {
     ['an address', 'https://evil.example/t/bakari'],
     ['a path with a query', '/t/bakari?next=//evil.example'],
     ['a path that climbs', '/t/bakari/../../login'],
+    ['a path that climbs, encoded', '/t/bakari/%2e%2e/%2e%2e/console'],
     ['a line break', '/t/bakari\nBcc: x@example.is'],
     ['something that is no string', { toString: (): string => '/t/bakari' }],
     ['a very long path', `/t/bakari/${'a'.repeat(600)}`],
@@ -275,6 +276,33 @@ describe('the pieces', () => {
     expect(tenantPath('bakari', '/t/bakari/')).toBeNull();
     expect(tenantPath('bakari', '/t/bakari/..')).toBeNull();
     expect(tenantPath('bakari', '/t/bak')).toBeNull();
+    // An address may be encoded: a slug outside ASCII is.
+    expect(tenantPath('bakari', '/t/bakari/frettir/j%C3%B3l')).toBe('/t/bakari/frettir/j%C3%B3l');
+  });
+
+  // The path becomes a link in the mail to Litljómi, and an address is resolved when it is opened: what
+  // counts is the page it then leads to.
+  it.each([
+    '/t/bakari/%2e%2e/%2e%2e/console',
+    '/t/bakari/%2E%2E/annar',
+    '/t/bakari/.%2e/annar',
+    '/t/bakari/%2e./annar',
+    '/t/bakari/%2e%2e',
+    '/t/bakari/%2e/frettir',
+    '/t/bakari/./frettir',
+    '/t/bakari/frettir/..',
+    '/t/bakari/..%2f..%2fconsole',
+    '/t/bakari/%2e%2e%2fannar',
+    '/t/bakari/..%5cannar',
+    '/t/bakari/%252e%252e/annar',
+    '/t/bakari/fr%C3',
+    '/t/bakari/100%',
+    '/t/bakari/a%0d%0ab',
+    '/t/bakari/a%00',
+    '/t/%2e%2e/console',
+    '//evil.example/t/bakari',
+  ])('%s is no page of the tenant', (path) => {
+    expect(tenantPath('bakari', path)).toBeNull();
   });
 
   it('a sender without a name is named by the address alone', () => {

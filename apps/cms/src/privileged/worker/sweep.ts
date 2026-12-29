@@ -65,8 +65,8 @@
 //      days in the trash is; one deleted for good from the trash goes by the next sweep after that).
 //   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
 //      still not confirmed an hour after its commit, the one when the site then confirms it, and another
-//      attempt at mails whose sending failed. Last, so that it holds nothing else back; where the switch
-//      `publish_mail` is on. It never fails the sweep, and a mail given up on raises its own alert.
+//      attempt at mails whose sending failed. Last, after the alerts for the steps that failed, so that
+//      it holds nothing else back; where its switch (`publish_mail`, `help_request`) is on. It never fails the sweep, and a mail given up on raises its own alert.
 //
 // Steps 2 and 3 follow M3-02's schedule, kept by the database: after the n-th failed attempt the
 // next is due 2^(n-1) minutes later (1, 2, 4 … minutes), until 24 hours after the first failure;
@@ -74,7 +74,7 @@
 // at the options' clock (`now`, `Date.now` by default), so tests simulate the 24 hours.
 //
 // A failing step does not stop the next one; the sweep throws at the end if any step failed, so
-// the cron route reports it. Before it throws, it raises one alert per failed step
+// the cron route reports it. Before step 7 it raises one alert per failed step
 // (`worker.step_failed`, §8.4: worker failures alert the platform admin), with the step, the code of
 // its first failure (failure-code.ts; never a message) and an hour bucket of the sweep's clock: the
 // email goes out once per step and hour (incidentOf), so a step that fails every minute sends one
@@ -354,15 +354,15 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 6. The trash past its window.
   await purgeExpiredTrash(db, clockOf(options)).catch(failed('trash_purge'));
 
+  // One alert per failed step; alert() never rejects. Platform alerts: no tenant. Before the mail, which
+  // can take what is left of the run.
+  const bucket = hourBucket(clockOf(options));
+  for (const [step, { count, code }] of failures) await alert('worker.step_failed', { step, code, failures: count, bucket });
+
   // 7. Editor mail. It never throws: nothing here is a failed step.
   await sendDueMails(db, { now: options.now, runDeadline: options.runDeadline });
 
-  if (errors.length > 0) {
-    // One alert per failed step; alert() never rejects. Platform alerts: no tenant.
-    const bucket = hourBucket(clockOf(options));
-    for (const [step, { count, code }] of failures) await alert('worker.step_failed', { step, code, failures: count, bucket });
-    throw new AggregateError(errors, `sweep: ${errors.length} step(s) failed`);
-  }
+  if (errors.length > 0) throw new AggregateError(errors, `sweep: ${errors.length} step(s) failed`);
 }
 
 /** The rows to retry, by tenant and then by release (in the order the database lists them). */

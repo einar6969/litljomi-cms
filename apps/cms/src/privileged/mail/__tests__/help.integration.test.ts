@@ -190,6 +190,31 @@ describe('the limits', () => {
     );
     expect(await ask(colleagueA.deps, A.slug, 'Sú tuttugasta og fyrsta')).toEqual({ ok: false, code: 'rate_limited' });
   });
+
+  // The claims alone, all sent before any is answered: no mail is needed to count them.
+  const claimAtOnce = (user: string, tenants: readonly string[]) =>
+    Promise.all(tenants.map(async (tenantId) => ((await secretClient().schema('api').rpc('editor_mail_claim_help', { p_tenant_id: tenantId, p_actor: user })).data as { result: string }).result));
+
+  it('ten requests at once from one editor: five are claimed, and no more', async () => {
+    await ownerQuery('delete from cms.editor_mails where tenant_id = $1', [A.id]);
+    const results = await claimAtOnce(editorA.id, Array<string>(10).fill(A.id));
+    expect(results.sort()).toEqual([...Array<string>(5).fill('claimed'), ...Array<string>(5).fill('rate_limited')]);
+  });
+
+  // The slack the migration's header names: each tenant counts its own one after the other, and does not
+  // see the one request that is being claimed in the other at that instant.
+  it('at once in two tenants, one editor passes the five by one at most', async () => {
+    await ownerQuery('delete from cms.editor_mails where tenant_id = any($1::uuid[])', [[A.id, B.id]]);
+    await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('help_request', $1)`, [B.id]);
+    await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [B.id, editorA.id]);
+    const results = await claimAtOnce(editorA.id, Array.from({ length: 16 }, (_, i) => (i % 2 === 0 ? A.id : B.id)));
+    const claimed = results.filter((result) => result === 'claimed').length;
+    expect(claimed).toBeGreaterThanOrEqual(5);
+    expect(claimed).toBeLessThanOrEqual(6);
+    expect(results.filter((result) => result === 'rate_limited')).toHaveLength(16 - claimed);
+    // And once they are in, neither tenant gives out another.
+    expect(await claimAtOnce(editorA.id, [A.id, B.id])).toEqual(['rate_limited', 'rate_limited']);
+  });
 });
 
 describe('when the mail server is away', () => {

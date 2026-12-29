@@ -182,6 +182,27 @@ describe('its bounds', () => {
     await sendDueMails(s.db, { ...s.options, runDeadline: Date.now() + MAIL_MARGIN_MS + 60_000 });
     expect(s.send).toHaveBeenCalledTimes(2);
   });
+
+  it('asks how much time is left before each mail, a receipt too, and claims none it might not finish', async () => {
+    const start = Date.now();
+    let clock = start;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    try {
+      // Every mail goes out, but takes 20 s: the third would begin with too little left.
+      const slow = async () => void (clock += 20_000);
+      const s = setup({ due: { publishes: many(4), receipts: [] }, send: slow });
+      await sendDueMails(s.db, { ...s.options, runDeadline: start + MAIL_MARGIN_MS + 30_000 });
+      expect(s.send).toHaveBeenCalledTimes(2);
+      expect(s.calls('editor_mail_claim')).toHaveLength(2);
+
+      clock = start;
+      const r = setup({ due: { publishes: many(1), receipts: [{ subject_id: uuid(301) }, { subject_id: uuid(302) }] }, send: slow });
+      await sendDueMails(r.db, { ...r.options, runDeadline: start + MAIL_MARGIN_MS + 30_000 });
+      expect(r.calls('editor_mail_claim')).toHaveLength(2);
+    } finally {
+      vi.mocked(Date.now).mockRestore();
+    }
+  });
 });
 
 describe('it never fails the sweep', () => {
@@ -196,6 +217,8 @@ describe('it never fails the sweep', () => {
   it.each([
     ['the listing fails', { due: new Error('57014') }],
     ['the listing is not what it should be', { due: { publishes: 'no' } }],
+    ['a column of a publish is not there', { due: { publishes: [publish(1, 'publish_unconfirmed', { ...UNCONFIRMED, sites_live_ok: undefined })], receipts: [] } }],
+    ['a column of a publish is not what it should be', { due: { publishes: [publish(1, 'publish_unconfirmed', { ...UNCONFIRMED, site_count: '2' })], receipts: [] } }],
     ['a claim answers something unknown', { due: { publishes: [publish(1, 'publish_unconfirmed', UNCONFIRMED)], receipts: [] }, claim: () => ({ result: 'maybe' }) }],
   ])('%s: logged, nothing sent, nothing thrown', async (_what, over) => {
     const s = setup(over as never);

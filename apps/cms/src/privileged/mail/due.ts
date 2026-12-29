@@ -8,17 +8,50 @@ import { isMissingFunction } from '../worker/proofs';
 import { callRpc } from '../worker/rpc';
 import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps } from './editor-mail';
 import { helpReceiptMail } from './help-mail';
-import { mailIsDue, publishMail, publishMailState } from './publish-mail';
+import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from './publish-mail';
 
 /** Mails the step sends in one sweep at most; it also stops at the first that is not sent. */
 export const MAILS_PER_SWEEP = 5;
-/** Mails of each kind the database lists for one sweep. */
+/** Publishes the database lists for one sweep at most, and receipts. */
 export const MAILS_LISTED = 20;
-/** The step is skipped when the run has less than this left: one mail that times out takes about 25 s. */
+/** No mail is begun when the run has less than this left: one that times out takes about 25 s. */
 export const MAIL_MARGIN_MS = 40_000;
 
+/**
+ * A listed publish: the mail it is listed for, and `api.publication_status`'s columns, which
+ * `displayState` reads. A column that type gains is asked for here too, or this does not compile; one
+ * the database does not answer with fails the step rather than being read as something else.
+ */
+const publishRow = z.object({
+  mail: z.enum(['publish_unconfirmed', 'publish_resolved']),
+  request_id: z.uuid(),
+  tenant_id: z.uuid(),
+  entry_id: z.uuid(),
+  action: z.enum(['publish', 'unpublish', 'redeliver']),
+  status: z.enum(['pending', 'validating', 'committed', 'failed_validation', 'superseded', 'rejected', 'failed']),
+  error: z.unknown(),
+  requested_at: z.string(),
+  release_number: z.number().int().nullable(),
+  release_status: z.enum(['building', 'delivered', 'failed']).nullable(),
+  omitted: z.boolean(),
+  missing_assets: z.array(z.string()).nullable(),
+  site_count: z.number().int(),
+  sites_notified: z.number().int(),
+  sites_live_ok: z.number().int(),
+  sites_not_confirmed: z.number().int(),
+  retries_exhausted: z.boolean(),
+  live_retrying: z.boolean(),
+  latest_request_id: z.uuid(),
+  latest_action: z.enum(['publish', 'unpublish', 'redeliver']),
+  nothing_checked: z.boolean(),
+  sites_check_pending: z.number().int(),
+  sites_check_unconfirmed: z.number().int(),
+  content_requested_at: z.string().nullable(),
+  content_proof: z.enum(['pending', 'unconfirmed']).nullable(),
+}) satisfies z.ZodType<Required<PublicationStatusRow> & { mail: PublishMailKind }>;
+
 const dueRows = z.object({
-  publishes: z.array(z.looseObject({ mail: z.enum(['publish_unconfirmed', 'publish_resolved']), request_id: z.uuid() })),
+  publishes: z.array(publishRow),
   receipts: z.array(z.object({ subject_id: z.uuid() })),
 });
 
@@ -32,15 +65,20 @@ export type DueMailOptions = Partial<Pick<MailDeps, 'now' | 'send' | 'config' | 
  *
  * It does nothing without the CMS's SMTP or its own address (`CMS_PUBLIC_URL`, for the link), and that
  * before any mail is claimed, so that none is used up by a deployment that could not send it. The
- * database lists nothing for a tenant whose switch is off, and claims nothing there.
+ * database lists no publish and no receipt for a tenant whose switch is off, and claims nothing there.
  *
- * Bounded: at most MAILS_PER_SWEEP mails, one at a time, and it stops at the first that is not sent (the
- * mail server is in trouble, and the next sweep is a minute away). Idempotent: every mail is claimed in
+ * What the database lists is what is due, with the tenants in turn, and it is sent in that order: one
+ * tenant's many mails never keep another's waiting until they are done.
+ *
+ * Bounded: at most MAILS_PER_SWEEP mails, one at a time, none begun with less than MAIL_MARGIN_MS left of
+ * the run, and it stops at the first that is not sent (the mail server is in trouble, and the next sweep
+ * is a minute away). Idempotent: every mail is claimed in
  * the database first, once. Late is safe: what a publish's state means is read when the step runs.
  */
 export async function sendDueMails(db: SupabaseClient, options: DueMailOptions = {}): Promise<void> {
+  const outOfTime = () => options.runDeadline !== undefined && options.runDeadline - Date.now() < MAIL_MARGIN_MS;
   try {
-    if (options.runDeadline !== undefined && options.runDeadline - Date.now() < MAIL_MARGIN_MS) {
+    if (outOfTime()) {
       console.info('[editor-mail] skipped, no time left in this run');
       return;
     }
@@ -54,8 +92,8 @@ export async function sendDueMails(db: SupabaseClient, options: DueMailOptions =
     const due = dueRows.parse(await callRpc(db, 'editor_mail_due', { p_now: new Date(deps.now()).toISOString(), p_limit: MAILS_LISTED }));
     let tried = 0;
     for (const row of due.publishes) {
-      if (tried >= MAILS_PER_SWEEP) return;
-      const state = publishMailState(row as unknown as PublicationStatusRow);
+      if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+      const state = publishMailState(row);
       if (!mailIsDue(row.mail, state)) continue;
       const claim = await claimMail(deps, row.mail, row.request_id);
       if (claim === null) continue;
@@ -63,7 +101,7 @@ export async function sendDueMails(db: SupabaseClient, options: DueMailOptions =
       if ((await sendEditorMail(deps, claim, () => publishMail(row.mail, state, claim, origin))) !== 'sent') return;
     }
     for (const { subject_id } of due.receipts) {
-      if (tried >= MAILS_PER_SWEEP) return;
+      if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
       const claim = await claimMail(deps, 'help_receipt', subject_id);
       if (claim === null) continue;
       tried += 1;
