@@ -1028,6 +1028,8 @@ export const is = {
       title: 'Birta með „XX“ í textanum?',
       bodyOne: '„XX“ stendur enn í þessum reit:',
       bodyMany: '„XX“ stendur enn í þessum reitum:',
+      // Under the list, when it names only the first of them.
+      more: 'og {n} til viðbótar',
       about: '„XX“ er oft sett þar sem upplýsingar vantar. Ef það á að standa, til dæmis sem rómversk tala, getur þú birt.',
       goOne: 'Fara í reitinn',
       goMany: 'Fara í fyrsta reitinn',

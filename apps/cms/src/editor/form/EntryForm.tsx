@@ -512,6 +512,7 @@ export function EntryForm({
       <EditorTenantProvider value={tenant}>
         <IntroFrame
           {...actions}
+          settled={refusalSettled ? controls.pill : undefined}
           id={`intro-${entryId}`}
           entryId={entryId}
           name={fixedHeading ?? title}
@@ -603,6 +604,8 @@ export function EntryForm({
           }
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
+        {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
+        {ready ? <ReadinessLine readiness={ready} place="under" /> : null}
         <div className="ed-page">
           {notices}
           <form onSubmit={(e) => e.preventDefault()} className="ed-form">

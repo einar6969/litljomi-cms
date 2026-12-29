@@ -31,7 +31,7 @@ export function PlaceholderQuestion({ publication, go, href }: Props) {
   if (question === null) return null;
   const p = t.publish.placeholder;
   const first = question.places[0]!;
-  const one = question.places.length === 1;
+  const one = question.places.length === 1 && question.more === 0;
   return (
     <Dialog
       // A new asking is a new dialog: one that is closing is not the one just asked for.
@@ -52,6 +52,7 @@ export function PlaceholderQuestion({ publication, go, href }: Props) {
                 <li key={index}>{place.name}</li>
               ))}
             </ul>
+            {question.more > 0 ? <p>{p.more.replace('{n}', String(question.more))}</p> : null}
           </div>
           <p className="help">{p.about}</p>
           <div className="dlg-acts">

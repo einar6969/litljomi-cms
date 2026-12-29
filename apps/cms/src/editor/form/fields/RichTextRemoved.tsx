@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { Editor } from '@tiptap/react';
 import { useEffect, useState } from 'react';
 import { t } from '@/i18n/is';
+import { focusText } from '../rich-text-links';
 import { removedLine } from '../undo';
 import { RemovedLine } from '../UndoLine';
 
@@ -43,7 +44,6 @@ export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; r
     if (!editor.state.doc.eq(removed.after)) return onGone();
     const done = editor
       .chain()
-      .focus()
       .command(({ tr, state }) => {
         if (!state.doc.eq(removed.after)) return false;
         tr.replaceWith(0, tr.doc.content.size, removed.before.content);
@@ -51,7 +51,11 @@ export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; r
       })
       .setNodeSelection(removed.pos)
       .run();
-    if (done) setAnnouncement(t.editor.list.undone);
+    if (done) {
+      // The focus after the change, so that the image stays selected (Safari: `focusText`).
+      focusText(editor);
+      setAnnouncement(t.editor.list.undone);
+    }
     onGone();
   };
   return <RemovedLine removed={stands ? { line, undo } : null} announcement={announcement} />;

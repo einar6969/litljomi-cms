@@ -39,15 +39,16 @@ const isAddress = (token: string): boolean => /:\/\/|@/.test(token) || /^(www\.|
  */
 export function placeholdersIn(text: string): number[] {
   const found: number[] = [];
-  for (let at = text.indexOf(PLACEHOLDER); at !== -1; at = text.indexOf(PLACEHOLDER, at + 1)) {
-    const end = at + PLACEHOLDER.length;
-    if (WORD.test(charBefore(text, at)) || WORD.test(charAt(text, end))) continue;
-    let from = at;
-    while (from > 0 && !/\s/.test(text[from - 1]!)) from -= 1;
-    let to = end;
-    while (to < text.length && !/\s/.test(text[to]!)) to += 1;
-    if (isAddress(text.slice(from, to))) continue;
-    found.push(at);
+  // One pass, run by run: whether a run is an address is asked once, however many „XX“ it holds, so the
+  // work grows with the text's length alone (it also runs on the server, on whatever a draft holds).
+  for (const { 0: run, index } of text.matchAll(/\S+/g)) {
+    let address: boolean | undefined;
+    for (let at = run.indexOf(PLACEHOLDER); at !== -1; at = run.indexOf(PLACEHOLDER, at + 1)) {
+      if (WORD.test(charBefore(run, at)) || WORD.test(charAt(run, at + PLACEHOLDER.length))) continue;
+      address ??= isAddress(run);
+      if (address) break;
+      found.push(index + at);
+    }
   }
   return found;
 }

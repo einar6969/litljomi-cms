@@ -125,10 +125,10 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
 
 /**
  * What the editor is asked before a publish goes on (WR-17): the saved draft at `version` holds a
- * placeholder in each of `places`. `id` tells one asking from the next; `returnFocus` is the control
+ * placeholder in each of `places`, and in `more` places beyond them. `id` tells one asking from the next; `returnFocus` is the control
  * the publish was asked from.
  */
-export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; returnFocus: RefObject<HTMLElement | null> };
+export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; more: number; returnFocus: RefObject<HTMLElement | null> };
 
 const requestNotice = (result: Extract<PublishActionResult, { error: unknown }>['error']): string => {
   switch (result) {
@@ -188,7 +188,7 @@ export type Publication = {
    * Saves what is pending (`prepare`), then asks to publish the version saved. When the server asks
    * first (`question`), nothing was requested: the answer is the editor's.
    */
-  publishNow: () => Promise<void>;
+  publishNow: (from?: HTMLElement) => Promise<void>;
   /**
    * The server asked before publishing (WR-17), for every control that publishes this entry: the bar,
    * „Birting“, an introduction's frame, the start page. Null when nothing is asked.
@@ -426,9 +426,10 @@ export function usePublication({
           // The server asked instead of requesting (WR-17), so nothing changed, here or on the site:
           // what was known of the site is known still. The hold on later edits ends below, as after
           // any send that made no request, and the question is the editor's to answer.
-          setCommittedRow(known);
+          // A read that answered while the question was out knows more, and its row is kept.
+          setCommittedRow((now) => (now === undefined ? known : now));
           questionId.current += 1;
-          setQuestion({ id: questionId.current, version: result.version, places: result.places, returnFocus: askedFrom });
+          setQuestion({ id: questionId.current, version: result.version, places: result.places, more: result.more, returnFocus: askedFrom });
           return false;
         }
         if ('requestId' in result) {
@@ -494,9 +495,10 @@ export function usePublication({
       sendingRef.current = false;
     }
   }, [prepare, send, publish, entryId, version]);
-  const publishNow = useCallback(async () => {
-    // Where the publish was asked from: a question that closes gives the focus back to it.
-    askedFrom.current = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const publishNow = useCallback(async (from?: HTMLElement) => {
+    // Where the publish was asked from: a question that closes gives the focus back to it. The button
+    // says which it is: Safari does not focus a button that is clicked, so the focus would not tell.
+    askedFrom.current = from ?? (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setQuestion(null);
     await publishDraft();
   }, [publishDraft]);

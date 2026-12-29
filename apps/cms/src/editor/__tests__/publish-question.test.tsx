@@ -55,21 +55,21 @@ const live: PublicationStatusRow = {
 } as PublicationStatusRow;
 
 type Publish = NonNullable<PublicationOptions['publish']>;
-type Setup = { publish: Publish; prepare?: () => Promise<PublishPreparation>; version?: number; go?: (place: AskedPlace) => void; href?: string };
+type Setup = { publish: Publish; initialStatus?: PublicationStatusRow; loadStatus?: () => Promise<PublicationStatusRow>; prepare?: () => Promise<PublishPreparation>; version?: number; go?: (place: AskedPlace) => void; href?: string };
 
 let current!: Publication;
 function Harness(setup: Setup) {
   const ref = useRef(setup);
   ref.current = setup;
   const [fns] = useState(() => ({
-    loadStatus: async () => live,
+    loadStatus: setup.loadStatus ?? (async () => live),
     loadPublishedVersion: async () => 4,
     loadDraftStatus: async () => ({ draftVersion: 5, status: 'changed' }),
     // The arguments as the hook gives them: an unconfirmed publish names no third one.
     publish: ((...args: Parameters<Publish>) => ref.current.publish(...args)) as Publish,
     prepare: setup.prepare && (() => ref.current.prepare!()),
   }));
-  const publication = usePublication({ entryId: ENTRY, version: setup.version ?? 5, initiallyPublished: true, publishedVersion: 4, fieldLabels: {}, initialStatus: live, ...fns });
+  const publication = usePublication({ entryId: ENTRY, version: setup.version ?? 5, initiallyPublished: true, publishedVersion: 4, fieldLabels: {}, initialStatus: setup.initialStatus ?? live, ...fns });
   current = publication;
   return (
     <>
@@ -99,7 +99,7 @@ const render = (setup: Setup) => act(async () => root.render(<Harness {...setup}
 const press = () => act(async () => container.querySelector<HTMLButtonElement>('[data-testid="publish"]')!.click());
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="placeholder-question"]');
 const button = (name: string) => [...(dialog()?.querySelectorAll<HTMLElement>('button, a') ?? [])].find((b) => b.textContent === name)!;
-const ask = (version: number, ...places: AskedPlace[]): PublishActionResult => ({ ask: 'placeholder', version, places });
+const ask = (version: number, ...places: AskedPlace[]): PublishActionResult => ({ ask: 'placeholder', version, places, more: 0 });
 
 describe('a publish that asks first (WR-17)', () => {
   it('asks in a dialog that names the fields, and has requested nothing', async () => {
@@ -122,6 +122,15 @@ describe('a publish that asks first (WR-17)', () => {
     await press();
     expect(dialog()?.textContent).toContain(p.bodyOne);
     expect(button(p.goOne)).toBeDefined();
+  });
+
+  it('says how many places it does not name', async () => {
+    await render({ publish: async () => ({ ask: 'placeholder', version: 5, places: [TITLE], more: 12 }) });
+    await press();
+    expect(dialog()?.textContent).toContain(p.more.replace('{n}', '12'));
+    // More than the one named: the plural, and the way to the first.
+    expect(dialog()?.textContent).toContain(p.bodyMany);
+    expect(button(p.goMany)).toBeDefined();
   });
 
   it('confirm publishes, naming the version the editor was asked about', async () => {
@@ -161,6 +170,22 @@ describe('a publish that asks first (WR-17)', () => {
     expect(dialog()).not.toBeNull();
     expect(current.siteRow).toBe(live);
     expect(current.published).toBe(true);
+  });
+
+  it('keeps a newer word of the site that a read brought while the question was out', async () => {
+    // Published and on its way to the site, so the page still reads; the site confirms during the call.
+    const onItsWay = { ...live, release_status: 'building', sites_notified: 0, sites_live_ok: 0 } as PublicationStatusRow;
+    let read = onItsWay;
+    let answer!: (result: PublishActionResult) => void;
+    const publish = vi.fn<Publish>(() => new Promise((resolve) => (answer = resolve)));
+    await render({ publish, initialStatus: onItsWay, loadStatus: async () => read });
+    await press();
+    read = live;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(current.siteRow).toEqual(live);
+    await act(async () => answer(ask(5, TITLE)));
+    expect(dialog()).not.toBeNull();
+    expect(current.siteRow).toEqual(live);
   });
 
   it('holds back no edits after asking: the autosave is released, and each press saves first', async () => {

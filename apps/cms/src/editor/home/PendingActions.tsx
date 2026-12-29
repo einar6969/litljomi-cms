@@ -58,7 +58,7 @@ export function PendingActions({
           <button type="button" className="btn btn-line btn-sm" disabled={preview.busy} onClick={() => void preview.open()}>
             {t.preview.open}
           </button>
-          <button type="button" className="btn btn-go btn-sm" onClick={() => void pub.publishNow()}>
+          <button type="button" className="btn btn-go btn-sm" onClick={(e) => void pub.publishNow(e.currentTarget)}>
             {t.publish.publish}
           </button>
         </>

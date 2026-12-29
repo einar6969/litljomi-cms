@@ -6,7 +6,8 @@ import { t } from '@/i18n/is';
 import { fitPaste } from '@/ui/LostText';
 import { describeFields, type FieldDescriptor } from '../form/descriptors';
 import { looksLikeEmail, looksLikePhone } from '../form/formats';
-import { countWords, fieldNotices, helpLines, isNearLimit, lengthMarks, overLimit, takesSingular, tooSmall } from '../form/guide';
+import { isSingular } from '../overview';
+import { countWords, fieldNotices, helpLines, isNearLimit, lengthMarks, overLimit, tooSmall } from '../form/guide';
 import { refusedFields } from '../publish/refusal';
 import type { PublicationStatusRow } from '../publish/status';
 
@@ -134,7 +135,7 @@ describe('length: a counter near the limit, the excess once over, a soft target 
     expect(overLimit(500, undefined)).toBeNull();
     expect(overLimit(81, 80)).toEqual({ code: 'tooLong', text: g.overOne.replace('{n}', '1').replace('{max}', '80'), said: g.overSaid });
     expect(overLimit(92, 80)!.text).toBe(g.overMany.replace('{n}', '12').replace('{max}', '80'));
-    expect([1, 11, 21, 111, 101].map(takesSingular)).toEqual([true, false, true, false, true]);
+    expect([1, 11, 21, 111, 101].map(isSingular)).toEqual([true, false, true, false, true]);
     expect(overLimit(91, 80)!.text).toContain('11 stöfum');
     expect(overLimit(101, 80)!.text).toContain('21 staf ');
   });
@@ -167,8 +168,8 @@ describe('formats notify, they never refuse (WR-06)', () => {
   });
 
   it('a phone number: Icelandic with or without +354, spaces and hyphens, and international ones', () => {
-    for (const ok of ['5551234', '555 1234', '555-1234', '+354 555 1234', '+3545551234', '00354 555 1234', '(555) 1234', '+44 20 7946 0958', '+1 (212) 555-0100', '112', '1700', ' 555 1234 ']) expect(looksLikePhone(ok), ok).toBe(true);
-    for (const slip of ['555 123', '55512', 'sími 555 1234', '555 1234 innanhúss 12', '5551234a', '+', '++354 555 1234', '1234567890123456', 'jon@example.is']) expect(looksLikePhone(slip), slip).toBe(false);
+    for (const ok of ['5551234', '555 1234', '555-1234', '+354 555 1234', '+3545551234', '00354 555 1234', '(555) 1234', '+44 20 7946 0958', '+1 (212) 555-0100', '112', '1700', ' 555 1234 ', '(+354) 555 1234', '555–1234', '555‐1234', '555 1234 / 555 5678', '555 1234, 555 5678', '555 1234; 555 5678', '555 1234 og 555 5678', '+354 555 1234/+354 555 5678']) expect(looksLikePhone(ok), ok).toBe(true);
+    for (const slip of ['555 123', '55512', 'sími 555 1234', '555 1234 innanhúss 12', '5551234a', '+', '++354 555 1234', '1234567890123456', 'jon@example.is', '555 1234 /', '555 1234 / 55512', '555 1234 og sími', '((+354 555 1234']) expect(looksLikePhone(slip), slip).toBe(false);
   });
 
   it('a value that looks wrong gets a patient notice; an empty one and a plain text field get none', () => {
@@ -230,6 +231,14 @@ describe('a paste into a field with a hard limit is cut where the room ends, and
     expect(fitPaste({ value: 'abcXYZ', start: 3, end: 6, pasted: '12345', limit: 6, oneLine: true })).toEqual({ next: 'abc123', lost: '45' });
     expect(fitPaste({ value: 'abcdef', start: 0, end: 0, pasted: 'zz', limit: 6, oneLine: true })).toEqual({ next: 'abcdef', lost: 'zz' });
     expect(fitPaste({ value: 'ab', start: 1, end: 1, pasted: 'x', limit: 6, oneLine: true })).toEqual({ next: 'axb', lost: '' });
+  });
+
+  it('never cuts a character of two units in half: the one that straddles the limit goes to what did not fit', () => {
+    expect(fitPaste({ value: '', start: 0, end: 0, pasted: 'abcde😀f', limit: 6, oneLine: true })).toEqual({ next: 'abcde', lost: '😀f' });
+    // One that fits whole stays.
+    expect(fitPaste({ value: '', start: 0, end: 0, pasted: 'abcd😀f', limit: 6, oneLine: true })).toEqual({ next: 'abcd😀', lost: 'f' });
+    // The text after the caret is not the paste's to cut.
+    expect(fitPaste({ value: 'xy', start: 1, end: 1, pasted: '😀', limit: 3, oneLine: true })).toEqual({ next: 'xy', lost: '😀' });
   });
 
   it('one-line fields count a line break as the space it becomes; a text of several lines keeps it', () => {

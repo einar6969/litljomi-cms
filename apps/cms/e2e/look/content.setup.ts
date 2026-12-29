@@ -100,5 +100,5 @@ test('content', async ({ page }) => {
   const [mine] = await apiRows<{ updated_by: string }>(editor, `entry_list?select=updated_by&id=eq.${projects[2]}`);
   await lookHistory({ entries, others, assets: assets.map((a) => a.id), me: mine!.updated_by });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, pending: assets[2]!.id } satisfies LookIds));
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });

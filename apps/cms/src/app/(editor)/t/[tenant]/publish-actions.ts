@@ -2,13 +2,16 @@
 
 import { after } from 'next/server';
 import { z } from 'zod';
-import { describeFields } from '@/editor/form/descriptors';
+import { isSingleton } from '@litljomi/cms-schema';
+import { describeFields, formSections } from '@/editor/form/descriptors';
+import { titleInHeading } from '@/editor/form/title-in-heading';
 import { findingsOf } from '@/editor/publish/checks';
-import { anchor, locate } from '@/editor/publish/places';
+import { anchor, byReadingOrder, locate, type Place } from '@/editor/publish/places';
 import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError, type EntryContext } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
 import { entrySiteLink, readSiteBase } from '@/editor/server/site-link';
 import { createEditorClient } from '@/lib/supabase/server';
+import { getModule } from '@/modules/registry';
 import { triggerWorker } from '@/lib/worker-trigger';
 
 // Publish and unpublish (spec §6.1; plan Task 25, decisions 9 and 37.8). Every export here is an
@@ -27,13 +30,17 @@ export type PublishError = 'invalid' | 'auth' | 'version_conflict' | 'tenant_ina
 export type AskedPlace = { key: string; name: string; itemKeys: string[]; controlId: string; count: number };
 /**
  * „Ask first“ (WR-17): nothing was requested. The saved draft at `version` holds a placeholder in each
- * of `places`, in the form's order; a request that names this version as confirmed publishes it.
+ * of `places`, the first of them in the form's order of reading (`MAX_ASKED_PLACES` at most; `more`
+ * counts the rest); a request that names this version as confirmed publishes it.
  */
-export type PublishAsk = { ask: 'placeholder'; version: number; places: AskedPlace[] };
+export type PublishAsk = { ask: 'placeholder'; version: number; places: AskedPlace[]; more: number };
 /** What a withdrawal and a send again answer: a request made, or why none was. */
 export type RequestResult = { requestId: string } | { error: PublishError };
 /** What a publish answers: the same, or the question that was asked first. */
 export type PublishActionResult = RequestResult | PublishAsk;
+
+/** The most places a question names: enough to see what it is about, and an answer that stays small. */
+const MAX_ASKED_PLACES = 20;
 
 type RpcAnswer = { data: unknown; error: ApiError | null; status?: number };
 type Client = Awaited<ReturnType<typeof createEditorClient>>;
@@ -104,17 +111,28 @@ async function askFirst(client: Client, context: EntryContext, version: number):
   if (!draft || draft.draft_version !== version || draft.schema_version !== context.type.version) return null;
   const data = isObject(draft.data) ? draft.data : {};
   const fields = describeFields(context.type);
+  const findings = findingsOf(data, fields);
+  // The form's order of reading, as the entry's page draws it: the title first where it is the heading,
+  // then the sections' fields. Within a field the findings are in that order already, and the sort keeps
+  // it. Only the places that are named are then located.
+  const titleKey = context.type.preview.title;
+  const module_ = getModule(context.tenantSlug);
+  const inHeading = titleInHeading(fields, titleKey, module_ !== undefined && isSingleton(module_, context.type.name));
+  const order = [...(inHeading ? [titleKey] : []), ...formSections(context.type, inHeading ? titleKey : '').flatMap((part) => part.keys)];
+  const compare = byReadingOrder((key) => order.indexOf(key));
+  const top = (finding: (typeof findings)[number]): Pick<Place, 'key' | 'order'> => ({ key: String(finding.path[0]), order: [] });
+  findings.sort((a, b) => compare(top(a), top(b)));
   const places: AskedPlace[] = [];
-  for (const finding of findingsOf(data, fields)) {
+  for (const finding of findings.slice(0, MAX_ASKED_PLACES)) {
     const steps = anchor(finding.path, data);
     const place = steps === null ? null : locate(fields, steps, data);
     // Every finding is in a field the descriptors gave it; one that cannot be placed is still asked about, by its field.
     if (place === null || place === 'gone') {
-      const top = fields.find((f) => f.key === finding.path[0]);
-      if (top) places.push({ key: top.key, name: top.label, itemKeys: [], controlId: `field-${top.key}`, count: finding.count });
+      const field = fields.find((f) => f.key === finding.path[0]);
+      if (field) places.push({ key: field.key, name: field.label, itemKeys: [], controlId: `field-${field.key}`, count: finding.count });
     } else places.push({ key: place.key, name: place.name, itemKeys: place.itemKeys, controlId: place.controlId, count: finding.count });
   }
-  return places.length > 0 ? { ask: 'placeholder', version, places } : null;
+  return places.length > 0 ? { ask: 'placeholder', version, places, more: Math.max(0, findings.length - MAX_ASKED_PLACES) } : null;
 }
 
 /**

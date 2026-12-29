@@ -366,12 +366,7 @@
     }
 
     /* WR-05: on a phone the readiness line is the foot's, in words, and opens „Birting“, which has the
-       way to each gap; the line under the top bar steps aside, so the form keeps its room. */
-    .bar-notes > .ready,
-    .bar-notes:has(> .ready:only-child) {
-      display: none;
-    }
-
+       way to each gap; the line under the bar steps aside (entry.css), so the form keeps its room. */
     .bar-ready .lnk {
       color: inherit;
       font-weight: 400;

@@ -55,7 +55,7 @@ export async function newDemoEvent(page: Page, title: string): Promise<{ entryId
 export async function ensureDemoSite(page: Page): Promise<void> {
   if (!(await demoPointer())) {
     await newDemoEvent(page, 'Fyrsti viðburður');
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect.poll(demoPointer, { timeout: POINTER_TIMEOUT_MS, intervals: [1000] }).not.toBeNull();
   }
   await expect

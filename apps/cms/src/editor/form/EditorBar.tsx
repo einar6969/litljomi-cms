@@ -47,7 +47,7 @@ export function stepsOf(label: string | null, done: boolean): Steps | null {
  * Its text is the state's label, as `displayState` gives it (data-testid "publish-state"); it is
  * announced politely, never as the page's status (the save line is that).
  */
-export function PublicationState({ publication, pill }: { publication: Publication; pill?: PillButton }) {
+export function PublicationState({ publication, pill, instead }: { publication: Publication; pill?: PillButton; instead?: Controls['pill'] }) {
   const { state, label, check } = publication;
   // "Birt á vef" seen to happen on this page: the steps stay, all done, for a moment.
   const [done, setDone] = useState(false);
@@ -119,6 +119,11 @@ export function PublicationState({ publication, pill }: { publication: Publicati
             {label}
           </span>
         </>
+      ) : instead ? (
+        // In place of the last request's state, where that is no longer true of the form (IntroFrame).
+        <StatusBadge tone={instead.tone} data-testid="publish-state" data-tone={instead.tone}>
+          {instead.label}
+        </StatusBadge>
       ) : (
         <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} data-short={short} title={label}>
           {label}
@@ -352,7 +357,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     return (
       <>
         {previewButton}
-        <Button variant="primary" disabled={blocked || publication.publishing} onClick={() => void publishNow()}>
+        <Button variant="primary" disabled={blocked || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
       </>

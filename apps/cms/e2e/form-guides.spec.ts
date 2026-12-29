@@ -1,6 +1,5 @@
 // Phase V, increment 3: the form that guides, as editor_demo against the local CMS and stack.
 //
-// **Written, not run** (2026-12-29): both stack slots were held by other work when this was written.
 // What the rules decide is unit-tested (editor/__tests__/readiness.test.ts, entry-readiness.test.tsx,
 // publish-checks.test.ts, publish-question.test.tsx, placeholder-marks.test.tsx, field-undo.test.tsx,
 // entry-field-fetch.test.tsx, version-comparison.test.tsx, guide.test.ts, field-guide.test.tsx,
@@ -27,7 +26,7 @@ import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent, START, TITLE } from './support/demo-release';
 import { createEvent, pickReference, referenceButton } from './support/editor';
-import { closeHistory, openHistory, openVersion } from './support/entry-bar';
+import { openHistory, openVersion } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -348,7 +347,10 @@ test('TM-13: one field of an earlier version goes into the form, with its undo b
   await expect(comparison).toHaveAttribute('aria-busy', 'false');
   // The other field is still offered: nothing else was touched.
   await expect(comparison.getByRole('button', { name: `${h.fetchField}: Location` })).toBeVisible();
-  await closeHistory(page);
+  // The panel stays open after a fetch, so that several can be fetched. This is its second step (one
+  // version), where Escape goes back to the list: it is closed by its own button.
+  await panel.getByRole('button', { name: t.app.helpDialog.close }).click();
+  await expect(panel).toHaveCount(0);
 
   await expect(page.getByLabel(TITLE)).toHaveValue(first);
   await expect(page.getByLabel('Location')).toHaveValue('Nýr staður');

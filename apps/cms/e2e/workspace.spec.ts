@@ -179,7 +179,8 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     await expect(slogans.getByRole('textbox', { name: 'Slagorð 1, Aðalfyrirsögn' })).toHaveValue('Fyrsta slagorð');
     await page.keyboard.press('Alt+ArrowUp');
     await expect(slogans.getByRole('textbox', { name: 'Slagorð 1, Aðalfyrirsögn' })).toHaveValue('Annað slagorð');
-    await expect(slogans.getByText('Aðalfyrirsögn')).toHaveCount(1);
+    // The mark itself: the field's help names the main heading too.
+    await expect(slogans.getByText('Aðalfyrirsögn', { exact: true })).toHaveCount(1);
   });
 
   await test.step('a publish refused for one project names it, and its strip leaves the sidebar alone', async () => {

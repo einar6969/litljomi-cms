@@ -222,7 +222,7 @@ const SCREENS: Record<string, Screen> = {
   // WR-05: the readiness line of a draft without pictures, opened to its gaps: in the column at 1440,
   // and at 375 in „Birting“, which the foot's line opens.
   'entry-readiness': {
-    path: ({ draft }) => `/project/${draft}`,
+    path: ({ bare }) => `/project/${bare}`,
     open: async (page) => {
       const foot = page.locator('.bar-ready').getByRole('button');
       if (await foot.isVisible()) await foot.click();
@@ -253,7 +253,11 @@ const SCREENS: Record<string, Screen> = {
     path: ({ dirty }) => `/project/${dirty}`,
     open: async (page) => {
       await openCompared(page, PICTURES);
-      await page.getByTestId('history-panel').getByTestId('field-fetch').first().scrollIntoViewIfNeeded();
+      // Near the top: on a phone the restore's foot covers the lower half, where the button would count as in view.
+      await page.getByTestId('history-panel').getByTestId('field-fetch').first().evaluate((el: HTMLElement) => {
+        el.style.scrollMarginTop = '120px';
+        el.scrollIntoView({ block: 'start' });
+      });
     },
   },
   // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
@@ -262,7 +266,8 @@ const SCREENS: Record<string, Screen> = {
     path: ({ refused }) => `/project/${refused}`,
     serial: true,
     open: async (page) => {
-      await openCompared(page, TEXT);
+      // Each width fetches from a version of its own: what one has fetched, the other is not offered.
+      await openCompared(page, (page.viewportSize()?.width ?? 0) < 1024 ? PICTURES : TEXT);
       const panel = page.getByTestId('history-panel');
       await panel.getByTestId('field-fetch').first().click();
       await expect(panel.getByTestId('version-comparison')).toHaveAttribute('aria-busy', 'false');

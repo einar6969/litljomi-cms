@@ -49,12 +49,12 @@ test('an outdated draft shows a notice instead of the form, and the update bring
   const notice = page.getByRole('alert').filter({ hasText: t.editor.outdated.title });
   await expect(notice).toContainText(t.editor.outdated.body);
   await expect(page.getByLabel('Title')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: t.publish.publish })).toBeDisabled();
+  await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toBeDisabled();
 
   await notice.getByRole('button', { name: t.editor.outdated.update }).click();
   await expect(page.getByLabel('Title')).toHaveValue(heading, SAVED);
   await expect(page.getByText(t.editor.outdated.title)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: t.publish.publish })).toBeEnabled();
+  await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toBeEnabled();
 
   type Detail = { data: unknown; schema_version: number; draft_version: number };
   const detail = async () => {

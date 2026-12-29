@@ -495,7 +495,7 @@ describe('„Birting“', () => {
   });
 
   it('WR-17: a publish there that asks first gives its place to the question, whose focus goes back to what opened the panel', async () => {
-    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }] }));
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 }));
     await renderBar({ status: () => row(), changed: true, publish });
     const pill = q('.bar-pill')!;
     await act(async () => pill.click());
@@ -512,6 +512,16 @@ describe('„Birting“', () => {
     // Nothing was requested and nothing is said to have failed.
     expect(current!.publishing).toBe(false);
     expect(current!.notice).toBeNull();
+  });
+
+  it('WR-17: the question gives the focus back to the button pressed, also where a click does not focus it (Safari)', async () => {
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 }));
+    await renderBar({ status: () => row(), changed: true, publish });
+    const birta = buttons(t.publish.publish)[0]!;
+    // jsdom, as Safari, leaves the focus where it was on a click.
+    await act(async () => birta.click());
+    await settle();
+    expect(current!.question?.returnFocus.current).toBe(birta);
   });
 
   it('when „Birta“ there becomes „Opna á vef“, the focus moves to it, not to the page', async () => {
