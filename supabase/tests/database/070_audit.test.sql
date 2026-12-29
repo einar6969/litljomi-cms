@@ -112,7 +112,7 @@ select triggers_are('cms', 'releases', array['releases_audit_update', 'releases_
 select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation'],
   'memberships triggers: audit on insert and delete, and the record of revocations (126)');
 select triggers_are('cms', 'drafts', array['drafts_bump_version', 'drafts_check_version', 'drafts_force_actor',
-    'drafts_check_actor', 'drafts_sync_refs_on_insert', 'drafts_sync_refs_on_update', 'drafts_same_as_published'],
+    'drafts_check_actor', 'drafts_sync_refs_on_insert', 'drafts_sync_refs_on_update', 'drafts_sync_text_on_insert', 'drafts_sync_text_on_update', 'drafts_same_as_published'],
   'drafts have no audit trigger (autosaves are not audited, §4.7); same_as_published is set on each write (120_status_by_content)');
 select set_eq($$ select t.trigger_name::text, t.event_manipulation::text, t.action_timing::text, t.action_orientation::text,
             t.action_statement::text

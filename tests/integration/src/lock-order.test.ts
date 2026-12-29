@@ -93,6 +93,36 @@ describe('lock order of an entry: move, restore, trash, slug, purge and save (mi
     expect(left?.n).toBe(0);
   });
 
+  // A save writes the draft and then its text (cms.draft_text, 20261230102000_draft_text); a purge reaches
+  // the text only through the draft. So the two meet on the draft, in either order.
+  it.each(['the save', 'the purge'] as const)('a save of an entry in the trash and its own purge, %s first on the draft: neither deadlocks, and no text is left behind', async (first) => {
+    const e = await entry();
+    await trash(e.id);
+
+    const holder = await pgAs('owner');
+    await holder.query('select 1 from cms.drafts where entry_id = $1 for update', [e.id]);
+    const saver = await pgAs('editor_labak');
+    const purger = await pgAs('service');
+    let autosave!: Promise<unknown>;
+    let purge!: Promise<unknown>;
+    const begin = {
+      'the save': async () => {
+        autosave = start(saver, `select api.save_draft($1, $2, $3, 1, 'T', null)`, [e.id, e.version, { title: 'nýr texti' }]);
+        await expectBlocked(saver);
+      },
+      'the purge': async () => {
+        purge = start(purger, 'select api.purge_entry($1, $2)', [e.id, PERSONAS.editor_labak.id]);
+        await expectBlocked(purger);
+      },
+    };
+    await begin[first]();
+    await begin[first === 'the save' ? 'the purge' : 'the save']();
+    await holder.query('commit');
+
+    expect(await answers([purge, autosave])).toEqual([{ ok: { result: 'deleted' } }, first === 'the save' ? { ok: e.version + 1 } : { error: 'P0001: not_found' }]);
+    expect(await ownerQuery('select 1 from cms.draft_text where entry_id = $1', [e.id])).toEqual([]);
+  });
+
   it('two purges of entries in the trash that refer to each other, both queued behind a holder: both are deleted', async () => {
     const a = await entry();
     const b = await entry();

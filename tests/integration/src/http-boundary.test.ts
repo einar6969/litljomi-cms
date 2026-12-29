@@ -69,6 +69,17 @@ describe('A1: cms, private and public are not reachable over the Data API', () =
     expect(error?.code).toBe('PGRST205'); // relation not found in the schema cache
   });
 
+  it('A1: the searchable text of the drafts is reached by no path of the Data API (§4.5)', async () => {
+    for (const client of [anonClient(), await editorClient('editor_labak'), secretClient()]) {
+      expect((await client.schema('api').from('draft_text').select('*')).error).not.toBeNull();
+      expect((await client.schema('cms' as 'api').from('draft_text').select('*')).error?.code).toBe('PGRST106');
+      expect((await client.schema('private' as 'api').rpc('extract_text', { p_data: {} })).error?.code).toBe('PGRST106');
+    }
+    // Nor beside a view that is: no relation leads to it.
+    const embedded = await (await editorClient('editor_labak')).schema('api').from('entry_list').select('id, draft_text(body)').limit(1);
+    expect(embedded.error?.code).toBe('PGRST200');
+  });
+
   it('A1: GraphQL endpoint is unavailable', async () => {
     for (const headers of [await authHeaders('editor_labak'), await authHeaders('anon')]) {
       const res = await fetch(`${env.apiUrl}/graphql/v1`, {

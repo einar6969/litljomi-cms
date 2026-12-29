@@ -87,7 +87,8 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Editor mail (20261229120000_editor_mail, 142) added four editor_mail_* functions, service_role only like
 -- invitation_*.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 115, 'api holds 115 functions');
+-- Increment 5 of Phase V (20261230100000 and 20261230102000; 143, 145) added entry_uses and search_entries for editors.
+select is((select count(*)::int from tests.api_functions()), 117, 'api holds 117 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 72,
   '72 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
