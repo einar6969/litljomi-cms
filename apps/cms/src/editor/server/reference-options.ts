@@ -25,9 +25,10 @@ export type ReferenceOptions = { options: ReferenceOption[]; truncated: boolean 
 export const MAX_REFERENCE_OPTIONS = 200;
 /** The most pages at once: a page holds every entry up to it, and PostgREST returns at most 1,000 rows (config.toml). */
 export const MAX_REFERENCE_PAGE = 5;
-/** The most rows PostgREST returns (config.toml), and how many ids one address names when pictures are read by them. */
+/** The most rows PostgREST returns (config.toml). */
 const MAX_ROWS = 1000;
-const PICTURES_AT_ONCE = 200;
+/** How many ids one address names when pictures are read by them: 200 come close to the 8 kB a proxy may take. */
+const PICTURES_AT_ONCE = 100;
 /** The most entries asked for by id at once. */
 export const MAX_REFERENCE_IDS = 50;
 

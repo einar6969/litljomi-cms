@@ -110,10 +110,10 @@ describe('the reference-options route', () => {
       expect(body.options[0]!.media).toBe('a1');
     });
 
-    it('are asked for 200 at a time, and not at all when nothing is found', async () => {
+    it('are asked for 100 at a time, which keeps the address well under 8 kB, and not at all when nothing is found', async () => {
       state.list = { data: Array.from({ length: 450 }, (_, i) => ({ ...row(i), type: 'project' })) };
       await get('project', 'dld', '&page=3');
-      expect(refs().map((calls) => (calls.find(([, column]) => column === 'entry_id')![2] as string[]).length)).toEqual([200, 200, 50]);
+      expect(refs().map((calls) => (calls.find(([, column]) => column === 'entry_id')![2] as string[]).length)).toEqual([100, 100, 100, 100, 50]);
       state.queries = [];
       state.list = { data: [] };
       await get('project', 'dld', '&q=ekkert');
