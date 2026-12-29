@@ -5,6 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { parseEntryMarkerIds, parseEntryMarkers, parseReleaseMarker, scanEntryMarkers } from '../index.ts';
 
 const marker = (id: string, hash: string) => `<span hidden data-cms-entry="${id}" data-cms-hash="${hash}"></span>`;
+/** The CPU time this process has used since `start`, in ms: a test file runs in a process of its own. */
+const cpuMs = (start: NodeJS.CpuUsage): number => {
+  const { user, system } = process.cpuUsage(start);
+  return (user + system) / 1000;
+};
 
 describe('parseEntryMarkers outside rendered elements (11a)', () => {
   it.each([
@@ -154,25 +159,25 @@ describe('scanEntryMarkers: complete', () => {
     expect(scanEntryMarkers(`${comment}${marker('1', 'a')}<!-- y -->`)).toEqual({ ids: ['1'], markers: [{ id: '1', hash: 'a' }], complete: true });
   });
   it('stays linear', () => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     for (const html of ['<span a'.repeat(40_000), '<!--'.repeat(100_000), '<!---->'.repeat(100_000), '<!-- -->'.repeat(100_000) + '--!>', '<script>'.repeat(100_000), 'İ<title>'.repeat(100_000), '<p>İ</p><title>x</title>'.repeat(50_000)]) scanEntryMarkers(html);
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(cpuMs(started)).toBeLessThan(1000);
   });
 });
 
 // Task 21 security r2, Major: a search whose result is discarded and repeated from a later start, once
 // per construct, makes the scan quadratic. Each repeated construct is timed at four sizes up to ~2 MB
-// (best of three runs, against pauses under parallel test load): every step must stay under the
+// (in the process's own CPU time, which other work on the machine doesn't add to, and the best of three runs): every step must stay under the
 // bound, and 4× the input must take under 10× the time (with a floor, so millisecond timings do not
 // make the ratio noisy). The sizes grow only while the scan stays linear, so a quadratic scan fails
 // at a small size instead of running for minutes.
 describe('linear scan on repeated constructs (Task 21 security r2)', () => {
   const sizes = [31_250, 125_000, 500_000, 2_000_000];
   const once = (html: string) => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     scanEntryMarkers(html);
     parseReleaseMarker(html);
-    return performance.now() - started;
+    return cpuMs(started);
   };
   const timeOf = (html: string) => {
     const first = once(html);

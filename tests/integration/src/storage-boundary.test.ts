@@ -19,6 +19,9 @@ const upload = (
   options: { upsert?: boolean; contentType?: string } = {},
   bytes: Uint8Array = JPEG,
 ) => c.storage.from(bucket).upload(path, bytes, { contentType: 'image/jpeg', ...options });
+/** What the database holds of an object, or undefined: the same before and after a write that was refused. */
+const stored = async (bucket: string, path: string) =>
+  (await ownerQuery('select id, version, updated_at, metadata from storage.objects where bucket_id = $1 and name = $2', [bucket, path]))[0];
 const objectExists = async (bucket: string, path: string) =>
   (await ownerQuery('select 1 from storage.objects where bucket_id = $1 and name = $2', [bucket, path])).length === 1;
 
@@ -107,8 +110,12 @@ describe('A4: media-private by tenant prefix and membership', () => {
         ['delivery', 'labak/current.json'],
         ['delivery', `labak/releases/${Date.now()}.json`],
       ] as const) {
-        expect((await upload(c, bucket, path)).error, `${persona} ${bucket}/${path}`).not.toBeNull();
-        expect(await objectExists(bucket, path)).toBe(false);
+        // labak's pointer is there once any suite on this stack has published for labak.
+        const before = await stored(bucket, path);
+        for (const upsert of [false, true]) {
+          expect((await upload(c, bucket, path, { upsert })).error, `${persona} ${bucket}/${path}`).not.toBeNull();
+          expect(await stored(bucket, path)).toEqual(before);
+        }
       }
     }
     expect((await upload(anonClient(), 'delivery', 'labak/current.json')).error).not.toBeNull();
