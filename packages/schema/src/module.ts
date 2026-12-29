@@ -83,12 +83,67 @@ export interface ModuleManifest {
    * from a request; without it the tenant has no such page. The id is public: the site's pages carry it.
    */
   analytics?: ModuleAnalytics;
+  /**
+   * The module's own notes on the editor's help page (`/t/<tenant>/help`, SV-02): what is particular
+   * to this client's site and editing. `checkHelp` says what a note may hold.
+   */
+  help?: ModuleHelp;
 }
 
 /** A module's analytics (§3.2): its website's id in Umami, a canonical lowercase UUID. */
 export interface ModuleAnalytics {
   umamiWebsiteId: string;
 }
+
+/**
+ * The tasks of the editor's help page (SV-02), in the page's order. A name is the task's anchor
+ * (`/t/<tenant>/help#ordering`) and what a module's note names as its `topic`. The CMS app writes
+ * the instructions, one for each name here (its type refuses a set without one); `helpTopics` says
+ * which of them a tenant's editors are shown.
+ */
+export const HELP_TOPICS = [
+  'writing',
+  'preview',
+  'publishing',
+  'site-status',
+  'unpublishing',
+  'history',
+  'images',
+  'text-images',
+  'documents',
+  'library',
+  'ordering',
+  'trash',
+  'editors',
+  'password',
+  'keys',
+  'analytics',
+] as const;
+export type HelpTopic = (typeof HELP_TOPICS)[number];
+
+/**
+ * One note of a module's on the help page: whole sentences in Icelandic about this client's site or
+ * its editing (which field becomes a page's main picture, how a type shows on the site). With a
+ * `topic` it stands beside that task; without one, in the part of the page that is the site's own.
+ * Never an agreement's terms, a price or a person's contact details: this repository is public.
+ */
+export interface HelpNote {
+  topic?: HelpTopic;
+  /** A short heading over the note. */
+  title?: string;
+  text: string;
+}
+
+/** A module's part of the help page (§3.2). */
+export interface ModuleHelp {
+  notes: readonly HelpNote[];
+}
+
+/** The most notes a module may have: a handful, so the page stays one an editor reads. */
+export const HELP_NOTES_MAX = 8;
+/** The longest note, in characters: a few sentences. */
+export const HELP_NOTE_MAX_LENGTH = 400;
+const HELP_TITLE_MAX_LENGTH = 80;
 
 /**
  * How the editor can show a list: a table; image cards, for entries known by their pictures; compact
@@ -215,14 +270,23 @@ export function isSingleton(m: Pick<ModuleManifest, 'structure'>, type: string):
   return structureItems(m).some((item) => item.type === type && item.singleton === true);
 }
 
-/** Whether a field, or a field inside it (a list's items, a group's fields), is rich text with `documents` on. */
-function hasDocuments(field: unknown): boolean {
-  const f = field as { kind?: string; documents?: unknown; of?: unknown; fields?: Record<string, unknown> };
-  if (f?.kind === 'richText') return f.documents === true;
-  if (f?.kind === 'list') return hasDocuments(f.of);
-  if (f?.kind === 'group') return Object.values(f.fields ?? {}).some(hasDocuments);
+type FieldLike = { kind?: string; images?: unknown; documents?: unknown; of?: unknown; fields?: Record<string, unknown> };
+
+/** Whether a field, or a field inside it (a list's items, a group's fields), is one `is` accepts. */
+function someField(field: unknown, is: (f: FieldLike) => boolean): boolean {
+  const f = field as FieldLike | null | undefined;
+  if (f === null || typeof f !== 'object') return false;
+  if (is(f)) return true;
+  if (f.kind === 'list') return someField(f.of, is);
+  if (f.kind === 'group') return Object.values(f.fields ?? {}).some((inner) => someField(inner, is));
   return false;
 }
+
+/** Whether some field of one of the module's types, at any depth, is one `is` accepts. */
+const hasField = (m: Pick<ModuleManifest, 'types'>, is: (f: FieldLike) => boolean): boolean => m.types.some((t) => Object.values(t.fields).some((f) => someField(f, is)));
+
+/** Whether a field, or a field inside it (a list's items, a group's fields), is rich text with `documents` on. */
+const hasDocuments = (field: unknown): boolean => someField(field, (f) => f.kind === 'richText' && f.documents === true);
 
 /**
  * True when the module takes PDF documents (LB-32): some field of one of its types is rich text with
@@ -231,6 +295,34 @@ function hasDocuments(field: unknown): boolean {
  */
 export function supportsDocuments(m: Pick<ModuleManifest, 'types'>): boolean {
   return m.types.some((t) => Object.values(t.fields).some(hasDocuments));
+}
+
+/** The lists of the module's navigation whose entries the editors order by hand (§5.1), in navigation order. */
+export function manuallyOrderedLists(m: Pick<ModuleManifest, 'types' | 'structure'>): StructureItem[] {
+  return structureItems(m).filter((item) => {
+    const type = m.types.find((t) => t.name === item.type);
+    return item.singleton !== true && type !== undefined && isManuallyOrdered(type);
+  });
+}
+
+/**
+ * Which tasks of the help page a tenant's editors are shown (SV-02), decided from the manifest alone
+ * so that nobody reads of what their editor doesn't have: no previewing without a site integration,
+ * nothing on pictures where no field holds one, on images in a text or on PDF documents where no
+ * text takes them, on ordering where no list is ordered by hand, or on the figures where the module
+ * names no website. The rest every editor has. In the page's order (`HELP_TOPICS`).
+ */
+export function helpTopics(m: Pick<ModuleManifest, 'types' | 'structure' | 'site' | 'analytics'>): HelpTopic[] {
+  const textImages = hasField(m, (f) => f.kind === 'richText' && f.images === true);
+  const shown: Partial<Record<HelpTopic, boolean>> = {
+    preview: Object.keys(m.site).length > 0,
+    images: textImages || hasField(m, (f) => f.kind === 'image'),
+    'text-images': textImages,
+    documents: supportsDocuments(m),
+    ordering: manuallyOrderedLists(m).length > 0,
+    analytics: m.analytics !== undefined,
+  };
+  return HELP_TOPICS.filter((topic) => shown[topic] ?? true);
 }
 
 const blank = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
@@ -303,7 +395,7 @@ function checkShortcuts(m: ModuleManifest): void {
  * folders there. `tolfraedi` was „Tölfræði“'s first address and is now a redirect to `analytics`
  * (apps/cms/next.config.ts), so it stays reserved too.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'analytics', 'tolfraedi', 'search']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'analytics', 'tolfraedi', 'search', 'help']);
 
 /**
  * The shape of a type name: lower-case kebab. Type names become delivered interface names
@@ -354,11 +446,63 @@ function checkAnalytics(analytics: ModuleAnalytics | undefined): void {
   if (!canonicalUuid.safeParse(analytics?.umamiWebsiteId).success) throw new Error('analytics: umamiWebsiteId is not a canonical lowercase UUID');
 }
 
+/** What a note must not hold, each by what it looks like: this repository is public (CLAUDE.md). */
+const PRIVATE_MATTERS: readonly [RegExp, string][] = [
+  [/[^\s@]+@[^\s@]+\.[^\s@]+/, 'an email address'],
+  [/(?:\d[ -]?){7,}/, 'a telephone or identity number'],
+  // The amount first („15.000 kr.“, „15 þús. kr.“, „15 millj. kr.“, „500 krónum“), or the currency first
+  // („kr. 15.000“, „ISK 5000“, „€50“). A word that only begins or ends as a currency does is none
+  // („3 krækiber“, „3 krónublöð“).
+  [/\d[\d.,]*\s?(?:(?:þús(?:und(?:um|ir)?)?|millj(?:ón(?:ir|um|a|ar)?|arð(?:ur|ar|a|i)?|örð(?:um)?)?)\.?\s?)?(?:(?:kr|mkr|krón(?:a|u|ur|um|an|una|unum|urnar|unnar)|ISK|EUR|USD)(?!\p{L})|€|\$)/iu, 'a price'],
+  [/(?:(?<!\p{L})(?:kr\.?|krónur|ISK|EUR|USD)|€|\$)\s?\d/iu, 'a price'],
+];
+
+/**
+ * Checks the module's notes for the help page: one to `HELP_NOTES_MAX` of them, each one paragraph of
+ * at most `HELP_NOTE_MAX_LENGTH` characters, under an optional short title, beside a topic the
+ * module's editors are shown (`helpTopics`) or under none; no note twice, and no option it doesn't
+ * know. A note that holds what looks like an email address, a telephone or identity number or a
+ * price is refused: a guard against a slip, since what a note says is for a reader to judge.
+ */
+function checkHelp(m: ModuleManifest): void {
+  if (m.help === undefined) return;
+  const help = m.help as unknown;
+  const notes = help !== null && typeof help === 'object' ? (help as { notes?: unknown }).notes : undefined;
+  if (!Array.isArray(notes) || notes.length === 0) throw new Error('help: notes must be a list of one or more notes');
+  const unknown = Object.keys(help as object).find((key) => key !== 'notes');
+  if (unknown !== undefined) throw new Error(`help: unknown option "${unknown}"`);
+  if (notes.length > HELP_NOTES_MAX) throw new Error(`help: at most ${HELP_NOTES_MAX} notes`);
+  const shown = helpTopics(m);
+  const seen: string[] = [];
+  notes.forEach((value: unknown, i) => {
+    const n = i + 1;
+    const note = (value !== null && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+    const { topic, title, text } = note;
+    if (blank(text)) throw new Error(`help: note ${n} has no text`);
+    const words = (text as string).trim();
+    const extra = Object.keys(note).find((key) => !['topic', 'title', 'text'].includes(key));
+    if (extra !== undefined) throw new Error(`help: note ${n} has an unknown option "${extra}"`);
+    if (/[\r\n]/.test(words)) throw new Error(`help: note ${n} is more than one paragraph`);
+    if (words.length > HELP_NOTE_MAX_LENGTH) throw new Error(`help: note ${n} is longer than ${HELP_NOTE_MAX_LENGTH} characters`);
+    if (title !== undefined && blank(title)) throw new Error(`help: note ${n} has an empty title`);
+    if (typeof title === 'string' && title.trim().length > HELP_TITLE_MAX_LENGTH) throw new Error(`help: note ${n} has a title longer than ${HELP_TITLE_MAX_LENGTH} characters`);
+    if (topic !== undefined && !(HELP_TOPICS as readonly unknown[]).includes(topic)) throw new Error(`help: note ${n} names an unknown topic "${String(topic)}"`);
+    if (topic !== undefined && !shown.includes(topic as HelpTopic)) throw new Error(`help: note ${n} is about "${String(topic)}", which this module's editors are not shown`);
+    for (const [looks, what] of PRIVATE_MATTERS) {
+      if (looks.test(`${typeof title === 'string' ? title : ''} ${words}`)) throw new Error(`help: note ${n} holds what looks like ${what}`);
+    }
+    const before = seen.indexOf(words);
+    if (before !== -1) throw new Error(`help: note ${n} repeats note ${before + 1}`);
+    seen.push(words);
+  });
+}
+
 /**
  * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
  * structure does not fit its types (see `checkStructure`), its brand mark is not one it accepts (`checkMark`), its
- * analytics name no canonical website id (`checkAnalytics`), or a type that isn't ordered by hand
- * declares ordered pages (`checkOrdered`).
+ * analytics name no canonical website id (`checkAnalytics`), a type that isn't ordered by hand
+ * declares ordered pages (`checkOrdered`), or its notes for the help page are not ones it accepts
+ * (`checkHelp`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
   checkMark(m.branding.mark);
@@ -367,5 +511,6 @@ export function defineModule(m: ModuleManifest): ModuleManifest {
   checkStructure(m);
   checkShortcuts(m);
   checkOrdered(m);
+  checkHelp(m);
   return m;
 }

@@ -258,20 +258,24 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 | `rls_enabled_no_policy` (info), `cms.release_expiries` | Meant so, in the same way: the worker's own record of when each release fell due for deletion, which only `service_role` reaches (decision 107; accepted by Einar, 2026-12-28) |
 | `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
 
+**Proposed, and not accepted until Einar says so:** `rls_enabled_no_policy` (info), `cms.editor_mails`. The record of mail to editors (decision 113.3; migration `20261229120000_editor_mail`) is meant so in the same way: only `service_role` reaches it, through its functions, and with no policy nobody else could, even if granted. The notice appears on the hosted advisor once that migration is pushed; until his word adds it to the table above, it is a finding to put to him.
+
 Any other is a finding: fix it, or put it to Einar. Accepting one is his, and adds a row here.
 
 ## 6. Mail
 
-Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values. Without the `CMS_ALERT_*` variables the CMS sends no mail, and an invitation to an address that already has an account says that it couldn't be sent; `CMS_NOTIFY_EMAIL_FROM` alone enables nothing.
+Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values. Without the `CMS_ALERT_*` variables the CMS sends no mail: an invitation to an address that already has an account says that it couldn't be sent, the sweep sends no mail to editors and claims none, and a request for help says that it couldn't be sent. `CMS_NOTIFY_EMAIL_FROM` alone enables nothing. The mails to editors of decision 113.3 also need `CMS_PUBLIC_URL`, for the link to the entry; without it the sweep sends none.
 
 **The addresses (decision 112).** iCloud receives mail for `vefstjorn.is`; SendGrid sends for it.
 
 | Address | For | Set in |
 |---|---|---|
-| `notifications@vefstjorn.is`, name „Litljómi vefstjórn“ | Mail to clients' people: Auth's mail, and the CMS's invitation of an editor whose address already has an account | Auth's SMTP sender; `CMS_NOTIFY_EMAIL_FROM` |
-| `status@vefstjorn.is`, name "Litljómi CMS" | Internal mail the CMS sends: the alerts and the notice of each new editor (decision 94) | `CMS_ALERT_EMAIL_FROM` |
+| `notifications@vefstjorn.is`, name „Litljómi vefstjórn“ | Mail to clients' people: Auth's mail, the CMS's invitation of an editor whose address already has an account, and the mails to an editor of decision 113.3 (a publish still unconfirmed and its resolution; the receipt of a request for help) | Auth's SMTP sender; `CMS_NOTIFY_EMAIL_FROM` |
+| `status@vefstjorn.is`, name "Litljómi CMS" | Internal mail the CMS sends: the alerts, the notice of each new editor (decision 94), and a request for help on its way to Litljómi, which carries the editor's own address as Reply-To | `CMS_ALERT_EMAIL_FROM` |
 | `ops@vefstjorn.is` | Receives the internal mail, and Healthchecks.io's | `CMS_ALERT_EMAIL_TO`; the check's email at Healthchecks.io |
-| `einsi@vefstjorn.is` | People writing to Litljómi: the Help dialog's address. Sent from iCloud | `is.ts` |
+| `einsi@vefstjorn.is` | People writing to Litljómi: the Help dialog's address, which also receives the requests sent from the dialog's form (`privileged/mail/editor-mail.ts` reads it from the same place). Sent from iCloud | `is.ts` |
+
+**One quota for all of it.** Auth's mail (the invitations and password resets that let people in), the alerts and the CMS's own mail to editors go through the same SendGrid account and count against the same sending limit: if it ran out, nobody could be invited or reset a password until it was renewed. Requests for help are bounded by the database (20 a day per tenant, each with its receipt). **Mails about unconfirmed publishes have no limit per account or tenant,** only five in a sweep: a site that is down while many entries are published gives one mail for each entry, and a second when it is confirmed. The plan's limit is not recorded here. **Einar checks it in SendGrid before `publish_mail` or `help_request` is turned on** ([operations.md](operations.md), section 12), and it is then written here.
 
 **Switched on 2026-12-28.** A changed Vercel variable takes effect only with a new production deployment or a redeploy; Auth's sender needs none. Without `CMS_NOTIFY_EMAIL_FROM`, editors' invitations go from the alerts' sender. **SendGrid's open and click tracking are off** for the whole account (Einar, 2026-12-28), so they are off for every application that sends through it and doesn't set its own. An Auth mail sent after the change held no tracking image; it has no link SendGrid could rewrite, so click tracking was not tested by mail.
 
@@ -334,13 +338,13 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `SUPABASE_SECRET_KEY` | `apps/cms/src/privileged/**`, `tools/cli` | **Yes** | The project's secret key (API keys page); entered by Einar (section 8) | `vefstjorn`; Einar's `.env.production.local` |
 | `CMS_INTERNAL_SECRET` | CMS app (worker trigger, header `x-cms-internal-secret`) | **Yes** | 32 random bytes, generated and piped into the CLI by Einar (section 8) | `vefstjorn` |
 | `CRON_SECRET` | CMS app (`/api/cron/sweep`), Vercel Cron | **Yes** | 32 random bytes, generated and piped into the CLI by Einar (section 8) | `vefstjorn` |
-| `CMS_PUBLIC_URL` | CMS app (worker trigger URL; secure session cookies when the URL is not local) | No | `https://vefstjorn.is` | `vefstjorn` |
-| `CMS_ALERT_SMTP_HOST` | CMS app (`privileged/worker/alert-email.ts`, alert emails) | No | `smtp.sendgrid.net` (SendGrid, decision 50.5). Unset: no alert email (alerts stay in the server log and the audit log) | `vefstjorn` |
+| `CMS_PUBLIC_URL` | CMS app (worker trigger URL; secure session cookies when the URL is not local; the links in the CMS's own mails. Unset: no invitation to an existing account, and no mail to an editor from the sweep) | No | `https://vefstjorn.is` | `vefstjorn` |
+| `CMS_ALERT_SMTP_HOST` | CMS app (`privileged/worker/alert-email.ts`: alert emails, and every other mail the CMS sends itself, section 6) | No | `smtp.sendgrid.net` (SendGrid, decision 50.5). Unset: no alert email (alerts stay in the server log and the audit log), and no other mail of the CMS's own | `vefstjorn` |
 | `CMS_ALERT_SMTP_PORT` | CMS app (alert emails) | No | `587` (STARTTLS, required for any non-loopback host); `465` for implicit TLS. Default `587` | `vefstjorn` |
 | `CMS_ALERT_SMTP_USER` | CMS app (alert emails) | No | `apikey` (SendGrid's SMTP user name) | `vefstjorn` |
 | `CMS_ALERT_SMTP_PASSWORD` | CMS app (alert emails) | **Yes** | A SendGrid API key with Mail Send only; entered by Einar (section 8) | `vefstjorn` |
-| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails, the notice of a new editor) | No | The internal sender (section 6) | `vefstjorn` |
-| `CMS_NOTIFY_EMAIL_FROM` | CMS app (`privileged/editors/mail.ts`, editors' invitations) | No | Auth's sender (section 6). Unset: `CMS_ALERT_EMAIL_FROM` | `vefstjorn` |
+| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails, the notice of a new editor, a request for help on its way to Litljómi) | No | The internal sender (section 6) | `vefstjorn` |
+| `CMS_NOTIFY_EMAIL_FROM` | CMS app (`privileged/editors/mail.ts`, editors' invitations; `privileged/mail/editor-mail.ts`, the mails to an editor of decision 113.3) | No | Auth's sender (section 6). Unset: `CMS_ALERT_EMAIL_FROM` | `vefstjorn` |
 | `CMS_ALERT_EMAIL_TO` | CMS app (alert emails, the notice of a new editor) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
 | `CMS_HEARTBEAT_URL` | CMS app (`privileged/worker/heartbeat.ts`, after a sweep in which no step failed) | **Yes** | The check's ping URL from Healthchecks.io, `https://hc-ping.com/<uuid>`; entered by Einar ([operations.md](operations.md), section 4). Read only in a production deployment. Unset: no heartbeat | `vefstjorn`, production only |
 | `UMAMI_API_URL` | CMS app (`lib/analytics/umami.ts`, the „Tölfræði“ page) | No | Umami's address: `https://e.litljomi.is`. Must be `https` (plain `http` only on loopback, for a local mock). Unset, or without the key: the page says that the figures are not connected | `vefstjorn` |

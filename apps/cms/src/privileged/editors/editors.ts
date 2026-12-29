@@ -83,8 +83,8 @@ async function verified(client: SupabaseClient): Promise<Editor | null> {
   }
 }
 
-/** The editor and their active tenant, both checked with their own session; else why not. */
-async function editorOf(deps: Pick<EditorDeps, 'editor'>, slug: string): Promise<{ userId: string; tenantId: string; tenantName: string } | Failure> {
+/** The editor and their active tenant, both checked with their own session; else why not. A request for help asks the same (privileged/mail/help.ts). */
+export async function editorOf(deps: Pick<EditorDeps, 'editor'>, slug: string): Promise<{ userId: string; tenantId: string; tenantName: string } | Failure> {
   const user = await verified(deps.editor);
   if (user === null) return 'auth';
   const tenant = await resolveTenant(deps.editor, slug);

@@ -17,6 +17,7 @@ vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({})
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 
 const { EditorBar } = await import('../form/EditorBar');
+const { HelpPageProvider } = await import('@/ui/HelpLink');
 const { usePublication } = await import('../publish/use-publication');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -93,6 +94,8 @@ type Setup = {
   addressSure?: boolean;
   /** An entry of a list, whose controls have a column of their own from 1280 px (EditorBar's `column`). */
   column?: boolean;
+  /** The tenant's help page, as its layout provides it (ui/HelpLink); without it there is none to lead to. */
+  help?: string;
 };
 
 let current: Publication | null = null;
@@ -140,25 +143,27 @@ function Harness(setup: Setup) {
     now: NOW,
   });
   return (
-    <EditorBar
-      back={{ href: '/t/x/verk', label: 'Verk', name: 'Til baka' }}
-      title="Torgið"
-      heading={createRef()}
-      publication={publication}
-      save={<p role="status" className="save" />}
-      saveWord={<span className="save" data-word={t.editor.saved} aria-hidden="true" />}
-      blocked={false}
-      preview={{ entryId: ENTRY, version: 4, unsaved: () => false }}
-      history={() => null}
-      siteUrl={setup.siteUrl === undefined ? SITE : setup.siteUrl}
-      addressSure={setup.addressSure}
-      column={setup.column}
-      siteLink={siteLink}
-      unpublishQuestion={() => null}
-      trashQuestion={null}
-      notes={null}
-      controls={controls}
-    />
+    <HelpPageProvider href={setup.help ?? null}>
+      <EditorBar
+        back={{ href: '/t/x/verk', label: 'Verk', name: 'Til baka' }}
+        title="Torgið"
+        heading={createRef()}
+        publication={publication}
+        save={<p role="status" className="save" />}
+        saveWord={<span className="save" data-word={t.editor.saved} aria-hidden="true" />}
+        blocked={false}
+        preview={{ entryId: ENTRY, version: 4, unsaved: () => false }}
+        history={() => null}
+        siteUrl={setup.siteUrl === undefined ? SITE : setup.siteUrl}
+        addressSure={setup.addressSure}
+        column={setup.column}
+        siteLink={siteLink}
+        unpublishQuestion={() => null}
+        trashQuestion={null}
+        notes={null}
+        controls={controls}
+      />
+    </HelpPageProvider>
   );
 }
 
@@ -451,6 +456,42 @@ describe('„Afrita slóð“ and „Deila“ at the site line', () => {
     await renderBar({ status: () => retrying, column: true });
     expect(inLine(t.entries.copyLink)).toHaveLength(0);
     expect(await openMenu()).toContain(t.entries.copyLink);
+  });
+});
+
+// SV-02: the way from the publishing controls to their task on the help page, last in „Meira“.
+describe('„Leiðbeiningar“ in „Meira“', () => {
+  const trigger = () => all('button').find((b) => b.getAttribute('aria-label') === t.entries.bar.more || b.textContent === t.entries.bar.more);
+  const openMenu = async () => {
+    await act(async () => void trigger()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    await settle();
+    return all('[role="menuitem"]');
+  };
+
+  it('is the menu\'s last item: a link to the publishing task that opens beside the entry, and says so', async () => {
+    await renderBar({ status: () => row(), help: '/t/x/help' });
+    const items = await openMenu();
+    expect(items.map((item) => item.textContent)).toEqual([t.entries.copyLink, t.publish.unpublishMenu, t.help.link]);
+    const link = items.at(-1)!;
+    expect(link.tagName).toBe('A');
+    expect(link.getAttribute('href')).toBe('/t/x/help#publishing');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener');
+    expect(link.getAttribute('aria-label')).toBe(t.help.linkNewTab);
+  });
+
+  it('gives an entry with nothing else in „Meira“ the menu for it', async () => {
+    await renderBar({ status: () => null, published: false, siteUrl: null, help: '/t/x/help' });
+    expect((await openMenu()).map((item) => item.textContent)).toEqual([t.help.link]);
+  });
+
+  it('is not there without a help page to lead to, and such an entry has no „Meira“', async () => {
+    await renderBar({ status: () => row() });
+    expect((await openMenu()).map((item) => item.textContent)).toEqual([t.entries.copyLink, t.publish.unpublishMenu]);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await renderBar({ status: () => null, published: false, siteUrl: null });
+    expect(trigger()).toBeUndefined();
   });
 });
 

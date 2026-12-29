@@ -81,10 +81,13 @@ const idPart = (value: unknown): string | null =>
 /**
  * Events keyed by details of their own instead of ids: a sweep step's failure by the step and the
  * hour it failed in (`bucket`), so a step that keeps failing is emailed once an hour, and a
- * different step separately. A missing part is left out of the key, never invented.
+ * different step separately; a mail to an editor that could not be sent by its record's id (`mailId`).
+ * A missing part is left out of the key, never invented.
  */
 const INCIDENT_KEYS: Record<string, readonly string[]> = {
   'worker.step_failed': ['step', 'bucket'],
+  // A mail to an editor that was given up on (privileged/mail/editor-mail.ts): one email per such mail.
+  'editor_mail.failed': ['mailId'],
 };
 
 /**
@@ -122,6 +125,8 @@ const EMAIL_FIELDS = [
   'requestId',
   'entryId',
   'siteId',
+  'mailId',
+  'kind',
   'action',
   'code',
   'step',
@@ -144,8 +149,11 @@ function shown(value: unknown): string | null {
   return null;
 }
 
-/** `html`: beside the text, for a mail to a client's editor (privileged/editors/mail.ts); an alert has none. */
-export type AlertEmail = { subject: string; text: string; html?: string };
+/**
+ * `html`: beside the text, for a mail to a client's editor (privileged/editors/mail.ts); an alert has none.
+ * `replyTo`: where an answer goes, for a request for help (privileged/mail/help.ts); otherwise the sender.
+ */
+export type AlertEmail = { subject: string; text: string; html?: string; replyTo?: string };
 
 /**
  * The email of an alert: the event, the tenant, the release and the reason, and the other
@@ -187,6 +195,14 @@ export function composeAlertEmail(event: string, details: Record<string, unknown
 /** Sends one email; the default sends it over SMTP with nodemailer. */
 export type SendEmail = (config: AlertEmailConfig, email: AlertEmail) => Promise<void>;
 
+/**
+ * How long each part of a sending may wait. Connecting, the greeting and STARTTLS count together against
+ * the first; the socket's is silence, and starts again at each reply. Their sum is what the mail step's
+ * margin is held above (mail/due.ts), not a bound on a sending: a server that is slow at every reply
+ * can take longer.
+ */
+export const SMTP_TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 } as const;
+
 export const sendSmtp: SendEmail = async (config, email) => {
   const transport = createTransport({
     host: config.host,
@@ -194,12 +210,17 @@ export const sendSmtp: SendEmail = async (config, email) => {
     secure: config.secure,
     requireTLS: config.requireTLS,
     ...(config.auth ? { auth: config.auth } : {}),
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
+    ...SMTP_TIMEOUTS,
   });
   try {
-    await transport.sendMail({ from: config.from, to: config.to, subject: email.subject, text: email.text, ...(email.html === undefined ? {} : { html: email.html }) });
+    await transport.sendMail({
+      from: config.from,
+      to: config.to,
+      subject: email.subject,
+      text: email.text,
+      ...(email.html === undefined ? {} : { html: email.html }),
+      ...(email.replyTo === undefined ? {} : { replyTo: email.replyTo }),
+    });
   } finally {
     transport.close();
   }

@@ -18,11 +18,26 @@ export const is = {
     helpEmail: 'einsi@vefstjorn.is',
     helpDialog: {
       title: 'Vantar þig aðstoð?',
-      body: 'Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent mér tölvupóst.',
+      body: 'Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent Litljóma tölvupóst.',
       send: 'Senda tölvupóst',
       copy: 'Afrita netfang',
       copied: 'Netfang afritað', // DRAFT, not given by Einar
       close: 'Loka', // DRAFT, not given by Einar
+      // Phase V, increment 4 (approved by Einar, 2026-12-29), SV-01: the request sent from the
+      // dialog, shown only where the switch `help_request` is on. `attached` says what goes with it;
+      // `or` stands over the address, which stays as the other way.
+      request: {
+        label: 'Lýstu því sem þig vantar aðstoð við',
+        attached: 'Slóð síðunnar sem þú ert á, vafrinn og stærð gluggans fylgja með.',
+        send: 'Senda beiðni',
+        sending: 'Sendi…',
+        sent: 'Beiðnin er komin til Litljóma. Svarið berst þér í tölvupósti.',
+        failed: 'Ekki tókst að senda beiðnina. Reyndu aftur eða sendu tölvupóst á netfangið hér að neðan.',
+        rateLimited: 'Of margar beiðnir í bili. Sendu tölvupóst á netfangið hér að neðan.',
+        // The session ended, or the form was switched off meanwhile: trying again from here can't succeed.
+        unavailable: 'Ekki er hægt að senda beiðnina héðan. Sendu tölvupóst á netfangið hér að neðan.',
+        or: 'Eða sendu tölvupóst:',
+      },
     },
     menu: 'Valmynd',
     closeMenu: 'Loka valmynd',
@@ -1433,6 +1448,24 @@ export const is = {
     notConfigured: 'Tölfræðin er ekki tengd enn.',
     failed: 'Ekki tókst að sækja tölfræðina. Reyndu aftur eftir smástund.',
   },
+  // Phase V, increment 4 (SV-02), approved by Einar, 2026-12-29: the help page (`/t/<tenant>/help`) and the
+  // ways to it. The page's heading is `app.help`; its own text, which is long, is in i18n/help.ts.
+  help: {
+    // The page: the label over its list of anchors, then the headings of its parts. `here` stands
+    // over a module's note beside a task, `site` over its notes that belong to no task.
+    index: 'Á þessari síðu',
+    tasks: 'Leiðbeiningar',
+    here: 'Á þessum vef',
+    site: 'Um þennan vef',
+    contact: 'Hafa samband',
+    included: 'Hvað er innifalið',
+    // The quiet link from a screen to the task it concerns (ui/HelpLink; in an entry, an item of
+    // „Meira“), and its name where it opens in a new tab, beside the work in hand.
+    link: 'Leiðbeiningar',
+    linkNewTab: 'Leiðbeiningar (opnast í nýjum flipa)',
+    // The help dialog's link to the page.
+    guide: 'Leiðbeiningar um vefstjórnina',
+  },
   notFound: {
     title: 'Síðan fannst ekki',
     back: 'Á forsíðu',
@@ -1442,6 +1475,9 @@ export const is = {
     title: 'Eitthvað fór úrskeiðis',
     body: 'Ekki tókst að sýna síðuna. Breytingar sem höfðu verið vistaðar eru óhultar. Reyndu aftur eftir augnablik.',
     retry: 'Reyna aftur',
+    // Phase V, increment 4 (approved by Einar, 2026-12-29): where to turn when it does not pass.
+    // `{netfang}` is `app.helpEmail`, as a link.
+    contact: 'Ef þetta lagast ekki geturðu sent tölvupóst á {netfang}.',
   },
 } as const;
 

@@ -272,4 +272,31 @@ export default defineModule({
     contact: { checks: shownOn(...FIXED_PAGES) },
     privacy: { checks: shownOn('/personuvernd') },
   },
+  // The help page's notes on this site (SV-02): what the README's reasons make of the model that an
+  // editor can't see in the form. Approved by Einar, 2026-12-29. A name in „ “ is a label of
+  // this module's, as the editor shows it; a page of the site is named without quotes.
+  help: {
+    notes: [
+      {
+        topic: 'ordering',
+        text: 'Röð lögmanna og annarra starfsmanna ræður röðinni á síðunni Starfsfólk. Röð starfssviða ræður röðinni á forsíðunni og á síðunni Starfssvið.',
+      },
+      {
+        title: 'Lögmenn og aðrir starfsmenn',
+        text: 'Hver lögmaður í „Lögmenn“ á sína síðu á vefnum, með kynningu og ferli. Þeir sem eru í „Aðrir starfsmenn“ sjást aðeins á síðunni Starfsfólk. Færist einhver á milli þarf að stofna nýja færslu í hinum listanum.',
+      },
+      {
+        title: 'Heiti starfssviðs',
+        text: 'Vefurinn stækkar heiti starfssviðs þar til það fyllir breidd síðunnar. Þess vegna má það mest vera 40 stafir: lengra heiti yrði of smátt á síma.',
+      },
+      {
+        title: 'Fyrirspurnir af vefnum',
+        text: '„Netfang sem birtist á vefnum“ er aðeins það sem síðurnar sýna. Hvert fyrirspurnir úr forminu á vefnum eru sendar er stillt í vefnum sjálfum. Hafðu samband við Litljóma til að breyta því.',
+      },
+      {
+        title: 'Það sem er ekki í vefstjórninni',
+        text: 'Valmyndin, fastar fyrirsagnir, textar á hnöppum og í formum og merki stofunnar eru hluti af vefnum sjálfum. Hafðu samband við Litljóma til að breyta þeim.',
+      },
+    ],
+  },
 });

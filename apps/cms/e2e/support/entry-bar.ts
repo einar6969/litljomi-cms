@@ -52,3 +52,13 @@ export async function hasUnpublish(page: Page): Promise<boolean> {
   await page.keyboard.press('Escape');
   return present;
 }
+
+/**
+ * Waits until React has taken over the entry's page after a full load. Before that „Birta“ is there,
+ * enabled, and does nothing, and a `click()` does not wait for it: on a busy machine the press is lost
+ * and the state never changes. Nothing on the page says it, so React's own mark on the button is read.
+ */
+export async function untilHydrated(page: Page): Promise<void> {
+  const button = page.getByRole('button', { name: t.publish.publish });
+  await expect.poll(() => button.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
+}

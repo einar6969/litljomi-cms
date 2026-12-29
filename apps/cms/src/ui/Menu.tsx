@@ -79,6 +79,22 @@ export function MenuItem({ onSelect, icon, danger = false, disabled = false, chi
   );
 }
 
+/**
+ * An item that is a link to another page, opened in a new tab so that the work in hand stays where
+ * it is: the anchor is the menu item itself, so the keyboard and a press both follow it.
+ */
+export function MenuLink({ href, icon, label, children }: { href: string; icon?: IconName; /** Its name, where that says more than its words (that it opens a new tab). */ label?: string; children: ReactNode }) {
+  return (
+    <DropdownMenu.Item asChild>
+      <a className="menu-item menu-link" href={href} target="_blank" rel="noopener" aria-label={label}>
+        {icon ? <Icon name={icon} /> : null}
+        {children}
+        <Icon name="arrowUpRight" />
+      </a>
+    </DropdownMenu.Item>
+  );
+}
+
 export function MenuSeparator() {
   return <DropdownMenu.Separator className="menu-sep" />;
 }

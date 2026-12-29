@@ -14,6 +14,13 @@ import { Icon, type IconName } from './Icon';
  */
 export type DialogShape = 'simple' | 'collection' | 'panel';
 
+/** Opens it as a modal. jsdom has no modal dialogs: there it is only shown. */
+function show(element: HTMLDialogElement) {
+  if (element.open) return;
+  if (typeof element.showModal === 'function') element.showModal();
+  else element.setAttribute('open', '');
+}
+
 type Props = {
   /** The dialog's heading, and its accessible name. */
   title: ReactNode;
@@ -85,11 +92,7 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    // jsdom has no modal dialogs: there it is only shown.
-    if (!element.open) {
-      if (typeof element.showModal === 'function') element.showModal();
-      else element.setAttribute('open', '');
-    }
+    show(element);
     const first = element.querySelector<HTMLElement>('[data-autofocus]');
     const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (first && !(touch && first.dataset.autofocus === 'pointer')) first.focus();
@@ -98,6 +101,21 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
     };
     // Once, as it opens.
   }, []);
+
+  // While locked, Escape does nothing, wherever it is pressed: neither the browser closes the dialog by
+  // it, nor does what stands behind it hear it (the sidebar's drawer, a file's panel). The control that sent the request is disabled
+  // meanwhile, so the focus is on the page and not in the dialog, whose own handler then hears no key; and
+  // a browser that was refused one close lets the next Escape through, without asking.
+  useEffect(() => {
+    if (!locked) return;
+    const stop = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    document.addEventListener('keydown', stop, true);
+    return () => document.removeEventListener('keydown', stop, true);
+  }, [locked]);
 
   // Into the second step: the control that opened it is gone, and the way back (or the step's heading) takes the focus.
   const stepped = back !== undefined;
@@ -116,7 +134,11 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
       aria-describedby={describedBy}
       data-testid={testId}
       onClose={(e) => {
-        if (own(e.target)) close();
+        if (!own(e.target)) return;
+        // Closed by the browser itself all the same (a phone's back gesture, twice): the answer is still to
+        // be said here, so it is opened again.
+        if (lockedRef.current) show(e.currentTarget);
+        else close();
       }}
       onCancel={(e) => {
         if (!own(e.target)) return;

@@ -347,4 +347,19 @@ export default defineModule({
       },
     },
   },
+  // The help page's notes on this site (SV-02): what the constants above and the README's reasons
+  // make of the model that an editor can't see in the form. Approved by Einar, 2026-12-29. A
+  // name in „ “ is a label of this module's, as the editor shows it. The numbers are HOME_CAKE_COUNT,
+  // HOME_MEMBER_COUNT, HOME_LATEST_COUNT and NEWS_PAGE_SIZE: the module's tests hold the notes to them.
+  help: {
+    notes: [
+      { topic: 'ordering', text: 'Forsíða vefsins sýnir efstu kökuna í „Kaka ársins“ og sex efstu félagsmennina í „Félagsmenn“.' },
+      { title: 'Fréttir', text: 'Fréttir raðast eftir „Dagsetning“, sú nýjasta fyrst. Forsíðan sýnir sex nýjustu fréttirnar og fréttasíðan tólf á hverri síðu.' },
+      { title: 'Heimild fréttar', text: 'Hnappurinn sem vísar á heimild birtist aðeins þegar „Heimild“ vísar á annan vef og „Texti á heimildahnappi“ er fylltur út.' },
+      {
+        title: 'Fyrirspurnir af vefnum',
+        text: 'Netfangið í „Tengiliðaupplýsingar“ er það sem vefurinn sýnir. Hvert fyrirspurnir úr forminu á vefnum eru sendar er stillt í vefnum sjálfum. Hafðu samband við Litljóma til að breyta því.',
+      },
+    ],
+  },
 });

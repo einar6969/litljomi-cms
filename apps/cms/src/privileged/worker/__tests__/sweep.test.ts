@@ -58,6 +58,9 @@ vi.mock('../deliver', async (importOriginal) => ({
   confirmRelease: (db: unknown, release: { tenantId: string; number: number }, o: unknown, retry?: ReadonlySet<string>) =>
     confirmReleaseMock(db, release, o, retry),
 }));
+/** Step 7, the mail to editors: its own behaviour is in mail/__tests__/due.test.ts. */
+const sendDueMailsMock = vi.fn(async () => {});
+vi.mock('../../mail/due', () => ({ sendDueMails: () => sendDueMailsMock() }));
 
 const {
   failStaleReleases,
@@ -80,6 +83,7 @@ beforeEach(() => {
   order.length = 0;
   args.length = 0;
   alertMock.mockClear();
+  sendDueMailsMock.mockClear();
   processPendingMock.mockClear();
   deliverTenantMock.mockClear();
   followOnMock.mockClear();
@@ -209,6 +213,20 @@ describe('runSweep', () => {
       ['worker.step_failed', { step: 'stale_releases', code: '57014', failures: 1, bucket: '2026-11-03T12' }],
       ['worker.step_failed', { step: 'release', code: 'unknown', failures: 2, bucket: '2026-11-03T12' }],
     ]);
+  });
+
+  // Mail can take the rest of the run, and a run that is cut off raises nothing more (§8.4).
+  it('raises the alerts for failed steps before it sends any mail to editors', async () => {
+    handlers.worker_fail_stale_releases = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    sendDueMailsMock.mockImplementationOnce(async () => {
+      expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toHaveLength(1);
+      order.push('sendDueMails');
+    });
+
+    await expect(runSweep(clock)).rejects.toThrow(AggregateError);
+
+    expect(order).toContain('sendDueMails');
+    expect(sendDueMailsMock).toHaveBeenCalledTimes(1);
   });
 
   it('alerts no step failure when every step succeeds', async () => {

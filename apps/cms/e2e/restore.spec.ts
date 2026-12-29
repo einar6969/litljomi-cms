@@ -11,7 +11,7 @@ import { t } from '../src/i18n/is';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
 import { sessionState } from './support/session';
-import { closeHistory, openHistory, openVersion, RESTORED, RESTORED_SAME, unpublishFromBar } from './support/entry-bar';
+import { closeHistory, openHistory, openVersion, RESTORED, RESTORED_SAME, unpublishFromBar, untilHydrated } from './support/entry-bar';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
@@ -87,6 +87,8 @@ test('publish twice, restore the first publication, publish: the site gets the f
   expect(await delivered(entryId)).toMatchObject({ title: second });
 
   // A normal publish delivers the first title again, under a new revision.
+  // The restore opened the page anew, so the press must wait for it.
+  await untilHydrated(page);
   await publishAndWait(page);
   const after = (await delivered(entryId))!;
   expect(after.title).toBe(first);

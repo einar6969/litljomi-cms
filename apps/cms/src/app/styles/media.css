@@ -199,6 +199,34 @@
     background: var(--track);
   }
 
+  /* The request sent from the dialog (ui/HelpRequest), where it is on: the box, its button at the right,
+     then the line over the address, which stays as the other way. */
+  .help-request {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .help-request .btn {
+    align-self: flex-end;
+  }
+
+  .help-request textarea {
+    resize: vertical;
+    min-height: 96px;
+  }
+
+  .help-request-or,
+  .help-request-sent {
+    margin: 0;
+  }
+
+  .help-request-or {
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
   /* The pickers (LibraryPicker, EntryPicker), collection dialogs: on the grey, what narrows the files,
      then the files on a white surface beside the chosen image's details on another, then the actions.
      The files scroll; nothing else does. */

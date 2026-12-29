@@ -5,6 +5,7 @@ import { t } from '@/i18n/is';
 import { formatDayHeading, formatTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
+import { HelpLink } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
@@ -215,6 +216,10 @@ export function RevisionHistory({
             ) : null}
             <p role="status" className="sr-only">
               {added}
+            </p>
+            {/* The page behind is inert while the panel is open, and the entry is in hand: beside it, in a new tab. */}
+            <p className="hist-guide">
+              <HelpLink topic="history" newTab />
             </p>
           </section>
           {opened && isVersion(opened.item) ? (

@@ -183,4 +183,12 @@ export default defineModule({
       ordered: (release) => [{ path: '/partners', ids: release.entries('partner').map((e) => e.id) }],
     },
   },
+  // The help page's notes of a module's own (SV-02), one in the part that is the site's and one
+  // beside a task, so that both places can be seen on the playground.
+  help: {
+    notes: [
+      { title: 'Prufuvefur', text: 'Þetta er prufuvefur Litljóma. Efni hér má breyta, birta og eyða að vild.' },
+      { topic: 'ordering', text: 'Röðin í „Partners“ er röðin á síðunni /partners á prufuvefnum.' },
+    ],
+  },
 });

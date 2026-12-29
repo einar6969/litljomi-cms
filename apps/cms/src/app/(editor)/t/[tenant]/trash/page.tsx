@@ -9,6 +9,7 @@ import { requireUserId } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getType } from '@/modules/registry';
+import { HelpLink } from '@/ui/HelpLink';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
@@ -81,7 +82,13 @@ export default async function TrashPage({ params }: Props) {
     <>
       <TopBar title={tenant.name} />
       <main className="page">
-        <PageHeader title={t.trash.title}>{rows.length > 0 ? <p className="lede">{t.trash.page.intro}</p> : null}</PageHeader>
+        <PageHeader title={t.trash.title}>
+          {rows.length > 0 ? (
+            <p className="lede">
+              {t.trash.page.intro} <HelpLink topic="trash" />
+            </p>
+          ) : null}
+        </PageHeader>
         {rows.length === 0 ? (
           <div className="card empty" data-testid="trash-empty">
             <Cloud />

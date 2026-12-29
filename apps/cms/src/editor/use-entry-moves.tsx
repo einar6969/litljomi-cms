@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { moveEntryAction } from '@/app/(editor)/t/[tenant]/order-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { HelpLink } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { useHydrated } from '@/ui/useHydrated';
@@ -181,9 +182,13 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
 /** What the list's order is and how it is changed, above it in every view. */
 export function OrderHelp({ filtered }: { filtered: boolean }) {
   return (
-    <p className="help order-help" id="entry-order-help">
-      {o.help}
-      {filtered ? ` ${o.filtered}` : null}
+    <p className="help order-help">
+      {/* What the list is described by: the sentences, without the link after them. */}
+      <span id="entry-order-help">
+        {o.help}
+        {filtered ? ` ${o.filtered}` : null}
+      </span>{' '}
+      <HelpLink topic="ordering" />
     </p>
   );
 }

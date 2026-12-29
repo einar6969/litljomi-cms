@@ -381,3 +381,27 @@ describe('dld module', () => {
     });
   });
 });
+
+// SV-02: the help page's notes name what the model holds. A field or a page that changes fails here,
+// so that the note is changed with it.
+describe('the help page\'s notes', () => {
+  const notes = dld.help!.notes;
+  const text = (title: string) => notes.find((n) => n.title === title)!.text;
+  const post = dld.types.find((t) => t.name === 'news')!;
+  it('say that a news post needs no main image, as the field has it', () => {
+    expect((post.fields.image as { required?: boolean }).required).not.toBe(true);
+    expect(post.fields.image!.label).toBe('Aðalmynd');
+    expect(post.fields.heroVideo!.label).toBe('Myndband efst');
+    expect(text('Frétt án aðalmyndar')).toMatch(/^Frétt þarf ekki „Aðalmynd“\./);
+  });
+  it('say where the editors\' order shows, as the ordered pages declare it', () => {
+    const none: ReleaseView = { entries: () => [] };
+    expect(dld.site.project!.ordered!(none).map((p) => p.path)).toEqual(['/verk']);
+    expect(dld.site.person!.ordered!(none).map((p) => p.path)).toEqual(['/um-okkur']);
+    expect(notes.find((n) => n.topic === 'ordering')!.text).toMatch(/^Röð verka ræður röðinni á síðunni Verk og röð starfsfólks röðinni á síðunni Um okkur\./);
+  });
+  it('are a handful, each beside a task or under a heading of its own', () => {
+    expect(notes.length).toBeLessThanOrEqual(5);
+    for (const note of notes) expect(note.topic ?? note.title).toBeTruthy();
+  });
+});

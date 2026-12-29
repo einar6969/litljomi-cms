@@ -4,15 +4,20 @@ import { Suspense, type ReactNode } from 'react';
 import { supportsDocuments } from '@litljomi/cms-schema';
 // Imported here, on the server, so that `signOut` is registered on this route (login/page.tsx).
 import { signOut } from '@/app/login/actions';
+import { featureEnabled } from '@/editor/server/feature-switch';
 import { newEntryTypes, sidebarSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { currentUser } from '@/lib/auth/session';
+import { createEditorClient } from '@/lib/supabase/server';
 import { accountHref, currentTenant, isActive } from '@/lib/tenant';
 import { getAnalyticsWebsiteId, getModule } from '@/modules/registry';
+import { HelpPageProvider } from '@/ui/HelpLink';
+import { HelpRequests } from '@/ui/HelpRequest';
 import { Notice } from '@/ui/Notice';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
+import { requestHelpAction } from './help-actions';
 import { SidebarSite } from './SidebarSite';
 
 type Props = { children: ReactNode; params: Promise<{ tenant: string }> };
@@ -44,22 +49,32 @@ export default async function TenantLayout({ children, params }: Props) {
       <SidebarSite tenantId={tenant.id} />
     </Suspense>
   ) : null;
+  // Whether „Hjálp“ offers its form here (the switch `help_request`, asked with the editor's session):
+  // handed on as a promise, so neither the frame nor a page waits for it. It never rejects, and an
+  // error reads as off: the dialog is then as it was, the address alone.
+  const helpOffered = active ? createEditorClient().then((client) => featureEnabled(client, 'help_request', tenant.id), () => false) : false;
   const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, analytics }} siteLink={siteLink} sections={sections} creates={creates} account={account} signOut={signOut} />;
+  // The help page (SV-02) is one of the tenant's pages, so a suspended tenant has none to link to.
+  const help = active ? `/t/${encodeURIComponent(tenant.slug)}/help` : null;
   return (
-    <Shell sidebar={sidebar}>
-      {active ? (
-        children
-      ) : (
-        <>
-          <TopBar title={tenant.name} />
-          <main className="page">
-            <Notice as="div" tone="warning">
-              <h1 className="text-xl">{t.tenant.inactive}</h1>
-              <p>{t.tenant.inactiveBody}</p>
-            </Notice>
-          </main>
-        </>
-      )}
-    </Shell>
+    <HelpRequests offered={helpOffered} send={requestHelpAction.bind(null, tenant.slug)}>
+      <HelpPageProvider href={help}>
+        <Shell sidebar={sidebar}>
+          {active ? (
+            children
+          ) : (
+            <>
+              <TopBar title={tenant.name} />
+              <main className="page">
+                <Notice as="div" tone="warning">
+                  <h1 className="text-xl">{t.tenant.inactive}</h1>
+                  <p>{t.tenant.inactiveBody}</p>
+                </Notice>
+              </main>
+            </>
+          )}
+        </Shell>
+      </HelpPageProvider>
+    </HelpRequests>
   );
 }
