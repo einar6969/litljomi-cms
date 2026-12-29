@@ -743,6 +743,14 @@ export const is = {
       imageGone: 'Myndin er ekki lengur til.',
       fileGone: 'Skjalið er ekki lengur til.',
       fileTrashed: 'Skjalið er í ruslakörfunni.',
+      // Phase V, increment 3 (DRAFT until Einar approves the batch), TM-13: one field of a version
+      // put into the form, under each field that differs from the draft. `fetched` is the button once
+      // pressed; `fetchedLine` stands beside the field in the form, before „Afturkalla“ (`list.undo`);
+      // `fetchGone` in the button's place when the field refers to something that is deleted.
+      fetchField: 'Sækja bara þennan reit',
+      fetched: 'Sótt',
+      fetchedLine: 'Sótt úr útgáfunni frá {when}.',
+      fetchGone: 'Ekki er hægt að sækja þennan reit einan: hann vísar í mynd, skjal eða færslu sem er ekki lengur til.',
       entryGone: 'Færslan er ekki lengur til.',
       imageTrashedLabel: 'Mynd {n}, í ruslakörfu',
       imageGoneLabel: 'Mynd {n}, ekki lengur til',

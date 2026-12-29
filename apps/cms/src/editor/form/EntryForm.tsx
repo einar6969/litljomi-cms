@@ -44,6 +44,8 @@ import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { NOBODY_YET, RevisionHistory, type HistoryFrame } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
+import { useFieldSets } from './undo';
+import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
@@ -230,6 +232,15 @@ export function EntryForm({
     },
     [schedule],
   );
+  // F3: a field set from outside itself (TM-13: one field of an earlier version), through `change` like
+  // any edit, mounted anew to show it, with its way back beside it (form/undo.ts).
+  const [readValues] = useState(() => () => latest.current);
+  const [focusField] = useState(() => (key: string) => goToField({ key }));
+  const outside = useFieldSets({ read: readValues, data, change, generation, focus: focusField });
+  const setBack = (key: string) => {
+    const line = outside.line(key);
+    return line === null ? null : <UndoLine line={line} onUndo={() => outside.undo(key)} />;
+  };
   const fieldLabels = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, f.label])), [fields]);
   // Whether the publish panel says the entry is on the site or on its way there (H2).
   const [onSite, setOnSite] = useState(published);
@@ -360,7 +371,7 @@ export function EntryForm({
     const problems = refusedByKey.get(f.key);
     return (
       <div
-        key={`${f.key}:${generation}`}
+        key={`${f.key}:${generation}:${outside.mark(f.key)}`}
         // A card with a fixed place takes its share of the row by its picture's shape.
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
@@ -373,6 +384,7 @@ export function EntryForm({
             {p.line}
           </p>
         ))}
+        {setBack(f.key)}
         {shortcuts.filter((s) => s.after === f.key).map((s) => (
           <ImageShortcut key={s.href} shortcut={s} />
         ))}
@@ -455,6 +467,7 @@ export function EntryForm({
         unsaved={pending || autosave.state === 'saving'}
         blocked={blocked}
         publishing={publication.publishing}
+        onFetchField={outside.set}
       />
     ),
     unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
@@ -588,7 +601,7 @@ export function EntryForm({
               <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
                 {titleField ? (
                   <>
-                    <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+                    <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
                     {refusedTitle?.map((p, i) => (
                       <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
                         <Icon name="alert" />
@@ -596,6 +609,7 @@ export function EntryForm({
                       </p>
                     ))}
                     <PlaceholderNote field={titleField} value={data[titleKey]} />
+                    {setBack(titleField.key)}
                   </>
                 ) : (
                   <h1>{fixedHeading ?? title}</h1>

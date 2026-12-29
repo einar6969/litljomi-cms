@@ -34,7 +34,7 @@ export type HistoryFrame = {
 };
 
 type Props = HistoryFrame &
-  Pick<VersionComparisonProps, 'tenantSlug' | 'entryId' | 'fields' | 'settle' | 'unsaved' | 'blocked' | 'publishing' | 'onRestored'> & {
+  Pick<VersionComparisonProps, 'tenantSlug' | 'entryId' | 'fields' | 'settle' | 'unsaved' | 'blocked' | 'publishing' | 'onRestored' | 'onFetchField'> & {
     /** The reader, as Supabase Auth verified them for the page. */
     userId: string;
     /** What has been read of the history. The form keeps it, so the panel opens with it the next time. */
@@ -66,7 +66,7 @@ const h = t.editor.history;
  * empty; a read that fails says „Annar ritstjóri“, and the next opening asks again.
  */
 export function RevisionHistory({
-  sub, onClosed, returnFocus, tenantSlug, entryId, fields, settle, unsaved, blocked, publishing, onRestored,
+  sub, onClosed, returnFocus, tenantSlug, entryId, fields, settle, unsaved, blocked, publishing, onRestored, onFetchField,
   userId, history, request, siteRow, version, people, onPeople, loadOlder, onOlder, readPublishers = loadPublishers,
 }: Props) {
   const now = new Date();
@@ -237,6 +237,7 @@ export function RevisionHistory({
                 publishing={publishing}
                 onBusyChange={lock}
                 onRestored={onRestored}
+                onFetchField={onFetchField}
               />
             </>
           ) : null}
