@@ -4,6 +4,7 @@
 // stop a save or a publication: what is refused is the publish validator's to say (§6.1).
 import { t } from '@/i18n/is';
 import type { FieldNotice } from '@/ui/Field';
+import { isSingular } from '../overview';
 import { placeholdersInField } from '../publish/checks';
 import type { FieldDescriptor } from './descriptors';
 import { looksLikeEmail, looksLikePhone } from './formats';
@@ -11,9 +12,6 @@ import { looksLikeEmail, looksLikePhone } from './formats';
 /** The values of the fields beside a field: the entry's, a group's, a list item's. */
 export type Siblings = Readonly<Record<string, unknown>>;
 export const NO_SIBLINGS: Siblings = Object.freeze({});
-
-/** „1 stafur“, „21 stafur“, but „11 stafir“: Icelandic takes the singular after a number ending in 1, except 11. */
-export const takesSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
 const fill = (s: string, values: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (whole, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : whole));
 
@@ -52,7 +50,7 @@ export function lengthMarks(field: Pick<FieldDescriptor, 'max' | 'target'>, valu
     const words = 'words' in field.target;
     const aim = 'words' in field.target ? field.target.words : field.target.characters;
     const now = words ? countWords(text) : text.length;
-    const line = words ? g.targetWords : takesSingular(aim) ? g.targetCharactersOne : g.targetCharactersMany;
+    const line = words ? g.targetWords : isSingular(aim) ? g.targetCharactersOne : g.targetCharactersMany;
     target = { text: fill(line, { n: aim, count: now }), share: Math.min(1, now / aim) };
   }
   return { count, target };
@@ -63,7 +61,7 @@ export function overLimit(length: number, max: number | undefined): FieldNotice 
   if (max === undefined || length <= max) return null;
   const over = length - max;
   const g = t.editor.guide;
-  return { code: 'tooLong', text: fill(takesSingular(over) ? g.overOne : g.overMany, { n: over, max }), said: g.overSaid };
+  return { code: 'tooLong', text: fill(isSingular(over) ? g.overOne : g.overMany, { n: over, max }), said: g.overSaid };
 }
 
 /** A picture's size in pixels, as the library holds it. */

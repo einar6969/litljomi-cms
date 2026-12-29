@@ -9,7 +9,8 @@ import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
-import { takesSingular, tooSmall } from '../guide';
+import { isSingular } from '@/editor/overview';
+import { tooSmall } from '../guide';
 import { useRefusedItems } from '../refused-items';
 import { useEditorTenant } from '../tenant-context';
 import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
@@ -87,7 +88,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
             {withoutAlt > 0 ? <span className="alt-missing">{fill(t.editor.gallery.altMissing, { n: withoutAlt })}</span> : null}
             {tooSmallCount > 0 ? (
               <span className="alt-missing" data-too-small="">
-                {fill(takesSingular(tooSmallCount) ? g.gallerySmallOne : g.gallerySmallMany, { n: tooSmallCount })}
+                {fill(isSingular(tooSmallCount) ? g.gallerySmallOne : g.gallerySmallMany, { n: tooSmallCount })}
               </span>
             ) : null}
           </>

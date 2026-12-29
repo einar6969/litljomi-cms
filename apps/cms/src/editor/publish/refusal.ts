@@ -2,6 +2,7 @@
 // code (`publish_requests.error.issues`, `issuesOf`) and each refused reference (`error.refs`);
 // this turns them into the fields to name, in the form's order of reading, each with one line in
 // our own words. Never the issue's message nor a value (S25): only its code and its place.
+import { isSingular } from '../overview';
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
 import { anchor, pathNow } from './places';
@@ -84,8 +85,7 @@ function excessOf(issue: Issue, max: number | undefined, data: Record<string, un
   for (const step of issue.path) value = isObject(value) ? value[step as string] : undefined;
   if (typeof value !== 'string' || value.length <= max) return null;
   const over = value.length - max;
-  const one = over % 10 === 1 && over % 100 !== 11;
-  return (one ? r().tooLongByOne : r().tooLongByMany).replace('{n}', String(over)).replace('{max}', String(max));
+  return (isSingular(over) ? r().tooLongByOne : r().tooLongByMany).replace('{n}', String(over)).replace('{max}', String(max));
 }
 
 /**
@@ -238,6 +238,5 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
 
 /** „1 reitur þarfnast lagfæringar“, „{n} reitir …“: Icelandic takes the singular after 1, 21, 31… but not 11. */
 export function refusalCount(n: number): string {
-  const one = n % 10 === 1 && n % 100 !== 11;
-  return (one ? r().countOne : r().countMany).replace('{n}', String(n));
+  return (isSingular(n) ? r().countOne : r().countMany).replace('{n}', String(n));
 }
