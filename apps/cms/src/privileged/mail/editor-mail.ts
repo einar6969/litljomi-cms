@@ -58,8 +58,12 @@ export type MailDeps = {
   raise?: (event: string, details: Record<string, unknown>) => Promise<void>;
 };
 
-/** `sent`; `retry`: it failed and will be tried again by the sweep; `failed`: it failed for good. */
-export type MailOutcome = 'sent' | 'retry' | 'failed';
+/**
+ * `sent`; `retry`: it failed and will be tried again by the sweep; `failed`: it failed for good.
+ * `no_recipient`: the account is gone or its address unconfirmed. It is recorded and tried again as any
+ * failure, but it is that account's own, and says nothing of whether another mail would go out.
+ */
+export type MailOutcome = 'sent' | 'retry' | 'failed' | 'no_recipient';
 
 const at = (deps: Pick<MailDeps, 'now'>): string => new Date(deps.now()).toISOString();
 
@@ -192,5 +196,5 @@ export async function sendEditorMail(deps: MailDeps, claim: MailClaim, compose: 
     // alert() never rejects; a replacement might.
     await (deps.raise ?? alert)('editor_mail.failed', { tenantId: claim.tenantId, mailId: claim.id, kind: claim.kind, code, attempts: claim.attempt }).catch(() => undefined);
   }
-  return outcome;
+  return !sent && code === 'no_recipient' ? 'no_recipient' : outcome;
 }

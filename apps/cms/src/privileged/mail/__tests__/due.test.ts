@@ -153,6 +153,21 @@ describe('its bounds', () => {
     expect(s.calls('editor_mail_finish').map((a) => a.p_sent)).toEqual([true, false]);
   });
 
+  // The account is gone, or its address is not confirmed: nothing is wrong with the mail server.
+  it('goes on after a mail that has nobody to go to, which still counts towards the most in one sweep', async () => {
+    const s = setup({ due: { publishes: many(3), receipts: [] } });
+    const getUserById = (s.db as unknown as { auth: { admin: { getUserById: ReturnType<typeof vi.fn> } } }).auth.admin.getUserById;
+    getUserById.mockResolvedValueOnce({ data: { user: { ...USER, email_confirmed_at: null } }, error: null });
+    await sendDueMails(s.db, s.options);
+    expect(s.calls('editor_mail_finish').map((a) => a.p_sent)).toEqual([false, true, true]);
+
+    const none = setup({ due: { publishes: many(7), receipts: [{ subject_id: uuid(301) }] } });
+    (none.db as unknown as { auth: { admin: { getUserById: ReturnType<typeof vi.fn> } } }).auth.admin.getUserById.mockResolvedValue({ data: { user: { ...USER, email_confirmed_at: null } }, error: null });
+    await sendDueMails(none.db, none.options);
+    expect(none.calls('editor_mail_claim')).toHaveLength(MAILS_PER_SWEEP);
+    expect(none.send).not.toHaveBeenCalled();
+  });
+
   it('does nothing without the SMTP settings: not even a question, so no mail is used up', async () => {
     const s = setup({ config: null, due: { publishes: many(2), receipts: [] } });
     await sendDueMails(s.db, s.options);

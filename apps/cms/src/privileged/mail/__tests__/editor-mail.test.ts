@@ -62,7 +62,7 @@ describe('the recipient', () => {
   ])('gets nothing when the account %s, and the mail is recorded as failed', async (_what, over) => {
     const s = setup({ ...over, finish: 'retry' });
     const compose = vi.fn();
-    expect(await sendEditorMail(s.deps, claim(), compose)).toBe('retry');
+    expect(await sendEditorMail(s.deps, claim(), compose)).toBe('no_recipient');
     expect(compose).not.toHaveBeenCalled();
     expect(s.send).not.toHaveBeenCalled();
     expect(finished(s)).toEqual([expect.objectContaining({ p_sent: false })]);

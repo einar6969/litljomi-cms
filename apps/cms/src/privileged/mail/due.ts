@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@/lib/supabase/types';
 import { failureCodeOf } from '../worker/failure-code';
 import { isMissingFunction } from '../worker/proofs';
 import { callRpc } from '../worker/rpc';
-import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps } from './editor-mail';
+import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps, type MailOutcome } from './editor-mail';
 import { helpReceiptMail } from './help-mail';
 import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from './publish-mail';
 
@@ -71,11 +71,12 @@ export type DueMailOptions = Partial<Pick<MailDeps, 'now' | 'send' | 'config' | 
  * tenant's many mails never keep another's waiting until they are done.
  *
  * Bounded: at most MAILS_PER_SWEEP mails, one at a time, none begun with less than MAIL_MARGIN_MS left of
- * the run, and it stops at the first that is not sent (the mail server is in trouble, and the next sweep
- * is a minute away). Idempotent: every mail is claimed in
- * the database first, once. Late is safe: what a publish's state means is read when the step runs.
+ * the run, and it stops at the first the mail service does not take (it is in trouble, and the next sweep
+ * is a minute away). A mail that has nobody to go to says nothing of the service: it counts, and the step
+ * goes on. Idempotent: every mail is claimed in the database first, once. Late is safe: what a publish's state means is read when the step runs.
  */
 export async function sendDueMails(db: SupabaseClient, options: DueMailOptions = {}): Promise<void> {
+  const goOn = (outcome: MailOutcome) => outcome === 'sent' || outcome === 'no_recipient';
   const outOfTime = () => options.runDeadline !== undefined && options.runDeadline - Date.now() < MAIL_MARGIN_MS;
   try {
     if (outOfTime()) {
@@ -98,14 +99,14 @@ export async function sendDueMails(db: SupabaseClient, options: DueMailOptions =
       const claim = await claimMail(deps, row.mail, row.request_id);
       if (claim === null) continue;
       tried += 1;
-      if ((await sendEditorMail(deps, claim, () => publishMail(row.mail, state, claim, origin))) !== 'sent') return;
+      if (!goOn(await sendEditorMail(deps, claim, () => publishMail(row.mail, state, claim, origin)))) return;
     }
     for (const { subject_id } of due.receipts) {
       if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
       const claim = await claimMail(deps, 'help_receipt', subject_id);
       if (claim === null) continue;
       tried += 1;
-      if ((await sendEditorMail(deps, claim, () => helpReceiptMail(claim.tenantName))) !== 'sent') return;
+      if (!goOn(await sendEditorMail(deps, claim, () => helpReceiptMail(claim.tenantName)))) return;
     }
   } catch (error) {
     if (isMissingFunction(error)) console.warn('[editor-mail] skipped, the database has no api.editor_mail_due yet');
