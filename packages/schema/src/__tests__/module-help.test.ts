@@ -152,6 +152,10 @@ describe('defineModule: help', () => {
     refused('Hver mynd bætir 500 krónu gjaldi við.');
     refused('Vefurinn kostaði 15 millj. kr.');
     refused('Vefurinn kostaði 1,5 milljónir króna.');
+    refused('Þetta fæst með 500 krónunum.');
+    refused('Þar fóru 500 krónurnar.');
+    refused('Vefurinn kostaði 15 mkr.');
+    refused('Verkið kostaði 2 milljarða króna.');
     for (const fine of [
       'Forsíðan sýnir sex nýjustu fréttirnar.',
       'Listinn sýnir 12 á hverri síðu.',

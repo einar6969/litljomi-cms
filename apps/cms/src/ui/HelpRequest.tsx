@@ -49,9 +49,12 @@ function Offered({ offer, onSending }: { offer: Offer; onSending: OnSending }) {
 
 /**
  * The longest the form waits for an answer. The dialog is locked meanwhile, and a connection that hangs
- * would keep it so until the page is reloaded. It is longer than the server's own attempt at the mail can
- * take (the SMTP timeouts add up to 35 s), so that the form does not say „Ekki tókst“ about a request
- * that is still on its way, and an editor who tries again does not send it twice.
+ * would keep it so until the page is reloaded. It is longer than one stall of the server's own attempt
+ * at the mail (about 25 s, and 35 s for the SMTP timeouts together), so that the form seldom says „Ekki
+ * tókst“ about a request that is still on its way. Seldom, not never: a mail server slow at every reply,
+ * or an answer lost on the editor's own connection, can still leave a request sent and reported as
+ * failed, and trying again then sends a second. The receipt tells the editor which arrived, and the
+ * limit of five an hour bounds it.
  */
 const WAIT_MS = 45_000;
 

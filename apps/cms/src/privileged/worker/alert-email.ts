@@ -195,7 +195,12 @@ export function composeAlertEmail(event: string, details: Record<string, unknown
 /** Sends one email; the default sends it over SMTP with nodemailer. */
 export type SendEmail = (config: AlertEmailConfig, email: AlertEmail) => Promise<void>;
 
-/** How long each part of a sending may wait. A mail that times out at every one takes their sum. */
+/**
+ * How long each part of a sending may wait. Connecting, the greeting and STARTTLS count together against
+ * the first; the socket's is silence, and starts again at each reply. Their sum is what the mail step's
+ * margin is held above (mail/due.ts), not a bound on a sending: a server that is slow at every reply
+ * can take longer.
+ */
 export const SMTP_TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 } as const;
 
 export const sendSmtp: SendEmail = async (config, email) => {

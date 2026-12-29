@@ -10,13 +10,16 @@ import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps, type MailOutco
 import { helpReceiptMail } from './help-mail';
 import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from './publish-mail';
 
-/** Mails the step sends in one sweep at most; it also stops at the first that is not sent. */
+/** Mails the step sends in one sweep at most; it also stops at the first the mail service does not take. */
 export const MAILS_PER_SWEEP = 5;
 /** Publishes the database lists for one sweep at most, and receipts. */
 export const MAILS_LISTED = 20;
 /**
- * No mail is begun when the run has less than this left. One that times out at every step takes about
- * 35 s (SMTP_TIMEOUTS, worker/alert-email.ts); the rest is for reading the address and recording the outcome.
+ * No mail is begun when the run has less than this left. One stall ends a sending after about 25 s, and
+ * the alert about a mail given up on can stall as long again (SMTP_TIMEOUTS, worker/alert-email.ts); the
+ * rest is for reading the address and recording the outcome. It is no upper bound: the socket's timeout
+ * counts silence, so a server that answers every command slowly can take longer. A run cut off in a
+ * sending leaves its row `sending`, which is never given out again: at most once holds either way.
  */
 export const MAIL_MARGIN_MS = 60_000;
 
