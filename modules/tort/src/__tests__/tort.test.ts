@@ -283,3 +283,31 @@ describe('tort ordered pages', () => {
     expect(Object.entries(tort.site).filter(([, s]) => s.ordered).map(([name]) => name)).toEqual(['lawyer', 'staff', 'practice-area']);
   });
 });
+
+// SV-02: the help page's notes name what the model holds. A limit or a page that changes fails here,
+// so that the note is changed with it.
+describe('the help page\'s notes', () => {
+  const notes = tort.help!.notes;
+  const text = (title: string) => notes.find((n) => n.title === title)!.text;
+  it('say the name\'s limit as the field has it', () => {
+    const area = tort.types.find((t) => t.name === 'practice-area')!;
+    expect(area.fields.name).toMatchObject({ kind: 'text', max: 40 });
+    expect(text('Heiti starfssviðs')).toContain('mest vera 40 stafir');
+  });
+  it('say where the editors\' order shows, as the ordered pages declare it', () => {
+    const none: ReleaseView = { entries: () => [] };
+    expect(tort.site.lawyer!.ordered!(none).map((p) => p.path)).toEqual(['/starfsfolk']);
+    expect(tort.site.staff!.ordered!(none).map((p) => p.path)).toEqual(['/starfsfolk']);
+    expect(tort.site['practice-area']!.ordered!(none).map((p) => p.path)).toEqual(['/', '/starfssvid']);
+    expect(notes.find((n) => n.topic === 'ordering')!.text).toBe('Röð lögmanna og annarra starfsmanna ræður röðinni á síðunni Starfsfólk. Röð starfssviða ræður röðinni á forsíðunni og á síðunni Starfssvið.');
+  });
+  it('say that only a lawyer has a page of their own', () => {
+    expect(tort.site.lawyer!.path).toBeDefined();
+    expect(tort.site.staff!.path).toBeUndefined();
+    expect(text('Lögmenn og aðrir starfsmenn')).toContain('Hver lögmaður í „Lögmenn“ á sína síðu á vefnum');
+  });
+  it('are a handful, each beside a task or under a heading of its own', () => {
+    expect(notes.length).toBeLessThanOrEqual(5);
+    for (const note of notes) expect(note.topic ?? note.title).toBeTruthy();
+  });
+});

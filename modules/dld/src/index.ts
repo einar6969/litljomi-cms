@@ -410,4 +410,25 @@ export default defineModule({
       },
     },
   },
+  // The help page's notes on this site (SV-02): what the README's reasons make of the model that an
+  // editor can't see in the form. DRAFT until Einar approves the batch. A name in „ “ is a label of
+  // this module's, as the editor shows it; a page of the site is named without quotes.
+  help: {
+    notes: [
+      {
+        topic: 'ordering',
+        text: 'Röð verka ræður röðinni á síðunni Verk og röð starfsfólks röðinni á síðunni Um okkur. Verkin á forsíðunni og verkin við hverja þjónustu eru valin sérstaklega, í „Forsíða“ og „Þjónusta“.',
+      },
+      {
+        title: 'Frétt án aðalmyndar',
+        text: 'Frétt þarf ekki „Aðalmynd“. Vanti hana notar vefurinn kyrrmyndina úr „Myndband efst“, annars kyrrmynd fyrsta myndbandsins sem hefur slíka. Frétt án myndar og myndbands er sýnd með texta eingöngu í yfirliti frétta.',
+      },
+      { title: 'Jólakveðjur', text: 'Þegar „Tegund færslu“ er „Jólakveðja“ sýnir vefurinn aðeins ártalið úr dagsetningunni.' },
+      { title: 'Verk við þjónustu', text: 'Verkin sem þú velur í „Þjónusta“ eru þau sem vefurinn sýnir við hverja þjónustu. Þjónusta án valinna verka sýnir engin.' },
+      {
+        title: 'Það sem er ekki í vefstjórninni',
+        text: 'Textar þjónustusíðunnar, fyrirsagnir og textar á öðrum síðum, valmyndin og heiti verkflokkanna eru hluti af vefnum sjálfum. Hafðu samband við Litljóma til að breyta þeim.',
+      },
+    ],
+  },
 });

@@ -183,3 +183,11 @@ describe('demo notice type (schema evolution, M2-05)', () => {
     expect(notice.publishValidator().safeParse({ heading: 'x' }).success).toBe(false);
   });
 });
+
+// SV-02: the playground shows both places a module's note can stand on the help page.
+describe('the help page\'s notes', () => {
+  it('has one beside a task and one in the part that is the site\'s own', () => {
+    expect(demo.help!.notes.map((n) => n.topic)).toEqual([undefined, 'ordering']);
+    expect(demo.site.partner!.ordered!({ entries: () => [] }).map((p) => p.path)).toEqual(['/partners']);
+  });
+});
