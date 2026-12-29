@@ -3,6 +3,8 @@ import type { ReferenceOption } from '@/editor/server/reference-options';
 import { loadReferenceOptions } from '../reference-loader';
 import { useEditorTenant } from '../tenant-context';
 
+type Read = { loaded: LoadedReferences | null; failure: 'auth' | 'error' | null; retry: () => void };
+
 export type LoadedReferences = { options: ReferenceOption[]; truncated: boolean; facets: string[]; byId: ReadonlyMap<string, ReferenceOption> };
 
 /** The stored value of a reference: the standard entry reference (§4.3). */
@@ -20,18 +22,22 @@ export const refOf = (value: unknown): string | null => {
  * that ask together (`loadReferenceOptions`). `loaded` is null until they are there, so that nothing is
  * claimed of a reference before. Without types nothing is read.
  */
-export function useReferenceOptions(to: readonly string[]): { loaded: LoadedReferences | null; failure: 'auth' | 'error' | null; retry: () => void } {
-  const tenant = useEditorTenant();
+export function useReferenceOptions(to: readonly string[]): Read {
+  return useReferenceOptionsIn(useEditorTenant().slug, to);
+}
+
+/** The same for a tenant given by its slug, or none: for a field that reads entries only in a form (a text's links). */
+export function useReferenceOptionsIn(tenantSlug: string | null, to: readonly string[]): Read {
   const [answer, setAnswer] = useState<Omit<LoadedReferences, 'byId'> | null>(null);
   const [failure, setFailure] = useState<'auth' | 'error' | null>(null);
   const [attempt, setAttempt] = useState(0);
   // The allowed types as a stable dependency (the descriptor's array is a new one each render).
   const types = to.join(',');
   useEffect(() => {
-    if (types === '') return;
+    if (types === '' || tenantSlug === null) return;
     let live = true;
     setFailure(null);
-    loadReferenceOptions(tenant.slug, types.split(','))
+    loadReferenceOptions(tenantSlug, types.split(','))
       .then((result) => {
         if (!live) return;
         if (result.ok) setAnswer({ options: result.options, truncated: result.truncated, facets: result.facets });
@@ -41,7 +47,7 @@ export function useReferenceOptions(to: readonly string[]): { loaded: LoadedRefe
     return () => {
       live = false;
     };
-  }, [tenant.slug, types, attempt]);
+  }, [tenantSlug, types, attempt]);
   const loaded = useMemo(() => answer && { ...answer, byId: new Map(answer.options.map((option) => [option.id, option])) }, [answer]);
   return { loaded, failure, retry: useCallback(() => setAttempt((n) => n + 1), []) };
 }

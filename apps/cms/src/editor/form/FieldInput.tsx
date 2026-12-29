@@ -47,6 +47,7 @@ export function FieldInput({ field, id, label = field.label, value, onChange }: 
       still={field.still}
       images={field.images}
       documents={field.documents}
+      links={field.links}
       view={field.view}
       firstLabel={field.firstLabel}
       words={field.words}

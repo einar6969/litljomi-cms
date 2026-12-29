@@ -26,7 +26,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { featureEnabled } from './feature-switch';
-import { entrySiteLink, readSiteBase } from './site-link';
+import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 
 // An entry's editor, for the two addresses that show it: the entry's own
@@ -116,7 +116,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain },
     userId,
     entryId,
-    fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined),
+    // With the types a link in a text may lead to: those with a page of their own on the site.
+    fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug)),
     titleKey: type.preview.title,
     initialData: storedData(entry),
     initialVersion: entry.draft_version,

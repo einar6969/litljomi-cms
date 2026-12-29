@@ -543,6 +543,8 @@ export const is = {
       save: 'Vista strax',
       show: 'Sýna flýtilykla',
       text: 'Í texta',
+      // Phase V, increment 2 (DRAFT, WR-01): ⌘K in a text, which is the search's everywhere else.
+      link: 'Tengill, með orð valin eða bendilinn í tengli',
       undo: 'Afturkalla',
       redo: 'Endurgera',
       typed: 'Í texta, slegið inn í byrjun línu',
@@ -845,6 +847,12 @@ export const is = {
       linkFile: 'Tengja við skjal',
       pickFile: 'Velja skjal', // the document picker's title and its confirm button (Einar, 2026-12-12)
       fileLinked: 'Tengill á skjalið {heiti}',
+      // Phase V, increment 2 (DRAFT, WR-02): a link from a text to another entry. `linkEntry` is the
+      // control's button and the picker's title; `entryLinked` names the entry a link leads to
+      // (`{heiti}`: its title in „ “), and `entryLinkedOther` stands where the title is not known.
+      linkEntry: 'Tengja við færslu',
+      entryLinked: 'Tengill á færsluna {heiti}',
+      entryLinkedOther: 'Tengill á aðra færslu',
       noFiles: 'Engin PDF-skjöl eru í safninu. Hladdu upp PDF-skjölum í safnið.',
       // LABAK stage 3 (DRAFT): the toolbar's button that inserts an image from the library, in a
       // field that allows images.

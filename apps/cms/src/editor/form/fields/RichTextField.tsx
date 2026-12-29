@@ -3,7 +3,7 @@
 import { richTextDocSchema } from '@litljomi/rich-text';
 import { richTextExtensions } from '@litljomi/rich-text/editor';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { startingAlt, type PickedFile } from '@/editor/media/picker-selection';
@@ -16,9 +16,10 @@ import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
 import { useOptionalEditorTenant } from '../tenant-context';
-import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
+import { withLinkKey } from '../rich-text-links';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
+import { RichTextLink } from './RichTextLink';
 
 /**
  * A rich-text field (§5.4): Tiptap with the v1 configuration from `@litljomi/rich-text/editor`,
@@ -36,11 +37,17 @@ import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImag
  * in the toolbar, and Backspace or Delete removes it too.
  * Without the option the field is exactly what it was before the option existed.
  *
+ * Links (WR-01, WR-02): an address that is typed or pasted becomes a link of itself, and one pasted
+ * over selected words links them (`@litljomi/rich-text/editor`). „Tengill“ (fields/RichTextLink) sets
+ * a link to an address or to an entry of one of `links`, the types with a page of their own; it opens
+ * by its button, and by ⌘K with words selected or the caret in a link (form/rich-text-links), which
+ * is the search's key everywhere else.
+ *
  * A field whose `documents` option is on (LB-32) also links to a PDF of the library: „Tengja við
  * skjal“ in the link controls opens the picker for documents, and a selected file link names its
  * file („Tengill á skjalið …“). The publish refuses a file link in a field without the option.
  */
-export function RichTextField({ id, label, required, value, onChange, images = false, documents = false }: FieldProps) {
+export function RichTextField({ id, label, required, value, onChange, images = false, documents = false, links = NO_LINKS }: FieldProps) {
   const initial = value == null ? { success: true as const, data: undefined } : richTextDocSchema.safeParse(value);
   if (!initial.success) {
     // A stored document this editor cannot load is shown as a notice and saved back unchanged.
@@ -54,13 +61,20 @@ export function RichTextField({ id, label, required, value, onChange, images = f
       </div>
     );
   }
-  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} documents={documents} />;
+  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} documents={documents} links={links} />;
 }
 
-type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean; documents: boolean };
+const NO_LINKS: readonly string[] = [];
 
-function RichTextEditor({ id, label, required, initial, onChange, images, documents }: EditorProps) {
+type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean; documents: boolean; links: readonly string[] };
+
+/** Opens the link control anew, also when it is open: it then reads the link at the caret again. */
+const askAgain = (asked: number | null): number => (asked ?? 0) + 1;
+
+function RichTextEditor({ id, label, required, initial, onChange, images, documents, links }: EditorProps) {
   const [invalid, setInvalid] = useState(false);
+  // The link control: null while closed, and a new number each time it is asked for (its button, or ⌘K in the text).
+  const [linkAsked, setLinkAsked] = useState<number | null>(null);
   // What the last paste left out, said in one line until the next paste (A10).
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   const dropped = useRef<Dropped>({ images: false, tables: false });
@@ -79,7 +93,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     return imagePreviews((ref) => loadAssetPreview(slug, ref));
   });
   const editor = useEditor({
-    extensions: previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(),
+    extensions: withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain)),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,
     // Rendered on the server too; the editor mounts in the browser.
     immediatelyRender: false,
@@ -133,7 +147,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
         {required ? <RequiredMarker /> : null}
       </span>
       <div className="rt-box">
-        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} /> : null}
+        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
       {/* Not role="status": the form's save status is the page's one status region. */}
@@ -153,22 +167,18 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
   );
 }
 
-type ToolbarProps = { editor: Editor; id: string; label: string; previews: ImagePreviews | null; documents: boolean };
+type ToolbarProps = {
+  editor: Editor;
+  id: string;
+  label: string;
+  previews: ImagePreviews | null;
+  documents: boolean;
+  links: readonly string[];
+  linkAsked: number | null;
+  setLinkAsked: Dispatch<SetStateAction<number | null>>;
+};
 
-/** Linked files' names, by id, as the editor's session can read them (RLS): one read per file per page. */
-const fileNames = new Map<string, Promise<string | null>>();
-function fileName(id: string): Promise<string | null> {
-  let name = fileNames.get(id);
-  if (!name) {
-    name = Promise.resolve(createBrowserEditorClient().from('asset_list').select('filename').eq('id', id).maybeSingle())
-      .then(({ data }) => (data as { filename?: string } | null)?.filename ?? null)
-      .catch(() => null);
-    fileNames.set(id, name);
-  }
-  return name;
-}
-
-function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
+function Toolbar({ editor, id, label, previews, documents, links, linkAsked, setLinkAsked }: ToolbarProps) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -180,27 +190,16 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       orderedList: e.isActive('orderedList'),
       blockquote: e.isActive('blockquote'),
       link: e.isActive('link'),
-      href: (e.getAttributes('link').href as unknown) ?? '',
-      file: ((e.getAttributes('link').asset as { _ref?: unknown } | undefined)?._ref as string | undefined) ?? null,
     }),
   });
-  // The selected file link's file name (LB-32), read once per file.
-  const [linkedName, setLinkedName] = useState<{ id: string; name: string | null } | null>(null);
-  useEffect(() => {
-    if (!documents || active.file === null) return;
-    const ref = active.file;
-    let live = true;
-    void fileName(ref).then((name) => live && setLinkedName({ id: ref, name }));
-    return () => {
-      live = false;
-    };
-  }, [documents, active.file]);
-  const [pickingFile, setPickingFile] = useState(false);
   // The selected image, for a field with the images option.
   const image = useEditorState({ editor, selector: ({ editor: e }) => (previews ? selectedImage(e) : null), equalityFn: sameImage });
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [href, setHref] = useState('');
-  const [linkInvalid, setLinkInvalid] = useState(false);
+  const linkOpen = linkAsked !== null;
+  /** Closes the link control; the text takes the focus where it was. */
+  const closeLink = () => {
+    setLinkAsked(null);
+    if (!editor.isDestroyed) editor.commands.focus();
+  };
   // The library's picker, open to insert an image at the cursor or to replace the selected one.
   const [picking, setPicking] = useState<'insert' | SelectedImage | null>(null);
   // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
@@ -223,16 +222,6 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       {glyph}
     </Button>
   );
-  const linkFile = (file: PickedFile) => {
-    if (file.filename) fileNames.set(file.id, Promise.resolve(file.filename));
-    const ok = chain().extendMarkRange('link').setLink({ asset: { _ref: file.id, _kind: 'asset' } } as unknown as { href: string }).run();
-    if (ok) setLinkOpen(false);
-  };
-  const openLink = () => {
-    setHref(typeof active.href === 'string' ? active.href : '');
-    setLinkInvalid(false);
-    setLinkOpen((open) => !open);
-  };
   const pick = (file: PickedFile, target: 'insert' | SelectedImage) => {
     if (target === 'insert') {
       insertImage(editor, file);
@@ -254,12 +243,6 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       replaceImage(editor, target.pos, file, chosen ?? altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
     });
   };
-  const applyLink = () => {
-    // setLink refuses an unsafe or empty href (the same rule as the schema).
-    const ok = chain().extendMarkRange('link').setLink({ href: href.trim() }).run();
-    setLinkInvalid(!ok);
-    if (ok) setLinkOpen(false);
-  };
 
   return (
     <div role="toolbar" aria-label={t.editor.richText.toolbar}>
@@ -280,7 +263,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
         <Button aria-label={t.editor.richText.hardBreak} title={t.editor.richText.hardBreak} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().setHardBreak().run()}>
           <Icon name="hardBreak" />
         </Button>
-        <Button aria-label={t.editor.richText.link} title={t.editor.richText.link} aria-pressed={active.link} aria-expanded={linkOpen} onMouseDown={(e) => e.preventDefault()} onClick={openLink}>
+        <Button aria-label={t.editor.richText.link} title={t.editor.richText.link} aria-pressed={active.link} aria-expanded={linkOpen} onMouseDown={(e) => e.preventDefault()} onClick={() => (linkOpen ? closeLink() : setLinkAsked(askAgain))}>
           <Icon name="link" />
         </Button>
       </div>
@@ -297,56 +280,8 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
           </Button>
         </div>
       ) : null}
-      {linkOpen ? (
-        <span className="rt-link">
-          <label>
-            {t.editor.richText.linkUrl}
-            <input
-              type="text"
-              inputMode="url"
-              id={`${id}-link-url`}
-              value={href}
-              aria-invalid={linkInvalid}
-              aria-describedby={linkInvalid ? `${id}-link-help ${id}-link-error` : `${id}-link-help`}
-              onChange={(e) => setHref(e.target.value)}
-            />
-          </label>
-          <Button size="sm" onClick={applyLink}>
-            {t.editor.richText.setLink}
-          </Button>
-          {documents ? (
-            <Button size="sm" aria-haspopup="dialog" onClick={() => setPickingFile(true)}>
-              <Icon name="file" />
-              {t.editor.richText.linkFile}
-            </Button>
-          ) : null}
-          {active.link ? (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => {
-                chain().extendMarkRange('link').unsetLink().run();
-                setLinkOpen(false);
-              }}
-            >
-              {t.editor.richText.removeLink}
-            </Button>
-          ) : null}
-          {documents && active.file !== null ? (
-            <span className="help w-full" data-testid={`${id}-file-link`}>
-              {t.editor.richText.fileLinked.replace('{heiti}', linkedName?.id === active.file && linkedName.name ? `„${linkedName.name}“` : '')}
-            </span>
-          ) : null}
-          <span id={`${id}-link-help`} className="help w-full">
-            {t.editor.linkHelp}
-          </span>
-          {linkInvalid ? (
-            <span id={`${id}-link-error`} role="alert" className="err w-full">
-              {t.editor.invalidUrl}
-            </span>
-          ) : null}
-        </span>
-      ) : null}
+      {/* Mounted anew each time it is asked for, so it reads the link at the caret then, and its address takes the focus. */}
+      {linkOpen ? <RichTextLink key={linkAsked} editor={editor} id={id} label={label} documents={documents} links={links} onClose={closeLink} /> : null}
       {previews && image ? (
         <span className="rt-image" data-testid={`${id}-image`}>
           <label>
@@ -364,20 +299,6 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
             {t.editor.image.remove}
           </Button>
         </span>
-      ) : null}
-      {documents && pickingFile ? (
-        <LibraryPicker
-          mode="one"
-          kind="document"
-          fieldLabel={label}
-          onPick={([file]) => {
-            if (file) linkFile(file);
-          }}
-          onClose={() => {
-            setPickingFile(false);
-            if (!editor.isDestroyed && (document.activeElement === null || document.activeElement === document.body)) editor.commands.focus();
-          }}
-        />
       ) : null}
       {previews && picking ? (
         <LibraryPicker

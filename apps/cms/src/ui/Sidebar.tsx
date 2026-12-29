@@ -11,6 +11,7 @@ import { HelpDialog } from './HelpDialog';
 import { Icon, type IconName } from './Icon';
 import { LinkPending } from './LinkPending';
 import { Menu, MenuItem } from './Menu';
+import { isSearchKey } from './search-key';
 import { useShell } from './Shell';
 import { SignOutForm } from './SignOutForm';
 import { Wordmark } from './Wordmark';
@@ -81,16 +82,17 @@ export function Sidebar({ tenant, siteLink, sections = [], creates = [], account
     if (!/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('Ctrl K');
   }, []);
   const searchButton = useRef<HTMLButtonElement>(null);
-  // Cmd/Ctrl+K opens universal search anywhere in a tenant's pages, a form's field included.
+  // Cmd/Ctrl+K opens universal search anywhere in a tenant's pages, a form's field included. One
+  // place takes the key first: a text with words selected, or the caret in a link, where it opens
+  // „Tengill“ (editor/form/rich-text-links.ts) and marks the event as handled, which is left alone here.
   const hasTenant = Boolean(tenant);
   useEffect(() => {
     if (!hasTenant) return;
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        close();
-        setSearching(true);
-      }
+      if (event.defaultPrevented || !isSearchKey(event)) return;
+      event.preventDefault();
+      close();
+      setSearching(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

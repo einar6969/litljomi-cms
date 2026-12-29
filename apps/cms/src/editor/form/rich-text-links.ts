@@ -1,0 +1,75 @@
+// The link control of a rich-text field, where it meets the text (WR-01, WR-02): when ⌘K is the
+// text's own, what the caret's link leads to, and the address a link gets from what is typed into the
+// control. No I/O and no component.
+import { canonicalHref } from '@litljomi/rich-text';
+import { addressHref } from '@litljomi/rich-text/editor';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { Extension, type Editor, type Extensions } from '@tiptap/react';
+import { isSearchKey } from '@/ui/search-key';
+
+/**
+ * Whether ⌘K (Ctrl+K) is the text's: only with words selected, or with the caret in a link. A caret
+ * anywhere else, a selected image, and a selection that holds no words leave the key to universal
+ * search, as everywhere outside a text.
+ */
+export function linkKeyApplies(editor: Editor): boolean {
+  const { selection, doc } = editor.state;
+  if (selection instanceof NodeSelection) return false;
+  if (selection.empty) return editor.isActive('link');
+  return doc.textBetween(selection.from, selection.to, ' ').trim() !== '';
+}
+
+/**
+ * The extensions with the link key: where it applies it calls `open` and is handled, so the browser
+ * does nothing with it (`preventDefault`, which ProseMirror calls for a handled key) and the sidebar's
+ * listener, which opens the search, leaves it alone. Where it does not apply the key goes on as it was.
+ * The key is read from the event, as the sidebar reads it (`isSearchKey`), and not through a keymap:
+ * a keymap's `Mod-k` is Ctrl alone off a Mac, and answers ⌘⇧K too.
+ */
+export function withLinkKey(extensions: Extensions, open: () => void): Extensions {
+  return [
+    ...extensions,
+    Extension.create({
+      name: 'linkKey',
+      addProseMirrorPlugins() {
+        const editor = this.editor;
+        return [
+          new Plugin({
+            key: new PluginKey('linkKey'),
+            props: {
+              handleKeyDown: (_view, event) => {
+                if (!isSearchKey(event) || !linkKeyApplies(editor)) return false;
+                open();
+                return true;
+              },
+            },
+          }),
+        ];
+      },
+    }),
+  ];
+}
+
+/** What the link at the caret, or on the selection, leads to: an address, an entry or a file; all null where there is none. */
+export type LinkTarget = { linked: boolean; href: string; entry: string | null; file: string | null };
+
+const refOf = (value: unknown): string | null => {
+  const ref = (value as { _ref?: unknown } | null | undefined)?._ref;
+  return typeof ref === 'string' ? ref : null;
+};
+
+export function linkTarget(editor: Editor): LinkTarget {
+  const attrs = editor.getAttributes('link');
+  return { linked: editor.isActive('link'), href: typeof attrs.href === 'string' ? attrs.href : '', entry: refOf(attrs.entry), file: refOf(attrs.asset) };
+}
+
+/**
+ * The href for what was typed into the control's address input: as the one rule for links takes it
+ * (a whole address, `mailto:`, or a path on the site), or, for an address written as it is said
+ * (`www.x.is`, `x.is/verk`, `a@b.is`), the href a typed address gets in the text. Null when it is
+ * neither; `setLink` then refuses it and the control says so.
+ */
+export function typedHref(text: string): string | null {
+  const typed = text.trim();
+  return canonicalHref(typed) ?? addressHref(typed);
+}

@@ -43,6 +43,8 @@ export type FieldProps = {
   images?: boolean;
   /** A rich-text field's text may link to PDFs of the library (LB-32). */
   documents?: boolean;
+  /** A rich-text field: the content types a link in its text may lead to (WR-02); none, and it offers no such link. */
+  links?: readonly string[];
   /** How a list shows its items; without it, each in a box of its own. */
   view?: ListView;
   /** What the first item of a list of lines is on the site. */

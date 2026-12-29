@@ -15,7 +15,8 @@ export type KeyGroup = { label: string; rows: KeyRow[] };
 /**
  * The keys there are, as „?“ lists them: universal search (ui/Sidebar) and a list's search
  * (editor/SearchShortcut), ⌘S and „?“ here, the rich text's own (Tiptap's, for the marks and nodes
- * `packages/rich-text` leaves on: its keys, and what it turns typed at the start of a line into), and
+ * `packages/rich-text` leaves on: its keys, and what it turns typed at the start of a line into; and
+ * ⌘K, which in a text with words selected or the caret in a link opens „Tengill“, form/rich-text-links), and
  * the keys that reorder a list (a handle's arrows, editor/drag-order and the list field; a line's
  * Alt and arrows, form/lists/TextLines). A key that is added or taken away is added or taken away here.
  * On a Mac with its signs, elsewhere by name.
@@ -45,6 +46,7 @@ export function keyGroups(mac: boolean): KeyGroup[] {
         { does: r.orderedList, keys: [[mod, shift, '7']] },
         { does: r.blockquote, keys: [[mod, shift, 'B']] },
         { does: r.hardBreak, keys: [[shift, 'Enter']] },
+        { does: k.link, keys: [[mod, 'K']] },
         { does: k.undo, keys: [[mod, 'Z']] },
         { does: k.redo, keys: [[mod, shift, 'Z']] },
       ],
