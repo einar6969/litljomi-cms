@@ -564,8 +564,9 @@ export const is = {
       failed: 'Ekki tókst að staðfesta. Reyndu aftur.',
     },
     // The same batch (DRAFT), WR-13: said once, at the next visit after a page was closed with something
-    // unsaved that did not land (editor/left-unsaved.ts).
+    // unsaved: that it did not land, or, where that isn't known, that it isn't (editor/left-unsaved.ts).
     leftUnsaved: 'Síðustu breytingarnar þínar hér náðu ekki að vistast þegar þú lokaðir síðunni {when}.',
+    leftUnsavedUnsure: 'Óvíst er hvort síðustu breytingarnar þínar hér náðu að vistast þegar þú lokaðir síðunni {when}. Lestu textann yfir.',
     unsupportedField: 'Þennan reit er ekki hægt að breyta hér ennþá. Gildi hans helst óbreytt.',
     entryLink: 'Tengill á aðra færslu. Honum er ekki breytt hér og hann helst óbreyttur.',
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's

@@ -155,6 +155,17 @@ describe('„Afrita færslu“', () => {
     expect(openPage).toHaveBeenCalledExactlyOnceWith('/t/acme/news/e2');
   });
 
+  it('leaves the editor where they are when they have gone elsewhere before it is made', async () => {
+    let answer!: (r: { ok: boolean; href: string }) => void;
+    actions.copyEntryAction.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await render();
+    await copy();
+    expect(actions.copyEntryAction).toHaveBeenCalledTimes(1);
+    await act(async () => root.render(<p>Önnur síða</p>));
+    await act(async () => answer({ ok: true, href: '/t/acme/news/e2' }));
+    expect(openPage).not.toHaveBeenCalled();
+  });
+
   it('copies nothing when what waits could not be saved', async () => {
     actions.saveDraftAction.mockResolvedValue({ ok: false, code: 'error' });
     await render();

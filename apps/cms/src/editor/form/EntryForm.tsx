@@ -27,7 +27,7 @@ import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
 import { historyPlace, moveAddress, noteMade } from '../new-entry';
-import { leftStore } from '../left-unsaved';
+import { leftStore, type LeftSaid } from '../left-unsaved';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
 import { keepsVersion, type ReplacedDraft } from '../replaced';
@@ -303,9 +303,9 @@ export function EntryForm({
     return { slot, key: pageId, create, exit: exitMaking, onMade };
   });
   const [left] = useState(() => leftStore(userId));
-  const [leftUnsaved, setLeftUnsaved] = useState<string | null>(null);
+  const [leftUnsaved, setLeftUnsaved] = useState<LeftSaid[]>([]);
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
-  const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, savedByMe: initialHistory?.draft?.saved_by === userId, onLeftUnsaved: setLeftUnsaved });
+  const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, onLeftUnsaved: setLeftUnsaved });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, savedVersion, abandon } = autosave;
   const entryId = givenId ?? autosave.madeId ?? null;
   // The form renders again on every edit, so whether one waits to be saved is read here.
@@ -382,7 +382,8 @@ export function EntryForm({
     if (!made?.ok) return setCopying('failed');
     copyKey.current = { version: 0, key: '' };
     setCopying(null);
-    openPage(made.href);
+    // The editor has gone elsewhere since: the copy is in its list, and they stay where they are.
+    if (shown.current) openPage(made.href);
   };
 
   const title = entryName(data[titleKey]);
@@ -644,11 +645,12 @@ export function EntryForm({
           {keptBefore ? ` ${t.editor.history.replaced.kept}` : null}
         </Notice>
       ) : null}
-      {leftUnsaved !== null ? (
-        <Notice tone="warning" aria-live="polite" data-testid="left-unsaved">
-          {t.editor.leftUnsaved.replace('{when}', siteTime(leftUnsaved, new Date()))}
+      {/* One, unless the entry was left unsaved in several tabs. */}
+      {leftUnsaved.map(({ at, lost }, i) => (
+        <Notice key={i} tone="warning" aria-live="polite" data-testid="left-unsaved">
+          {(lost ? t.editor.leftUnsaved : t.editor.leftUnsavedUnsure).replace('{when}', siteTime(at, new Date()))}
         </Notice>
-      ) : null}
+      ))}
       {keptOver && !blocked ? (
         // Not role="status": the save line is the page's one status region while the form is edited.
         <Notice tone="success" aria-live="polite" data-testid="kept-over">

@@ -19,6 +19,24 @@ function canonical(value: unknown): string {
 /** Whether two stored values are the same, whatever their objects' key order. */
 export const sameValue = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
 
+/**
+ * A digest of a value by the same terms: two values `sameValue` calls the same have the same one. 64 bits,
+ * and at once: a page that is being left can't wait for `crypto.subtle`. It is no secret and no signature.
+ */
+export function digestOf(value: unknown): string {
+  const text = canonical(value);
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    a = Math.imul(a ^ unit, 0x9e3779b1);
+    b = Math.imul(b ^ unit, 0x5f356495);
+  }
+  a = Math.imul(a ^ (a >>> 16), 0x85ebca6b) ^ Math.imul(b ^ (b >>> 13), 0xc2b2ae35);
+  b = Math.imul(b ^ (b >>> 16), 0x85ebca6b) ^ Math.imul(a ^ (a >>> 13), 0xc2b2ae35);
+  return [a, b].map((half) => (half >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 /** A video field's stored value (A11): exactly `{ url, title, still }`. */
 const isVideo = (value: Record<string, unknown>): value is { url: string; title: string; still: Record<string, unknown> | null } =>
   Object.keys(value).length === 3 &&

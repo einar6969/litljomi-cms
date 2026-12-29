@@ -1,8 +1,8 @@
 // WR-13: a tab closed in the middle of a sentence, as editor_labak. What was typed goes in a request that
-// outlives the page, and what could not go out is said at the next visit, once.
+// outlives the page. What did not land is said at the next visit, once, and what is not known is said to be so.
 import type { BrowserContext, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
-import { LEFT_KEY_PREFIX } from '../src/editor/left-unsaved';
+import { LEFT_KEY_PREFIX, LEFT_WAIT_MS } from '../src/editor/left-unsaved';
 import { createNews } from './support/editor';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
@@ -11,7 +11,9 @@ test.use({ storageState: sessionState('editor_labak') });
 
 const TITLE = 'Titill';
 const SAVED = { timeout: 10_000 };
-const LEFT = t.editor.leftUnsaved.slice(0, t.editor.leftUnsaved.indexOf('{when}')).trim();
+const until = (line: string) => line.slice(0, line.indexOf('{when}')).trim();
+const LOST = until(t.editor.leftUnsaved);
+const UNSURE = until(t.editor.leftUnsavedUnsure);
 
 /** Closes the tab as a person does: the browser asks first, and is told to go on. */
 async function closeTab(page: Page): Promise<void> {
@@ -22,8 +24,10 @@ async function closeTab(page: Page): Promise<void> {
 }
 
 /** A tab of its own on the entry: nothing is left of the one before it but the browser's storage. */
-async function openAgain(context: BrowserContext, url: string): Promise<Page> {
+async function openAgain(context: BrowserContext, url: string, later = false): Promise<Page> {
   const page = await context.newPage();
+  // Past the time a save may still be landing, by the page's clock.
+  if (later) await page.clock.setFixedTime(Date.now() + LEFT_WAIT_MS + 5000);
   await page.goto(url);
   return page;
 }
@@ -65,14 +69,63 @@ test('words that could not be sent are said to be lost at the next visit, once, 
   await closeTab(page);
   await context.unroute('**/save-draft');
 
-  const next = await openAgain(context, url);
-  await expect(next.getByTestId('left-unsaved')).toContainText(LEFT);
+  // At once it may still be landing: nothing is said, and it is not forgotten.
+  const soon = await openAgain(context, url);
+  await expect(soon.getByRole('button', { name: t.entries.bar.history })).toBeEnabled();
+  await expect(soon.getByLabel(TITLE)).toHaveValue('Upphaf');
+  await expect(soon.getByTestId('left-unsaved')).toHaveCount(0);
+  await soon.close();
+  const next = await openAgain(context, url, true);
+  await expect(next.getByTestId('left-unsaved')).toContainText(LOST);
   await expect(next.getByLabel(TITLE)).toHaveValue('Upphaf');
   expect(await next.evaluate((prefix) => Object.entries(localStorage).filter(([key]) => key.startsWith(prefix)), LEFT_KEY_PREFIX)).toEqual([]);
   expect(await next.evaluate(() => JSON.stringify(localStorage))).not.toContain('Þetta kemst hvergi');
   await next.reload();
   await expect(next.getByLabel(TITLE)).toHaveValue('Upphaf');
   await expect(next.getByTestId('left-unsaved')).toHaveCount(0);
+});
+
+/** The same entry in two tabs of the one editor: A as it was when B saved twice. */
+async function twoTabs(page: Page, context: BrowserContext): Promise<{ a: Page; b: Page; url: string }> {
+  await createNews(page);
+  await page.getByLabel(TITLE).fill('Upphaf');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  return { a: page, b: await openAgain(context, page.url()), url: page.url() };
+}
+const save = async (page: Page, text: string) => {
+  await page.getByLabel(TITLE).fill(text);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+};
+async function expectUnsure(context: BrowserContext, url: string, value: string): Promise<void> {
+  const next = await openAgain(context, url, true);
+  await expect(next.getByTestId('left-unsaved')).toHaveCount(1);
+  await expect(next.getByTestId('left-unsaved')).toContainText(UNSURE);
+  await expect(next.getByLabel(TITLE)).toHaveValue(value);
+  await next.reload();
+  await expect(next.getByLabel(TITLE)).toHaveValue(value);
+  await expect(next.getByTestId('left-unsaved')).toHaveCount(0);
+}
+
+test('typed in a tab that was behind another, and closed: the next visit says it is not known to be saved', async ({ page, context }) => {
+  const { a, b, url } = await twoTabs(page, context);
+  await save(b, 'Úr B');
+  await save(b, 'Úr B, aftur');
+  const refused = context.waitForEvent('request', (request) => request.url().endsWith('/t/labak/save-draft'));
+  await a.getByLabel(TITLE).fill('Setning úr A');
+  await closeTab(a);
+  await refused;
+  await closeTab(b);
+  await expectUnsure(context, url, 'Úr B, aftur');
+});
+
+test('a tab still open that saves does not hide what another tab lost', async ({ page, context }) => {
+  const { a, b, url } = await twoTabs(page, context);
+  await a.route('**/save-draft', (route) => route.abort());
+  await a.getByLabel(TITLE).fill('Setning úr A');
+  await closeTab(a);
+  await save(b, 'Úr B');
+  await closeTab(b);
+  await expectUnsure(context, url, 'Úr B');
 });
 
 test('a reload in the middle of a sentence: the words are there, saved or offered, and never a conflict with oneself', async ({ page }) => {

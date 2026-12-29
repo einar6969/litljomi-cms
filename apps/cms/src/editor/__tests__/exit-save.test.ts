@@ -3,7 +3,8 @@
 // and the note, without content, that something typed did not go out.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeOf, EXIT_BYTES, exitCreate, exitSave } from '../exit-save';
-import { isMissing, LEFT_KEY_PREFIX, leftKey, leftStore } from '../left-unsaved';
+import { digestOf } from '../form/conflict';
+import { LEFT_KEY_PREFIX, leftKey, leftStore } from '../left-unsaved';
 import { announceSignOut } from '../unsaved';
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
@@ -69,36 +70,42 @@ describe('exitSave', () => {
 describe('the note that something was left unsaved', () => {
   const AT = '2026-12-28T12:00:00.000Z';
 
-  it('is under the user’s and the entry’s ids, says only when and at which version, and signing out removes it', () => {
+  it('is each form’s own under the user’s and the entry’s ids, holds no text, and signing out removes them all', () => {
     const store = leftStore(USER);
-    store.write(ENTRY, { version: 3, at: AT, text: 'Leyndarmál' } as never);
-    expect(localStorage.getItem(leftKey(USER, ENTRY))).toBe(JSON.stringify({ version: 3, at: AT }));
-    expect(store.read(ENTRY)).toEqual({ version: 3, at: AT });
-    expect(leftStore('00000000-0000-4000-8000-0000000000b2').read(ENTRY)).toBeNull();
+    store.write(ENTRY, { form: 'f1', version: 3, at: AT, digest: 'abc', text: 'Leyndarmál' } as never);
+    store.write(ENTRY, { form: 'f2', version: null, at: AT, digest: 'def' });
+    expect(localStorage.getItem(leftKey(USER, ENTRY, 'f1'))).toBe(JSON.stringify({ version: 3, at: AT, digest: 'abc' }));
+    expect(store.read(ENTRY)).toEqual(expect.arrayContaining([{ form: 'f1', version: 3, at: AT, digest: 'abc' }, { form: 'f2', version: null, at: AT, digest: 'def' }]));
+    store.clear(ENTRY, 'f2');
+    expect(store.read(ENTRY)).toEqual([{ form: 'f1', version: 3, at: AT, digest: 'abc' }]);
+    expect(store.read('00000000-0000-4000-8000-0000000000e9')).toEqual([]);
+    expect(leftStore('00000000-0000-4000-8000-0000000000b2').read(ENTRY)).toEqual([]);
     localStorage.setItem('annað', 'x');
     announceSignOut();
     expect(Object.keys(localStorage)).toEqual(['annað']);
   });
 
-  it.each(['{', '{}', JSON.stringify({ version: 0, at: AT }), JSON.stringify({ version: '3', at: AT }), JSON.stringify({ version: 3, at: 'x' }), 'null'])('reads %s as none', (raw) => {
-    localStorage.setItem(`${LEFT_KEY_PREFIX}${USER}:${ENTRY}`, raw);
-    expect(leftStore(USER).read(ENTRY)).toBeNull();
+  it.each(['{', '{}', JSON.stringify({ version: 0, at: AT, digest: 'a' }), JSON.stringify({ version: '3', at: AT, digest: 'a' }), JSON.stringify({ version: 3, at: 'x', digest: 'a' }), JSON.stringify({ version: 3, at: AT }), 'null'])('reads %s as none', (raw) => {
+    localStorage.setItem(`${LEFT_KEY_PREFIX}${USER}:${ENTRY}:f1`, raw);
+    expect(leftStore(USER).read(ENTRY)).toEqual([]);
   });
 
   it('never throws when the storage refuses, and has none without a user', () => {
     const refusing = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); }, removeItem: () => { throw new Error('x'); } } as unknown as Storage;
     const store = leftStore(USER, refusing);
-    store.write(ENTRY, { version: null, at: AT });
-    store.clear(ENTRY);
-    expect(store.read(ENTRY)).toBeNull();
-    leftStore('').write(ENTRY, { version: null, at: AT });
+    const note = { form: 'f1', version: null, at: AT, digest: 'a' };
+    store.write(ENTRY, note);
+    store.clear(ENTRY, 'f1');
+    expect(store.read(ENTRY)).toEqual([]);
+    leftStore('').write(ENTRY, note);
     expect(localStorage.length).toBe(0);
   });
 
-  it('is missing unless a save was on its way, the draft is past it, and this editor saved it last', () => {
-    expect(isMissing({ version: 3, at: AT }, { version: 4, mine: true })).toBe(false);
-    expect(isMissing({ version: 3, at: AT }, { version: 3, mine: true })).toBe(true);
-    expect(isMissing({ version: 3, at: AT }, { version: 4, mine: false })).toBe(true);
-    expect(isMissing({ version: null, at: AT }, { version: 9, mine: true })).toBe(true);
+  it('its digest is by the terms two stored values are compared by, and tells one text from another', () => {
+    const digest = digestOf({ title: 'Upphaf', tags: ['a', 'b'], gone: undefined });
+    expect(digest).toMatch(/^[0-9a-f]{16}$/);
+    expect(digestOf({ tags: ['a', 'b'], title: 'Upphaf' })).toBe(digest);
+    const others = [{ title: 'Upphaf' }, { title: 'Upphaf', tags: ['b', 'a'] }, { title: 'upphaf', tags: ['a', 'b'] }, {}, ...Array.from({ length: 5000 }, (_, i) => ({ title: `Upphaf ${i}` }))];
+    expect(new Set([digest, ...others.map(digestOf)]).size).toBe(others.length + 1);
   });
 });
