@@ -118,7 +118,6 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B5, B6 | Tags and folders in the library (rejected 2026-12-29 in favour of a view grouped by entry, MD-05) | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
 | A5 | Moving a site to another address, or retiring it, without SQL | DLD's move to `dld.is` was one SQL statement, 2026-12-16: `git show 647cb3cf:docs/plans/dld-address.md` (its way back needs the old address, which is deleted) |
 | A9 | The editor in a second language | Only if a client asks |
-| — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
 | R11 | Fewer releases in a burst, a retry of the snapshot step | **The status reads were made cheaper on 2026-12-11** (#151): the tenant-wide read of `api.publication_status` takes about 10 ms for DLD, from 313. One entry's read is unchanged (28–100 ms). The larger database came with Micro the same day. The burst is mostly handled by the follow-on build (#139). **Still deferred.** If the Postgres log shows `canceling statement due to statement timeout` again, read which statement it was first. Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
 | R10 | Browser tests against the hosted project | None exist |
