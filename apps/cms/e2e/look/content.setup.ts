@@ -109,7 +109,11 @@ test('content', async ({ page }) => {
   await over(2, { title: 'Bryggjusvæðið við gömlu höfnina', images: items([image(3), image(4)]) }, 'Bryggjusvæðið við gömlu höfnina');
   await over(3, { title: 'Bryggjan', images: items([image(3)]) }, 'Bryggjan');
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+  // WR-13: one project for each notice about what was left unsaved.
+  const lost = await bare('Göngustígurinn', 4);
+  const unsure = await bare('Útsýnispallurinn', 5);
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, lost, unsure, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
 test('content on demo', async ({ page }) => {

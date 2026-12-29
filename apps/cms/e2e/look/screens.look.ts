@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
-import { chooseFromMenu, openHistory, openVersion } from '../support/entry-bar';
+import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
+import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
 import { expect, test } from '../support/test';
 import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookDemoIds, type LookIds } from './look';
 
@@ -73,6 +74,26 @@ const copyEntry = async (page: Page) => {
   await page.waitForURL((url) => url.href !== from);
   await expect(page.getByTestId('copied')).toBeVisible();
 };
+
+/**
+ * Something typed into this entry in another tab, which is closed at once, as a person closes it; then the page
+ * read again when its save can no longer be on its way. `meanwhile` happens while that tab is open.
+ */
+const leftInAnotherTab = async (page: Page, { sends, meanwhile }: { sends: boolean; meanwhile?: () => Promise<void> }) => {
+  const tab = await page.context().newPage();
+  tab.on('dialog', (dialog) => void dialog.accept());
+  if (!sends) await tab.route('**/save-draft', (route) => route.abort());
+  await tab.goto(page.url());
+  await untilHydrated(tab);
+  await meanwhile?.();
+  await tab.locator('#field-title').fill('Það sem síðast var skrifað');
+  const closed = tab.waitForEvent('close');
+  await tab.close({ runBeforeUnload: true });
+  await closed;
+  await page.clock.setFixedTime(Date.now() + LEFT_WAIT_MS + 5000);
+  await page.reload();
+};
+const leftNotice = (page: Page) => page.getByTestId('left-unsaved');
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
@@ -376,6 +397,30 @@ const SCREENS: Record<string, Screen> = {
       await page.keyboard.press('Escape');
       await expect(panel).toHaveCount(0);
       await page.getByTestId('undo-line').first().scrollIntoViewIfNeeded();
+    },
+  },
+  // WR-13: what was typed as another tab was closed. It never reached the server and the draft is where it
+  // was: lost. And typed over a draft that this page has saved since, so that its save was refused: not known.
+  'left-unsaved-lost': {
+    path: ({ lost }) => `/project/${lost}`,
+    serial: true,
+    open: async (page) => {
+      await leftInAnotherTab(page, { sends: false });
+      await expect(leftNotice(page)).toContainText(t.editor.leftUnsaved.split('{when}')[0]!.trim());
+    },
+  },
+  'left-unsaved-unsure': {
+    path: ({ unsure }) => `/project/${unsure}`,
+    serial: true,
+    open: async (page) => {
+      const title = page.locator('#field-title');
+      const other = (await title.inputValue()) === 'Útsýnispallurinn' ? 'Útsýnispallurinn við fossinn' : 'Útsýnispallurinn';
+      const meanwhile = async () => {
+        await title.fill(other);
+        await expect(page.getByRole('status')).toHaveText(t.editor.saved);
+      };
+      await leftInAnotherTab(page, { sends: true, meanwhile });
+      await expect(leftNotice(page)).toContainText(t.editor.leftUnsavedUnsure.split('{when}')[0]!.trim());
     },
   },
   // WR-12: a new entry before anything is written in it.
