@@ -49,9 +49,11 @@ function Offered({ offer, onSending }: { offer: Offer; onSending: OnSending }) {
 
 /**
  * The longest the form waits for an answer. The dialog is locked meanwhile, and a connection that hangs
- * would keep it so until the page is reloaded.
+ * would keep it so until the page is reloaded. It is longer than the server's own attempt at the mail can
+ * take (the SMTP timeouts add up to 35 s), so that the form does not say „Ekki tókst“ about a request
+ * that is still on its way, and an editor who tries again does not send it twice.
  */
-const WAIT_MS = 30_000;
+const WAIT_MS = 45_000;
 
 /** The answer, or a failure once the wait is over; an answer that comes later is not heard. */
 async function answerWithin(answer: Promise<HelpResult>): Promise<HelpResult> {

@@ -254,11 +254,11 @@ describe('while a request is on its way', () => {
     expect(native).toHaveBeenCalledTimes(1);
   });
 
-  it('a connection that hangs lets go after half a minute, says so, and a late answer changes nothing', async () => {
+  it('a connection that hangs lets go after three quarters of a minute, says so, and a late answer changes nothing', async () => {
     vi.useFakeTimers();
     try {
       await sending();
-      await act(async () => vi.advanceTimersByTimeAsync(29_000));
+      await act(async () => vi.advanceTimersByTimeAsync(44_000));
       expect(submit().textContent).toBe(r.sending);
       await act(async () => vi.advanceTimersByTimeAsync(1_000));
       expect(dialog().textContent).toContain(r.failed);
