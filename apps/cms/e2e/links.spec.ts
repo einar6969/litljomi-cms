@@ -286,6 +286,8 @@ test('a link from a text to another entry: chosen in the picker, named in the co
     await expect(linkControl(page)).toHaveCount(0);
     await expect(words.locator('a')).toHaveText(target);
     await expect(words).toBeFocused();
+    // The caret is after the title, outside the link.
+    await expect.poll(() => held(words)).toBe(`[${target.slice(-1)}]`);
     await page.keyboard.type('!');
     await expect(words).toHaveText(`Sjá opna húsið og ${target}!`);
     await expect(words.locator('a')).toHaveText(target);

@@ -3,7 +3,7 @@
 import { richTextDocSchema } from '@litljomi/rich-text';
 import { richTextExtensions } from '@litljomi/rich-text/editor';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { startingAlt, type PickedFile } from '@/editor/media/picker-selection';
@@ -202,7 +202,17 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
     if (!editor.isDestroyed) editor.commands.focus();
   };
   // The library's picker, open to insert an image at the cursor or to replace the selected one.
-  const [picking, setPicking] = useState<'insert' | SelectedImage | null>(null);
+  const [picking, setPickingTarget] = useState<'insert' | SelectedImage | null>(null);
+  // Whether the text had the focus as the picker opened (its buttons leave it there). The picker then
+  // gives the focus back through the editor, which puts its own selection back with it (`view.focus`).
+  // Given to the element itself, Safari puts the caret at the start of the text, the editor takes
+  // that for a move of the caret, and the image just put in is no longer the one selected.
+  const [fromText, setFromText] = useState(false);
+  const backToText = useMemo<RefObject<HTMLElement | null>>(() => ({ current: { focus: () => void (editor.isDestroyed || editor.view.focus()) } as HTMLElement }), [editor]);
+  const setPicking = (target: 'insert' | SelectedImage | null) => {
+    if (target !== null) setFromText(editor.view.hasFocus());
+    setPickingTarget(target);
+  };
   // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
   // or '' when it is still the previous file's default (altOnReplace), once that default is known.
   const [keptAlt, setKeptAlt] = useState('');
@@ -308,6 +318,7 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
           mode="one"
           fieldLabel={label}
           currentAlt={picking === 'insert' ? '' : keptAlt}
+          returnFocus={fromText ? backToText : undefined}
           onPick={([file]) => {
             if (file) pick(file, picking);
           }}
