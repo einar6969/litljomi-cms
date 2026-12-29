@@ -130,7 +130,7 @@ export function PublishPanel({ children, ...options }: Props) {
         ) : null}
         <div className="pub-acts">
           <div className={published ? 'btns' : 'btns one'}>
-            <Button variant="primary" disabled={disabled || publishing} onClick={() => void publishNow()}>
+            <Button variant="primary" disabled={disabled || publishing} onClick={(e) => void publishNow(e.currentTarget)}>
               {t.publish.publish}
             </Button>
             {unpublishControl('unpub-in')}

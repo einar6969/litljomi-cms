@@ -88,7 +88,7 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
             {preview_.busy ? t.preview.opening : t.preview.open}
             <Icon name="arrowUpRight" />
           </Button>
-          <Button variant="primary" size="sm" aria-disabled={publication.publishing || undefined} disabled={blocked} onClick={() => (publication.publishing ? undefined : void publication.publishNow())}>
+          <Button variant="primary" size="sm" aria-disabled={publication.publishing || undefined} disabled={blocked} onClick={(e) => (publication.publishing ? undefined : void publication.publishNow(e.currentTarget))}>
             {publication.publishing ? t.publish.publishing : publish}
           </Button>
         </span>

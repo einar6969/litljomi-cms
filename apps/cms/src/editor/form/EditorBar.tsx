@@ -357,7 +357,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     return (
       <>
         {previewButton}
-        <Button variant="primary" disabled={blocked || publication.publishing} onClick={() => void publishNow()}>
+        <Button variant="primary" disabled={blocked || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
       </>

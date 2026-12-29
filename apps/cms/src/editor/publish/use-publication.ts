@@ -188,7 +188,7 @@ export type Publication = {
    * Saves what is pending (`prepare`), then asks to publish the version saved. When the server asks
    * first (`question`), nothing was requested: the answer is the editor's.
    */
-  publishNow: () => Promise<void>;
+  publishNow: (from?: HTMLElement) => Promise<void>;
   /**
    * The server asked before publishing (WR-17), for every control that publishes this entry: the bar,
    * „Birting“, an introduction's frame, the start page. Null when nothing is asked.
@@ -495,9 +495,10 @@ export function usePublication({
       sendingRef.current = false;
     }
   }, [prepare, send, publish, entryId, version]);
-  const publishNow = useCallback(async () => {
-    // Where the publish was asked from: a question that closes gives the focus back to it.
-    askedFrom.current = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const publishNow = useCallback(async (from?: HTMLElement) => {
+    // Where the publish was asked from: a question that closes gives the focus back to it. The button
+    // says which it is: Safari does not focus a button that is clicked, so the focus would not tell.
+    askedFrom.current = from ?? (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setQuestion(null);
     await publishDraft();
   }, [publishDraft]);
