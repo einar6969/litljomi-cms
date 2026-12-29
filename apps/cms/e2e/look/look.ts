@@ -13,4 +13,13 @@ import { SESSION_DIR } from '../support/session';
 export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
+/**
+ * The demo tenant's side, for what the form guides by (increment 3a; only the demo module has each of
+ * these): `help`, a workshop that ends before it starts; `near` and `over`, a video's title close to its
+ * limit and past it; `target`, an introduction with a length to aim for; `gallery`, a picture too small
+ * for its place beside one that is not; `alt`, another such gallery, for a paste into its alt text.
+ */
+export type LookDemoIds = { help: string; near: string; over: string; target: string; gallery: string; alt: string };
+export const LOOK_DEMO_SESSION = join(SESSION_DIR, 'look-demo.json');
+export const LOOK_DEMO_IDS = join(SESSION_DIR, 'look-demo-ids.json');
 export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');
