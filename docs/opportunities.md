@@ -2,7 +2,7 @@
 
 Every known opportunity to improve Litljómi CMS for the people who use it: 103 records in eight domains, from two discovery reviews made on 28 December 2026. This is the single reference for evaluating and choosing product work. It is not a roadmap, and **nothing in it authorizes work.**
 
-**Einar set the dispositions** on 28 and 29 December 2026. A record still marked Open is undecided; the only ones are in the CK domain. Pursue in part names what is chosen and what becomes of the rest. Set aside means kept for one of three initiatives of their own, neither deferred nor rejected: Editorial Intelligence & Assistance (all of CK), Content Lifecycle & Freshness (part of TM, and ST-09), and Data Resilience, Portability & Business Continuity (SV-07). Pursue means the opportunity belongs in the product; it does not start the work. The choice is Einar's, recorded in the last column of each table: Pursue, Explore further, Set aside, Studio practice, Defer or Reject. A decision that follows from a record is written in [decisions.md](decisions.md) as any other, and the record's disposition is changed in the same change. The section "Independent assessment" is advice from the review and decides nothing.
+**Einar set the dispositions** on 28 and 29 December 2026. A record still marked Open is undecided; the only ones are in the CK domain. Pursue in part names what is chosen and what becomes of the rest. Set aside means kept for one of three initiatives of their own, neither deferred nor rejected: Editorial Intelligence & Assistance (all of CK), Content Lifecycle & Freshness (part of TM, and ST-09), and Data Resilience, Portability & Business Continuity (SV-07). Pursue means the opportunity belongs in the product; it does not start the work (decision 113). The choice is Einar's, recorded in the last column of each table: Pursue, Explore further, Set aside, Studio practice, Defer or Reject. A decision that follows from a record is written in [decisions.md](decisions.md) as any other, and the record's disposition is changed in the same change. The section "Independent assessment" is advice from the review and decides nothing.
 
 What binds is unchanged by this document: the Guarantees in [architecture.md](architecture.md), Einar's decisions in [decisions.md](decisions.md), and the rules in `CLAUDE.md`. Where a record touches one, its row says so, and the ruling comes before the work. What is true of the product now is in [status.md](status.md); this page says what it could become.
 
@@ -229,7 +229,7 @@ Learning from use (SV-10, SV-11) sits under all of them: it supplies the evidenc
 
 ## Constraints and earlier decisions
 
-These rulings and Guarantees bear on the records. None is changed by this inventory. A record that touches one needs Einar’s decision on the ruling before it needs anything else.
+These rulings and Guarantees bear on the records. None is changed by this inventory. Decision 113 says which of them Einar has reopened; each still holds as written until the change is built. A record that touches any other needs his decision on the ruling before it needs anything else.
 
 | Source | What it says | Records it touches |
 | --- | --- | --- |
