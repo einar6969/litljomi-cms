@@ -139,6 +139,31 @@ test('a tab still open that saves does not hide what another tab lost', async ({
   await expectUnsure(context, url, 'Úr B');
 });
 
+test('a page brought back from before the other tab closed does not call its text lost: the draft holds it', async ({ page, context }) => {
+  const { a, b, url } = await twoTabs(page, context);
+  // Left by its link, so the page stays in Next.js's own cache as it was read.
+  await b.getByRole('link', { name: t.entries.back }).click();
+  await b.waitForURL(/\/t\/labak\/news(#.*)?$/);
+  // The save lands, and the tab is gone before its answer: its note stays.
+  let landed = false;
+  await context.route('**/save-draft', async (route) => {
+    landed = (await route.fetch()).ok();
+  });
+  await a.getByLabel(TITLE).fill('Setning úr A');
+  await closeTab(a);
+  await expect.poll(() => landed, SAVED).toBe(true);
+  const notes = () => b.evaluate((prefix) => Object.keys(localStorage).filter((key) => key.startsWith(prefix)).length, LEFT_KEY_PREFIX);
+  expect(await notes()).toBe(1);
+
+  await b.clock.setFixedTime(Date.now() + LEFT_WAIT_MS + 5000);
+  await b.goBack();
+  await expect(b).toHaveURL(url);
+  // The page is the old one, which is what this is about; the note is decided on the draft as it is now.
+  await expect(b.getByLabel(TITLE)).toHaveValue('Upphaf');
+  await expect.poll(notes, SAVED).toBe(0);
+  await expect(b.getByTestId('left-unsaved')).toHaveCount(0);
+});
+
 test('a reload in the middle of a sentence: the words are there, saved or offered, and never a conflict with oneself', async ({ page }) => {
   await openNews(page);
   await page.getByLabel(TITLE).fill('Upphaf');

@@ -35,8 +35,9 @@ const r = t.editor.resolve;
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
-  // Unsaved copies stay in the tab (M2-17); each test starts with an empty one.
+  // Unsaved copies stay in the tab (M2-17); each test starts with an empty one, and with no note of what was left.
   sessionStorage.clear();
+  localStorage.clear();
   vi.useFakeTimers();
   container = document.createElement('div');
   document.body.append(container);

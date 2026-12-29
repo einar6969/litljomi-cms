@@ -14,8 +14,8 @@
 
 /**
  * `form`: the random id of the form that was left. `version`: the draft version that a save holding everything
- * typed was sent over, and which may have landed (it was not answered, or with a failure); null when no such save
- * was sent, or it was refused. `digest`: of the whole
+ * typed was sent over, and which may have landed (it was not answered, or with a failure, or the page before a
+ * reload may have sent it); null when no such save was sent, or it was refused. `digest`: of the whole
  * document that was typed (`digestOf`, form/conflict.ts).
  */
 export type LeftUnsaved = { form: string; version: number | null; at: string; digest: string };
@@ -35,16 +35,17 @@ export type LeftSaid = { at: string; lost: boolean };
 export const LEFT_WAIT_MS = 15_000;
 
 /**
- * What the draft the page has read says of a note. `landed`: it holds exactly what was typed. `wait`: the save
- * may still be landing, so it is decided at the next visit. `lost`: nothing that holds it was sent, or the
- * draft is still at the version the save was to go over. `unsure`: the draft has moved on and holds something
- * else, by whoever's save: what was typed may have been saved and changed since, or been refused.
+ * What the draft says of a note, as it was read since the entry was opened again (`sayLeft`, autosave.ts): never
+ * as the page was rendered, which may be from before the save landed. `landed`: it holds exactly what was typed.
+ * `wait`: the save may still be landing, so it is decided at the next visit. `lost`: nothing that holds it was
+ * sent, or the draft is still at the version the save was to go over. `unsure`: the draft is at another version
+ * and holds something else, by whoever's save: what was typed may have been saved and changed since, or been refused.
  */
 export function decideLeft(left: LeftUnsaved, draft: { version: number; digest: string | null }, now: number): 'landed' | 'wait' | 'lost' | 'unsure' {
   if (draft.digest === left.digest) return 'landed';
   const age = now - Date.parse(left.at);
   if (age >= 0 && age < LEFT_WAIT_MS) return 'wait';
-  return left.version === null || draft.version <= left.version ? 'lost' : 'unsure';
+  return left.version === null || draft.version === left.version ? 'lost' : 'unsure';
 }
 
 /** Every key this module writes starts with this, so sign-out can remove them all and nothing else. */
