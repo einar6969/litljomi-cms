@@ -17,10 +17,20 @@ export type FieldTarget = {
 const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"], button, [tabindex]:not([tabindex="-1"])';
 
 /**
+ * The control in `within` that holds the value: the first that takes the focus and is neither an
+ * item's handle nor in a text's toolbar, both of which stand before the value they are for. The first
+ * of any kind where there is no other.
+ */
+const controlIn = (within: Element | null | undefined): HTMLElement | undefined => {
+  const all = [...(within?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+  return all.find((el) => el.closest('[data-handle], [role="toolbar"]') === null) ?? all[0];
+};
+
+/**
  * Brings a place in the form into view and puts the focus in it: every list item on the way is opened
  * (a list that closes its items listens for the event), the innermost is scrolled to under the bar, and
- * the focus goes to the place's own control, or to the first one there that takes it (a file input is
- * visually hidden but reached through its label). A place the form no longer has does nothing.
+ * the focus goes to the place's own control, or to the first one there that holds a value (`controlIn`; a file
+ * input is visually hidden but reached through its label). A place the form no longer has does nothing.
  */
 export function goToField(f: FieldTarget): void {
   const wrap = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(f.key)}"]`);
@@ -40,7 +50,7 @@ export function goToField(f: FieldTarget): void {
   // Only a control of this very field: an id is never trusted to be the form's own.
   const own = named !== null && wrap.contains(named) ? named : null;
   // A place named by its control's id that is a group of controls (a list, a video) gives the focus to its first.
-  const inOwn = f.controlId !== undefined ? own?.querySelector<HTMLElement>(FOCUSABLE) : null;
-  const control = (own?.matches(FOCUSABLE) ? own : inOwn) ?? target.querySelector<HTMLElement>(`[data-item-body] ${FOCUSABLE}`) ?? target.querySelector<HTMLElement>(FOCUSABLE);
+  const inOwn = f.controlId !== undefined ? controlIn(own) : null;
+  const control = (own?.matches(FOCUSABLE) ? own : inOwn) ?? controlIn(target.querySelector('[data-item-body]')) ?? controlIn(target);
   control?.focus({ preventScroll: true });
 }

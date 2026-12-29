@@ -123,6 +123,29 @@ describe('„XX“ in a field that cannot mark it', () => {
     expect(note()).toBeNull();
   });
 
+  it('waits for the typing to pause, so „XXI“ never flashes it, and one that stands stays while more is typed', async () => {
+    vi.useFakeTimers();
+    try {
+      const show = (value: unknown) => render(<FieldInput field={TEXT} id="field-title" value={value} onChange={vi.fn()} />);
+      const live = () => container.querySelector('[data-notice-live]')!.textContent;
+      await show('Opnar');
+      await show('Opnar XX');
+      expect([note(), live()]).toEqual([null, '']);
+      await show('Opnar XXI');
+      await act(async () => vi.advanceTimersByTime(800));
+      expect(note()).toBeNull();
+      await show('Opnar XX');
+      await act(async () => vi.advanceTimersByTime(800));
+      expect(note()).toBe(p.note);
+      await show('Opnar XX k');
+      expect(note()).toBe(p.note);
+      await show('Opnar k');
+      expect(note()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses and blocks nothing: the field is as it was, and takes what is typed', async () => {
     const onChange = vi.fn();
     await render(<FieldInput field={TEXT} id="field-title" value="XX" onChange={onChange} />);
@@ -151,7 +174,7 @@ describe('„XX“ in a field that cannot mark it', () => {
     await render(<FieldInput field={lines} id="field-lines" value={[{ _key: 'a', value: 'Fyrsta' }, { _key: 'b', value: 'kl. XX' }]} onChange={vi.fn()} />);
     expect([...container.querySelectorAll('#field-lines .fnote')].map((n) => n.textContent)).toEqual([p.noteIn.replace('{places}', 'Lína 2')]);
     const gallery: FieldDescriptor = { key: 'pics', kind: 'list', label: 'Myndir', required: false, view: 'gallery', of: { key: 'pics', kind: 'image', label: 'Mynd', required: true } };
-    await render(<FieldInput field={gallery} id="field-pics" value={[{ _key: 'a', value: { _ref: A, _kind: 'asset', alt: 'XX' } }]} onChange={vi.fn()} />);
+    await render(<FieldInput key="gallery" field={gallery} id="field-pics" value={[{ _key: 'a', value: { _ref: A, _kind: 'asset', alt: 'XX' } }]} onChange={vi.fn()} />);
     expect([...container.querySelectorAll('#field-pics .fnote')].map((n) => n.textContent)).toEqual([p.noteIn.replace('{places}', 'Mynd 1')]);
   });
 

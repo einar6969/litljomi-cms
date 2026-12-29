@@ -146,12 +146,70 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
     expect([amber('title'), amber('lead'), amber('film')]).toEqual([[], [], []]);
   });
 
-  it('is never said twice while the text is shortened: the refusal counts what is left, and then neither gives a figure', async () => {
-    await renderLimited(refusal(['lead']));
+  it('is never said twice while the text is shortened, and is gone once it is within the limit', async () => {
+    await renderLimited(refusal(['lead'], ['slogans', 0, 'value']));
     await type('field-lead', 'a'.repeat(12));
     expect([red('lead'), amber('lead')]).toEqual([tooLong(2, 10), []]);
     await type('field-lead', 'a'.repeat(10));
-    expect([red('lead'), amber('lead')]).toEqual([r.tooLong, []]);
+    expect([red('lead'), amber('lead')]).toEqual([null, []]);
+    expect(container.querySelector('[data-field="lead"]')!.hasAttribute('data-refused')).toBe(false);
+    // The other text it named is still over: the strip names that one alone.
+    expect([...container.querySelectorAll('.refusal-link')].map((a) => a.textContent)).toEqual(['Slagorð 1']);
+  });
+
+  it('takes the strip with it when it was the last thing refused, and the readiness line speaks again', async () => {
+    await act(async () =>
+      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIMITED} titleKey="title" initialData={DATA} initialVersion={1} initialGaps={[{ code: 'too_big', path: ['title'] }, { code: 'too_big', path: ['lead'] }]} initialStatus={refusal(['lead'])} />),
+    );
+    const strip = () => container.querySelector('[data-testid="publish-refusal"]');
+    const readiness = () => container.querySelector('[data-testid="readiness"]');
+    const draft = () => container.querySelector('[data-testid="pub-draft"]')!.textContent;
+    expect(strip()).not.toBeNull();
+    expect(readiness()).toBeNull();
+    expect(draft()).toContain(t.publish.controls.fieldsOne.replace('{n}', '1'));
+    await type('field-lead', 'a'.repeat(10));
+    expect(strip()).toBeNull();
+    expect(readiness()).not.toBeNull();
+    // Nor does the draft's line go on saying that it cannot be published.
+    expect(draft()).not.toContain(t.publish.invalid.replace(/:\s*$/, ''));
+    expect(draft()).not.toContain(t.publish.controls.fieldsOne.replace('{n}', '1'));
+    // Over it again: the refusal is true again.
+    await type('field-lead', 'a'.repeat(11));
+    expect(strip()).not.toBeNull();
+  });
+
+  it('a link to a line of a list goes to its text, not to its handle', async () => {
+    await renderLimited(refusal(['slogans', 0, 'value']));
+    await act(async () => container.querySelector<HTMLAnchorElement>('.refusal-link')!.click());
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+    expect(document.activeElement?.closest('[data-item-key]')?.getAttribute('data-item-key')).toBe('k');
+  });
+
+  it('is what the control is described by, also where the notice has stepped aside', async () => {
+    await renderLimited(refusal(['title'], ['lead'], ['film', 'title'], ['slogans', 0, 'value']));
+    const said = (id: string) =>
+      (document.getElementById(id)!.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((ref) => document.getElementById(ref)?.textContent)
+        .join(' ');
+    expect(said('field-title')).toBe(tooLong(2, 10));
+    expect(said('field-lead')).toBe(tooLong(3, 10));
+    expect(said('field-film-title')).toBe(tooLong(5, 200));
+    expect(said('field-slogans')).toContain(r.tooLong);
+    // The frame draws nothing more for it, and a field that is not refused has none.
+    expect(container.querySelectorAll('.refusal-line')).toHaveLength(4);
+    expect(document.getElementById('field-facts-client')!.getAttribute('aria-describedby')).not.toContain('refusal');
+  });
+
+  it('is what a rich text is described by too', async () => {
+    const fields = [LIMITED[0]!, { key: 'body', kind: 'richText', label: 'Texti', required: true }];
+    await act(async () =>
+      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={fields} titleKey="title" initialData={{ title: 'a' }} initialVersion={1} initialStatus={refused({ code: 'invalid_data', issues: [{ code: 'invalid_type', path: ['body'] }] })} />),
+    );
+    await act(async () => vi.advanceTimersByTime(50));
+    const text = document.getElementById('field-body')!;
+    expect(text.getAttribute('contenteditable')).toBe('true');
+    expect(document.getElementById(text.getAttribute('aria-describedby')!)!.textContent).toBe(r.required);
   });
 
   it('keeps the notice where the refusal does not say which text or by how much, and in a field it names for something else or not at all', async () => {

@@ -260,8 +260,22 @@ describe('a refused publish names the excess while the form still holds it (WR-0
     ]);
   });
 
-  it('says only that it is too long once the text is within the limit, and without the form’s values', () => {
-    expect(lines({ title: 'a'.repeat(10), facts: {} })).toEqual([['Titill', r.tooLong], ['Staðreyndir', r.tooLong], ['Slagorð 1', r.tooLong], ['Myndband', r.tooLong]]);
+  it('says nothing of a text that is within the limit now, or gone: an empty list, which is not „cannot be named“', () => {
+    const over = { title: 'a'.repeat(22), facts: { client: 'a'.repeat(6) }, slogans: [{ _key: 'k', value: 'a'.repeat(9) }], heroVideo: { url: '', title: 'a'.repeat(231), still: null } };
+    const now = (data: Record<string, unknown>) => refusedFields(row, FIELDS, FIELDS.map((f) => f.key), () => null, data, over);
+    expect(now({ ...over, title: 'a'.repeat(10), facts: {} })!.map((f) => f.name)).toEqual(['Slagorð 1', 'Myndband']);
+    expect(now({ title: 'a'.repeat(10), facts: {}, slogans: [{ _key: 'k', value: 'stutt' }], heroVideo: { url: '', title: 'a', still: null } })).toEqual([]);
+    // A line that moved is still that line, and one that was removed is over no limit.
+    expect(now({ slogans: [{ _key: 'n', value: 'stutt' }, { _key: 'k', value: 'a'.repeat(9) }] })!.map((f) => f.key)).toEqual(['slogans']);
+    expect(now({ slogans: [{ _key: 'n', value: 'a'.repeat(9) }] })).toEqual([]);
+  });
+
+  it('names the next problem of a group once its over-long text is shortened', () => {
+    const two = { status: 'failed_validation', error: { code: 'invalid_data', issues: [{ code: 'too_big', path: ['facts', 'client'] }, { code: 'unrecognized_keys', path: ['facts'] }] } } as unknown as PublicationStatusRow;
+    expect(refusedFields(two, FIELDS, [], () => null, { facts: { client: 'a' } })!.map((f) => f.line)).toEqual([r.generic]);
+  });
+
+  it('says only that it is too long without the form’s values', () => {
     expect(lines()).toEqual([['Titill', r.tooLong], ['Staðreyndir', r.tooLong], ['Slagorð 1', r.tooLong], ['Myndband', r.tooLong]]);
   });
 });

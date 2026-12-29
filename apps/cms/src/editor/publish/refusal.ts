@@ -4,6 +4,7 @@
 // our own words. Never the issue's message nor a value (S25): only its code and its place.
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
+import { anchor, pathNow } from './places';
 import { refusedReferences, type PublicationStatusRow, type RefusedReference } from './status';
 
 /** One place the strip links to: a field, or one item of a list field. */
@@ -88,6 +89,26 @@ function excessOf(issue: Issue, max: number | undefined, data: Record<string, un
 }
 
 /**
+ * Whether an issue about a text's length is true no more: the form's value there is within the limit
+ * now, or gone (WR-03). `asRefused`: the form's values when it first showed the refusal, by which a list
+ * item is followed when it moves. Only length is asked again; any other refusal stands until a request
+ * answers.
+ */
+function fits(field: FieldDescriptor, issue: Issue, asRefused: Record<string, unknown>, data: Record<string, unknown>): boolean {
+  if (issue.code !== 'too_big') return false;
+  const { leaf, rest } = walk(field, issue.path.slice(1));
+  const max = leaf.kind === 'text' ? leaf.max : leaf.kind === 'video' && rest[0] === 'title' ? VIDEO_TITLE_MAX : undefined;
+  if (max === undefined) return false;
+  const steps = anchor(issue.path, asRefused);
+  if (steps === null) return false;
+  const path = pathNow(steps, data);
+  if (path === null) return true;
+  let value: unknown = data;
+  for (const step of path) value = typeof value === 'object' && value !== null ? (value as Record<string | number, unknown>)[step] : undefined;
+  return typeof value !== 'string' || value.length <= max;
+}
+
+/**
  * What an issue asks of the editor, from its code, its place and the field it is in: one line, and
  * whether something is missing there (a required field left empty, an empty item, too few items), which
  * the readiness line counts apart from what is there but must be changed (WR-05, `readiness.ts`).
@@ -159,15 +180,18 @@ export type ReferenceLine = (ref: RefusedReference) => string | null;
  * shows them (`order`, the fields' keys). Null when the refusal cannot be told as fields: it names
  * none the form has, or one of its problems is in no field the form has (then a count would leave
  * it out). Today's sentence stands then (an outdated draft, a missing file, no slug). `data`: the
- * form's values now, from which a text that is still too long says by how much.
+ * form's values now, from which a text that is still too long says by how much, and one that no longer
+ * is isn't named (`fits`, with `asRefused`). Empty: each text it named is within its limit now, and
+ * nothing it said is left.
  */
-export function refusedFields(row: PublicationStatusRow | null, fields: readonly FieldDescriptor[], order: readonly string[], referenceLine: ReferenceLine, data?: Record<string, unknown>): RefusedField[] | null {
+export function refusedFields(row: PublicationStatusRow | null, fields: readonly FieldDescriptor[], order: readonly string[], referenceLine: ReferenceLine, data?: Record<string, unknown>, asRefused = data): RefusedField[] | null {
   if (!row || row.status !== 'failed_validation' || !isObject(row.error)) return null;
   const error = row.error;
   if (error.code !== 'invalid_data' && error.code !== 'projection_failed' && error.code !== 'invalid_reference') return null;
   const byKey = new Map(fields.map((f) => [f.key, f]));
   const found = new Map<string, RefusedField>();
   let unplaced = false;
+  let settled = false;
   const add = (key: string, item: number | undefined, line: string, numbered = false, excess?: string) => {
     const field = byKey.get(key);
     if (!field) {
@@ -189,6 +213,10 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
       unplaced = true;
       continue;
     }
+    if (data && asRefused && fits(field, issue, asRefused, data)) {
+      settled = true;
+      continue;
+    }
     const item = field.kind === 'list' && typeof issue.path[1] === 'number' ? issue.path[1] : undefined;
     const problem = problemOf(field, issue, data);
     add(key, item, problem.line, isEmptyItem(field, issue), problem.excess && field.kind !== 'group' ? `field-${issue.path.join('-')}` : undefined);
@@ -203,7 +231,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
     add(match[1]!, match[2] === undefined ? undefined : Number(match[2]), line);
   }
   if (unplaced) return null;
-  if (found.size === 0) return null;
+  if (found.size === 0) return settled ? [] : null;
   const rank = (f: RefusedField) => order.indexOf(f.key);
   return [...found.values()].sort((a, b) => rank(a) - rank(b) || (a.item ?? -1) - (b.item ?? -1));
 }

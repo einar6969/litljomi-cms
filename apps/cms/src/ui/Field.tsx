@@ -4,9 +4,11 @@ import { Icon } from './Icon';
 /**
  * A notice under a field: a quiet line that informs and never refuses. It is no part of validation,
  * and blocks neither saving nor publishing. `said` is what a screen reader is told when the notice
- * appears, where `text` holds a figure that changes with every keystroke.
+ * appears, where `text` holds a figure that changes with every keystroke. `elsewhere`: the ids of lines
+ * about the field that stand outside its frame (a refused publish's); the frame draws nothing for them,
+ * and the control is described by them too.
  */
-export type FieldNotice = { code: string; text: string; said?: string };
+export type FieldNotice = { code: string; text: string; said?: string; elsewhere?: string };
 
 type Props = {
   label: string;
@@ -105,9 +107,11 @@ export function FieldGroup({ id, label, children, help, notices, error, required
   );
 }
 
+const isDrawn = (notice: FieldNotice): boolean => notice.elsewhere === undefined;
+
 /** The `aria-describedby` value for a control with the given help, notices and error, or undefined for none. */
-export function describedByOf(id: string, { help, error, notices }: { help?: unknown; error?: unknown; notices?: readonly unknown[] }): string | undefined {
-  const ids = [help ? fieldHelpId(id) : null, notices && notices.length > 0 ? fieldNoticeId(id) : null, error ? fieldErrorId(id) : null].filter((x) => x !== null);
+export function describedByOf(id: string, { help, error, notices = [] }: { help?: unknown; error?: unknown; notices?: readonly FieldNotice[] }): string | undefined {
+  const ids = [help ? fieldHelpId(id) : null, notices.some(isDrawn) ? fieldNoticeId(id) : null, error ? fieldErrorId(id) : null, ...notices.map((notice) => notice.elsewhere ?? null)].filter((x) => x !== null);
   return ids.length > 0 ? ids.join(' ') : undefined;
 }
 
@@ -163,7 +167,8 @@ export function FieldUnder({ id, help, notices, error, after }: { id: string; he
  * screen reader hears when one appears, politely, without the focus moving. It is always in the page,
  * also while there is nothing to say.
  */
-export function FieldNotices({ id, notices }: { id: string; notices: readonly FieldNotice[] }) {
+export function FieldNotices({ id, notices: all }: { id: string; notices: readonly FieldNotice[] }) {
+  const notices = all.filter(isDrawn);
   return (
     <>
       {notices.length > 0 ? (

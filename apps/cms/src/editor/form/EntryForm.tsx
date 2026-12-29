@@ -36,7 +36,7 @@ import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
 import { goToField } from './go-to-field';
 import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
-import { RefusedExcess } from './FieldGuide';
+import { Refused, type RefusedHere } from './FieldGuide';
 import { FormKeys } from './FormKeys';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
@@ -221,6 +221,12 @@ export function EntryForm({
     // Their version's gaps were never read here: nothing is said of them until the next save answers.
     forgetGaps();
   }, [takeTheirs, replaceValues, nameSaved, forgetGaps]);
+  const { keepMine: saveMine } = autosave;
+  const keepMine = useCallback(() => {
+    // What the last save here said is of a draft before theirs: gone until this one answers.
+    forgetGaps();
+    saveMine();
+  }, [forgetGaps, saveMine]);
   const change = useCallback(
     (key: string, value: unknown) => {
       const next = { ...latest.current };
@@ -321,34 +327,31 @@ export function EntryForm({
   // The fields as the form has them, for the history and what a version is compared by.
   const inOrder = useMemo(() => [...order.flatMap((key) => fieldsByKey.get(key) ?? []), ...fields.filter((f) => !order.includes(f.key))], [order, fieldsByKey, fields]);
   const { answering, titles } = publication;
+  // The form's values when it first showed the refusal: what its positions are read by.
+  const refusedAt = useRef<{ request: string; data: Record<string, unknown> } | null>(null);
+  if (answering && refusedAt.current?.request !== answering.request_id) refusedAt.current = { request: answering.request_id, data: latest.current };
   const named = useMemo(
-    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles), data),
+    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles), data, refusedAt.current?.data),
     [answering, fields, order, fieldLabels, titles, data],
   );
+  // All it named was texts over their limit, and each is within it now (WR-03): the refusal has nothing
+  // left to say here. The pill still says how the last request ended.
+  const refusalSettled = named !== null && named.length === 0;
   // A list item is named by its position in the version refused. The first time the form shows a
   // refusal it takes the key (`_key`) of the item at that position, so the mark, the link and the
   // item's number follow the item when the editor moves or removes items; a removed item is no
   // longer named. (Later edits are held while a publish is decided, so the form then holds that version.)
-  const placedFor = useRef<{ request: string; keys: Map<string, string | null> } | null>(null);
   const refused = useMemo(() => {
     if (!named || !answering) return named;
-    if (placedFor.current?.request !== answering.request_id) {
-      const keys = new Map<string, string | null>();
-      for (const f of named) {
-        if (f.item === undefined) continue;
-        const list = latest.current[f.key];
-        const item = Array.isArray(list) ? (list[f.item] as { _key?: unknown } | undefined) : undefined;
-        keys.set(`${f.key}:${f.item}`, typeof item?._key === 'string' ? item._key : null);
-      }
-      placedFor.current = { request: answering.request_id, keys };
-    }
     const placed: RefusedField[] = [];
     for (const f of named) {
       if (f.item === undefined) {
         placed.push(f);
         continue;
       }
-      const itemKey = placedFor.current.keys.get(`${f.key}:${f.item}`) ?? null;
+      const then = refusedAt.current?.data[f.key];
+      const item = Array.isArray(then) ? (then[f.item] as { _key?: unknown } | undefined) : undefined;
+      const itemKey = typeof item?._key === 'string' ? item._key : null;
       const list = data[f.key];
       const position = itemKey !== null && Array.isArray(list) ? list.findIndex((item) => (item as { _key?: unknown } | null)?._key === itemKey) : -1;
       if (position !== -1) placed.push({ ...renumbered(f, fieldLabels[f.key] ?? f.key, position), itemKey: itemKey! });
@@ -376,12 +379,12 @@ export function EntryForm({
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
-          <RefusedExcess.Provider value={excessOf(problems)}>
+          <Refused.Provider value={refusedAtControl(f.key, problems)}>
             <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
-          </RefusedExcess.Provider>
+          </Refused.Provider>
         </RefusedItems.Provider>
         {problems?.map((p, i) => (
-          <p key={i} className="err refusal-line" data-testid={`refusal-${f.key}`}>
+          <p key={i} id={refusalId(f.key, i)} className="err refusal-line" data-testid={`refusal-${f.key}`}>
             <Icon name="alert" />
             {p.line}
           </p>
@@ -440,8 +443,12 @@ export function EntryForm({
     publishing: publication.publishing,
     redelivering: publication.redelivering,
     refusedFields: refused?.length ?? 0,
+    refusalSettled,
     now: new Date(),
   });
+
+  // Null: what the refusal could not tell as fields is said in words (PublicationNotes).
+  const refusalStrip = refused ? <RefusalStrip fields={refused} /> : refusalSettled ? <></> : null;
 
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
@@ -475,7 +482,7 @@ export function EntryForm({
     unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
     notes: (
       <>
-        <PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />
+        <PublicationNotes publication={publication} refusal={refusalStrip} />
         {readyLine}
       </>
     ),
@@ -491,7 +498,7 @@ export function EntryForm({
         </Notice>
       ) : null}
       {autosave.state === 'conflict' ? (
-        <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
+        <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={keepMine} reloadTheirs={reloadTheirs} />
       ) : autosave.state === 'restored' ? (
         <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
       ) : (
@@ -513,7 +520,7 @@ export function EntryForm({
           // A refusal that names the field is said at the field, the only one there is: no strip of links.
           notes={
             <>
-              <PublicationNotes publication={publication} refusal={refused ? <></> : null} />
+              <PublicationNotes publication={publication} refusal={refused || refusalSettled ? <></> : null} />
               {readyLine}
             </>
           }
@@ -574,7 +581,7 @@ export function EntryForm({
           // what the phone's foot says itself below 1024 px (responsive.css).
           notes={
             <>
-              <PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refused ? <RefusalStrip fields={refused} /> : null} />
+              <PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refusalStrip} />
               {readyLine}
             </>
           }
@@ -603,11 +610,11 @@ export function EntryForm({
               <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
                 {titleField ? (
                   <>
-                    <RefusedExcess.Provider value={excessOf(refusedTitle)}>
+                    <Refused.Provider value={refusedAtControl(titleField.key, refusedTitle)}>
                       <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
-                    </RefusedExcess.Provider>
+                    </Refused.Provider>
                     {refusedTitle?.map((p, i) => (
-                      <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
+                      <p key={i} id={refusalId(titleField.key, i)} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
                         <Icon name="alert" />
                         {p.line}
                       </p>
@@ -631,8 +638,12 @@ export function EntryForm({
   );
 }
 
-/** The control whose excess a refusal's lines say, if one of them does. */
-const excessOf = (problems: readonly RefusedField[] | undefined): string | null => problems?.find((p) => p.excess !== undefined)?.excess ?? null;
+/** The id of a refusal's line under its field, for the control's `aria-describedby`. */
+const refusalId = (key: string, index: number) => `field-${key}-refusal-${index}`;
+
+/** What the field's own controls are told of the refusal's lines under it, or null when it has none. */
+const refusedAtControl = (key: string, problems: readonly RefusedField[] | undefined): RefusedHere | null =>
+  problems ? { control: `field-${key}`, lines: problems.map((_, i) => refusalId(key, i)).join(' '), excess: problems.find((p) => p.excess !== undefined)?.excess ?? null } : null;
 
 const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
 

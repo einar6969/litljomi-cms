@@ -65,6 +65,8 @@ export type ControlsInput = {
   redelivering: boolean;
   /** How many fields a refused publish names, as the form places them (0 when not refused). */
   refusedFields: number;
+  /** All a refused publish named was texts over their limit, and the form holds each within it now: the draft's line says nothing of it. */
+  refusalSettled?: boolean;
   now: Date;
 };
 
@@ -236,7 +238,7 @@ export function publishControls(input: ControlsInput): Controls {
 
   // The draft. A publish that failed before its commit is said here, where nothing changed.
   const failedPublish = row !== null && row.status === 'failed' && row.action === 'publish';
-  const refused = row !== null && row.status === 'failed_validation';
+  const refused = row !== null && row.status === 'failed_validation' && input.refusalSettled !== true;
   const draftValue = !published ? (everPublished ? t.publish.none : c.neverPublished) : changed ? t.publish.changed : c.noChanges;
   const draftMark: Mark | null = failedPublish
     ? { label: c.failed, tone: 'error' }

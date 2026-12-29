@@ -121,7 +121,7 @@ export type Facts = {
  * A field's notices, from its descriptor, its value and the values beside it: a text over its limit,
  * a value that looks wrong for its format, a date before the one it should follow, a picture too
  * small for its place, „XX“ left in it. Each informs; none refuses. A notice marked `patient` is about something
- * half-typed values always fail (a format), so the form shows it only once the typing has paused.
+ * half-typed values always fail (a format), or pass through (the „XX“ of „XXI“), so the form shows it only once the typing has paused.
  */
 export function fieldNotices(field: FieldDescriptor, value: unknown, siblings: Siblings = NO_SIBLINGS, facts: Facts = {}): (FieldNotice & { patient?: true })[] {
   const g = t.editor.guide;
@@ -148,6 +148,6 @@ export function fieldNotices(field: FieldDescriptor, value: unknown, siblings: S
     if (small) notices.push(small);
   }
   const placeholder = placeholderNotice(field, value);
-  if (placeholder) notices.push(placeholder);
+  if (placeholder) notices.push({ ...placeholder, patient: true });
   return notices;
 }

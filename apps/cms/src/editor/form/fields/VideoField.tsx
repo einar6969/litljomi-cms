@@ -4,11 +4,11 @@
 // the package's barrel loads node:crypto, which a browser cannot.
 import { draftLimit } from '@litljomi/cms-schema/src/fields/text.ts';
 import { MAX_VIDEO_TITLE_LENGTH, normaliseVideoUrl, parseVideoUrl, type VideoValue } from '@litljomi/cms-schema/src/fields/video.ts';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, Field, FieldGroup } from '@/ui/Field';
 import { LostText, useLostPaste } from '@/ui/LostText';
-import { RefusedExcess } from '../FieldGuide';
+import { useRefused } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 import { isNearLimit, overLimit } from '../guide';
 import { ImageField } from './ImageField';
@@ -101,8 +101,8 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
   const titleId = `${id}-title`;
   const titlePaste = useLostPaste(TITLE_BOUND);
   const titleOver = overLimit(current.title.length, MAX_VIDEO_TITLE_LENGTH);
-  const titleRefused = useContext(RefusedExcess) === titleId;
-  const titleNotices = titleOver && !titleRefused ? [titleOver] : [];
+  const titleRefused = useRefused(titleId);
+  const titleNotices = [...(titleOver && !titleRefused.excess ? [titleOver] : []), ...titleRefused.described];
   const titleHelp = isNearLimit(current.title.length, MAX_VIDEO_TITLE_LENGTH) ? (
     <span className="help-line help-count num" data-count="">
       {t.editor.guide.near.replace('{n}', String(current.title.length)).replace('{max}', String(MAX_VIDEO_TITLE_LENGTH))}

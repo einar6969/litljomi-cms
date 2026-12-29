@@ -170,6 +170,22 @@ describe('the readiness line (WR-05)', () => {
     expect(line()?.textContent).toBe(missing(1));
   });
 
+  it('after "keep mine" says nothing of the draft before the conflict, until that save answers', async () => {
+    await render();
+    saveDraftAction.mockResolvedValue({ ok: false, code: 'version_conflict' });
+    loadDraftAction.mockResolvedValue({ ok: true, version: 9, data: { title: 'Þeirra', programme: PROGRAMME } });
+    await act(async () => type('#field-intro', 'Mitt'));
+    await saved();
+    let answer!: (result: unknown) => void;
+    saveDraftAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const mine = [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.resolve.keepMine)!;
+    await act(async () => mine.click());
+    expect(container.textContent).not.toContain(t.editor.conflict);
+    expect(line()).toBeNull();
+    await act(async () => answer({ ok: true, version: 10, gaps: [HEADING] }));
+    expect(line()?.textContent).toBe(missing(1));
+  });
+
   it('steps aside for a refusal that names its fields', async () => {
     const refused = { request_id: 'q1', latest_request_id: 'q1', status: 'failed_validation', action: 'publish', latest_action: 'publish', error: { code: 'invalid_data', issues: [{ code: 'invalid_type', path: ['intro'], message: 'x' }] } } as PublicationStatusRow;
     await render({ status: refused });

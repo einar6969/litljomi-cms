@@ -18,7 +18,7 @@ import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
 import { isEmpty } from '../form/version-refs';
 import type { Gap } from './gaps';
-import { anchor, byReadingOrder, locate, stepsId, type Place, type Step } from './places';
+import { anchor, byReadingOrder, locate, pathNow, stepsId, type Place, type Step } from './places';
 import { problemOf } from './refusal';
 
 /** A gap that stays with its list item: the path's positions are the items' keys. */
@@ -96,24 +96,6 @@ export function readinessOf(saved: SavedGaps, fields: readonly FieldDescriptor[]
     return at === -1 ? order.length : at;
   };
   return { gaps: [...found.values()].sort(byReadingOrder(rank)), allMissing };
-}
-
-/** The steps as a path of positions in `data`; null when an item is gone. */
-function pathNow(steps: readonly Step[], data: Record<string, unknown>): (string | number)[] | null {
-  const path: (string | number)[] = [];
-  let value: unknown = data;
-  for (const step of steps) {
-    if (typeof step === 'string') {
-      path.push(step);
-      value = typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[step] : undefined;
-      continue;
-    }
-    const at = Array.isArray(value) ? value.findIndex((item) => (item as { _key?: unknown } | null)?._key === step.item) : -1;
-    if (at === -1) return null;
-    path.push(at);
-    value = (value as unknown[])[at];
-  }
-  return path;
 }
 
 /**

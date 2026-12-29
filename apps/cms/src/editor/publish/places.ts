@@ -57,6 +57,24 @@ export function anchor(path: Path, data: Record<string, unknown>): Step[] | null
   return steps;
 }
 
+/** The steps as a path of positions in `data`; null when an item is gone. */
+export function pathNow(steps: readonly Step[], data: Record<string, unknown>): (string | number)[] | null {
+  const path: (string | number)[] = [];
+  let value: unknown = data;
+  for (const step of steps) {
+    if (typeof step === 'string') {
+      path.push(step);
+      value = typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[step] : undefined;
+      continue;
+    }
+    const at = Array.isArray(value) ? value.findIndex((item) => (item as { _key?: unknown } | null)?._key === step.item) : -1;
+    if (at === -1) return null;
+    path.push(at);
+    value = (value as unknown[])[at];
+  }
+  return path;
+}
+
 /** `gone`: an item on the way is no longer in the data (the editor removed it). Null: the form has no such field. */
 export type Located = Place | 'gone' | null;
 

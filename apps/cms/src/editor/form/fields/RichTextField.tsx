@@ -11,7 +11,7 @@ import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { fieldHelpId, FieldUnder, RequiredMarker, type FieldNotice } from '@/ui/Field';
+import { describedByOf, FieldUnder, RequiredMarker, type FieldNotice } from '@/ui/Field';
 import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
@@ -90,6 +90,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     latest.current = onChange;
   }, [onChange]);
   const labelId = `${id}-label`;
+  const describedBy = describedByOf(id, { help, notices });
   // One field's image previews, shared by its text and its toolbar (only with the images option).
   // They are read from the previews route of the form's tenant, with the form's other images.
   const tenant = useOptionalEditorTenant();
@@ -108,7 +109,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     // The field label is the accessible name (decision 39.3): aria-labelledby for browsers, and the
     // same text as aria-label for tools that read only the element's own attributes.
     editorProps: {
-      attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, 'aria-label': label, ...(required ? { 'aria-required': 'true' } : {}), ...(help ? { 'aria-describedby': fieldHelpId(id) } : {}) },
+      attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, 'aria-label': label, ...(required ? { 'aria-required': 'true' } : {}), ...(describedBy ? { 'aria-describedby': describedBy } : {}) },
       // ProseMirror calls this while it parses a paste, before `handlePaste`.
       transformPastedHTML: (html) => {
         const result = normalizePastedHtml(html);
