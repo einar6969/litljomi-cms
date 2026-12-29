@@ -5,7 +5,6 @@ import { trashEntryAction, type TrashEntryResult } from '@/app/(editor)/t/[tenan
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
-import type { EntryUse } from '../server/entry-uses';
 import { UsesLine } from './EntryUses';
 
 type Props = {
@@ -14,8 +13,8 @@ type Props = {
   disabled?: boolean;
   /** The entry is on the site, or a request is on its way there: deleting it also takes it off. */
   onSite?: boolean;
-  /** The entries that refer to this one (ST-06): null when that couldn't be read, absent when not asked. */
-  uses?: readonly EntryUse[] | null;
+  /** The page shows the entries that refer to this one (ST-06), so the question says how many do. */
+  askUses?: boolean;
   /** „Hætta við“: closes the question. */
   cancel: () => void;
   /** Told while the request is on its way, so the dialog stays open for its answer. */
@@ -38,7 +37,7 @@ const goTo = (path: string) => window.location.assign(path);
  * vef" does). The entry goes to the trash, where it can be restored for 30 days, and the editor to
  * the entry's list. „Hætta við“ takes the focus first. A failure is said here, and the question stays.
  */
-export function TrashEntry({ entryId, disabled = false, onSite = false, uses, cancel, onBusyChange, trash = trashEntryAction, beforeLeave, onTrashed = goTo }: Props) {
+export function TrashEntry({ entryId, disabled = false, onSite = false, askUses = false, cancel, onBusyChange, trash = trashEntryAction, beforeLeave, onTrashed = goTo }: Props) {
   const d = t.trash;
   const questionId = useId();
   const [state, setState] = useState<State>('confirm');
@@ -65,7 +64,7 @@ export function TrashEntry({ entryId, disabled = false, onSite = false, uses, ca
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{onSite ? d.entry.confirmPublished : d.entry.confirm}</p>
-      <UsesLine uses={uses} />
+      {askUses ? <UsesLine entryId={entryId} /> : null}
       {state === 'failed' || state === 'signed_out' ? (
         <Notice tone="error" role="alert">
           {state === 'signed_out' ? t.editor.signedOut : d.entry.failed}

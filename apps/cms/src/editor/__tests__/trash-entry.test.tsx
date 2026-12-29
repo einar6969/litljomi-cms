@@ -7,6 +7,9 @@ import { t } from '@/i18n/is';
 
 vi.mock('@/app/(editor)/t/[tenant]/trash-actions', () => ({ trashEntryAction: vi.fn() }));
 
+const rpc = vi.hoisted(() => vi.fn(async () => ({ data: [{ entry_id: 'a' }, { entry_id: 'b' }], error: null })));
+vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({ rpc }) }));
+
 const { TrashEntry } = await import('../form/TrashEntry');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -55,6 +58,16 @@ describe('TrashEntry (H2), the question in its dialog', () => {
   it('for an entry on the site, the question says it is taken off the site', async () => {
     await render({ onSite: true });
     expect(container.textContent).toContain(d.entry.confirmPublished);
+  });
+
+  it('says how many entries refer to it, read as the question opens; and asks nothing where the page did not', async () => {
+    await render();
+    expect(rpc).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render({ askUses: true });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('entry_uses', { p_entry_id: ENTRY });
+    expect(container.textContent).toContain('2 færslur vísa í þessa.');
   });
 
   it('"Hætta við" deletes nothing, and is the control that takes the focus', async () => {

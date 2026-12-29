@@ -619,7 +619,7 @@ export function EntryForm({
         onReadReplaced={() => void readReplaced(entryId)}
       />
     ),
-    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} uses={uses} blocked={blocked} close={close} />,
+    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} usesOf={uses === undefined ? null : entryId} blocked={blocked} close={close} />,
     notes: (
       <>
         <PublicationNotes publication={publication} refusal={refusalStrip} />
@@ -753,7 +753,7 @@ export function EntryForm({
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} uses={uses} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
+            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
           }
           scope={
             workspace && here
@@ -884,8 +884,11 @@ function PublicationNotes({ publication, refusal, lined = false, noted = false }
   );
 }
 
-/** „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus. */
-function UnpublishQuestion({ publication, uses, blocked, close }: { publication: Publication; uses: readonly EntryUse[] | null | undefined; blocked: boolean; close: () => void }) {
+/**
+ * „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus.
+ * `usesOf`: the entry whose references it counts (ST-06), or null where the page doesn't show them.
+ */
+function UnpublishQuestion({ publication, usesOf, blocked, close }: { publication: Publication; usesOf: string | null; blocked: boolean; close: () => void }) {
   const questionId = useId();
   // As the inline question did: it closes once the entry is no longer published.
   const { published } = publication;
@@ -895,7 +898,7 @@ function UnpublishQuestion({ publication, uses, blocked, close }: { publication:
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{t.publish.unpublishConfirm}</p>
-      <UsesLine uses={uses} />
+      {usesOf === null ? null : <UsesLine entryId={usesOf} />}
       <div className="dlg-acts">
         <Button onClick={close} data-autofocus="">
           {t.publish.cancel}
