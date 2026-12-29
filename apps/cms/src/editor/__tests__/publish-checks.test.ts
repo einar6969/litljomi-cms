@@ -50,6 +50,24 @@ const text = (...parts: (string | { text: string; marks: { type: string; attrs?:
 });
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
 
+describe('placeholdersIn on a long run without spaces', () => {
+  // Quadratic work here blocked the server for close to a minute at 100,000 characters. The bound is
+  // of this process's CPU time and wide: one pass takes a few milliseconds.
+  it('reads 200,000 characters once', () => {
+    const run = 'XX:'.repeat(66_666);
+    const before = process.cpuUsage();
+    const found = placeholdersIn(run);
+    const { user, system } = process.cpuUsage(before);
+    expect(found).toHaveLength(66_666);
+    expect([found[0], found[1], found.at(-1)]).toEqual([0, 3, 199_995]);
+    expect((user + system) / 1000).toBeLessThan(1_000);
+  });
+
+  it('keeps each run to itself: an address does not silence the words around it', () => {
+    expect(placeholdersIn('XX https://x.is/XX XX\nXX')).toEqual([0, 19, 22]);
+  });
+});
+
 describe('placeholdersInRichText', () => {
   it('reads the text of every block, lists and quotes included', () => {
     expect(
