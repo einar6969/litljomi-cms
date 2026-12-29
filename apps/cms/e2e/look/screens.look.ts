@@ -241,7 +241,14 @@ const SCREENS: Record<string, Screen> = {
   'entry-changed': { path: ({ changed }) => `/project/${changed}` },
   'entry-draft': { path: ({ draft }) => `/project/${draft}` },
   'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
-  unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
+  // The front page shows this project: how many refer to it is read as the question opens (ST-06).
+  unpublish: {
+    path: project,
+    open: async (page) => {
+      await chooseFromMenu(page, t.publish.unpublishMenu);
+      await expect(page.getByTestId('unpublish-dialog').locator('[aria-live]')).not.toBeEmpty();
+    },
+  },
   // SV-02: the help page (its top, down to 2400 px), a task as a screen's link lands on it, and the
   // page's foot: whom to contact and what is included.
   help: { path: '/help' },
