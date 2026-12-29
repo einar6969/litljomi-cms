@@ -159,7 +159,7 @@ test('the browser asks before the tab closes only while a save waits, and the sa
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await expect(page.getByLabel(TITLE)).toHaveValue('Síðasta setningin');
 
-  // Saved: nothing of the form's listens for the tab's closing any more, so nothing would ask.
+  // Saved: nothing would ask now. (That the listener itself is gone is the unit test's: autosave.test.ts.)
   expect(
     await page.evaluate(() => {
       const closing = new Event('beforeunload', { cancelable: true });
