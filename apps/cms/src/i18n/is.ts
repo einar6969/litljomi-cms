@@ -944,7 +944,8 @@ export const is = {
     // Phase C, workstream 2 copy batch (DRAFT): the search field's placeholder; its label is the line above.
     searchShort: 'Leita',
     // Phase C WS2 (DRAFT): the end of the summary line under the heading, where files can be dropped.
-    dropHint: 'dragðu skrár hingað',
+    // Phase V, increment 1 (MD-08), DRAFT for Einar's batch: was „dragðu skrár hingað“.
+    dropHint: 'dragðu skrár hingað eða límdu mynd',
     sort: {
       // The sort menu's name, read by screen readers only. Not in the plan's list.
       label: 'Röðun',
@@ -1140,6 +1141,9 @@ export const is = {
     // The picker's files failed to load. Not in the plan's list.
     loadError: 'Ekki tókst að sækja myndirnar. Reyndu aftur.',
     // Phase C WS2 copy batch (DRAFT): the pane beside the files, and this use's alt text in it.
+    // Phase V, increment 1 (OB-03), DRAFT for Einar's batch: after the sentence that says how many arrived,
+    // where the search, the filter or the sort in use may hide the new files. Leads to the library, newest first.
+    showNewest: 'Sýna nýjustu skrárnar',
     pane: 'Valin mynd',
     // Nothing chosen: where a file can be dragged in, and on a touch screen, where it can't.
     paneEmpty: 'Veldu mynd eða dragðu hana hingað', // Phase II.1, approved by Einar on 2026-12-18

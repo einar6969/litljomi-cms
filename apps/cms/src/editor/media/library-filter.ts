@@ -127,5 +127,15 @@ export function libraryHref(base: string, state: LibraryState, change: Partial<L
   return query ? `${base}?${query}` : base;
 }
 
+/**
+ * True when the view may not show a file that has just arrived: a search or a filter may leave it out,
+ * and any sort but newest first may put it out of sight. The view (grid or list), the page count and an
+ * open file hide nothing: the newest files are the first of the first page.
+ */
+export const mayHideNewest = (state: Pick<LibraryState, 'q' | 'filter' | 'sort'>): boolean => state.q !== '' || state.filter !== null || state.sort !== 'newest';
+
+/** The library's URL that shows the newest files whatever the state: newest first, nothing narrowed, the view kept. */
+export const newestHref = (base: string, state: LibraryState): string => libraryHref(base, state, { q: '', filter: null, sort: 'newest', page: 1, file: null });
+
 /** The toolbar's slot the selection bar is laid over (the library page's `.lib-tools`), so ticking a file moves nothing. */
 export const SELECTION_SLOT_ID = 'library-selection';

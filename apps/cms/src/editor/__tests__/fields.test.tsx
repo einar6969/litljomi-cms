@@ -435,6 +435,98 @@ describe('ImageField', () => {
     expect(uploadOriginal).not.toHaveBeenCalled();
   });
 
+  describe('a pasted picture (MD-08)', () => {
+    /** A paste as the browser sends it outside text: to the body, with the clipboard's files. */
+    const paste = async (files: File[], target: EventTarget = document.body) => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { files } });
+      await act(async () => void target.dispatchEvent(event));
+      return event;
+    };
+    const libraryButton = () => [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.image.fromLibrary)!;
+
+    it("is uploaded as a chosen file is, when one of the field's controls has the focus", async () => {
+      uploadOriginal.mockResolvedValue(true);
+      actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const onChange = vi.fn();
+      await render(<ImageField {...field} value={undefined} onChange={onChange} />);
+      libraryButton().focus();
+      const event = await paste([new File([new Uint8Array(10)], 'image.png', { type: 'image/png' }), png()]);
+      expect(event.defaultPrevented).toBe(true);
+      await until(() => expect(onChange).toHaveBeenCalled());
+      // One image, the first, under the name any upload of that file gets.
+      expect(uploadOriginal).toHaveBeenCalledTimes(1);
+      const [, path] = uploadOriginal.mock.calls[0]!;
+      expect(path).toMatch(new RegExp(`^${TENANT.id}/[0-9a-f-]{36}/image\\.png$`));
+      expect(onChange).toHaveBeenCalledWith({ _ref: (path as string).split('/')[1], _kind: 'asset', alt: '' });
+    });
+
+    it('takes the focus of the dashed box when it is pressed, so a paste can follow', async () => {
+      await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+      const box = $('.drop')!;
+      expect(box.tabIndex).toBe(-1);
+      box.focus();
+      expect(document.activeElement).toBe(box);
+    });
+
+    it('replaces the image and keeps the alt text of this use', async () => {
+      loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+      uploadOriginal.mockResolvedValue(true);
+      actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const onChange = vi.fn();
+      await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð á borði' }} onChange={onChange} />);
+      libraryButton().focus();
+      await paste([png()]);
+      await until(() => expect(onChange).toHaveBeenCalled());
+      expect(onChange).toHaveBeenCalledWith({ _ref: (uploadOriginal.mock.calls[0]![1] as string).split('/')[1], _kind: 'asset', alt: 'Brauð á borði' });
+    });
+
+    it('says why a pasted file of the wrong type is refused', async () => {
+      await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+      libraryButton().focus();
+      await paste([new File([new Uint8Array(10)], 'a.gif', { type: 'image/gif' })]);
+      expect($('[data-testid="field-x-notice"]')?.textContent).toBe(t.editor.image.type);
+      expect(uploadOriginal).not.toHaveBeenCalled();
+    });
+
+    it('is left alone when the focus is elsewhere, in another image field, or in the alt text', async () => {
+      loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+      await render(
+        <>
+          <ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />
+          <button type="button" id="elsewhere">
+            Annað
+          </button>
+        </>,
+      );
+      // Nothing has the focus.
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect((await paste([png()])).defaultPrevented).toBe(false);
+      // A control outside the field.
+      $('#elsewhere')!.focus();
+      expect((await paste([png()])).defaultPrevented).toBe(false);
+      // The field's own text input: the paste is the text's.
+      const alt = $<HTMLInputElement>('#field-x-alt')!;
+      alt.focus();
+      expect((await paste([png()], alt)).defaultPrevented).toBe(false);
+      expect(uploadOriginal).not.toHaveBeenCalled();
+    });
+
+    it('is not taken twice while one upload is on its way', async () => {
+      let done: (ok: boolean) => void = () => {};
+      uploadOriginal.mockImplementation(() => new Promise<boolean>((resolve) => (done = resolve)));
+      await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+      libraryButton().focus();
+      await paste([png()]);
+      // The button is disabled while the upload runs; the field's file input still holds no text.
+      $('.drop')!.focus();
+      const second = await paste([png()]);
+      expect(second.defaultPrevented).toBe(true);
+      expect(uploadOriginal).toHaveBeenCalledTimes(1);
+      await act(async () => done(false));
+    });
+  });
+
   it('removes the image', async () => {
     loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
     const onChange = vi.fn();
