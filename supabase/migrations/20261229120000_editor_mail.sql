@@ -69,6 +69,11 @@
 -- with a hundred due takes one place in turn with the others', and the caller, which sends a few in one
 -- run and in this order, does the same.
 --
+-- The state is computed for every candidate before the limit. Measured on a local stack on 2026-12-29:
+-- about 11 ms for 505 candidates (500 unconfirmed publishes in one tenant and 5 in another, two active
+-- sites each), beside 2,000 older releases; the tenant's first deliveries are read once per tenant and
+-- the rest by index. The sweep asks once a minute.
+--
 -- **Which receipts.** Only what api.editor_mail_claim would give out: the request's own mail was sent,
 -- the switch is on, the tenant is active, its sender is still a member, and an attempt is left and due.
 -- A receipt is tried again for 24 hours after it was first tried; after that it says nothing new.
@@ -367,6 +372,8 @@ as $$
     -- Those whose state calls for the mail ("Its state calls for one", above), as displayState
     -- (editor/publish/status.ts) and publishMailState (privileged/mail/publish-mail.ts) read the same
     -- columns; and each tenant's own order, which the limit and the caller take in turn.
+    -- due-filter.integration.test.ts (privileged/mail/__tests__) reads this condition from the function and
+    -- holds it to theirs in every combination of the columns.
     select p.*, pg_catalog.row_number() over (partition by p.tenant_id
                                               order by p.mail = 'publish_resolved', p.committed_at, p.request_id) as turn
     from publishes p
