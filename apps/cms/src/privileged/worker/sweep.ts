@@ -63,6 +63,10 @@
 //      blocked item never holds up the rest. A deleted file's original and thumbnail are then
 //      objects with no assets row, which step 4 removes once they are a day old (as every file 30
 //      days in the trash is; one deleted for good from the trash goes by the next sweep after that).
+//   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
+//      still not confirmed an hour after its commit, the one when the site then confirms it, and another
+//      attempt at mails whose sending failed. Last, so that it holds nothing else back; where the switch
+//      `publish_mail` is on. It never fails the sweep, and a mail given up on raises its own alert.
 //
 // Steps 2 and 3 follow M3-02's schedule, kept by the database: after the n-th failed attempt the
 // next is due 2^(n-1) minutes later (1, 2, 4 … minutes), until 24 hours after the first failure;
@@ -96,6 +100,7 @@ import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { checkProofs, openLostProofs } from './proof-checks';
+import { sendDueMails } from '../mail/due';
 import { isMissingFunction } from './proofs';
 import { recordExpiry, removeExpiredReleaseFiles } from './retention';
 import { callRpc } from './rpc';
@@ -348,6 +353,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 6. The trash past its window.
   await purgeExpiredTrash(db, clockOf(options)).catch(failed('trash_purge'));
+
+  // 7. Editor mail. It never throws: nothing here is a failed step.
+  await sendDueMails(db, { now: options.now, runDeadline: options.runDeadline });
 
   if (errors.length > 0) {
     // One alert per failed step; alert() never rejects. Platform alerts: no tenant.

@@ -81,10 +81,13 @@ const idPart = (value: unknown): string | null =>
 /**
  * Events keyed by details of their own instead of ids: a sweep step's failure by the step and the
  * hour it failed in (`bucket`), so a step that keeps failing is emailed once an hour, and a
- * different step separately. A missing part is left out of the key, never invented.
+ * different step separately; a mail to an editor that could not be sent by its record's id (`mailId`).
+ * A missing part is left out of the key, never invented.
  */
 const INCIDENT_KEYS: Record<string, readonly string[]> = {
   'worker.step_failed': ['step', 'bucket'],
+  // A mail to an editor that was given up on (privileged/mail/editor-mail.ts): one email per such mail.
+  'editor_mail.failed': ['mailId'],
 };
 
 /**
@@ -122,6 +125,8 @@ const EMAIL_FIELDS = [
   'requestId',
   'entryId',
   'siteId',
+  'mailId',
+  'kind',
   'action',
   'code',
   'step',
@@ -144,8 +149,11 @@ function shown(value: unknown): string | null {
   return null;
 }
 
-/** `html`: beside the text, for a mail to a client's editor (privileged/editors/mail.ts); an alert has none. */
-export type AlertEmail = { subject: string; text: string; html?: string };
+/**
+ * `html`: beside the text, for a mail to a client's editor (privileged/editors/mail.ts); an alert has none.
+ * `replyTo`: where an answer goes, for a request for help (privileged/mail/help.ts); otherwise the sender.
+ */
+export type AlertEmail = { subject: string; text: string; html?: string; replyTo?: string };
 
 /**
  * The email of an alert: the event, the tenant, the release and the reason, and the other
@@ -199,7 +207,14 @@ export const sendSmtp: SendEmail = async (config, email) => {
     socketTimeout: 15_000,
   });
   try {
-    await transport.sendMail({ from: config.from, to: config.to, subject: email.subject, text: email.text, ...(email.html === undefined ? {} : { html: email.html }) });
+    await transport.sendMail({
+      from: config.from,
+      to: config.to,
+      subject: email.subject,
+      text: email.text,
+      ...(email.html === undefined ? {} : { html: email.html }),
+      ...(email.replyTo === undefined ? {} : { replyTo: email.replyTo }),
+    });
   } finally {
     transport.close();
   }
