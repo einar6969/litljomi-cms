@@ -38,6 +38,21 @@ export function differencesOf(fields: readonly FieldDescriptor[], c: Compared, w
   };
 }
 
+/**
+ * TM-13: whether one field of the version can be put into the form by itself. `same`: the draft
+ * already holds it, so there is nothing to fetch. `gone`: it refers to a picture, a document or an entry
+ * that is deleted, which a draft cannot save (`cms.draft_refs` names only what exists); something in the
+ * trash still exists, and the comparison says of it that it is there. Otherwise `ok`.
+ */
+export function fetchable(field: FieldDescriptor, c: Compared): 'ok' | 'same' | 'gone' {
+  const value = c.version[field.key];
+  if (!differs(value, c.draft[field.key])) return 'same';
+  const refs = refsOf(value);
+  const goneFile = [...refs.images.map((image) => image.id), ...refs.documents].some((id) => (c.files[id]?.state ?? 'gone') === 'gone');
+  const goneEntry = refs.entries.some((id) => (c.entries[id]?.state ?? 'gone') === 'gone');
+  return goneFile || goneEntry ? 'gone' : 'ok';
+}
+
 export type ImageChanges = {
   /** For each image of `a`, whether `b` doesn't have it (an image used twice counts twice). */
   added: boolean[];

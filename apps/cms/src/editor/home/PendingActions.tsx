@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { t } from '@/i18n/is';
+import { PlaceholderQuestion } from '@/editor/publish/PlaceholderQuestion';
 import { usePreview } from '@/editor/publish/PreviewButton';
 import { usePublication } from '@/editor/publish/use-publication';
 
@@ -11,7 +12,7 @@ const NEVER_UNSAVED = () => false;
  * „Forskoða“ and „Birta“ for one waiting entry on the start page: the entry page's own preview and
  * publication (`usePreview`, `usePublication`), so a publish from here is the same request, read until
  * its state is final, with the same steps. A refusal is said in its short form with the way to the
- * entry, whose own page names each field to fix.
+ * entry, whose own page names each field to fix. A publish that asks first (WR-17) asks here as well.
  */
 export function PendingActions({
   tenantId,
@@ -63,6 +64,9 @@ export function PendingActions({
         </>
       )}
       {preview.notice || pub.notice ? <span className="home-act-note">{preview.notice ?? pub.notice}</span> : null}
+      {/* WR-17: the server looks over the saved draft, so the question is asked here too, where there is no form;
+          its other choice opens the entry at the first place. */}
+      <PlaceholderQuestion publication={pub} href={href} />
     </div>
   );
 }

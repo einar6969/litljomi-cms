@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { t } from '@/i18n/is';
 import { describedByOf, fieldErrorId, fieldHelpId, FieldNotices, type FieldNotice } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
+import { UndoLine } from '../UndoLine';
 import { fill, listHelp, type ListItems } from './list-items';
 
 /**
@@ -56,19 +57,14 @@ export function ListFrame({ id, label, required, min, max, help: guide, notices,
         ) : null}
         {aside}
         {removed ? (
-          <span className="lv-removed">
-            {removed.line}{' '}
-            <button
-              type="button"
-              className="lnk"
-              onClick={() => {
-                removed.undo();
-                focusItem(removed.key);
-              }}
-            >
-              {t.editor.list.undo}
-            </button>
-          </span>
+          <UndoLine
+            className="lv-removed"
+            line={removed.line}
+            onUndo={() => {
+              removed.undo();
+              focusItem(removed.key);
+            }}
+          />
         ) : null}
         {actions ? <span className="lv-acts">{actions}</span> : null}
       </div>

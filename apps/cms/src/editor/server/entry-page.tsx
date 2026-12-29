@@ -9,6 +9,7 @@ import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
 import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
+import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import { readHistory } from '@/editor/revisions';
@@ -121,6 +122,9 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     titleKey: type.preview.title,
     initialData: storedData(entry),
     initialVersion: entry.draft_version,
+    // What the publish validator has against the draft as this page read it (WR-05): the readiness
+    // line's first word, before any save of the form has answered. Null when it is not known.
+    initialGaps: gapsOf(type, storedData(entry)),
     published,
     publishedVersion: entry.published_draft_version ?? null,
     sameAsPublished: entry.status === 'published' && entry.draft_version !== entry.published_draft_version,

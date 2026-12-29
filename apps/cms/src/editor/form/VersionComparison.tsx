@@ -8,11 +8,11 @@ import { Button, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { HistoryItem, HistoryPage } from '../history';
-import { siteTime } from '../publish/controls';
+import { siteTime, versionTime } from '../publish/controls';
 import { RESTORED_PARAM } from '../revisions';
-import { ComparedField, LostField } from './ComparedField';
+import { ComparedField, LostField, type FieldFetch } from './ComparedField';
 import type { FieldDescriptor } from './descriptors';
-import { differencesOf, lostWarning, missingLines } from './version-differences';
+import { differencesOf, fetchable, lostWarning, missingLines } from './version-differences';
 import type { Compared } from './version-refs';
 
 const h = t.editor.history;
@@ -48,6 +48,11 @@ export type VersionComparisonProps = {
   onBusyChange?: (busy: boolean) => void;
   /** After a restore; the default reopens the page with RESTORED_PARAM set to the version's id. */
   onRestored?: (revisionId: string) => void;
+  /**
+   * TM-13: puts one field of the version into the open form, as an edit of that field (`useFieldSets`),
+   * with the line that stands beside it there. Without it no field is offered alone.
+   */
+  onFetchField?: (key: string, value: unknown, line: string) => void;
 };
 
 /** What was read: the comparison, or why there is none. */
@@ -73,12 +78,15 @@ function reopenRestored(revisionId: string) {
  * aftur“ reads the comparison again.
  */
 export function VersionComparison(props: VersionComparisonProps) {
-  const { tenantSlug, entryId, version, repeats = [], fields, site, siteRevision, savedBy, draft, settle, unsaved, blocked, publishing, onBusyChange, onRestored = reopenRestored } = props;
+  const { tenantSlug, entryId, version, repeats = [], fields, site, siteRevision, savedBy, draft, settle, unsaved, blocked, publishing, onBusyChange, onRestored = reopenRestored, onFetchField } = props;
   const revisionId = version.revision_id;
   const [read, setRead] = useState<Read | null>(null);
   const [reading, setReading] = useState(true);
   const [unsettled, setUnsettled] = useState(false);
   const [restore, setRestore] = useState<Restore>('idle');
+  // TM-13: the fields put into the form from this version while it is open, and what was last said of it.
+  const [fetched, setFetched] = useState<ReadonlySet<string>>(() => new Set());
+  const [fetchedSaid, setFetchedSaid] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const newest = useRef(0);
 
@@ -179,6 +187,32 @@ export function VersionComparison(props: VersionComparisonProps) {
     // The newest version beside itself says nothing, nor beside a repeat of it.
     const itself = againstNewest && (read.newest.revisionId === revisionId || repeats.includes(read.newest.revisionId));
     const saver = savedBy !== null && draft && draft.version === read.draftVersion ? h.lastSaved.replace('{name}', savedBy).replace('{when}', siteTime(draft.saved_at, new Date())) : null;
+    const waiting: Waiting = unsettled || blocked ? 'unsaved' : unsaved ? 'saving' : publishing ? 'publishing' : reading ? 'reading' : null;
+    /**
+     * TM-13: „Sækja bara þennan reit“ for a field whose value in this version differs from the draft's:
+     * what the editor would change. The value is the version's own, brought to the current schema and
+     * validated as a restore's is (`read.version`), so it does not go stale; what is compared with is the
+     * draft as this comparison read it, so nothing is offered while edits are being saved or it is read
+     * again. A field that refers to something deleted is not offered: the draft could not save it.
+     */
+    const fetchOf = (field: FieldDescriptor): FieldFetch | null => {
+      if (!onFetchField) return null;
+      if (fetched.has(field.key)) return { state: 'done' };
+      const can = fetchable(field, read);
+      if (can === 'same') return null;
+      if (can === 'gone') return { state: 'gone' };
+      if (restore !== 'idle' || (waiting !== null && waiting !== 'publishing')) return { state: 'off' };
+      return {
+        state: 'ready',
+        run: () => {
+          onFetchField(field.key, read.version[field.key], h.fetchedLine.replace('{when}', versionTime(version.at, new Date())));
+          setFetched((was) => new Set(was).add(field.key));
+          setFetchedSaid(`${h.fetched}: ${field.label}`);
+        },
+      };
+    };
+    // Each field once: with the comparison where it is shown there, else with what a restore would take.
+    const compared = itself ? [] : d.changed;
     body = (
       <>
         {d.lost.length > 0 ? (
@@ -191,7 +225,7 @@ export function VersionComparison(props: VersionComparisonProps) {
             {saver ? <p>{saver}</p> : null}
             <dl>
               {d.lost.map((field) => (
-                <LostField key={field.key} field={field} compared={read} />
+                <LostField key={field.key} field={field} compared={read} fetch={compared.includes(field) ? null : fetchOf(field)} />
               ))}
             </dl>
           </section>
@@ -200,7 +234,7 @@ export function VersionComparison(props: VersionComparisonProps) {
           <>
             {d.lost.length > 0 && proven ? <h3 className="vc-against">{h.againstSite}</h3> : null}
             {d.changed.map((field) => (
-              <ComparedField key={field.key} field={field} a={read.version[field.key]} b={otherData[field.key]} other={other} onSite={proven} compared={read} />
+              <ComparedField key={field.key} field={field} a={read.version[field.key]} b={otherData[field.key]} other={other} onSite={proven} compared={read} fetch={fetchOf(field)} />
             ))}
             {d.same.length > 0 ? <p className="vc-same">{h.sameInBoth.replace('{fields}', d.same.map((f) => f.label).join(', '))}</p> : null}
           </>
@@ -211,7 +245,7 @@ export function VersionComparison(props: VersionComparisonProps) {
           lost={d.lost.length}
           nothing={d.draftIsVersion ? (itself ? h.sameAsDraft : h.nothingToRestore) : null}
           restore={restore}
-          waiting={unsettled || blocked ? 'unsaved' : unsaved ? 'saving' : publishing ? 'publishing' : reading ? 'reading' : null}
+          waiting={waiting}
           again={again}
           run={() => void run(read)}
           retry={() => void retry(read)}
@@ -222,6 +256,10 @@ export function VersionComparison(props: VersionComparisonProps) {
   return (
     <div ref={root} tabIndex={-1} className="vc" aria-busy={reading} data-testid="version-comparison">
       {body}
+      {/* Not role="status": the form's save status is the page's one status region. */}
+      <p aria-live="polite" className="sr-only" data-testid="field-fetched">
+        {fetchedSaid}
+      </p>
     </div>
   );
 }

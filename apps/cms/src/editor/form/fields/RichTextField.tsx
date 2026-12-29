@@ -16,11 +16,13 @@ import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
+import { withPlaceholderMarks } from '../placeholder-marks';
 import { useOptionalEditorTenant } from '../tenant-context';
 import { altOnReplace, captionOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
 import { withLinkKey } from '../rich-text-links';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 import { RichTextLink } from './RichTextLink';
+import { RichTextRemoved, type RemovedImage } from './RichTextRemoved';
 
 /**
  * A rich-text field (§5.4): Tiptap with the v1 configuration from `@litljomi/rich-text/editor`,
@@ -79,6 +81,9 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
   const [linkAsked, setLinkAsked] = useState<number | null>(null);
   // What the last paste left out, said in one line until the next paste (A10).
   const [pasteNote, setPasteNote] = useState<string | null>(null);
+  // WR-15: the image the toolbar's „Fjarlægja“ last took out, while the text is as that left it.
+  const [removedImage, setRemovedImage] = useState<RemovedImage | null>(null);
+  const [forgetRemoved] = useState(() => () => setRemovedImage(null));
   const dropped = useRef<Dropped>({ images: false, tables: false });
   const latest = useRef(onChange);
   useEffect(() => {
@@ -95,7 +100,8 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     return imagePreviews((ref) => loadAssetPreview(slug, ref));
   });
   const editor = useEditor({
-    extensions: withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain)),
+    // WR-17: a standalone „XX“ is marked where it stands (a decoration; the document is as it was).
+    extensions: withPlaceholderMarks(withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain))),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,
     // Rendered on the server too; the editor mounts in the browser.
     immediatelyRender: false,
@@ -149,10 +155,11 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
         {required ? <RequiredMarker /> : null}
       </span>
       <div className="rt-box">
-        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} /> : null}
+        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} onImageRemoved={setRemovedImage} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
       <FieldUnder id={id} help={help} notices={notices} />
+      {editor && previews ? <RichTextRemoved editor={editor} removed={removedImage} onGone={forgetRemoved} /> : null}
       {/* Not role="status": the form's save status is the page's one status region. */}
       <div aria-live="polite">
         {pasteNote ? (
@@ -179,9 +186,11 @@ type ToolbarProps = {
   links: readonly string[];
   linkAsked: number | null;
   setLinkAsked: Dispatch<SetStateAction<number | null>>;
+  /** „Fjarlægja“ took an image out: the document before and after, for its way back under the text. */
+  onImageRemoved: (removed: RemovedImage) => void;
 };
 
-function Toolbar({ editor, id, label, previews, documents, links, linkAsked, setLinkAsked }: ToolbarProps) {
+function Toolbar({ editor, id, label, previews, documents, links, linkAsked, setLinkAsked, onImageRemoved }: ToolbarProps) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -314,7 +323,14 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
           <Button size="sm" aria-haspopup="dialog" onClick={() => replace(image)}>
             {t.editor.image.replace}
           </Button>
-          <Button variant="danger" size="sm" onClick={() => removeImage(editor, image.pos)}>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => {
+              const before = editor.state.doc;
+              if (removeImage(editor, image.pos)) onImageRemoved({ before, after: editor.state.doc, pos: image.pos });
+            }}
+          >
             {t.editor.image.remove}
           </Button>
           <LostText text={altPaste.lost} onDismiss={altPaste.forget} testId={`${id}-image-alt-lost`} />

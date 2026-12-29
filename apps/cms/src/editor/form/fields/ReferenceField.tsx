@@ -12,6 +12,8 @@ import { CARD_RATIO, EntryName, EntryPicker } from '../lists/EntryPicker';
 import { hasPictures, sharedTitles } from '../lists/reference-cards';
 import { refOf, useReferenceOptions, type ReferenceValue } from '../lists/use-reference-options';
 import { useEditorTenant } from '../tenant-context';
+import { removedLine, useRemoved } from '../undo';
+import { RemovedLine } from '../UndoLine';
 
 /**
  * A reference to another entry (§5.2): the chosen entry as a card, with its picture when its type has
@@ -31,6 +33,8 @@ export function ReferenceField({ id, label, required, value, onChange, to = [], 
   const [picking, setPicking] = useState(false);
   // One button, whether the field is empty or not, so the focus stays on it as that changes.
   const button = useRef<HTMLButtonElement>(null);
+  // WR-15: taking the entry out can be taken back, until the field next changes.
+  const removal = useRemoved(value, onChange);
 
   const chosen = ref === null ? undefined : loaded?.byId.get(ref);
   const lost = ref === null || loaded === null || chosen ? null : loaded.truncated ? t.editor.reference.notListed : t.editor.reference.missing;
@@ -83,7 +87,8 @@ export function ReferenceField({ id, label, required, value, onChange, to = [], 
             aria-label={`${words.remove}: ${label}`}
             title={words.remove}
             onClick={() => {
-              onChange(undefined);
+              // Named by the entry's title where it is known, else by the field.
+              removal.remove(removedLine(chosen?.title ?? label));
               button.current?.focus();
             }}
           >
@@ -92,6 +97,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [], 
         )}
       </div>
       <FieldUnder id={id} help={help} notices={notices} />
+      <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => button.current?.focus()} />
       {error ? (
         <>
           <span id={fieldErrorId(id)} role="alert" className="err">

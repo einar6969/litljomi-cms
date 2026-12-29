@@ -363,7 +363,7 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 
 | Layer | Responsibility | Security boundary? |
 |---|---|---|
-| CMS app, editor routes | Session, tenant from the address, interface permissions, lenient validation | No: convenience |
+| CMS app, editor routes | Session, tenant from the address, interface permissions, lenient validation; and, as advice only, what a saved draft still lacks (§5.5) and what to ask before a publish is requested (§6.1) | No: convenience |
 | `api.*` functions | Perform the operation, derive the tenant from the data, check expected versions | Yes, with RLS |
 | RLS | Every row read or written belongs to a tenant the user is a member of | **Yes** |
 | Grants | Which tables and columns a role may touch at all | **Yes** |
@@ -544,7 +544,13 @@ Inserting images in the editor is opted into per field (`richText({ images: true
 
 **A restore starts from a comparison** (decision 111.2). The version, the published one and the draft are brought to the current schema and validated by the same function that the restore saves through, so what is shown is what is saved. The editor's pending edits are saved first. The comparison names the draft version and the schema version it was made from, and the restore sends both back: if either has changed, nothing is written and the comparison is read again. A version that can't be brought to the current schema can't be restored. A file it refers to is said to be gone only when the library has no row for it; one in the trash and one whose picture couldn't be shown are said to be that.
 
+**One field of a version** (TM-13). The comparison also offers each field of the version that differs from the draft by itself („Sækja bara þennan reit“). That is no restore. The browser sets that one field of the open form to the value the comparison holds for the version, which was brought to the current schema and validated as a restore's is; from there it is an edit like any other: the autosave saves it, a stale save is refused, and nothing records a restoration, so the history never says „Endurheimt frá“ for it. A field that refers to a file or an entry that is deleted is not offered, because a draft that named it could not be saved (`cms.draft_refs`, §4.3); one in the trash is, and is said to be there.
+
 There is one draft per entry and no history inside it. History is the published revisions.
+
+**What a save says of publishing** (WR-05). The answer to a draft save carries what the publish validator has against the document that was just saved: the validator the worker and the preview run (`lib/publish-validation.ts`), on the parsed draft, under the editor's session, as codes and paths only (`editor/publish/gaps.ts`). The page computes the same where it reads the draft. The form shows it as the readiness line (`editor/publish/readiness.ts`). Three things keep the line honest. It is of the saved draft, a beat behind what is typed, and an answer is taken only when it is of a newer draft version than the one held. When the form takes a version that no save of its own answered (the newer one after a conflict), what it held is forgotten until the next save. And it never says that an entry is ready: the validator knows nothing of a referenced entry that is not published, a missing file or the entry's address, which the worker checks at the commit (§6.2), so with nothing to say the line is absent. It decides nothing: a save is never refused or failed for it, and publishing is as strict as before.
+
+**Undo beside a field** (WR-15; `editor/form/undo.ts`). An explicit removal in the form (an image field's image, a video's still, a reference, an image in a text, an item of a list) can be taken back from a line beside the field, as can a field set from outside itself (the one field of a version, above). Nothing is stored for it and there is no history of undos. One rule holds for all of them: the way back stands only while the field still holds exactly what the change left; once it holds anything else, by the editor, by the newer version after a conflict or by a restore, it is gone. So taking back never puts an older value over a newer one, and it is itself an ordinary edit of that field, saved by the autosave (decision 107.8).
 
 **A workspace's pages stay entries of their own:** each has its address, draft, version, history, preview and publishing, and nothing publishes or previews two of them together. Going from one tab to another saves first and then goes; a save that fails keeps the editor where they are, and a second click goes all the same, with the changes kept in the browser tab (`editor/form/leaving.tsx`). Edits held for a publish request are waited for, never sent early.
 
@@ -603,6 +609,8 @@ Editor           CMS app (editor route)       Worker (privileged)               
 ```
 
 **Guarantee.** An editor's request never runs publishing's privileged code. The route calls an internal endpoint with a shared secret and passes the request's id, nothing else; the worker trusts only what it reads from the database. A sweep every minute picks up whatever the fast path missed, so a worker that dies loses nothing.
+
+**Asking first** (WR-17; `requestPublishAction`). Before it calls `api.request_publish`, the route reads the saved draft at the version to be published, with the editor's own session, and looks it over with the editor's checks (`editor/publish/checks.ts`: pure functions of the data and the form's fields; today one, a standalone „XX“ left where a fact was missing). With findings it requests nothing and answers with where they are, and the editor is asked in a dialog; a request that names that very draft version as confirmed is then made as any other. A draft's data never changes within a version, and the worker commits only a draft still at the requested one (§6.2), so what was looked over is what would be published. **This is advice, not a boundary:** the database and the worker know nothing of it, it refuses nothing, and a request made any other way is published as always. A draft that can't be read is answered as not sent, never published unasked.
 
 ### 6.2 The commit: the exactness guarantee
 

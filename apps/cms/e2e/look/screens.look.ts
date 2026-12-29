@@ -218,6 +218,73 @@ const SCREENS: Record<string, Screen> = {
       await expect(control.getByRole('button', { name: t.editor.richText.linkEntry })).toBeEnabled();
     },
   },
+  // Phase V, increment 3, part B (written 2026-12-29, not yet taken: both stack slots were held).
+  // WR-05: the readiness line of a draft without pictures, opened to its gaps: in the column at 1440,
+  // and at 375 in „Birting“, which the foot's line opens.
+  'entry-readiness': {
+    path: ({ draft }) => `/project/${draft}`,
+    open: async (page) => {
+      const foot = page.locator('.bar-ready').getByRole('button');
+      if (await foot.isVisible()) await foot.click();
+      const line = page.getByTestId('readiness').locator('visible=true').first();
+      await line.locator('.ready-sum').click();
+      await expect(line.getByRole('link').first()).toBeVisible();
+    },
+  },
+  // WR-15: the undo line beside a field, here a video's still chosen and then removed. The video is
+  // empty again afterwards, so the draft is left as it was.
+  'field-undo': {
+    path: ({ draft }) => `/project/${draft}`,
+    serial: true,
+    open: async (page) => {
+      const still = page.getByRole('group', { name: t.editor.video.still }).first();
+      await still.getByRole('button', { name: t.editor.image.fromLibrary }).click();
+      await picker(page).getByRole('option').first().click();
+      await picker(page).getByTestId('picker-confirm').click();
+      await expect(picker(page)).toHaveCount(0);
+      await still.getByRole('button', { name: t.editor.image.remove }).click();
+      await expect(still.getByTestId('undo-line')).toBeVisible();
+      await still.getByTestId('undo-line').scrollIntoViewIfNeeded();
+    },
+  },
+  // TM-13: „Sækja bara þennan reit“ under a field of an earlier version that differs from the draft.
+  // Nothing is pressed, so nothing is saved.
+  'version-fetch': {
+    path: ({ dirty }) => `/project/${dirty}`,
+    open: async (page) => {
+      await openCompared(page, PICTURES);
+      await page.getByTestId('history-panel').getByTestId('field-fetch').first().scrollIntoViewIfNeeded();
+    },
+  },
+  // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
+  // draft, so it is the last of this project's pictures; a full run makes the project anew.
+  'field-fetched': {
+    path: ({ refused }) => `/project/${refused}`,
+    serial: true,
+    open: async (page) => {
+      await openCompared(page, TEXT);
+      const panel = page.getByTestId('history-panel');
+      await panel.getByTestId('field-fetch').first().click();
+      await expect(panel.getByTestId('version-comparison')).toHaveAttribute('aria-busy', 'false');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await page.getByTestId('undo-line').first().scrollIntoViewIfNeeded();
+    },
+  },
+  // WR-17: „XX“ typed into the title, its line under the field, and the question „Birta“ asks first. Last,
+  // since it leaves „XX“ in this draft's title; a full run makes the draft anew.
+  'placeholder-question': {
+    path: ({ draft }) => `/project/${draft}`,
+    serial: true,
+    open: async (page) => {
+      const title = page.locator('#field-title');
+      if (!(await title.inputValue()).includes(' XX')) await title.fill(`${await title.inputValue()} XX`);
+      await expect(page.getByTestId('placeholder-note').first()).toBeVisible();
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('placeholder-question')).toBeVisible();
+    },
+  },
 };
 
 test.use({ storageState: LOOK_SESSION });

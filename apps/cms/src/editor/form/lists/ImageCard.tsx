@@ -12,6 +12,8 @@ import { describedByOf, FieldUnder } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { tooSmall } from '../guide';
 import { useEditorTenant } from '../tenant-context';
+import { removedLine, useRemoved } from '../undo';
+import { RemovedLine } from '../UndoLine';
 import { imageAnchor } from './image-anchor';
 import { ImagePanel } from './ImagePanel';
 
@@ -35,6 +37,8 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const card = useRef<HTMLButtonElement>(null);
+  // WR-15: an image removed in the panel can be taken back here, where the panel has closed to.
+  const removal = useRemoved(value, onChange);
   const frame = frames?.[0];
   const ratio = frame ? frame.width / frame.height : DEFAULT_RATIO;
   const anchor = imageAnchor(id.replace(/^field-/, ''));
@@ -86,11 +90,13 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
           removeLabel={slot.remove}
           onClosed={() => setOpen(false)}
           onChange={(next) => {
-            if (next === undefined) setOpen(false);
-            onChange(next);
+            if (next !== undefined) return onChange(next);
+            setOpen(false);
+            removal.remove(removedLine(label));
           }}
         />
       ) : null}
+      <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => card.current?.focus()} />
       {picking ? (
         <LibraryPicker mode="one" fieldLabel={`${slot.page}, ${label}`} returnFocus={card} onClose={() => setPicking(false)} onPick={([file]) => file && onChange(imageValueOf(file))} />
       ) : null}

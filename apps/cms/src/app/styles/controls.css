@@ -1172,6 +1172,50 @@
     gap: 16px;
   }
 
+  /* WR-17: the fields a question before publishing names. */
+  .dlg-places {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dlg-places ul {
+    margin: 0;
+    padding-left: 20px;
+    list-style: disc;
+    font-weight: 500;
+  }
+
+  /* WR-15: the undo line beside a field, as a list's heading says it (`.lv-removed`): what was removed
+     or set, muted, and „Afturkalla“ as a link. */
+  .undo-line {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  [data-field] > .undo-line {
+    display: block;
+    margin-top: 8px;
+  }
+
+  /* WR-17: „XX“ in a field that cannot mark it in its text: one quiet line under the field, the
+     warning's sign in amber. It refuses nothing, so the field itself stays as it is. */
+  .xx-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 6px 0 0;
+    color: var(--ink-muted);
+  }
+
+  .xx-note .ic {
+    margin-top: 2px;
+    width: 14px;
+    height: 14px;
+    color: var(--warn);
+  }
+
   /* „?“ in an entry: the keys there are (editor/form/FormKeys), a name with its keys on each line. */
   .keys {
     display: flex;

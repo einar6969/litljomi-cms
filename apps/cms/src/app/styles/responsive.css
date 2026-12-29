@@ -365,6 +365,18 @@
       flex: 1;
     }
 
+    /* WR-05: on a phone the readiness line is the foot's, in words, and opens „Birting“, which has the
+       way to each gap; the line under the top bar steps aside, so the form keeps its room. */
+    .bar-notes > .ready,
+    .bar-notes:has(> .ready:only-child) {
+      display: none;
+    }
+
+    .bar-ready .lnk {
+      color: inherit;
+      font-weight: 400;
+    }
+
     /* The foot's line under the summary says the same failure (a delivery): the strip steps aside. A
        publish or a send again that failed before its commit keeps it, which names it. */
     .bar-strip[data-noted] {
