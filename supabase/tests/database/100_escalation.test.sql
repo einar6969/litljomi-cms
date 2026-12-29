@@ -91,11 +91,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- A task that adds an api function or view updates these counts (and 010's 45).
 -- Increment 5 of Phase V (20261230100000 and 20261230102000; 143, 145) added entry_uses and search_entries for editors;
 -- increment 6 (20261230111000; 147) save_draft_over, take_back_draft and replaced_draft_by_id for editors, the worker's
--- delete of expired copies, and the view replaced_draft_list.
-select is((select count(*)::int from tests.api_functions()), 121, 'api holds 121 functions');
+-- delete of expired copies, and the view replaced_draft_list; and (20261230110000; 146) create_entry_with_draft and
+-- confirm_copied for editors, and the view copy_check_list.
+select is((select count(*)::int from tests.api_functions()), 123, 'api holds 123 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 73,
   '73 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 19, 'api holds 19 views');
+select is((select count(*)::int from tests.api_views()), 20, 'api holds 20 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

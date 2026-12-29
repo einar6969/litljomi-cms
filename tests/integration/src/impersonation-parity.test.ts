@@ -36,6 +36,10 @@ const draftArgs = (entry: string) => ({
   p_entry_id: entry, p_expected_version: 1, p_data: { title: 'x' }, p_schema_version: 1, p_title: 'x', p_sort_at: null,
 });
 
+const createArgs = (tenant: string) => ({
+  p_tenant_id: tenant, p_type: 'news', p_creation_key: randomUUID(), p_data: { title: 'x' }, p_schema_version: 1, p_title: 'x', p_sort_at: null, p_preview_detail: null,
+});
+
 const PARITY_CASES: Case[] = [
   { name: 'editor creates an entry in its tenant', as: 'editor_labak', rpc: 'create_entry',
     args: () => ({ p_tenant_id: TENANT.labak, p_type: 'news' }), shape: uuidShape, expected: { ok: true, value: 'uuid' } },
@@ -43,6 +47,18 @@ const PARITY_CASES: Case[] = [
     args: () => ({ p_tenant_id: TENANT.demo, p_type: 'news' }), expected: denied('P0001', 'not_found') },
   { name: 'outsider creates an entry', as: 'outsider', rpc: 'create_entry',
     args: () => ({ p_tenant_id: TENANT.labak, p_type: 'news' }), expected: denied('P0001', 'not_found') },
+  // An entry made with its first draft (20261230110000), by the same rules as create_entry.
+  { name: 'editor makes an entry with its draft in its tenant', as: 'editor_labak', rpc: 'create_entry_with_draft',
+    args: () => createArgs(TENANT.labak), shape: (v) => ({ ...(v as object), entry_id: uuidShape((v as { entry_id: unknown }).entry_id) }),
+    expected: { ok: true, value: { entry_id: 'uuid', version: 1, created: true } } },
+  { name: 'editor makes one in another tenant', as: 'editor_labak', rpc: 'create_entry_with_draft',
+    args: () => createArgs(TENANT.demo), expected: denied('P0001', 'not_found') },
+  { name: 'revoked member makes one', as: 'revoked', rpc: 'create_entry_with_draft',
+    args: () => createArgs(TENANT.labak), expected: denied('P0001', 'not_found') },
+  { name: 'secret key makes one', as: 'service', rpc: 'create_entry_with_draft',
+    args: () => createArgs(TENANT.labak), expected: denied('42501', 'permission denied for function create_entry_with_draft') },
+  { name: 'editor settles the checks of another tenant\'s copy', as: 'editor_labak', rpc: 'confirm_copied',
+    args: (c) => ({ p_entry_id: c.demoEntry }), expected: { ok: true, value: 0 } },
   { name: 'revoked member saves a draft', as: 'revoked', rpc: 'save_draft',
     args: (c) => draftArgs(c.labakEntry), expected: denied('P0001', 'not_found') },
   // Replaced drafts (20261230111000): a copy is a document, held to its tenant.
@@ -143,8 +159,8 @@ describe('A14: SQL impersonation and PostgREST agree', () => {
   });
   afterAll(closeAll);
 
-  it('has 14 cases', () => {
-    expect(PARITY_CASES).toHaveLength(14);
+  it('has 19 cases', () => {
+    expect(PARITY_CASES).toHaveLength(19);
   });
 
   it.each(PARITY_CASES.map((c) => [c.name, c] as const))('SQL impersonation and REST agree: %s', async (_name, c) => {

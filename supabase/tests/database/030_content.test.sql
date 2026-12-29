@@ -47,11 +47,11 @@ select table_privs_are('cms', 'revisions', 'anon', array[]::text[], 'anon: nothi
 -- Column privileges, per tests.column_privs() (_helpers.sql).
 select set_eq($$ select * from tests.column_privs('authenticated', 'cms.entries') $$,
   $$ values ('tenant_id', 'INSERT'), ('type', 'INSERT'), ('slug', 'INSERT'), ('created_by', 'INSERT'), ('singleton', 'INSERT'),
-            ('slug', 'UPDATE'), ('archived_at', 'UPDATE'), ('order_key', 'UPDATE') $$,
-  'authenticated: insert (tenant_id, type, slug, created_by, singleton: M2-09), update (slug, archived_at, order_key: A12) on entries');
+            ('creation_key', 'INSERT'), ('slug', 'UPDATE'), ('archived_at', 'UPDATE'), ('order_key', 'UPDATE') $$,
+  'authenticated: insert (tenant_id, type, slug, created_by, singleton: M2-09, creation_key: 146), update (slug, archived_at, order_key: A12) on entries');
 select set_eq($$ select * from tests.column_privs('authenticated', 'cms.drafts') $$,
   $$ values ('entry_id', 'INSERT'), ('tenant_id', 'INSERT'), ('schema_version', 'INSERT'), ('data', 'INSERT'),
-            ('title', 'INSERT'), ('sort_at', 'INSERT'), ('updated_by', 'INSERT'),
+            ('title', 'INSERT'), ('sort_at', 'INSERT'), ('updated_by', 'INSERT'), ('preview_detail', 'INSERT'),
             ('data', 'UPDATE'), ('schema_version', 'UPDATE'), ('title', 'UPDATE'), ('sort_at', 'UPDATE'),
             ('updated_at', 'UPDATE'), ('updated_by', 'UPDATE'), ('preview_detail', 'UPDATE') $$,
   'authenticated: insert and update columns on drafts exactly §4.5 (never version; preview_detail by decision 92)');
