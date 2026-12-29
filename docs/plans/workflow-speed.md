@@ -17,7 +17,7 @@ The rules are applied to the next two initiatives of several parts and to one sm
 
 | Initiative | Full runs | Length of a run | Rehearsals | CI's database suites | Ready to live | Faults found late |
 |---|---|---|---|---|---|---|
-| The small change: a page read just before the last words landed (2026-12-29, [286](https://github.com/einar6969/litljomi-cms/pull/286)) | 1 | 6 min 39 s and 10 min 40 s for its halves, at once; 245 tests, none failed | 0, no migration | 4 min 22 s, its slowest part | Not released yet | None so far |
+| The small change: a page read just before the last words landed (2026-12-29, [286](https://github.com/einar6969/litljomi-cms/pull/286)) | 1 | 6 min 39 s and 10 min 40 s for its halves, at once; 245 tests, none failed | 0, no migration | 4 min 22 s, its slowest part | 1 min 12 s from the start of the procedure, 49 s of it from the push; about 3 min with the checks | None so far |
 
 **The first readings, from the change that brought this file:** CI's database suites 4 min 47 s and 4 min 28 s, in three parts. The split browser run took 9 and 10 minutes for its halves, on used databases while reviews ran on the same machine; the target is still to be shown.
 
