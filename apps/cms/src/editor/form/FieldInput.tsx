@@ -3,7 +3,9 @@
 import { t } from '@/i18n/is';
 import { Notice } from '@/ui/Notice';
 import type { FieldDescriptor } from './descriptors';
+import { useFieldGuide, useSiblings } from './FieldGuide';
 import { fieldRegistry } from './field-registry';
+import type { Siblings } from './guide';
 
 type Props = {
   field: FieldDescriptor;
@@ -13,14 +15,18 @@ type Props = {
   label?: string;
   value: unknown;
   onChange: (value: unknown) => void;
+  /** The values of the fields beside this one, where the caller holds them (the form: the entry's); else the nearest group's. */
+  siblings?: Siblings;
 };
 
 /**
  * One field through the registry: the form's top-level fields, a list's items and a group's nested
  * fields all render here (M2-15). A kind with no component is shown as a notice, and its value is
- * left as it is.
+ * left as it is. What guides the editor at the field is computed here, once, for every kind
+ * (`useFieldGuide`): each component places `help` and `notices` in its frame.
  */
-export function FieldInput({ field, id, label = field.label, value, onChange }: Props) {
+export function FieldInput({ field, id, label = field.label, value, onChange, siblings }: Props) {
+  const guide = useFieldGuide(id, field, value, useSiblings(siblings));
   const Component = fieldRegistry[field.kind];
   if (!Component) {
     return (
@@ -35,7 +41,8 @@ export function FieldInput({ field, id, label = field.label, value, onChange }: 
       id={id}
       label={label}
       required={field.required}
-      help={field.help}
+      help={guide.help}
+      notices={guide.notices}
       max={field.max}
       multiline={field.multiline}
       min={field.min}
@@ -51,6 +58,9 @@ export function FieldInput({ field, id, label = field.label, value, onChange }: 
       view={field.view}
       firstLabel={field.firstLabel}
       words={field.words}
+      empty={field.empty}
+      minWidth={field.minWidth}
+      minHeight={field.minHeight}
       frames={field.frames}
       slot={field.slot}
       value={value}

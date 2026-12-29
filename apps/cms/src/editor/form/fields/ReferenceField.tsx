@@ -4,13 +4,16 @@ import { useMemo, useRef, useState } from 'react';
 import { AssetCrop } from '@/editor/media/asset-view';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
-import { describedByOf, fieldErrorId, fieldHelpId, RequiredMarker } from '@/ui/Field';
+import { describedByOf, fieldErrorId, FieldUnder, RequiredMarker } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
+import { withHelp } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 import { CARD_RATIO, EntryName, EntryPicker } from '../lists/EntryPicker';
 import { hasPictures, sharedTitles } from '../lists/reference-cards';
 import { refOf, useReferenceOptions, type ReferenceValue } from '../lists/use-reference-options';
 import { useEditorTenant } from '../tenant-context';
+import { removedLine, useRemoved } from '../undo';
+import { RemovedLine } from '../UndoLine';
 
 /**
  * A reference to another entry (§5.2): the chosen entry as a card, with its picture when its type has
@@ -19,21 +22,24 @@ import { useEditorTenant } from '../tenant-context';
  * a hint: publishing refuses a reference to an unpublished entry (§6.2 step 5). A stored reference the
  * entries do not hold (deleted, or past the read's limit) says so and stays until the editor decides.
  * A failed read shows the error and a retry; nothing can be chosen until the entries are there.
+ * A module may give the field its own words (`words`, SI-07), as a list of cards has them.
  */
-export function ReferenceField({ id, label, required, value, onChange, to = [] }: FieldProps) {
+export function ReferenceField({ id, label, required, value, onChange, to = [], words: given, help: guide, notices }: FieldProps) {
   const tenant = useEditorTenant();
-  const words = t.editor.cards.words;
+  const words = given ?? t.editor.cards.words;
   const ref = refOf(value);
   const { loaded, failure, retry } = useReferenceOptions(to);
   const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
   const [picking, setPicking] = useState(false);
   // One button, whether the field is empty or not, so the focus stays on it as that changes.
   const button = useRef<HTMLButtonElement>(null);
+  // WR-15: taking the entry out can be taken back, until the field next changes.
+  const removal = useRemoved(value, onChange);
 
   const chosen = ref === null ? undefined : loaded?.byId.get(ref);
   const lost = ref === null || loaded === null || chosen ? null : loaded.truncated ? t.editor.reference.notListed : t.editor.reference.missing;
   const waiting = loaded === null && failure === null;
-  const help = chosen?.status === 'draft' ? t.editor.reference.unpublished : null;
+  const help = withHelp(chosen?.status === 'draft' ? t.editor.reference.unpublished : null, guide);
   const error = failure === null ? null : failure === 'auth' ? t.editor.signedOut : t.editor.reference.loadError;
   const said = chosen ? (chosen.title ?? t.entries.untitled) : (lost ?? (waiting ? t.editor.reference.loading : null));
 
@@ -51,7 +57,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
           className="refc-main"
           aria-haspopup="dialog"
           aria-label={[`${label}: ${ref === null ? words.choose : (said ?? words.replace)}`, ...(ref === null || said === null ? [] : [words.replace])].join('. ')}
-          aria-describedby={describedByOf(id, { help, error })}
+          aria-describedby={describedByOf(id, { help, notices, error })}
           disabled={loaded === null}
           onClick={() => setPicking(true)}
         >
@@ -81,7 +87,8 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
             aria-label={`${words.remove}: ${label}`}
             title={words.remove}
             onClick={() => {
-              onChange(undefined);
+              // Named by the entry's title where it is known, else by the field.
+              removal.remove(removedLine(chosen?.title ?? label));
               button.current?.focus();
             }}
           >
@@ -89,11 +96,8 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
           </button>
         )}
       </div>
-      {help ? (
-        <span id={fieldHelpId(id)} className="help">
-          {help}
-        </span>
-      ) : null}
+      <FieldUnder id={id} help={help} notices={notices} />
+      <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => button.current?.focus()} />
       {error ? (
         <>
           <span id={fieldErrorId(id)} role="alert" className="err">

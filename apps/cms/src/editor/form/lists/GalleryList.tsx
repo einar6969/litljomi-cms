@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { AssetCrop } from '@/editor/media/asset-view';
+import { AssetCrop, usePictureSizes } from '@/editor/media/asset-view';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
@@ -9,6 +9,8 @@ import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
+import { isSingular } from '@/editor/overview';
+import { tooSmall } from '../guide';
 import { useRefusedItems } from '../refused-items';
 import { useEditorTenant } from '../tenant-context';
 import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
@@ -24,9 +26,11 @@ const DEFAULT_RATIO = 4 / 3;
  * module names none, numbered, with
  * a mark when it has no alt text, and a place for the next one while there is room. An image opens in
  * a panel, which steps through the others. Images are put in order by dragging (the whole picture with
- * a mouse, the handle with a finger), by the handle's arrow keys, or from the panel.
+ * a mouse, the handle with a finger), by the handle's arrow keys, or from the panel. Where the item
+ * field names the smallest picture its place takes, the pictures smaller than that are counted beside
+ * the heading and marked, and each says so in its panel (MD-13).
  */
-export function GalleryList({ id, label, required, value, onChange, of, min, max }: FieldProps) {
+export function GalleryList({ id, label, required, value, onChange, of, min, max, help, notices }: FieldProps) {
   const tenant = useEditorTenant();
   const list = useListItems<ImageValue>({ value, onChange, max, label: of?.label ?? label });
   const root = useRef<HTMLOListElement>(null);
@@ -46,6 +50,12 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   const at = list.items.findIndex((item) => item._key === open);
   const shown = list.items[at];
   const withoutAlt = list.items.filter((item) => item.value !== null && !item.value.alt?.trim()).length;
+  // Asked for only where the item field names a smallest size.
+  const sized = of?.minWidth !== undefined || of?.minHeight !== undefined;
+  const sizes = usePictureSizes(tenant.slug, sized ? list.items.flatMap((item) => (item.value?._ref ? [item.value._ref] : [])) : []);
+  const isSmall = (ref: string | undefined): boolean => ref !== undefined && tooSmall({ minWidth: of?.minWidth, minHeight: of?.minHeight }, sizes.get(ref)) !== null;
+  const tooSmallCount = list.items.filter((item) => isSmall(item.value?._ref)).length;
+  const g = t.editor.guide;
   const step = (to: number) => {
     const next = list.items[to];
     if (!next) return;
@@ -62,11 +72,34 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   };
 
   return (
-    <ListFrame id={id} label={label} required={required} min={min} max={max} list={list} focusItem={(key) => focusItem(key, '.pic')} aside={withoutAlt > 0 ? <span className="alt-missing">{fill(t.editor.gallery.altMissing, { n: withoutAlt })}</span> : null}>
+    <ListFrame
+      id={id}
+      label={label}
+      required={required}
+      min={min}
+      max={max}
+      help={help}
+      notices={notices}
+      list={list}
+      focusItem={(key) => focusItem(key, '.pic')}
+      aside={
+        withoutAlt > 0 || tooSmallCount > 0 ? (
+          <>
+            {withoutAlt > 0 ? <span className="alt-missing">{fill(t.editor.gallery.altMissing, { n: withoutAlt })}</span> : null}
+            {tooSmallCount > 0 ? (
+              <span className="alt-missing" data-too-small="">
+                {fill(isSingular(tooSmallCount) ? g.gallerySmallOne : g.gallerySmallMany, { n: tooSmallCount })}
+              </span>
+            ) : null}
+          </>
+        ) : null
+      }
+    >
       <ol ref={root} className="pics pics-gallery">
         {list.items.map((item, index) => {
           const name = list.nameOf(index);
           const alt = item.value?.alt?.trim() ?? '';
+          const small = isSmall(item.value?._ref);
           return (
             <li
               key={item._key}
@@ -80,6 +113,8 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
                 className="pic"
                 aria-haspopup="dialog"
                 aria-label={alt ? `${name}: ${alt}` : `${name}. ${t.editor.image.altMissing}`}
+                // Its name stays what it was; that it is too small is its description.
+                aria-describedby={small ? `${id}-${item._key}-small` : undefined}
                 onClick={(e) => {
                   if (drag.justDragged()) return;
                   opener.current = e.currentTarget;
@@ -91,11 +126,16 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
                   <span className="pic-n num" aria-hidden="true">
                     {index + 1}
                   </span>
-                  {alt ? null : (
-                    <span className="pic-alt" aria-hidden="true" title={t.editor.image.altMissing}>
+                  {alt && !small ? null : (
+                    <span className="pic-alt" aria-hidden="true" data-too-small={small ? '' : undefined} title={[...(alt ? [] : [t.editor.image.altMissing]), ...(small ? [g.smallShort] : [])].join('. ')}>
                       <Icon name="warning" />
                     </span>
                   )}
+                  {small ? (
+                    <span id={`${id}-${item._key}-small`} className="sr-only">
+                      {g.smallShort}
+                    </span>
+                  ) : null}
                 </AssetCrop>
               </button>
               <Grip name={name} index={index} drag={drag} move={list.move} className="pic-grip" />
@@ -125,6 +165,8 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
           sub={label}
           value={shown.value ?? undefined}
           frames={of?.frames}
+          minWidth={of?.minWidth}
+          minHeight={of?.minHeight}
           returnFocus={opener}
           onClosed={() => setOpen(null)}
           onChange={(next) => (next === undefined ? remove(at) : list.replace(shown._key, next as ImageValue))}

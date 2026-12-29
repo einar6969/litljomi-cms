@@ -161,7 +161,7 @@ test('a caption follows to the site: on its way, with the card\'s badge and â€žÃ
   });
   expect(saved.status).toBe(200);
   await page.reload();
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
 
   // The caption, changed in the library: on its way, nothing claimed of the site yet.
@@ -181,7 +181,7 @@ test('a caption follows to the site: on its way, with the card\'s badge and â€žÃ
   await entry.goto(`/t/demo/event/${entryId}`);
   await entry.getByLabel('Location').fill(`HÃ¶fnin ${token}`);
   await expect(entry.getByTestId('publish-state')).toHaveText(t.publish.changed, SAVED);
-  await entry.getByRole('button', { name: t.publish.publish }).click();
+  await entry.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(entry.getByTestId('publish-state')).not.toHaveText(t.publish.changed, SAVED);
   await expect(entry.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
   await entry.close();

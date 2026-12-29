@@ -3,14 +3,14 @@
 // `--no-deps`. They land in e2e-screenshots/look/<name>-<width>.png.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
 import { chooseFromMenu, openHistory, openVersion } from '../support/entry-bar';
 import { expect, test } from '../support/test';
-import { LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookIds } from './look';
+import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookDemoIds, type LookIds } from './look';
 
 /** `serial`: the screen saves something, so its widths are taken one after the other (stage 6). */
-type Screen = { path: string | ((ids: LookIds) => string); open?: (page: Page) => Promise<unknown>; serial?: true };
+type Screen<Ids = LookIds> = { path: string | ((ids: Ids) => string); open?: (page: Page) => Promise<unknown>; serial?: true };
 
 const project = ({ project }: LookIds) => `/project/${project}`;
 const picker = (page: Page) => page.getByTestId('library-picker');
@@ -254,16 +254,177 @@ const SCREENS: Record<string, Screen> = {
       await expect(control.getByRole('button', { name: t.editor.richText.linkEntry })).toBeEnabled();
     },
   },
+  // Phase V, increment 3, part B (written 2026-12-29, not yet taken: both stack slots were held).
+  // WR-05: the readiness line of a draft without pictures, opened to its gaps: in the column at 1440,
+  // and at 375 in „Birting“, which the foot's line opens.
+  'entry-readiness': {
+    path: ({ bare }) => `/project/${bare}`,
+    open: async (page) => {
+      const foot = page.locator('.bar-ready').getByRole('button');
+      if (await foot.isVisible()) await foot.click();
+      const line = page.getByTestId('readiness').locator('visible=true').first();
+      await line.locator('.ready-sum').click();
+      await expect(line.getByRole('link').first()).toBeVisible();
+    },
+  },
+  // WR-06 (increment 3): a value that does not look like what the field holds, here the studio's
+  // email on its contact page. The notice informs and refuses nothing.
+  'field-format': {
+    path: '/contact',
+    serial: true,
+    open: async (page) => {
+      const field = page.locator('#field-email');
+      if ((await field.inputValue()) !== 'nonni@daemi') {
+        await field.fill('nonni@daemi');
+        await expect(page.getByRole('status')).toHaveText(t.editor.saved);
+      }
+      await expect(page.locator('.fnote[data-notice="email"]')).toBeVisible();
+    },
+  },
+  // WR-15: the undo line beside a field, here a video's still chosen and then removed. The video is
+  // empty again afterwards, so the draft is left as it was.
+  'field-undo': {
+    path: ({ draft }) => `/project/${draft}`,
+    serial: true,
+    open: async (page) => {
+      const still = page.getByRole('group', { name: t.editor.video.still }).first();
+      await still.getByRole('button', { name: t.editor.image.fromLibrary }).click();
+      await picker(page).getByRole('option').first().click();
+      await picker(page).getByTestId('picker-confirm').click();
+      await expect(picker(page)).toHaveCount(0);
+      await still.getByRole('button', { name: t.editor.image.remove }).click();
+      await expect(still.getByTestId('undo-line')).toBeVisible();
+      await still.getByTestId('undo-line').scrollIntoViewIfNeeded();
+    },
+  },
+  // TM-13: „Sækja bara þennan reit“ under a field of an earlier version that differs from the draft.
+  // Nothing is pressed, so nothing is saved.
+  'version-fetch': {
+    path: ({ dirty }) => `/project/${dirty}`,
+    open: async (page) => {
+      await openCompared(page, PICTURES);
+      // Near the top: on a phone the restore's foot covers the lower half, where the button would count as in view.
+      await page.getByTestId('history-panel').getByTestId('field-fetch').first().evaluate((el: HTMLElement) => {
+        el.style.scrollMarginTop = '120px';
+        el.scrollIntoView({ block: 'start' });
+      });
+    },
+  },
+  // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
+  // draft, so it is the last of this project's pictures; a full run makes the project anew.
+  'field-fetched': {
+    path: ({ refused }) => `/project/${refused}`,
+    serial: true,
+    open: async (page) => {
+      // Each width fetches from a version of its own: what one has fetched, the other is not offered.
+      await openCompared(page, (page.viewportSize()?.width ?? 0) < 1024 ? PICTURES : TEXT);
+      const panel = page.getByTestId('history-panel');
+      await panel.getByTestId('field-fetch').first().click();
+      await expect(panel.getByTestId('version-comparison')).toHaveAttribute('aria-busy', 'false');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await page.getByTestId('undo-line').first().scrollIntoViewIfNeeded();
+    },
+  },
+  // WR-17: „XX“ typed into the title, its notice under the field, and the question „Birta“ asks first. Last,
+  // since it leaves „XX“ in this draft's title; a full run makes the draft anew.
+  'placeholder-question': {
+    path: ({ draft }) => `/project/${draft}`,
+    serial: true,
+    open: async (page) => {
+      const title = page.locator('#field-title');
+      if (!(await title.inputValue()).includes(' XX')) await title.fill(`${await title.inputValue()} XX`);
+      await expect(page.locator('.fnote[data-notice="placeholder"]').first()).toBeVisible();
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('placeholder-question')).toBeVisible();
+    },
+  },
+};
+
+/** Brings a part of the form to the upper part of the window, clear of the bar at the top. */
+const toTop = (part: Locator) =>
+  part.evaluate((el: HTMLElement) => {
+    el.style.scrollMarginTop = '110px';
+    el.scrollIntoView({ block: 'start' });
+  });
+const program = (page: Page) => page.getByRole('group', { name: 'Program' });
+/** The first photo of the demo gallery, opened. */
+const openPhoto = async (page: Page) => {
+  await expect(page.locator('[data-too-small].alt-missing')).toBeVisible();
+  await program(page).locator('.pic').first().click();
+  // The pointer would be left resting on whatever the panel puts there, and open its tooltip.
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId('image-panel').locator('.fnote').first()).toBeVisible();
+};
+const videoTitle = async (page: Page) => {
+  const title = program(page).getByRole('textbox', { name: t.editor.video.title, exact: true });
+  await expect(title).toBeAttached();
+  // A list's item may be closed until asked for.
+  if (!(await title.isVisible())) await program(page).locator('[data-item-key="v0"] button[aria-expanded="false"]').first().click();
+  await toTop(title);
+};
+
+/** What the form guides by (increment 3a), on the demo tenant, whose module has each of these. */
+const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
+  // WR-04, WR-06: help under „Location“, help under „End date“ for a workshop, and the rule that it is not before the start.
+  'field-help': {
+    path: ({ help }) => `/event/${help}`,
+    open: async (page) => {
+      await expect(page.locator('#field-endDate-notice')).toBeVisible();
+      await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  // WR-03: a video's title, the demo tenant's one text with a limit (200): near it, and past it.
+  'field-limit-near': { path: ({ near }) => `/event/${near}`, open: videoTitle },
+  'field-limit-over': { path: ({ over }) => `/event/${over}`, open: videoTitle },
+  // WR-03: a length to aim for.
+  'field-target': {
+    path: ({ target }) => `/event/${target}`,
+    open: async (page) => {
+      await expect(page.locator('#field-program-intro-help [data-target]')).toBeVisible();
+      await toTop(page.locator('#field-program-intro'));
+    },
+  },
+  // WR-06: a format. The site's „Tagline“ stands for an email field; what is typed is the same each time.
+  // MD-13: the gallery's count, and in the photo's panel the notice.
+  'image-small': {
+    path: ({ gallery }) => `/event/${gallery}`,
+    open: async (page) => {
+      await expect(page.locator('[data-too-small].alt-missing')).toBeVisible();
+      await toTop(program(page).getByRole('group', { name: 'Gallery' }));
+    },
+  },
+  'image-small-panel': { path: ({ gallery }) => `/event/${gallery}`, open: openPhoto },
+  // WR-03: what a paste into an alt text had no room for. It fills that text to its limit.
+  'lost-text': {
+    path: ({ alt }) => `/event/${alt}`,
+    serial: true,
+    open: async (page) => {
+      await openPhoto(page);
+      const input = page.getByTestId('image-panel').locator('input[name$="-alt"]');
+      await input.evaluate((el: HTMLInputElement) => {
+        el.focus();
+        el.select();
+        const data = new DataTransfer();
+        data.setData('text/plain', 'Kórinn stendur í þremur röðum á sviðinu í ljósbláum bolum og stjórnandinn snýr að salnum. '.repeat(12));
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      });
+      const lost = page.getByTestId('image-panel').locator('.lost');
+      await expect(lost).toBeVisible();
+      await lost.scrollIntoViewIfNeeded();
+    },
+  },
 };
 
 test.use({ storageState: LOOK_SESSION });
 
-const take = (name: string, { path, open }: Screen) => {
+const take = <Ids,>(name: string, { path, open }: Screen<Ids>, tenant = 'dld', idsFile = LOOK_IDS) => {
   for (const [width, height] of [[1440, 900], [375, 812]] as const) {
     test(`${name} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      const ids = JSON.parse(readFileSync(LOOK_IDS, 'utf8')) as LookIds;
-      await page.goto(`/t/dld${typeof path === 'string' ? path : path(ids)}`);
+      const ids = JSON.parse(readFileSync(idsFile, 'utf8')) as Ids;
+      await page.goto(`/t/${tenant}${typeof path === 'string' ? path : path(ids)}`);
       await page.waitForLoadState('networkidle');
       await open?.(page);
       // Every image in view has loaded, also the ones an opened dialog brought.
@@ -286,3 +447,11 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   if (screen.serial) test.describe.serial(name, () => take(name, screen));
   else take(name, screen);
 }
+test.describe('demo', () => {
+  test.use({ storageState: LOOK_DEMO_SESSION });
+  for (const [name, screen] of Object.entries(DEMO_SCREENS)) {
+    const pictures = () => take(name, screen, 'demo', LOOK_DEMO_IDS);
+    if (screen.serial) test.describe.serial(name, pictures);
+    else pictures();
+  }
+});

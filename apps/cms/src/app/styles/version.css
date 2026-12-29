@@ -72,6 +72,18 @@
     margin-top: 12px;
   }
 
+  /* TM-13: „Sækja bara þennan reit“ under a field that differs from the draft: quiet, in line with the
+     field's text. Off or done it keeps its place and says so by its colour and its words. */
+  .vc-fetch {
+    align-self: flex-start;
+    margin: 10px 0 0 -10px;
+  }
+
+  .vc-fetch[aria-disabled='true'] {
+    color: var(--ink-subtle);
+    cursor: default;
+  }
+
   .vc-text {
     font-size: 14px;
     line-height: 20px;

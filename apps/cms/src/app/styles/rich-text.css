@@ -59,6 +59,21 @@
     margin-top: 12px;
   }
 
+  /* WR-17: a standalone „XX“ in the text, marked where it stands while it is written; and an image
+     whose alt text or caption holds one. Amber: something to look at, never an error. */
+  .rt-content .rt-xx {
+    border-radius: 3px;
+    background: var(--warn-bg);
+    box-shadow: 0 0 0 1px var(--warn-line);
+    color: var(--warn);
+  }
+
+  .rt-content .rt-xx-img {
+    border-radius: 8px;
+    outline: 2px solid var(--warn-dot);
+    outline-offset: 2px;
+  }
+
   .rt-content .tiptap h2 {
     font-size: 20px;
     line-height: 28px;

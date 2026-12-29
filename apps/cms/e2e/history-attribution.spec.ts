@@ -23,7 +23,7 @@ test('the history names who published each version, read once as the panel opens
   test.setTimeout(6 * 60_000);
   await ensureDemoSite(page);
   const { entryId } = await newDemoEvent(page, `Sumarhátíð ${randomBytes(2).toString('hex')}`);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   const state = page.getByTestId('publish-state');
   await expect(state).toHaveText(t.publish.live, CONFIRMED);
   const { ids } = await arrangePublishers(entryId);

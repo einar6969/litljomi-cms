@@ -4,6 +4,7 @@ import { number } from '@litljomi/cms-schema/src/fields/number.ts';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, Field } from '@/ui/Field';
+import { withHelp } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 
 /** A number as the editor reads it: an Icelandic decimal comma. */
@@ -33,7 +34,7 @@ const textOf = (value: unknown): string => (typeof value === 'number' ? formatNu
  * draft rule: type, range and whole numbers), so a half-typed one never makes the draft invalid.
  * Arrow up and down step by one within the range.
  */
-export function NumberField({ id, label, required, value, onChange, min, max, integer = false }: FieldProps) {
+export function NumberField({ id, label, required, value, onChange, min, max, integer = false, help: guide, notices }: FieldProps) {
   const schema = useMemo(() => number({ label, min, max, integer }).draftSchema(), [label, min, max, integer]);
   const [text, setText] = useState(textOf(value));
   const [valid, setValid] = useState(true);
@@ -64,10 +65,10 @@ export function NumberField({ id, label, required, value, onChange, min, max, in
     change(formatNumber(next));
   };
 
-  const help = numberHelp({ min, max, integer });
+  const help = withHelp(numberHelp({ min, max, integer }), guide);
   const error = !valid ? t.editor.number.invalid : storedInvalid ? t.editor.invalidStored : null;
   return (
-    <Field label={label} htmlFor={id} required={required} help={help} error={error}>
+    <Field label={label} htmlFor={id} required={required} help={help} notices={notices} error={error}>
       <input
         type="text"
         inputMode={integer && (min === undefined || min >= 0) ? 'numeric' : 'decimal'}
@@ -76,7 +77,7 @@ export function NumberField({ id, label, required, value, onChange, min, max, in
         required={required}
         value={text}
         aria-invalid={error !== null}
-        aria-describedby={describedByOf(id, { help, error })}
+        aria-describedby={describedByOf(id, { help, notices, error })}
         onChange={(e) => change(e.target.value)}
         onKeyDown={step}
       />

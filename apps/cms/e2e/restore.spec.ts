@@ -36,7 +36,7 @@ const history = (page: Page) => page.getByTestId('history-panel').getByRole('reg
 const revisions = (page: Page) => history(page).getByTestId('revision');
 
 async function publishAndWait(page: Page) {
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).not.toHaveText(t.publish.live);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
 }

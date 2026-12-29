@@ -49,9 +49,9 @@ const memberType = defineType({
     location: text({ label: 'Staður', required: true, max: 200 }),
     manager: text({ label: 'Stjórnandi', max: 120 }),
     managerTitle: select({ label: 'Starfsheiti stjórnanda', options: MANAGER_TITLES }),
-    phone: text({ label: 'Sími', max: 40 }),
-    fax: text({ label: 'Fax', max: 40 }),
-    email: text({ label: 'Netfang', max: 200 }),
+    phone: text({ label: 'Sími', max: 40, format: 'phone' }),
+    fax: text({ label: 'Fax', max: 40, format: 'phone' }),
+    email: text({ label: 'Netfang', max: 200, format: 'email' }),
     website: link({ label: 'Vefsíða' }),
     facebook: link({ label: 'Facebook' }),
     instagram: link({ label: 'Instagram' }),
@@ -99,6 +99,15 @@ const boardType = defineType({
   orderBy: 'chairman',
 });
 
+/** What the editor says where a news article is chosen. */
+const NEWS_WORDS = {
+  choose: 'Velja frétt',
+  replace: 'Skipta um frétt',
+  remove: 'Fjarlægja frétt',
+  search: 'Leita að frétt',
+  none: 'Engin frétt passar við leitina.',
+};
+
 const cakeType = defineType({
   name: 'cake',
   version: 1,
@@ -108,7 +117,7 @@ const cakeType = defineType({
     name: text({ label: 'Heiti', required: true, max: 120 }),
     image: image({ label: 'Mynd', required: true }),
     description: text({ label: 'Lýsing', multiline: true, max: 1000 }),
-    news: reference({ label: 'Tengd frétt', to: ['news'] }),
+    news: reference({ label: 'Tengd frétt', to: ['news'], words: NEWS_WORDS }),
   },
   // `year` is a text field, so the list's title can be text. Newest first, set by hand (A10).
   preview: { title: 'year' },
@@ -121,8 +130,8 @@ const contactType = defineType({
   version: 1,
   label: 'Tengiliðaupplýsingar',
   fields: {
-    email: text({ label: 'Netfang', required: true, max: 200 }),
-    phone: text({ label: 'Sími', max: 40 }),
+    email: text({ label: 'Netfang', required: true, max: 200, format: 'email' }),
+    phone: text({ label: 'Sími', max: 40, format: 'phone' }),
     address: group({
       label: 'Heimilisfang',
       fields: {
@@ -248,7 +257,7 @@ export default defineModule({
         secondaryImage: image({ label: 'Aukamynd' }),
         // The label of the site's source button (decision 42.2, Q2); the site shows the button only
         // when an external source has a label.
-        sourceLabel: text({ label: 'Texti á heimildahnappi', max: 80 }),
+        sourceLabel: text({ label: 'Texti á heimildahnappi', max: 80, help: 'Hnappurinn birtist aðeins ef hér er texti og heimildin er á öðrum vef.' }),
         gallery: list(image({ label: 'Mynd' }), { label: 'Fleiri myndir', max: 20 }),
       },
       sections: [
@@ -267,14 +276,14 @@ export default defineModule({
     {
       group: 'Efni',
       items: [
-        { type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper' },
-        { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', icon: 'cake' },
+        { type: 'news', label: 'Fréttir', create: 'Ný frétt', empty: 'Engar fréttir ennþá.', icon: 'newspaper' },
+        { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', empty: 'Engin kaka ársins ennþá.', icon: 'cake' },
       ],
     },
     {
       group: 'Sambandið',
       items: [
-        { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', icon: 'users' },
+        { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users' },
         { type: 'board', label: 'Stjórn', singleton: true },
         { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
       ],

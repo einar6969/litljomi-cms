@@ -11,7 +11,6 @@ import { entryName, pageTitle } from '@/lib/page-title';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { OneLine } from '@/ui/OneLine';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
@@ -19,6 +18,10 @@ import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } fr
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
 import { publishControls, restoredLine } from '../publish/controls';
+import type { Gap } from '../publish/gaps';
+import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
+import { ReadinessLine } from '../publish/ReadinessLine';
+import { PlaceholderQuestion } from '../publish/PlaceholderQuestion';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
@@ -30,15 +33,20 @@ import { EditorBar } from './EditorBar';
 import { IntroFrame } from './IntroFrame';
 import { holdHistory, withFirst, withOlder } from './history-rows';
 import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
-import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
+import { goToField } from './go-to-field';
+import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
+import { Refused, type RefusedHere } from './FieldGuide';
 import { FormKeys } from './FormKeys';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { NOBODY_YET, RevisionHistory, type HistoryFrame } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
+import { useFieldSets } from './undo';
+import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
+import { TitleInput } from './TitleInput';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
@@ -53,6 +61,8 @@ type Props = {
   titleKey: string;
   initialData: Record<string, unknown>;
   initialVersion: number;
+  /** What the publish validator has against the draft as the page read it (WR-05, `gapsOf`); null or absent: not known. */
+  initialGaps?: Gap[] | null;
   /** The entry has a published revision (Task 25: the publish panel offers to take it down). */
   published?: boolean;
   /** The draft version that is published now (`published_draft_version`), or null. */
@@ -126,6 +136,7 @@ export function EntryForm({
   titleKey,
   initialData,
   initialVersion,
+  initialGaps,
   published = false,
   publishedVersion = null,
   sameAsPublished = false,
@@ -165,6 +176,10 @@ export function EntryForm({
   // the page's own title is right.
   const [saved, setSaved] = useState<{ title: string; count: number } | null>(null);
   const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), count: (last?.count ?? 0) + 1 })), [titleKey]);
+  // WR-05: what the last save said the draft still lacks. It is of the saved draft, a beat behind what
+  // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
+  const savedGaps = useSavedGaps(initialVersion, initialGaps, initialData);
+  const { saved: gapsSaved, forget: forgetGaps } = savedGaps;
   const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown) =>
     noteSave(
       id,
@@ -173,6 +188,7 @@ export function EntryForm({
         if (result.ok) {
           noteVersion(id, result.version);
           nameSaved(values as Record<string, unknown>);
+          gapsSaved(result.version, result.gaps, values as Record<string, unknown>);
         }
         return result;
       }),
@@ -202,7 +218,15 @@ export function EntryForm({
     if (theirs === null) return;
     replaceValues(theirs);
     nameSaved(theirs);
-  }, [takeTheirs, replaceValues, nameSaved]);
+    // Their version's gaps were never read here: nothing is said of them until the next save answers.
+    forgetGaps();
+  }, [takeTheirs, replaceValues, nameSaved, forgetGaps]);
+  const { keepMine: saveMine } = autosave;
+  const keepMine = useCallback(() => {
+    // What the last save here said is of a draft before theirs: gone until this one answers.
+    forgetGaps();
+    saveMine();
+  }, [forgetGaps, saveMine]);
   const change = useCallback(
     (key: string, value: unknown) => {
       const next = { ...latest.current };
@@ -214,6 +238,15 @@ export function EntryForm({
     },
     [schedule],
   );
+  // F3: a field set from outside itself (TM-13: one field of an earlier version), through `change` like
+  // any edit, mounted anew to show it, with its way back beside it (form/undo.ts).
+  const [readValues] = useState(() => () => latest.current);
+  const [focusField] = useState(() => (key: string) => goToField({ key }));
+  const outside = useFieldSets({ read: readValues, data, change, generation, focus: focusField });
+  const setBack = (key: string) => {
+    const line = outside.line(key);
+    return line === null ? null : <UndoLine line={line} onUndo={() => outside.undo(key)} />;
+  };
   const fieldLabels = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, f.label])), [fields]);
   // Whether the publish panel says the entry is on the site or on its way there (H2).
   const [onSite, setOnSite] = useState(published);
@@ -294,34 +327,31 @@ export function EntryForm({
   // The fields as the form has them, for the history and what a version is compared by.
   const inOrder = useMemo(() => [...order.flatMap((key) => fieldsByKey.get(key) ?? []), ...fields.filter((f) => !order.includes(f.key))], [order, fieldsByKey, fields]);
   const { answering, titles } = publication;
+  // The form's values when it first showed the refusal: what its positions are read by.
+  const refusedAt = useRef<{ request: string; data: Record<string, unknown> } | null>(null);
+  if (answering && refusedAt.current?.request !== answering.request_id) refusedAt.current = { request: answering.request_id, data: latest.current };
   const named = useMemo(
-    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles)),
-    [answering, fields, order, fieldLabels, titles],
+    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles), data, refusedAt.current?.data),
+    [answering, fields, order, fieldLabels, titles, data],
   );
+  // All it named was texts over their limit, and each is within it now (WR-03): the refusal has nothing
+  // left to say here. The pill still says how the last request ended.
+  const refusalSettled = named !== null && named.length === 0;
   // A list item is named by its position in the version refused. The first time the form shows a
   // refusal it takes the key (`_key`) of the item at that position, so the mark, the link and the
   // item's number follow the item when the editor moves or removes items; a removed item is no
   // longer named. (Later edits are held while a publish is decided, so the form then holds that version.)
-  const placedFor = useRef<{ request: string; keys: Map<string, string | null> } | null>(null);
   const refused = useMemo(() => {
     if (!named || !answering) return named;
-    if (placedFor.current?.request !== answering.request_id) {
-      const keys = new Map<string, string | null>();
-      for (const f of named) {
-        if (f.item === undefined) continue;
-        const list = latest.current[f.key];
-        const item = Array.isArray(list) ? (list[f.item] as { _key?: unknown } | undefined) : undefined;
-        keys.set(`${f.key}:${f.item}`, typeof item?._key === 'string' ? item._key : null);
-      }
-      placedFor.current = { request: answering.request_id, keys };
-    }
     const placed: RefusedField[] = [];
     for (const f of named) {
       if (f.item === undefined) {
         placed.push(f);
         continue;
       }
-      const itemKey = placedFor.current.keys.get(`${f.key}:${f.item}`) ?? null;
+      const then = refusedAt.current?.data[f.key];
+      const item = Array.isArray(then) ? (then[f.item] as { _key?: unknown } | undefined) : undefined;
+      const itemKey = typeof item?._key === 'string' ? item._key : null;
       const list = data[f.key];
       const position = itemKey !== null && Array.isArray(list) ? list.findIndex((item) => (item as { _key?: unknown } | null)?._key === itemKey) : -1;
       if (position !== -1) placed.push({ ...renumbered(f, fieldLabels[f.key] ?? f.key, position), itemKey: itemKey! });
@@ -333,25 +363,35 @@ export function EntryForm({
     for (const r of refused ?? []) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
     return byKey;
   }, [refused]);
+  // WR-05: the readiness line. Not beside a refusal that names its fields, which says more and is the
+  // worker's own word; and not while the form cannot save (a conflict, a lost session, a copy from the
+  // tab not yet saved), when what was last saved is not what is on the screen.
+  const ready = useMemo(() => (refused || blocked ? null : readinessOf(savedGaps.held, fields, order, data)), [refused, blocked, savedGaps.held, fields, order, data]);
+  // One line in two places (with the bar's notes, and under the bar), so one answer to whether it is open.
+  const [readyOpen, setReadyOpen] = useState(false);
+  const readyLine = ready ? <ReadinessLine readiness={ready} open={readyOpen} onOpenChange={setReadyOpen} /> : null;
   const field = (key: string, part?: FormSection) => {
     const f = fieldsByKey.get(key);
     if (!f) return null;
     const problems = refusedByKey.get(f.key);
     return (
       <div
-        key={`${f.key}:${generation}`}
+        key={`${f.key}:${generation}:${outside.mark(f.key)}`}
         // A card with a fixed place takes its share of the row by its picture's shape.
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
-          <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} onChange={(value) => change(f.key, value)} />
+          <Refused.Provider value={refusedAtControl(f.key, problems)}>
+            <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
+          </Refused.Provider>
         </RefusedItems.Provider>
         {problems?.map((p, i) => (
-          <p key={i} className="err refusal-line" data-testid={`refusal-${f.key}`}>
+          <p key={i} id={refusalId(f.key, i)} className="err refusal-line" data-testid={`refusal-${f.key}`}>
             <Icon name="alert" />
             {p.line}
           </p>
         ))}
+        {setBack(f.key)}
         {shortcuts.filter((s) => s.after === f.key).map((s) => (
           <ImageShortcut key={s.href} shortcut={s} />
         ))}
@@ -405,8 +445,12 @@ export function EntryForm({
     publishing: publication.publishing,
     redelivering: publication.redelivering,
     refusedFields: refused?.length ?? 0,
+    refusalSettled,
     now: new Date(),
   });
+
+  // Null: what the refusal could not tell as fields is said in words (PublicationNotes).
+  const refusalStrip = refused ? <RefusalStrip fields={refused} /> : refusalSettled ? <></> : null;
 
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
@@ -434,10 +478,16 @@ export function EntryForm({
         unsaved={pending || autosave.state === 'saving'}
         blocked={blocked}
         publishing={publication.publishing}
+        onFetchField={outside.set}
       />
     ),
     unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
-    notes: <PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />,
+    notes: (
+      <>
+        <PublicationNotes publication={publication} refusal={refusalStrip} />
+        {readyLine}
+      </>
+    ),
   };
   const notices = (
     <>
@@ -450,7 +500,7 @@ export function EntryForm({
         </Notice>
       ) : null}
       {autosave.state === 'conflict' ? (
-        <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
+        <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={keepMine} reloadTheirs={reloadTheirs} />
       ) : autosave.state === 'restored' ? (
         <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
       ) : (
@@ -464,16 +514,23 @@ export function EntryForm({
       <EditorTenantProvider value={tenant}>
         <IntroFrame
           {...actions}
+          settled={refusalSettled ? controls.pill : undefined}
           id={`intro-${entryId}`}
           entryId={entryId}
           name={fixedHeading ?? title}
           publish={inline.publish}
           toPublish={toPublish}
           // A refusal that names the field is said at the field, the only one there is: no strip of links.
-          notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}
+          notes={
+            <>
+              <PublicationNotes publication={publication} refusal={refused || refusalSettled ? <></> : null} />
+              {readyLine}
+            </>
+          }
         >
           {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
           <FormKeys onSave={askSave} help={false} />
+          <PlaceholderQuestion publication={publication} go={goToField} />
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
@@ -508,6 +565,8 @@ export function EntryForm({
       <LeavingProvider value={leaving}>
         {browserTitle}
         <FormKeys onSave={askSave} />
+        {/* WR-17: what a publish asks first, whichever of this entry's controls it was pressed in. */}
+        <PlaceholderQuestion publication={publication} go={goToField} />
         {header}
         <EditorBar
           {...actions}
@@ -523,7 +582,13 @@ export function EntryForm({
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
           // commit) steps aside from the strip where the lines are in view (the column, entry.css), and
           // what the phone's foot says itself below 1024 px (responsive.css).
-          notes={<PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
+          notes={
+            <>
+              <PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refusalStrip} />
+              {readyLine}
+            </>
+          }
+          readiness={ready ? { words: readinessLine(ready), line: (leave) => <ReadinessLine readiness={ready} leave={leave} place="sheet" /> } : null}
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
@@ -541,6 +606,8 @@ export function EntryForm({
           }
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
+        {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
+        {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
         <div className="ed-page">
           {notices}
           <form onSubmit={(e) => e.preventDefault()} className="ed-form">
@@ -548,13 +615,16 @@ export function EntryForm({
               <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
                 {titleField ? (
                   <>
-                    <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+                    <Refused.Provider value={refusedAtControl(titleField.key, refusedTitle)}>
+                      <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
+                    </Refused.Provider>
                     {refusedTitle?.map((p, i) => (
-                      <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
+                      <p key={i} id={refusalId(titleField.key, i)} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
                         <Icon name="alert" />
                         {p.line}
                       </p>
                     ))}
+                    {setBack(titleField.key)}
                   </>
                 ) : (
                   <h1>{fixedHeading ?? title}</h1>
@@ -573,36 +643,14 @@ export function EntryForm({
   );
 }
 
-const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
+/** The id of a refusal's line under its field, for the control's `aria-describedby`. */
+const refusalId = (key: string, index: number) => `field-${key}-refusal-${index}`;
 
-/**
- * The title as the page's heading: the title field itself, in the headings' face. The line under it
- * and the pencil after it, which is its label, say that it is edited where it stands; „Án titils“ in
- * grey when it is empty.
- */
-function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value: unknown; onChange: (value: unknown) => void }) {
-  const id = `field-${field.key}`;
-  const text = typeof value === 'string' ? value : '';
-  return (
-    <div className="ed-title-row">
-      <OneLine
-        id={id}
-        name={id}
-        className="ed-title"
-        value={text}
-        required={field.required}
-        maxLength={field.max}
-        placeholder={t.entries.untitled}
-        autoComplete="off"
-        onChange={(next) => onChange(next === '' ? undefined : next)}
-      />
-      <label htmlFor={id} className="ed-title-pen">
-        <span className="sr-only">{field.label}</span>
-        <Icon name="pencil" />
-      </label>
-    </div>
-  );
-}
+/** What the field's own controls are told of the refusal's lines under it, or null when it has none. */
+const refusedAtControl = (key: string, problems: readonly RefusedField[] | undefined): RefusedHere | null =>
+  problems ? { control: `field-${key}`, lines: problems.map((_, i) => refusalId(key, i)).join(' '), excess: problems.find((p) => p.excess !== undefined)?.excess ?? null } : null;
+
+const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
 
 /**
  * R16: the strip under the bar for a refused publish that names its fields: how many need fixing,
@@ -625,30 +673,6 @@ function RefusalStrip({ fields }: { fields: RefusedField[] }) {
       </span>
     </div>
   );
-}
-
-const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"], button, [tabindex]:not([tabindex="-1"])';
-
-/** Brings a named field (or one of its list's items) into view, opens the item and focuses it. */
-function goToField(f: RefusedField) {
-  const wrap = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(f.key)}"]`);
-  if (!wrap) return;
-  let target: HTMLElement = wrap;
-  if (f.itemKey !== undefined) {
-    const item = wrap.querySelector(`[data-item-key="${CSS.escape(f.itemKey)}"]`);
-    if (item instanceof HTMLElement) {
-      // A list that closes its items opens this one (it listens for the event).
-      item.dispatchEvent(new CustomEvent(OPEN_ITEM_EVENT, { bubbles: true }));
-      target = item;
-    }
-  }
-  const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  target.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
-  // The field's own control first (`#field-<key>`), else the first that takes focus; a file input
-  // is visually hidden but reached through its label.
-  const own = f.item === undefined ? document.getElementById(`field-${f.key}`) : null;
-  const control = own?.matches(FOCUSABLE) ? own : (target.querySelector<HTMLElement>(`[data-item-body] ${FOCUSABLE}`) ?? target.querySelector<HTMLElement>(FOCUSABLE));
-  control?.focus({ preventScroll: true });
 }
 
 /**

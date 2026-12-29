@@ -8,10 +8,10 @@ import { t } from '../../src/i18n/is';
 import { ageFileChange, arrangeWorkspace, lookHistory, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
-import { PERSONA_PASSWORD } from '../support/personas';
+import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
 import { submitSignIn } from '../support/sign-in';
 import { expect, test } from '../support/test';
-import { LOOK_IDS, LOOK_SESSION, type LookIds } from './look';
+import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, type LookDemoIds, type LookIds } from './look';
 
 const TITLES = ['Torgið við höfnina', 'Garður á þaki – svalir og skjól', 'Leiksvæði', 'Skipulagstillaga að nýju útivistarsvæði við ána', 'Stígar', 'Uppkast án myndar'];
 
@@ -102,5 +102,58 @@ test('content', async ({ page }) => {
   const [mine] = await apiRows<{ updated_by: string }>(editor, `entry_list?select=updated_by&id=eq.${projects[2]}`);
   await lookHistory({ entries, others, assets: assets.map((a) => a.id), me: mine!.updated_by });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, pending: assets[2]!.id } satisfies LookIds));
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+});
+
+test('content on demo', async ({ page }) => {
+  await submitSignIn(page, PERSONA_EMAILS.editor_demo, PERSONA_PASSWORD);
+  await page.waitForURL('**/t/demo');
+  mkdirSync(dirname(LOOK_DEMO_SESSION), { recursive: true });
+  await page.context().storageState({ path: LOOK_DEMO_SESSION });
+
+  await page.goto('/t/demo/assets');
+  const run = Date.now().toString(36);
+  const upload = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(`${SUPABASE_URL}/storage/`));
+  // The gallery asks for 1600 px of width: one picture under it, one over.
+  const wide = await sharp(await picture(3)).resize(2000, 1500).jpeg().toBuffer();
+  await page.locator('input[type=file]').first().setInputFiles([
+    { name: `litil-${run}.jpg`, mimeType: 'image/jpeg', buffer: await picture(1) },
+    { name: `stor-${run}.jpg`, mimeType: 'image/jpeg', buffer: wide },
+  ]);
+  const editor = await editorHeadersOf(await upload);
+  let assets: { id: string; filename: string }[] = [];
+  await expect(async () => {
+    assets = await apiRows(editor, `asset_list?select=id,filename&filename=like.*-${run}.jpg&order=filename`);
+    expect(assets).toHaveLength(2);
+  }).toPass({ timeout: 60_000 });
+
+  const rpc = async (name: string, body: object) => {
+    const response = await fetch(requireLoopback(`${SUPABASE_URL}/rest/v1/rpc/${name}`), {
+      method: 'POST',
+      headers: { ...editor, 'content-type': 'application/json', 'content-profile': 'api' },
+      body: JSON.stringify(body),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`${name} answered ${response.status}: ${text}`);
+    return text ? (JSON.parse(text) as unknown) : null;
+  };
+  const [tenant] = await apiRows<{ id: string }>(editor, 'my_tenants?select=id&slug=eq.demo');
+  // Titles late in the alphabet: a reference picker reads the first 200 by title, and these stay out of the specs' way.
+  const event = async (slug: string, title: string, data: object) => {
+    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'event', p_slug: `${slug}-${run}`, p_schema_version: 1 })) as string;
+    await rpc('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: { title, startDate: '2027-05-10', ...data }, p_schema_version: 1, p_title: title, p_sort_at: null, p_preview_detail: null });
+    return id;
+  };
+  const video = (title: string) => ({ videos: [{ _key: 'v0', value: { url: 'https://vimeo.com/1', title, still: null } }] });
+  const long = 'Upptaka frá vorhátíðinni í Hörpu þar sem kórinn og hljómsveitin fluttu saman ný og gömul lög fyrir fullum sal. ';
+  const photos = () => ({ gallery: [assets[0]!, assets[1]!].map((asset, i) => ({ _key: `p${i}`, value: { _ref: asset.id, _kind: 'asset', alt: i ? 'Salurinn séður frá sviðinu' : 'Kórinn á sviðinu' } })) });
+  const ids: LookDemoIds = {
+    help: await event('hjalp', 'Þjóðlagasmiðja', { endDate: '2027-05-01', category: 'workshop', location: 'Harpa' }),
+    near: await event('nalaegt', 'Þjóðlagakvöld', { program: video(long.repeat(2).slice(0, 172)) }),
+    over: await event('yfir', 'Þorrablót', { program: video(long.repeat(2).slice(0, 212)) }),
+    target: await event('markmid', 'Þrettándagleði', { program: { intro: 'Kvöldstund með söng og dansi við höfnina fyrir alla fjölskylduna.' } }),
+    gallery: await event('myndir', 'Þjóðhátíðardagskrá', { program: photos() }),
+    alt: await event('alt', 'Þjóðdansakvöld', { program: photos() }),
+  };
+  writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
 });

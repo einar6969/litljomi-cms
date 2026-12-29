@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { definedOnly, draftOf, publishOf, type FieldKind, type FieldOptionOverrides } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind, type FieldOptionOverrides } from '../field-kind.ts';
 
 export interface SelectOption {
   /** What is stored and delivered. */
@@ -8,7 +8,7 @@ export interface SelectOption {
   label: string;
 }
 
-export interface SelectOptions {
+export interface SelectOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
   /** The fixed list of choices, in display order. */
@@ -44,6 +44,7 @@ export function select(o: SelectOptions): SelectField {
     kind: 'select',
     label: o.label,
     required,
+    ...displayOf('select', o),
     options,
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),

@@ -386,3 +386,95 @@ describe('the restore', () => {
     });
   });
 });
+
+describe('one field of the version, by itself (TM-13)', () => {
+  const fetchButton = (key: string) => (field$(key) ?? container.querySelector<HTMLElement>(`[data-testid="version-lost-field"][data-key="${key}"]`))?.querySelector<HTMLButtonElement>('[data-testid="field-fetch"]') ?? null;
+  const ready = (key: string) => fetchButton(key) !== null && fetchButton(key)!.getAttribute('aria-disabled') !== 'true';
+
+  it('is offered for a field that differs from the draft, and gives the form the version\'s own value with its line', async () => {
+    const onFetchField = vi.fn();
+    await open(answer({ title: 'Hús við höfn', intro: 'x' }, { title: 'Hús við á', intro: 'x' }), { onFetchField });
+    expect(fetchButton('title')?.textContent).toBe(h.fetchField);
+    expect(fetchButton('title')?.getAttribute('aria-label')).toBe(`${h.fetchField}: Titill`);
+    await act(async () => fetchButton('title')!.click());
+    expect(onFetchField).toHaveBeenCalledOnce();
+    const [key, value, line] = onFetchField.mock.calls[0]!;
+    expect([key, value]).toEqual(['title', 'Hús við höfn']);
+    // Said beside the field in the form, by the version's own time.
+    expect(line).toBe(h.fetchedLine.replace('{when}', '21. des. kl. 16:31'));
+    // Nothing was sent to the server: it is an edit of the open form.
+    expect(actions.restore).not.toHaveBeenCalled();
+  });
+
+  it('compares with the draft, not only the site: what the draft already holds is not offered, what only the draft changed is', async () => {
+    const onFetchField = vi.fn();
+    // The title differs from the site but the draft already holds it; the intro is as on the site, but the draft changed it.
+    await open(answer({ title: 'Nýtt', intro: 'Upprunalegt' }, { title: 'Gamalt', intro: 'Upprunalegt' }, { title: 'Nýtt', intro: 'Breytt í uppkasti' }), { onFetchField });
+    expect(field$('title')).not.toBeNull();
+    expect(fetchButton('title')).toBeNull();
+    // Shown once, with what a restore would take from the draft.
+    expect(field$('intro')).toBeNull();
+    expect(ready('intro')).toBe(true);
+    await act(async () => fetchButton('intro')!.click());
+    expect(onFetchField).toHaveBeenCalledWith('intro', 'Upprunalegt', expect.any(String));
+  });
+
+  it('once pressed says so, stays where it is, and cannot be pressed twice, also after the comparison is read again', async () => {
+    const onFetchField = vi.fn();
+    await open(answer({ title: 'a' }, { title: 'b' }), { onFetchField });
+    await act(async () => fetchButton('title')!.click());
+    expect(fetchButton('title')?.textContent).toBe(h.fetched);
+    expect(container.querySelector('[data-testid="field-fetched"]')?.textContent).toBe(`${h.fetched}: Titill`);
+    // The form saves it, and the comparison reads the draft again: the draft now holds the version's value.
+    actions.compare.mockResolvedValue(answer({ title: 'a' }, { title: 'b' }, { title: 'a' }));
+    await show({ unsaved: true });
+    await show({ unsaved: false });
+    expect(fetchButton('title')?.textContent).toBe(h.fetched);
+    await act(async () => fetchButton('title')!.click());
+    expect(onFetchField).toHaveBeenCalledOnce();
+  });
+
+  it('waits while edits are being saved or could not be, and while the form cannot save', async () => {
+    const onFetchField = vi.fn();
+    await open(answer({ title: 'a' }, { title: 'b' }), { onFetchField, blocked: true });
+    expect(fetchButton('title')).not.toBeNull();
+    expect(ready('title')).toBe(false);
+    await act(async () => fetchButton('title')!.click());
+    expect(onFetchField).not.toHaveBeenCalled();
+    // Typing meanwhile: off until the comparison has read the saved draft again.
+    let read!: (result: CompareRevisionResult) => void;
+    actions.compare.mockReturnValue(new Promise((resolve) => (read = resolve)));
+    await show({ blocked: false, unsaved: true });
+    expect(ready('title')).toBe(false);
+    await show({ unsaved: false });
+    expect(ready('title')).toBe(false);
+    await act(async () => read(answer({ title: 'a' }, { title: 'b' })));
+    expect(ready('title')).toBe(true);
+  });
+
+  it('is off on top of edits that could not be saved', async () => {
+    await open(answer({ title: 'a' }, { title: 'b' }), { onFetchField: vi.fn(), settle: vi.fn(async () => false) });
+    expect(fetchButton('title')).not.toBeNull();
+    expect(ready('title')).toBe(false);
+  });
+
+  it('is not offered for a field that refers to something deleted, and says why; one in the trash is, as the comparison says of it', async () => {
+    const onFetchField = vi.fn();
+    const files = { gone: { state: 'gone' as const }, binned: { state: 'trashed' as const, url: null, purgeAfter: '2027-01-14T00:00:00Z' } };
+    await open(answer({ cover: img('gone'), images: gallery('binned') }, { cover: img('other') }, { cover: img('other') }, { files: { ...files, other: { state: 'live', url: null } } }), { onFetchField });
+    expect(fetchButton('cover')).toBeNull();
+    expect(field$('cover')!.querySelector('[data-testid="field-fetch-gone"]')?.textContent).toBe(h.fetchGone);
+    expect(ready('images')).toBe(true);
+  });
+
+  it('nor for a field that refers to an entry that is deleted', async () => {
+    await open(answer({ related: { _ref: 'e1', _kind: 'entry' } }, {}, {}, { entries: { e1: { state: 'gone' } } }), { onFetchField: vi.fn() });
+    expect(fetchButton('related')).toBeNull();
+    expect(field$('related')!.textContent).toContain(h.fetchGone);
+  });
+
+  it('is not there at all where the form gives no way to set a field', async () => {
+    await open(answer({ title: 'a' }, { title: 'b' }));
+    expect(container.querySelector('[data-testid="field-fetch"]')).toBeNull();
+  });
+});

@@ -171,10 +171,11 @@ describe('VideoField', () => {
     expect($('[role="alert"]')?.textContent).toBe(v.unknown);
   });
 
-  it('stores the title, limited to 200 characters', async () => {
+  // WR-03: 200 characters is the publication's limit; the input takes more and says how much is over.
+  it('stores the title, which may be typed past its limit of 200 characters', async () => {
     const { changes } = await renderVideo(undefined);
     const title = $<HTMLInputElement>('#field-clip-title')!;
-    expect(title.maxLength).toBe(200);
+    expect(title.maxLength).toBe(2000);
     await type($<HTMLInputElement>('#field-clip-url')!, `https://www.youtube.com/watch?v=${YT}`);
     await type(title, 'Opnunin');
     expect(changes.at(-1)).toEqual({ url: `https://www.youtube.com/watch?v=${YT}`, title: 'Opnunin', still: null });

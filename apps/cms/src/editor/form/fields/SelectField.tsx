@@ -10,19 +10,19 @@ import type { FieldProps } from '../field-registry';
  * choices stays selected and is named in an error, so it is never replaced without the editor
  * choosing another.
  */
-export function SelectField({ id, label, required, value, onChange, options = [] }: FieldProps) {
+export function SelectField({ id, label, required, value, onChange, options = [], help, notices }: FieldProps) {
   const current = typeof value === 'string' ? value : '';
   const unknown = current !== '' && !options.some((o) => o.value === current);
   const error = unknown ? t.editor.select.unknown.replace('{value}', current) : null;
   return (
-    <Field label={label} htmlFor={id} required={required} error={error}>
+    <Field label={label} htmlFor={id} required={required} help={help} notices={notices} error={error}>
       <select
         id={id}
         name={id}
         required={required}
         value={current}
         aria-invalid={unknown}
-        aria-describedby={describedByOf(id, { error })}
+        aria-describedby={describedByOf(id, { help, notices, error })}
         onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
       >
         <option value="">{t.editor.select.placeholder}</option>

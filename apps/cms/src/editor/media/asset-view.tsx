@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Icon } from '@/ui/Icon';
 import { loadAssetPreview } from './preview-loader';
 
@@ -46,6 +46,37 @@ export function useAssetView(tenantSlug: string, id: string | null): { view: Ass
   }, [tenantSlug, id, resigns]);
   const failed = useCallback(() => setSigned((was) => ({ id, again: Math.min((was.id === id ? was.again : 0) + 1, MAX_RESIGNS) })), [id]);
   return { view, failed };
+}
+
+/** A file's own size in pixels. */
+export type PictureSize = { width: number; height: number };
+
+/**
+ * The sizes in pixels of the given files, by id, for the notice of a picture too small for its place
+ * (MD-13): asked for with the page's other pictures (`loadAssetPreview`, so within the same request
+ * as their thumbnails when asked as the form draws), and only for the files named, so a field with no
+ * smallest size asks for none. A file is absent until its answer is here, and where the library holds
+ * no size for it: nothing is said of a picture whose size is not known.
+ */
+export function usePictureSizes(tenantSlug: string, ids: readonly string[]): ReadonlyMap<string, PictureSize> {
+  const [sizes, setSizes] = useState<ReadonlyMap<string, PictureSize>>(() => new Map());
+  const asked = [...new Set(ids)].sort().join();
+  useEffect(() => {
+    if (asked === '') return;
+    let live = true;
+    for (const id of asked.split(',')) {
+      void loadAssetPreview(tenantSlug, id).then((result) => {
+        if (!live || !result.ok || result.width == null || result.height == null) return;
+        const size = { width: result.width, height: result.height };
+        setSizes((was) => (was.get(id)?.width === size.width && was.get(id)?.height === size.height ? was : new Map(was).set(id, size)));
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [tenantSlug, asked]);
+  // Only the files asked for now: a picture taken out says nothing more.
+  return useMemo(() => new Map([...sizes].filter(([id]) => asked.split(',').includes(id))), [sizes, asked]);
 }
 
 /**

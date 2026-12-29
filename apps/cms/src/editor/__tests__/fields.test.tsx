@@ -91,7 +91,8 @@ describe('TextField and DateField', () => {
     const onChange = vi.fn();
     await render(<TextField {...field} value="a" onChange={onChange} max={10} />);
     const input = $<HTMLInputElement>('#field-x')!;
-    expect(input.maxLength).toBe(10);
+    // WR-03: the limit binds publishing; the input stops only at the draft's own, far wider bound.
+    expect(input.maxLength).toBe(2000);
     await type(input, 'abc');
     await type(input, '');
     expect(onChange.mock.calls).toEqual([['abc'], [undefined]]);
@@ -757,7 +758,7 @@ describe('EntryForm', () => {
     const input = $<HTMLInputElement>('#field-sourceLabel');
     expect(input?.type).toBe('text');
     expect(input?.value).toBe('Lesa fréttina');
-    expect(input?.maxLength).toBe(80);
+    expect(input?.maxLength).toBe(2000);
     expect(input?.required).toBe(false);
     expect($('label[for="field-sourceLabel"]')?.textContent).toContain('Texti á heimildahnappi');
   });

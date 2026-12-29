@@ -7,8 +7,9 @@ const eventType = defineType({
   fields: {
     title: text({ label: 'Title', required: true }),
     startDate: date({ label: 'Start date', required: true }),
-    endDate: date({ label: 'End date' }),
-    location: text({ label: 'Location' }),
+    // WR-04: help that applies only when it applies.
+    endDate: date({ label: 'End date', helpWhen: [{ field: 'category', equals: 'workshop', help: 'A workshop often runs over several days: add the day it ends.' }] }),
+    location: text({ label: 'Location', help: 'Shown under the dates on the event’s own page.' }),
     description: richText({ label: 'Description', images: true }),
     registration: link({ label: 'Registration' }),
     // One optional field of each scalar kind (M2-03); optional, so existing events stay valid.
@@ -29,15 +30,20 @@ const eventType = defineType({
     program: group({
       label: 'Program',
       fields: {
-        intro: text({ label: 'Introduction', multiline: true }),
+        // WR-03: a length to aim for, so that it can be seen. Client modules have none.
+        intro: text({ label: 'Introduction', multiline: true, target: { words: 25 } }),
         highlights: list(reference({ label: 'Event', to: ['event'] }), { label: 'Highlights', max: 10 }),
         videos: list(video({ label: 'Video' }), { label: 'Videos', max: 3 }),
-        gallery: list(image({ label: 'Photo' }), { label: 'Gallery', max: 12 }),
+        // MD-13: a smallest size, so that the notice can be seen. The demo site draws no gallery, so the
+        // figure stands for no layout.
+        gallery: list(image({ label: 'Photo', minWidth: 1600 }), { label: 'Gallery', max: 12 }),
       },
     }),
   },
   preview: { title: 'title', detail: 'location' },
   orderBy: 'startDate',
+  // WR-06: a rule across fields. It is said under the end date, and refuses nothing.
+  rules: [{ kind: 'notBefore', field: 'endDate', other: 'startDate' }],
   // The editor's headings; Program, a group with its own heading, follows them.
   sections: [
     { label: 'Basics', fields: ['startDate', 'endDate', 'doorsOpen', 'location', 'category'] },

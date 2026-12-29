@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, Field } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
+import { withHelp } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 
 // The field kind's own rule (https:, http: or mailto: without credentials, or a path on the site
@@ -25,7 +26,7 @@ const isEntryLink = (value: unknown): boolean => typeof value === 'object' && va
  * text is saved only while it is valid, so a half-typed one never makes the whole draft invalid.
  * A link to another entry is shown as a notice and left as it is.
  */
-export function LinkField({ id, label, required, value, onChange }: FieldProps) {
+export function LinkField({ id, label, required, value, onChange, help: guide, notices }: FieldProps) {
   const [text, setText] = useState(hrefOf(value));
   const [valid, setValid] = useState(true);
   if (isEntryLink(value)) {
@@ -47,11 +48,11 @@ export function LinkField({ id, label, required, value, onChange }: FieldProps) 
     setValid(parsed.success);
     if (parsed.success) onChange(parsed.data);
   };
-  const help = t.editor.linkHelp;
+  const help = withHelp(t.editor.linkHelp, guide);
   const error = valid ? null : t.editor.invalidUrl;
   return (
-    <Field label={label} htmlFor={id} required={required} help={help} error={error}>
-      <input type="text" inputMode="url" id={id} name={id} required={required} value={text} aria-invalid={!valid} aria-describedby={describedByOf(id, { help, error })} onChange={(e) => change(e.target.value)} />
+    <Field label={label} htmlFor={id} required={required} help={help} notices={notices} error={error}>
+      <input type="text" inputMode="url" id={id} name={id} required={required} value={text} aria-invalid={!valid} aria-describedby={describedByOf(id, { help, notices, error })} onChange={(e) => change(e.target.value)} />
     </Field>
   );
 }

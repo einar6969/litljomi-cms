@@ -619,6 +619,12 @@
     font: 400 12px/16px var(--mono);
   }
 
+  /* Over its limit (WR-03): the figure in the warning's colour; the notice under the list says by how much. */
+  .line-left[data-over] {
+    color: var(--warn);
+    font-weight: 500;
+  }
+
   @media (pointer: coarse), (max-width: 767px) {
     .line-n {
       display: none;

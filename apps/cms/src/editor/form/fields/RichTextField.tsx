@@ -11,15 +11,18 @@ import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { RequiredMarker } from '@/ui/Field';
+import { describedByOf, FieldUnder, RequiredMarker, type FieldNotice } from '@/ui/Field';
+import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
+import { withPlaceholderMarks } from '../placeholder-marks';
 import { useOptionalEditorTenant } from '../tenant-context';
 import { altOnReplace, captionOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
 import { focusText, withLinkKey } from '../rich-text-links';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 import { RichTextLink } from './RichTextLink';
+import { RichTextRemoved, type RemovedImage } from './RichTextRemoved';
 
 /**
  * A rich-text field (§5.4): Tiptap with the v1 configuration from `@litljomi/rich-text/editor`,
@@ -48,7 +51,7 @@ import { RichTextLink } from './RichTextLink';
  * skjal“ in the link controls opens the picker for documents, and a selected file link names its
  * file („Tengill á skjalið …“). The publish refuses a file link in a field without the option.
  */
-export function RichTextField({ id, label, required, value, onChange, images = false, documents = false, links = NO_LINKS }: FieldProps) {
+export function RichTextField({ id, label, required, value, onChange, images = false, documents = false, links = NO_LINKS, help, notices }: FieldProps) {
   const initial = value == null ? { success: true as const, data: undefined } : richTextDocSchema.safeParse(value);
   if (!initial.success) {
     // A stored document this editor cannot load is shown as a notice and saved back unchanged.
@@ -62,28 +65,32 @@ export function RichTextField({ id, label, required, value, onChange, images = f
       </div>
     );
   }
-  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} documents={documents} links={links} />;
+  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} documents={documents} links={links} help={help} notices={notices} />;
 }
 
 const NO_LINKS: readonly string[] = [];
 
-type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean; documents: boolean; links: readonly string[] };
+type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean; documents: boolean; links: readonly string[]; help?: ReactNode; notices?: readonly FieldNotice[] };
 
 /** Opens the link control anew, also when it is open: it then reads the link at the caret again. */
 const askAgain = (asked: number | null): number => (asked ?? 0) + 1;
 
-function RichTextEditor({ id, label, required, initial, onChange, images, documents, links }: EditorProps) {
+function RichTextEditor({ id, label, required, initial, onChange, images, documents, links, help, notices }: EditorProps) {
   const [invalid, setInvalid] = useState(false);
   // The link control: null while closed, and a new number each time it is asked for (its button, or ⌘K in the text).
   const [linkAsked, setLinkAsked] = useState<number | null>(null);
   // What the last paste left out, said in one line until the next paste (A10).
   const [pasteNote, setPasteNote] = useState<string | null>(null);
+  // WR-15: the image the toolbar's „Fjarlægja“ last took out, while the text is as that left it.
+  const [removedImage, setRemovedImage] = useState<RemovedImage | null>(null);
+  const [forgetRemoved] = useState(() => () => setRemovedImage(null));
   const dropped = useRef<Dropped>({ images: false, tables: false });
   const latest = useRef(onChange);
   useEffect(() => {
     latest.current = onChange;
   }, [onChange]);
   const labelId = `${id}-label`;
+  const describedBy = describedByOf(id, { help, notices });
   // One field's image previews, shared by its text and its toolbar (only with the images option).
   // They are read from the previews route of the form's tenant, with the form's other images.
   const tenant = useOptionalEditorTenant();
@@ -94,14 +101,15 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     return imagePreviews((ref) => loadAssetPreview(slug, ref));
   });
   const editor = useEditor({
-    extensions: withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain)),
+    // WR-17: a standalone „XX“ is marked where it stands (a decoration; the document is as it was).
+    extensions: withPlaceholderMarks(withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain))),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,
     // Rendered on the server too; the editor mounts in the browser.
     immediatelyRender: false,
     // The field label is the accessible name (decision 39.3): aria-labelledby for browsers, and the
     // same text as aria-label for tools that read only the element's own attributes.
     editorProps: {
-      attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, 'aria-label': label, ...(required ? { 'aria-required': 'true' } : {}) },
+      attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, 'aria-label': label, ...(required ? { 'aria-required': 'true' } : {}), ...(describedBy ? { 'aria-describedby': describedBy } : {}) },
       // ProseMirror calls this while it parses a paste, before `handlePaste`.
       transformPastedHTML: (html) => {
         const result = normalizePastedHtml(html);
@@ -148,9 +156,11 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
         {required ? <RequiredMarker /> : null}
       </span>
       <div className="rt-box">
-        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} /> : null}
+        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} onImageRemoved={setRemovedImage} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
+      <FieldUnder id={id} help={help} notices={notices} />
+      {editor && previews ? <RichTextRemoved editor={editor} removed={removedImage} onGone={forgetRemoved} /> : null}
       {/* Not role="status": the form's save status is the page's one status region. */}
       <div aria-live="polite">
         {pasteNote ? (
@@ -177,9 +187,11 @@ type ToolbarProps = {
   links: readonly string[];
   linkAsked: number | null;
   setLinkAsked: Dispatch<SetStateAction<number | null>>;
+  /** „Fjarlægja“ took an image out: the document before and after, for its way back under the text. */
+  onImageRemoved: (removed: RemovedImage) => void;
 };
 
-function Toolbar({ editor, id, label, previews, documents, links, linkAsked, setLinkAsked }: ToolbarProps) {
+function Toolbar({ editor, id, label, previews, documents, links, linkAsked, setLinkAsked, onImageRemoved }: ToolbarProps) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -213,6 +225,12 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
     if (target !== null) setFromText(editor.view.hasFocus());
     setPickingTarget(target);
   };
+  // An image's alt text and caption keep the library's limits: a paste that does not fit is cut with
+  // what was left out shown (WR-03), never silently.
+  // What did not fit is one image's: forgotten when another, or none, is selected.
+  const pastedInto = image ? `${image.pos}:${image.ref}` : '';
+  const altPaste = useLostPaste(MAX_ALT_LENGTH, true, pastedInto);
+  const captionPaste = useLostPaste(MAX_CAPTION_LENGTH, true, pastedInto);
   // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
   // or '' when it is still the previous file's default (altOnReplace), once that default is known.
   const [keptAlt, setKeptAlt] = useState('');
@@ -299,18 +317,27 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
         <span className="rt-image" data-testid={`${id}-image`}>
           <label>
             {t.editor.image.alt}
-            <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
+            <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onPaste={altPaste.taking((next) => setImageAlt(editor, image.pos, next))} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
           </label>
           <label>
             {t.editor.image.caption}
-            <input type="text" id={`${id}-image-caption`} maxLength={MAX_CAPTION_LENGTH} value={image.caption} onChange={(e) => setImageCaption(editor, image.pos, e.target.value)} />
+            <input type="text" id={`${id}-image-caption`} maxLength={MAX_CAPTION_LENGTH} value={image.caption} onPaste={captionPaste.taking((next) => setImageCaption(editor, image.pos, next))} onChange={(e) => setImageCaption(editor, image.pos, e.target.value)} />
           </label>
           <Button size="sm" aria-haspopup="dialog" onClick={() => replace(image)}>
             {t.editor.image.replace}
           </Button>
-          <Button variant="danger" size="sm" onClick={() => removeImage(editor, image.pos)}>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => {
+              const before = editor.state.doc;
+              if (removeImage(editor, image.pos)) onImageRemoved({ before, after: editor.state.doc, pos: image.pos });
+            }}
+          >
             {t.editor.image.remove}
           </Button>
+          <LostText text={altPaste.lost} onDismiss={altPaste.forget} testId={`${id}-image-alt-lost`} />
+          <LostText text={captionPaste.lost} onDismiss={captionPaste.forget} testId={`${id}-image-caption-lost`} />
         </span>
       ) : null}
       {previews && picking ? (

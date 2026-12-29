@@ -10,6 +10,64 @@ export interface FieldOptionOverrides {
   documents?: boolean;
   /** Help text the editor shows with the field (`FieldKind.help`). */
   help?: string;
+  /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`). */
+  helpWhen?: readonly HelpWhen[];
+}
+
+/**
+ * One line of help that applies only when it applies: it stands while a sibling field holds a value.
+ * Data, never a function: the editor's form runs in the browser, and functions do not cross to it.
+ */
+export interface HelpWhen {
+  /** A sibling: another field of the same object (the entry, a group, a list item that is a group). */
+  field: string;
+  /** The sibling's stored value the line is for: a select's value, a text, a number, or yes or no. */
+  equals: string | number | boolean;
+  /** The line, whole, in the tenant's language. */
+  help: string;
+}
+
+/**
+ * What every field kind takes to guide the editor: copy, like `label`, so it is in neither the
+ * content, the schema snapshot nor the site's types, and changes without a version bump.
+ */
+export interface FieldDisplayOptions {
+  /** A line of help under the field. Written only where an editor could plausibly hesitate. */
+  help?: string;
+  /** Lines of help that stand only while a sibling field holds a value. */
+  helpWhen?: readonly HelpWhen[];
+}
+
+/**
+ * A rule across two fields of one object (a type's, a group's), as data. The editor says it as a
+ * notice under `field`; it refuses nothing, neither a save nor a publication, and is in neither the
+ * content, the schema snapshot nor the site's types.
+ * `notBefore`: `field` (a date or a date and time) should not be earlier than `other`, a field of the same kind.
+ */
+export type FieldRule = { kind: 'notBefore'; field: string; other: string };
+
+const blankText = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
+
+/**
+ * The display options of a field as its kind carries them (`FieldKind.help`, `helpWhen`): each only
+ * when given, so a field without them is exactly what it was before they existed. Every field
+ * factory spreads this into its kind. Refuses a conditional line without its sibling, its value or
+ * its words; whether the sibling exists is checked where the fields meet (`assertGuidance`).
+ */
+export function displayOf(kind: string, o: FieldDisplayOptions): { help?: string; helpWhen?: readonly HelpWhen[] } {
+  const out: { help?: string; helpWhen?: readonly HelpWhen[] } = {};
+  if (o.help !== undefined && typeof o.help !== 'string') throw new Error(`${kind}: help must be text`);
+  if (!blankText(o.help)) out.help = o.help;
+  if (o.helpWhen !== undefined) {
+    if (!Array.isArray(o.helpWhen)) throw new Error(`${kind}: helpWhen must be a list`);
+    for (const line of o.helpWhen as readonly HelpWhen[]) {
+      if (blankText(line?.field)) throw new Error(`${kind}: a helpWhen line names no field`);
+      if (!['string', 'number', 'boolean'].includes(typeof line.equals)) throw new Error(`${kind}: helpWhen on "${line.field}" needs a text, a number or true or false to equal`);
+      if (blankText(line.help)) throw new Error(`${kind}: helpWhen on "${line.field}" has no help`);
+    }
+    if (o.helpWhen.length > 0) out.helpWhen = Object.freeze(o.helpWhen.map(({ field, equals, help }) => Object.freeze({ field, equals, help })));
+  }
+  return out;
 }
 
 export interface FieldKind<TStored, TProjected> {
@@ -17,10 +75,12 @@ export interface FieldKind<TStored, TProjected> {
   label: string;
   required: boolean;
   /**
-   * Help text the editor shows with the field, in the tenant's language: copy, like `label`, so it
-   * is neither in the schema snapshot nor in the site's types. Only the image field shows it so far.
+   * Help text the editor shows under the field, in the tenant's language: copy, like `label`, so it
+   * is neither in the schema snapshot nor in the site's types. Every kind takes it (`displayOf`).
    */
   help?: string;
+  /** Help that stands only while a sibling field holds a value; checked where the fields meet. */
+  helpWhen?: readonly HelpWhen[];
   /** Lenient: types checked, empty allowed. */
   draftSchema(): z.ZodType<TStored | null | undefined>;
   /** Strict: required fields enforced. */
