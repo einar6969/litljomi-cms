@@ -179,6 +179,16 @@ describe('copyEntryAction and confirmCopiedAction (WR-10)', () => {
     for (const places of [undefined, null, [], [''], ['x'.repeat(1001)], Array(201).fill('x')]) await expect(confirmCopiedAction(ENTRY, places as string[])).resolves.toEqual({ ok: false });
     expect(state.calls).toEqual([]);
   });
+
+  it('settles nothing in a tenant that is suspended or not the editor\'s, nor of an entry they cannot see: the database is not asked to', async () => {
+    state.rpc.confirm_copied = { data: 1 };
+    const { my_tenants, entry_list } = state.tables;
+    for (const tables of [{ my_tenants: { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'suspended' } }, entry_list }, { my_tenants: { data: null }, entry_list }, { my_tenants, entry_list: { data: null } }, { my_tenants: { error: { code: '08006' } }, entry_list }]) {
+      state.tables = tables as typeof state.tables;
+      await expect(confirmCopiedAction(ENTRY, ['title'])).resolves.toEqual({ ok: false });
+    }
+    expect(state.calls).toEqual([]);
+  });
 });
 
 describe('openSingletonAction (M2-09)', () => {

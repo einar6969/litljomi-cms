@@ -73,13 +73,16 @@ const copiedPlaces = z.array(z.string().min(1).max(1000)).min(1).max(200);
 
 /**
  * „Á enn við“ (WR-10): the places named of a copied entry are looked over (`api.confirm_copied`, under RLS).
- * The draft is not touched. `ok` only when the database has answered that it is done.
+ * The draft is not touched. The entry's tenant must be active, as for every other write of an editor's; the database
+ * does not ask that itself (§4.6). `ok` only when the database has answered that it is done.
  */
 export async function confirmCopiedAction(id: string, places: string[]): Promise<{ ok: boolean }> {
   const args = z.object({ id: entryId, places: copiedPlaces }).safeParse({ id, places });
   if (!args.success) return { ok: false };
   try {
-    const { error } = await (await createEditorClient()).rpc('confirm_copied', { p_entry_id: args.data.id, p_places: args.data.places });
+    const client = await createEditorClient();
+    if (!(await loadEntryContext(client, args.data.id))) return { ok: false };
+    const { error } = await client.rpc('confirm_copied', { p_entry_id: args.data.id, p_places: args.data.places });
     return { ok: !error };
   } catch {
     return { ok: false };

@@ -63,7 +63,9 @@ export async function saveDraft(client: SupabaseClient, { entry, data, expectedU
  *
  * **A form of another version of the type is `outdated`** and nothing is saved: a form left open across a
  * deploy that changed the type holds a document of the old shape, which would be stored as one of the new,
- * and what the new has no field for would be dropped.
+ * and what the new has no field for would be dropped. That is the one rule for every way a form saves, a first
+ * draft's included (`createDraftIn`): the version the draft is **stored** at refuses nothing here. After code is
+ * rolled back a draft can be newer than the type; its form opens and saves, by the exit endpoint as well.
  *
  * The data is checked with the type's lenient draft validator, which also strips keys the type does not
  * define (§5.3); `title` and `sort_at` come from the same type. The caller's version is passed through, so a
@@ -88,8 +90,6 @@ export async function saveDraftIn(client: SupabaseClient, context: EntryContext,
     if (read.error) return { ok: false, code: authOrError({ error: read.error, status: read.status }) };
     if (!read.data) return { ok: false, code: 'error' };
     if (read.data.draft_version !== entry.expectedVersion) return { ok: false, code: 'version_conflict' };
-    // Fields of the type as it is now don't go into a document of an older shape.
-    if (read.data.schema_version !== context.type.version) return { ok: false, code: 'outdated' };
     data = withChange(read.data.data, save.change);
   }
   const parsed = context.type.draftValidator().safeParse(data);

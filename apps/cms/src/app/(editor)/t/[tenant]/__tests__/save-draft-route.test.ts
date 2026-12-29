@@ -27,6 +27,7 @@ vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => 
 const TYPE = defineType({ name: 'sign', version: 2, label: 'Sign', fields: { title: text({ label: 'Title', required: true }), body: text({ label: 'Body' }), note: text({ label: 'Note' }) }, preview: { title: 'title' }, orderBy: 'title', transforms: { 1: (data) => data } });
 vi.mock('@/modules/registry', () => ({ getType: () => TYPE, getModule: () => ({ structure: [] }) }));
 const { POST } = await import('../save-draft/route');
+const { createDraftIn, saveDraft } = await import('@/editor/server/save-draft');
 
 const OWN = { 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' };
 const body = (over: Row = {}) => ({ user: USER, schemaVersion: 2, entry: { id: ENTRY, expectedVersion: 3 }, set: { title: 'Nýtt' }, unset: [], ...over });
@@ -45,6 +46,18 @@ beforeEach(() => {
 });
 
 describe('what it refuses', () => {
+  // The Guarantee of §5.5. The proxy (src/proxy.ts) runs before any route and asks for the session itself.
+  it('a cross-origin and a same-site request, as an entry\'s save or a first one, get 403 from the route, which then reads and writes nothing (the proxy, which runs before it, is not covered here)', async () => {
+    const create = { user: USER, schemaVersion: 2, create: { type: 'sign', key: ENTRY }, set: { title: 'Nýtt' } };
+    for (const site of ['cross-site', 'same-site']) {
+      for (const sent of [body(), create]) {
+        const response = await post(sent, { ...OWN, 'sec-fetch-site': site, origin: 'https://annad.example.is' });
+        expect([response.status, await response.json()], site).toEqual([403, { error: 'forbidden' }]);
+      }
+    }
+    expect([state.clients, state.reads, state.saves]).toEqual([0, [], []]);
+  });
+
   const { 'content-type': json } = OWN;
   it.each([
     ['another site', { 'sec-fetch-site': 'cross-site' }],
@@ -145,11 +158,19 @@ describe('what it saves', () => {
     expect(state.saves[0]!.args.p_expected_version).toBe(3);
   });
 
-  it('a form, or a draft, of another version of the type is outdated', async () => {
-    expect(await (await post(body({ schemaVersion: 1 }))).json()).toEqual({ ok: false, code: 'outdated' });
-    state.draft = { ...state.draft, schema_version: 1 };
-    expect(await (await post()).json()).toEqual({ ok: false, code: 'outdated' });
+  it('a form of another version of the type is outdated, older or newer', async () => {
+    for (const schemaVersion of [1, 3]) expect(await (await post(body({ schemaVersion }))).json()).toEqual({ ok: false, code: 'outdated' });
     expect(state.saves).toEqual([]);
+  });
+
+  // After code is rolled back, a draft saved by the newer code opens in the older form, which saves it.
+  it.each([[1], [2], [3]])('the version the draft is stored at (%i) refuses nothing: the same save as the autosave\'s, of the same document', async (schema_version) => {
+    state.draft = { ...state.draft, schema_version, data: { title: 'Upphaf', body: 'Texti', newer: 'x' } };
+    expect(await (await post()).json()).toMatchObject({ ok: true, version: 4 });
+    const ordinary = await saveDraft(client as never, { entry: { id: ENTRY, expectedVersion: 3 }, data: { title: 'Nýtt', body: 'Texti', newer: 'x' }, expectedUserId: USER, schemaVersion: 2 });
+    expect(ordinary).toMatchObject({ ok: true, version: 4 });
+    expect(state.saves).toHaveLength(2);
+    expect(state.saves[0]).toEqual(state.saves[1]);
   });
 
   it('a value the type does not take is refused as the autosave refuses it, and nothing of it is echoed', async () => {
@@ -196,8 +217,13 @@ describe('the first save of a new entry (WR-12)', () => {
     expect(await answers(written())).toEqual([404, 0]);
   });
 
-  it('an older form is outdated, and nothing is made', async () => {
-    expect(await (await post(written({ schemaVersion: 1 }))).json()).toEqual({ ok: false, code: 'outdated' });
-    expect(state.saves).toEqual([]);
+  it('a form of another version is outdated and nothing is made, by the rule of the ordinary first save', async () => {
+    for (const schemaVersion of [1, 2, 3]) {
+      const ordinary = await createDraftIn(client as never, TENANT, TYPE, { key: KEY, data: { title: 'Nýtt' }, schemaVersion });
+      expect(await (await post(written({ schemaVersion }))).json()).toEqual(ordinary);
+      expect(ordinary.ok, String(schemaVersion)).toBe(schemaVersion === 2);
+    }
+    expect(state.saves).toHaveLength(2);
+    expect(state.saves[0]).toEqual(state.saves[1]);
   });
 });
