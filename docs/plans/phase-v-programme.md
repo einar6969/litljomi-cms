@@ -87,9 +87,7 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 1. Small things
 
-**Released 2026-12-29** (production `b71e9c04`, no migration): what it holds is in the editor changelog, and what was checked in [history.md](../history.md), "What was verified, and where". The password rules are in force on the hosted project since the same day (decision 113.8; [environment.md](../environment.md), section 2).
-
-**Left of it:** the part of the sign-in verification that needs a person to set and type passwords (environment.md section 4, S5 to S7, S9a, S9c and S10), run by Einar or closed on his word; and the second half of WR-13, which is in increment 6.
+**Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". The second half of WR-13 is in increment 6.
 
 ### 2. Links in text
 
@@ -206,8 +204,7 @@ The existing rules, applied by risk; nothing added.
 
 1. **SV-11:** arrange the session at DLD.
 2. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
-3. **The sign-in checks that need a person** (S5 to S7 and S10 of environment.md section 4), or his word that the partial run is enough.
-4. **The ruling on the friction record** (the second row below), which is all that holds SV-10.
+3. **The ruling on the friction record** (the second row below), which is all that holds SV-10.
 
 ### Five changes beyond what decision 113 named
 
