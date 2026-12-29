@@ -100,16 +100,23 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
    * the caret in plain words and nothing selected there is nothing to link: `setLink` would only store
    * the mark, and the next letter typed would become a link nobody asked for. So `words` (the address
    * as written, the entry's title, the file's name) go in at the caret and are linked, as a pasted
-   * address is a link of itself; the caret ends after them, outside the link.
+   * address is a link of itself; the caret ends after them, outside the link. Where they went in is
+   * read from where the insertion ended, not from where the caret was: at a gap cursor (above a
+   * leading image, between two) they go into a paragraph made for them, one position further in.
    */
   const link = (target: LinkAttributes, words: string): boolean => {
     const attrs = target as unknown as { href: string };
     const { selection } = editor.state;
     if (!selection.empty || editor.isActive('link')) return onLink().setLink(attrs).run();
-    const from = selection.from;
-    const to = from + words.length;
     if (words === '') return false;
-    return editor.chain().focus().insertContentAt(from, { type: 'text', text: words }).setTextSelection({ from, to }).setLink(attrs).setTextSelection(to).run();
+    return editor
+      .chain()
+      .focus()
+      .insertContentAt(selection.from, { type: 'text', text: words })
+      .command(({ tr, commands }) => commands.setTextSelection({ from: tr.selection.to - words.length, to: tr.selection.to }))
+      .setLink(attrs)
+      .command(({ tr, commands }) => commands.setTextSelection(tr.selection.to))
+      .run();
   };
   const applyAddress = () => {
     // setLink refuses an unsafe or empty href (the same rule as the schema).
