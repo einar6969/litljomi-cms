@@ -195,6 +195,9 @@ export function composeAlertEmail(event: string, details: Record<string, unknown
 /** Sends one email; the default sends it over SMTP with nodemailer. */
 export type SendEmail = (config: AlertEmailConfig, email: AlertEmail) => Promise<void>;
 
+/** How long each part of a sending may wait. A mail that times out at every one takes their sum. */
+export const SMTP_TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 } as const;
+
 export const sendSmtp: SendEmail = async (config, email) => {
   const transport = createTransport({
     host: config.host,
@@ -202,9 +205,7 @@ export const sendSmtp: SendEmail = async (config, email) => {
     secure: config.secure,
     requireTLS: config.requireTLS,
     ...(config.auth ? { auth: config.auth } : {}),
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
+    ...SMTP_TIMEOUTS,
   });
   try {
     await transport.sendMail({

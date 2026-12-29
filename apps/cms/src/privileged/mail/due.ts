@@ -14,8 +14,11 @@ import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from '
 export const MAILS_PER_SWEEP = 5;
 /** Publishes the database lists for one sweep at most, and receipts. */
 export const MAILS_LISTED = 20;
-/** No mail is begun when the run has less than this left: one that times out takes about 25 s. */
-export const MAIL_MARGIN_MS = 40_000;
+/**
+ * No mail is begun when the run has less than this left. One that times out at every step takes about
+ * 35 s (SMTP_TIMEOUTS, worker/alert-email.ts); the rest is for reading the address and recording the outcome.
+ */
+export const MAIL_MARGIN_MS = 60_000;
 
 /**
  * A listed publish: the mail it is listed for, and `api.publication_status`'s columns, which

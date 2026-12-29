@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 const { MAILS_LISTED, MAILS_PER_SWEEP, MAIL_MARGIN_MS, sendDueMails } = await import('../due');
 const { WorkerRpcError } = await import('../../worker/rpc');
+const { SMTP_TIMEOUTS } = await import('../../worker/alert-email');
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const TENANT = uuid(1);
@@ -166,6 +167,12 @@ describe('its bounds', () => {
     await sendDueMails(none.db, none.options);
     expect(none.calls('editor_mail_claim')).toHaveLength(MAILS_PER_SWEEP);
     expect(none.send).not.toHaveBeenCalled();
+  });
+
+  it('leaves more than a mail that times out at every step can take, and the record after it', () => {
+    const slowest = Object.values(SMTP_TIMEOUTS).reduce((sum, ms) => sum + ms, 0);
+    expect(slowest).toBe(35_000);
+    expect(MAIL_MARGIN_MS).toBeGreaterThanOrEqual(slowest + 20_000);
   });
 
   it('does nothing without the SMTP settings: not even a question, so no mail is used up', async () => {
