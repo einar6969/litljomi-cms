@@ -495,7 +495,7 @@ describe('„Birting“', () => {
   });
 
   it('WR-17: a publish there that asks first gives its place to the question, whose focus goes back to what opened the panel', async () => {
-    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }] }));
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 }));
     await renderBar({ status: () => row(), changed: true, publish });
     const pill = q('.bar-pill')!;
     await act(async () => pill.click());

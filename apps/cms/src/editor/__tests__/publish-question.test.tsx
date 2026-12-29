@@ -99,7 +99,7 @@ const render = (setup: Setup) => act(async () => root.render(<Harness {...setup}
 const press = () => act(async () => container.querySelector<HTMLButtonElement>('[data-testid="publish"]')!.click());
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="placeholder-question"]');
 const button = (name: string) => [...(dialog()?.querySelectorAll<HTMLElement>('button, a') ?? [])].find((b) => b.textContent === name)!;
-const ask = (version: number, ...places: AskedPlace[]): PublishActionResult => ({ ask: 'placeholder', version, places });
+const ask = (version: number, ...places: AskedPlace[]): PublishActionResult => ({ ask: 'placeholder', version, places, more: 0 });
 
 describe('a publish that asks first (WR-17)', () => {
   it('asks in a dialog that names the fields, and has requested nothing', async () => {
@@ -122,6 +122,15 @@ describe('a publish that asks first (WR-17)', () => {
     await press();
     expect(dialog()?.textContent).toContain(p.bodyOne);
     expect(button(p.goOne)).toBeDefined();
+  });
+
+  it('says how many places it does not name', async () => {
+    await render({ publish: async () => ({ ask: 'placeholder', version: 5, places: [TITLE], more: 12 }) });
+    await press();
+    expect(dialog()?.textContent).toContain(p.more.replace('{n}', '12'));
+    // More than the one named: the plural, and the way to the first.
+    expect(dialog()?.textContent).toContain(p.bodyMany);
+    expect(button(p.goMany)).toBeDefined();
   });
 
   it('confirm publishes, naming the version the editor was asked about', async () => {

@@ -5,6 +5,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { entryRowId, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
+import { titleInHeading } from '@/editor/form/title-in-heading';
 import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
 import { imageAnchor } from '@/editor/form/lists/image-anchor';
@@ -219,10 +220,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
     </Link>
   );
   if (form) {
-    // The title is the page's heading, edited in place, when it is one line of text; a single page
-    // keeps its name as its heading, and its title field stays in the form.
-    const titleField = form.fields.find((f) => f.key === type.preview.title);
-    const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
+    const inHeading = titleInHeading(form.fields, type.preview.title, singleton);
     return (
       <>
         {singleton ? <TopBar title={tenant.name} /> : null}
@@ -235,8 +233,8 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
             trashable={!singleton}
             back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName, home: singleton && !list }}
             frame={singleton ? 'page' : 'entry'}
-            fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
-            sections={formSections(type, titleInHeading ? type.preview.title : '')}
+            fixedHeading={inHeading ? undefined : singleton ? listLabel : type.label}
+            sections={formSections(type, inHeading ? type.preview.title : '')}
             columns={type.columns}
             workspace={workspace && { ...workspace, current: type.name }}
             shortcuts={shortcuts}

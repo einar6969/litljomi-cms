@@ -125,10 +125,10 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
 
 /**
  * What the editor is asked before a publish goes on (WR-17): the saved draft at `version` holds a
- * placeholder in each of `places`. `id` tells one asking from the next; `returnFocus` is the control
+ * placeholder in each of `places`, and in `more` places beyond them. `id` tells one asking from the next; `returnFocus` is the control
  * the publish was asked from.
  */
-export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; returnFocus: RefObject<HTMLElement | null> };
+export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; more: number; returnFocus: RefObject<HTMLElement | null> };
 
 const requestNotice = (result: Extract<PublishActionResult, { error: unknown }>['error']): string => {
   switch (result) {
@@ -428,7 +428,7 @@ export function usePublication({
           // any send that made no request, and the question is the editor's to answer.
           setCommittedRow(known);
           questionId.current += 1;
-          setQuestion({ id: questionId.current, version: result.version, places: result.places, returnFocus: askedFrom });
+          setQuestion({ id: questionId.current, version: result.version, places: result.places, more: result.more, returnFocus: askedFrom });
           return false;
         }
         if ('requestId' in result) {

@@ -161,7 +161,7 @@ describe('the start page’s actions for a waiting entry', () => {
     const asked = publication({
       changed: true,
       confirmQuestion,
-      question: { id: 1, version: 5, returnFocus: { current: null }, places: [{ key: 'body', name: 'Meginmál', itemKeys: [], controlId: 'field-body', count: 2 }] },
+      question: { id: 1, version: 5, more: 0, returnFocus: { current: null }, places: [{ key: 'body', name: 'Meginmál', itemKeys: [], controlId: 'field-body', count: 2 }] },
     });
     vi.doMock('@/editor/publish/use-publication', () => ({ usePublication: () => asked }));
     const { PendingActions } = await import('../home/PendingActions');

@@ -133,7 +133,7 @@ export function locate(fields: readonly FieldDescriptor[], steps: readonly Step[
 }
 
 /** The form's order of reading: the fields as `rank` orders them, then each place's own position. */
-export function byReadingOrder(rank: (key: string) => number): (a: Place, b: Place) => number {
+export function byReadingOrder(rank: (key: string) => number): (a: Pick<Place, 'key' | 'order'>, b: Pick<Place, 'key' | 'order'>) => number {
   return (a, b) => {
     const top = rank(a.key) - rank(b.key);
     if (top !== 0) return top;

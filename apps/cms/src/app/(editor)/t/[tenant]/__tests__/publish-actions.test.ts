@@ -49,6 +49,7 @@ const REQUEST = '00000000-0000-4000-8000-0000000000d1';
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
 // Module and type names come from the registry, not from this test (no slug literals in core).
 const registry = await import('@/modules/registry');
+const { describeFields, formSections } = await import('@/editor/form/descriptors');
 const module_ = registry.modules[0]!;
 const SLUG = module_.tenant;
 const TYPE = module_.types[0]!;
@@ -169,10 +170,45 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
       ask: 'placeholder',
       version: 7,
       places: [{ key: KEY, name: FIELD.label, itemKeys: [], controlId: `field-${KEY}`, count: 1 }],
+      more: 0,
     });
     // Nothing was requested, and the worker was not told of anything.
     expect(requested()).toEqual([]);
     expect(state.after).toEqual([]);
+  });
+
+  // Every type of every registered module, with its form as the entry's page draws it.
+  const types = registry.modules.flatMap((module) => module.types.map((type) => ({ module, type, fields: describeFields(type) })));
+  const open = ({ module, type }: (typeof types)[number], data: Record<string, unknown>) => {
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: type.name } };
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: module.tenant, status: 'active' } };
+    state.rpc.entry_detail_by_id = { data: { ...draft(data).data, type: type.name, schema_version: type.version } };
+  };
+  const HOLDS: Record<string, unknown> = { text: 'XX', image: { alt: 'XX' }, richText: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'XX' }] }] } };
+
+  it("names the places in the form's order of reading, not the type's definition order", async () => {
+    // Two fields that the type's sections show the other way round than it defines them.
+    const found = types.flatMap((of) => {
+      const form = formSections(of.type, of.type.preview.title).flatMap((part) => part.keys);
+      const able = of.fields.filter((f) => f.kind in HOLDS && form.includes(f.key));
+      const pair = able.flatMap((a, i) => able.slice(i + 1).map((b) => [a, b] as const)).find(([a, b]) => form.indexOf(a.key) > form.indexOf(b.key));
+      return pair ? [{ of, pair }] : [];
+    })[0]!;
+    const [defined, shownFirst] = found.pair;
+    open(found.of, { [defined.key]: HOLDS[defined.kind], [shownFirst.key]: HOLDS[shownFirst.kind] });
+    const answer = await requestPublishAction(ENTRY, 7);
+    expect('ask' in answer && answer.places.map((place) => place.key)).toEqual([shownFirst.key, defined.key]);
+  });
+
+  it('names the first 20 places and counts the rest', async () => {
+    const found = types.flatMap((of) => of.fields.filter((f) => f.kind === 'list' && f.of !== undefined && f.of.kind in HOLDS).map((list) => ({ of, list })))[0]!;
+    const items = Array.from({ length: 30 }, (_, n) => ({ _key: `k${n}`, value: HOLDS[found.list.of!.kind] }));
+    open(found.of, { [found.list.key]: items });
+    const answer = await requestPublishAction(ENTRY, 7);
+    if (!('ask' in answer)) throw new Error('not asked');
+    expect(answer.places).toHaveLength(20);
+    expect([answer.places[0]!.itemKeys, answer.places[19]!.itemKeys]).toEqual([['k0'], ['k19']]);
+    expect(answer.more).toBe(10);
   });
 
   it('publishes exactly as before once the editor has confirmed this very version', async () => {
