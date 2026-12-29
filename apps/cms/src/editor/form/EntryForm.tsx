@@ -367,7 +367,9 @@ export function EntryForm({
   // worker's own word; and not while the form cannot save (a conflict, a lost session, a copy from the
   // tab not yet saved), when what was last saved is not what is on the screen.
   const ready = useMemo(() => (refused || blocked ? null : readinessOf(savedGaps.held, fields, order, data)), [refused, blocked, savedGaps.held, fields, order, data]);
-  const readyLine = ready ? <ReadinessLine readiness={ready} /> : null;
+  // One line in two places (with the bar's notes, and under the bar), so one answer to whether it is open.
+  const [readyOpen, setReadyOpen] = useState(false);
+  const readyLine = ready ? <ReadinessLine readiness={ready} open={readyOpen} onOpenChange={setReadyOpen} /> : null;
   const field = (key: string, part?: FormSection) => {
     const f = fieldsByKey.get(key);
     if (!f) return null;
@@ -605,7 +607,7 @@ export function EntryForm({
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
         {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
-        {ready ? <ReadinessLine readiness={ready} place="under" /> : null}
+        {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
         <div className="ed-page">
           {notices}
           <form onSubmit={(e) => e.preventDefault()} className="ed-form">

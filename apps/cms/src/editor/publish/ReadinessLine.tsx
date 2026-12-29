@@ -14,6 +14,9 @@ type Props = {
    * bar where the bar is over the form, or in the „Birting“ panel.
    */
   place?: 'strip' | 'under' | 'sheet';
+  /** Whether the list is open, where the form holds it: the line has two places, and a window that changes width shows the other. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -22,8 +25,10 @@ type Props = {
  * in it, as a refusal's links do (`goToField`). It informs and blocks nothing: „Birta“ is as it was.
  * Not a status region: it changes with every save, and the save line is the page's one status.
  */
-export function ReadinessLine({ readiness, leave, place = 'strip' }: Props) {
-  const [open, setOpen] = useState(false);
+export function ReadinessLine({ readiness, leave, place = 'strip', open: held, onOpenChange }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = held ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const id = useId();
   return (
     <div className="ready" data-place={place} data-testid={place === 'under' ? 'readiness-under' : 'readiness'}>

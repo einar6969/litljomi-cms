@@ -90,6 +90,15 @@ describe('the readiness line (WR-05)', () => {
     expect(links().map((a) => a.textContent)).toEqual(['Inngangur', 'Dagskrá 2: Fyrirsögn']);
   });
 
+  it('opened under the bar, is open in the column too: the two are one line (a tablet turned)', async () => {
+    await render();
+    const under = () => container.querySelector<HTMLButtonElement>('[data-testid="readiness-under"] .ready-sum')!;
+    await act(async () => under().click());
+    expect(line()?.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => (line() as HTMLButtonElement).click());
+    expect(under().getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('a link opens the list item and puts the focus in the very field', async () => {
     await render();
     await act(async () => (line() as HTMLButtonElement).click());
