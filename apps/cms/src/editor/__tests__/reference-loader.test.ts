@@ -22,6 +22,17 @@ describe('loadReferenceOptions', () => {
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
   });
 
+  it('asks for a search, a page or ids in the address', async () => {
+    await loadReferenceOptions('acme', ['event'], { q: 'höfn & 1', facet: 'Hönnun', page: 2 });
+    await loadReferenceOptions('acme', ['event'], { q: '', facet: '', page: 1 });
+    await loadReferenceOptions('acme', ['event'], { ids: ['a', 'b'] });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `/t/acme/reference-options?types=event&q=h%C3%B6fn+%26+1&facet=H%C3%B6nnun&page=2`,
+      '/t/acme/reference-options?types=event',
+      '/t/acme/reference-options?types=event&ids=a%2Cb',
+    ]);
+  });
+
   it('shares one request among fields that ask for the same types at once, and reads again afterwards', async () => {
     const [a, b, other] = await Promise.all([loadReferenceOptions('acme', ['event']), loadReferenceOptions('acme', ['event']), loadReferenceOptions('acme', ['news'])]);
     expect(fetchMock).toHaveBeenCalledTimes(2);

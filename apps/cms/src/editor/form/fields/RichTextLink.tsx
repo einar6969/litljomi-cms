@@ -4,6 +4,7 @@ import { useEditorState, type Editor } from '@tiptap/react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import type { PickedFile } from '@/editor/media/picker-selection';
+import type { ReferenceOption } from '@/editor/server/reference-options';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
@@ -60,7 +61,7 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
   const active = useEditorState({ editor, selector: ({ editor: e }) => linkTarget(e) });
   const tenant = useOptionalEditorTenant();
   const offersEntries = tenant !== null && links.length > 0;
-  const entries = useReferenceOptionsIn(tenant?.slug ?? null, links);
+  const entries = useReferenceOptionsIn(tenant?.slug ?? null, links, [active.entry]);
   const [href, setHref] = useState(active.href);
   const [invalid, setInvalid] = useState(false);
   const [picking, setPicking] = useState<'entry' | 'file' | null>(null);
@@ -126,8 +127,9 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
     setInvalid(!ok);
     if (ok) onClose();
   };
-  const linkEntry = (entry: string) => {
-    linked.current = link({ entry: { _ref: entry, _kind: 'entry' } }, entries.loaded?.byId.get(entry)?.title ?? t.entries.untitled);
+  const linkEntry = (entry: ReferenceOption) => {
+    entries.keep([entry]);
+    linked.current = link({ entry: { _ref: entry.id, _kind: 'entry' } }, entry.title ?? t.entries.untitled);
   };
   const linkFile = (file: PickedFile) => {
     if (file.filename) fileNames.set(file.id, Promise.resolve(file.filename));
@@ -156,9 +158,8 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
   };
 
   const entry = active.entry === null ? undefined : entries.loaded?.byId.get(active.entry);
-  // Said only once the entries are read: an entry that is not among them is in the trash or deleted,
-  // or, where the read was cut short, perhaps only past its limit. The reference fields' own sentences.
-  const lost = active.entry === null || entry || !entries.loaded ? null : entries.loaded.truncated ? 'unlisted' : 'missing';
+  // Said only once it is known: the entry is in the trash or deleted. The reference fields' own sentence.
+  const lost = active.entry !== null && entries.loaded?.isGone(active.entry) === true;
   return (
     <span className="rt-link" data-testid={`${id}-link`} onKeyDown={onKeyDown}>
       <label>
@@ -213,8 +214,8 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
       ) : null}
       {entry?.status === 'draft' ? <span className="help w-full">{t.editor.reference.unpublished}</span> : null}
       {lost ? (
-        <span className={lost === 'missing' ? 'err w-full' : 'help w-full'} data-testid={`${id}-entry-link-state`}>
-          {lost === 'missing' ? t.editor.reference.missing : t.editor.reference.notListed}
+        <span className="err w-full" data-testid={`${id}-entry-link-state`}>
+          {t.editor.reference.missing}
         </span>
       ) : null}
       {documents && active.file !== null ? (
@@ -245,9 +246,8 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
           title={r.linkEntry}
           sub={label}
           words={t.editor.cards.words}
-          options={entries.loaded.options}
-          facets={entries.loaded.facets}
-          truncated={entries.loaded.truncated}
+          types={links}
+          loaded={entries.loaded}
           taken={active.entry === null ? [] : [active.entry]}
           room={1}
           returnFocus={entryButton}

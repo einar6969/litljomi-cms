@@ -117,6 +117,14 @@ describe('the manually ordered list as a table', () => {
     expect(container.querySelector('#entry-order-help')!.textContent).toBe(`${o.help} ${o.filtered}`);
   });
 
+  it('counts the places of the whole list where only its first entries are shown', async () => {
+    await act(async () =>
+      root.render(<EntryCollection rows={ROWS} views={TABLE} view="table" path="/t/acme/partner" tenantSlug="acme" manual filtered={false} total={340} fieldLabels={{}} detailLabel={null} dateLabel={null} icon="layers" toolbar={null} empty={null} />),
+    );
+    await click(button(label(o.moveDown, 'Alfa'))!);
+    expect(statusText()).toBe('„Alfa“ er nú í sæti 2 af 340.');
+  });
+
   it('moves down with a button: after the row below, saved at once, and says where it now is', async () => {
     await render();
     await click(button(label(o.moveDown, 'Alfa'))!);

@@ -53,3 +53,35 @@ test('picks another event in the picker, saves the reference and clears it again
   await expect(related).toBeEnabled();
   await expect(related).toHaveText(t.editor.cards.words.choose);
 });
+
+test('an entry shows the entries that refer to it, with a way there, and says so before it is deleted (ST-06)', async ({ page }) => {
+  const run = randomBytes(4).toString('hex');
+  const [target, referrer] = [`Markmið ${run}`, `Tilvísun ${run}`];
+  await createEvent(page);
+  await page.getByLabel(TITLE).fill(target);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  const address = page.url();
+  // Nothing refers to it yet: no card, and no line that says so.
+  await expect(page.getByTestId('entry-uses')).toHaveCount(0);
+
+  await createEvent(page);
+  await page.getByLabel(TITLE).fill(referrer);
+  await referenceButton(page, RELATED).click();
+  const picker = page.getByTestId('entry-picker');
+  await picker.getByRole('searchbox').fill(run);
+  await picker.getByRole('option', { name: target }).dblclick();
+  await expect(referenceButton(page, RELATED)).toContainText(target);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+
+  await page.goto(address);
+  const uses = page.getByRole('region', { name: t.entries.uses.title });
+  await expect(uses.getByRole('listitem')).toHaveCount(1);
+  await expect(uses.getByRole('listitem')).toContainText(t.entries.uses.draft);
+  await expect(uses.getByRole('listitem')).not.toContainText(t.entries.uses.published);
+  await page.getByRole('button', { name: new RegExp(`^${t.entries.bar.more}`) }).first().click();
+  await page.getByRole('menuitem', { name: t.trash.entry.menu }).click();
+  await expect(page.getByRole('dialog')).toContainText(t.entries.uses.askOne.replace('{n}', '1'));
+  await page.getByRole('dialog').getByRole('button', { name: t.trash.cancel }).click();
+  await uses.getByRole('link', { name: referrer }).click();
+  await expect(page.getByLabel(TITLE)).toHaveValue(referrer);
+});

@@ -28,6 +28,7 @@ import { LinkPending } from '@/ui/LinkPending';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
+import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
@@ -105,11 +106,12 @@ type EditorProps = {
  * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
  * whether the tenant's automatic releases are on (the switch `shared_releases`, asked once with the
  * form; off when it can't be read), which an image's panel words its focal point by, and whether
- * „Reyna aftur“ may send again (the switch `send_again`, the same way).
+ * „Reyna aftur“ may send again (the switch `send_again`, the same way). `askUses`: the entries that
+ * refer to this one too (ST-06); an introduction doesn't show them, so it doesn't ask.
  */
-async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps) {
+async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, uses] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -120,6 +122,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
       console.error('[editor] the replaced drafts could not be read:', error instanceof Error ? error.message : 'unknown error');
       return [];
     }),
+    askUses ? readEntryUses(client, tenant.slug, entryId) : undefined,
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
@@ -146,6 +149,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     // Only one of the entry's own that is still kept, by its own time.
     taken: (typeof taken === 'string' && replaced.find((copy) => copy.id === taken)?.saved_at) || null,
     initialStatus,
+    uses,
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
     // The entry's own address on the site, by its slug now, whatever its status: „Afrita slóð“ offers
@@ -169,7 +173,7 @@ export async function introEditor({ tenant, type, client, userId, intro, restore
     // Only an entry marked a singleton is the page (as at its own address): else the action answers.
     if (!loaded || loaded.entry.status === 'archived' || loaded.entry.singleton !== true) return <StartIntro tenantSlug={tenant.slug} type={type.name} label={intro.label} />;
     if (loaded.entry.schema_version < type.version) return <IntroNotOpen label={intro.label} href={href} />;
-    const form = await readForm({ tenant, type, client, userId, loaded, restored, taken });
+    const form = await readForm({ tenant, type, client, userId, loaded, restored, taken }, false);
     return <CurrentEntryForm key={loaded.id} {...form} fixedHeading={intro.label} inline={{ publish: intro.publish }} />;
   } catch (error) {
     unstable_rethrow(error);

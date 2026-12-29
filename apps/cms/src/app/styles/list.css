@@ -52,9 +52,36 @@
     min-width: 0;
   }
 
+  /* The menu that puts a list in order stands where the column headings that do it don't: on cards, and in
+     a list too narrow for all its columns (below, 940 px). There it is only hidden, so a search still
+     sends the order in force. */
+  .list-bar[data-view] {
+    container: list-bar / inline-size;
+  }
+
+  @container list-bar (min-width: 940px) {
+    [data-view='table'] .list-sort {
+      display: none;
+    }
+  }
+
   .list-search {
     flex: 0 1 260px;
     width: 260px;
+  }
+
+  /* On cards the menu is always there: the search gives it room, so the bar stays one row beside the
+     sidebar at 1440 px, and where it can't, the views stay at its right. */
+  @container list-bar (min-width: 940px) and (max-width: 1120px) {
+    [data-view]:not([data-view='table']) .list-search,
+    .list-tools:has(.list-sort) .list-search {
+      flex-basis: 200px;
+      width: 200px;
+    }
+  }
+
+  .list-bar > .views {
+    margin-left: auto;
   }
 
   /* Tabs (StatusTabs): pills, the one in force white on the ground. The row scrolls sideways where it
@@ -310,6 +337,44 @@
     font: 400 12px/16px var(--body);
     text-align: left;
     white-space: nowrap;
+  }
+
+  /* A heading that puts the list in its column's order (EntryTable `Heading`). The sign shows on the
+     column in force, and on another when it is pointed at or has the focus. */
+  .th-sort {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* As tall to press as the heading's cell. */
+  .th-sort::after {
+    content: '';
+    position: absolute;
+    inset: -14px -8px -10px;
+  }
+
+  .th-sort .ic {
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .th-sort:is(:hover, :focus-visible),
+  [aria-sort] .th-sort {
+    color: var(--ink);
+  }
+
+  .th-sort:is(:hover, :focus-visible) .ic {
+    opacity: 0.5;
+  }
+
+  [aria-sort] .th-sort .ic {
+    opacity: 1;
   }
 
   .tbl td {

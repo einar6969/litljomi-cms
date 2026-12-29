@@ -24,6 +24,10 @@ import { NONE, OPEN_ITEM_EVENT, RefusedItems, useRefusedItems } from '../refused
  */
 const summaryField = (of: FieldDescriptor | undefined): FieldDescriptor | undefined => (of?.kind === 'group' ? of.fields?.find((f) => f.kind === 'text' || f.kind === 'reference') : undefined);
 
+/** The entry a closed item is known by, where it is known by one. */
+const summaryRef = (known: FieldDescriptor | undefined, value: unknown): string | null =>
+  known?.kind === 'reference' && typeof value === 'object' && value !== null ? refOf((value as Record<string, unknown>)[known.key]) : null;
+
 /**
  * A closed item's summary: that field's text, or the title of the entry it refers to; one that is gone
  * says so. While the reference is still to be chosen, the group's first text stands in. Null when there
@@ -33,7 +37,7 @@ export function itemSummary(of: FieldDescriptor | undefined, value: unknown, loa
   const known = summaryField(of);
   if (!known || typeof value !== 'object' || value === null) return null;
   const data = value as Record<string, unknown>;
-  const ref = known.kind === 'reference' ? refOf(data[known.key]) : null;
+  const ref = summaryRef(known, value);
   if (ref === null) {
     const first = of?.fields?.find((f) => f.kind === 'text');
     const text = first ? data[first.key] : undefined;
@@ -42,7 +46,7 @@ export function itemSummary(of: FieldDescriptor | undefined, value: unknown, loa
   if (loaded === null) return null;
   const entry = loaded.byId.get(ref);
   if (entry) return entry.title ?? t.entries.untitled;
-  return loaded.truncated ? null : t.editor.cards.missing;
+  return loaded.isGone(ref) ? t.editor.cards.missing : null;
 }
 
 /** After a render: focus an item's handle, a new item's first control, or the add button. */
@@ -140,7 +144,8 @@ function BoxedList({ id, label, required, value, onChange, of, min, max, help, n
   const refusedItems = useRefusedItems();
   // Local state only. A new item, and one a refusal's link names, opens.
   const collapsible = of?.kind === 'group';
-  const { loaded } = useReferenceOptions(summaryField(of)?.to ?? []);
+  const known = summaryField(of);
+  const { loaded } = useReferenceOptions(known?.to ?? [], items.map((item) => summaryRef(known, item.value)));
   useEffect(() => {
     const ol = root.current;
     if (!ol || !collapsible) return;

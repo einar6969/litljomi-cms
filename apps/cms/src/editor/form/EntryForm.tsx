@@ -30,6 +30,7 @@ import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
 import { keepsVersion, type ReplacedDraft } from '../replaced';
 import type { Workspace } from '../workspace';
+import type { EntryUse } from '../server/entry-uses';
 import { changedFields } from './conflict';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
@@ -46,6 +47,7 @@ import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { NOBODY_YET, RevisionHistory, type HistoryFrame } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
+import { EntryUses, UsesLine } from './EntryUses';
 import { useFieldSets } from './undo';
 import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
@@ -109,6 +111,8 @@ type Props = {
   inline?: { publish: string };
   /** Ways to images that belong to another form (`TypeDefinition.shortcuts`). */
   shortcuts?: readonly FormShortcut[];
+  /** The entries that refer to this one, as the page read them (ST-06). Null: the read failed. Absent: not asked. */
+  uses?: readonly EntryUse[] | null;
   /** Reads the history again after a request this page saw committed, and each „Sýna eldri“. */
   loadHistory?: typeof loadHistoryPage;
   /** Reads the last committed request again after one that ended before its commit. */
@@ -172,6 +176,7 @@ export function EntryForm({
   frame = 'entry',
   inline,
   shortcuts = [],
+  uses,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const latest = useRef(data);
@@ -534,7 +539,7 @@ export function EntryForm({
         onReadReplaced={() => void readReplaced()}
       />
     ),
-    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
+    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} uses={uses} blocked={blocked} close={close} />,
     notes: (
       <>
         <PublicationNotes publication={publication} refusal={refusalStrip} />
@@ -662,7 +667,7 @@ export function EntryForm({
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
+            trashable ? (close, lock) => <TrashEntry entryId={entryId} uses={uses} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
           }
           scope={
             workspace && here
@@ -707,6 +712,7 @@ export function EntryForm({
               </FormPart>
             ))}
           </form>
+          {uses === undefined ? null : <EntryUses uses={uses} />}
         </div>
       </LeavingProvider>
     </EditorTenantProvider>
@@ -784,7 +790,7 @@ function PublicationNotes({ publication, refusal, lined = false, noted = false }
 }
 
 /** „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus. */
-function UnpublishQuestion({ publication, blocked, close }: { publication: Publication; blocked: boolean; close: () => void }) {
+function UnpublishQuestion({ publication, uses, blocked, close }: { publication: Publication; uses: readonly EntryUse[] | null | undefined; blocked: boolean; close: () => void }) {
   const questionId = useId();
   // As the inline question did: it closes once the entry is no longer published.
   const { published } = publication;
@@ -794,6 +800,7 @@ function UnpublishQuestion({ publication, blocked, close }: { publication: Publi
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{t.publish.unpublishConfirm}</p>
+      <UsesLine uses={uses} />
       <div className="dlg-acts">
         <Button onClick={close} data-autofocus="">
           {t.publish.cancel}

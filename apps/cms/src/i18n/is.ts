@@ -248,17 +248,39 @@ export const is = {
   search: {
     open: 'Leita',
     title: 'Leita',
-    label: 'Leita að færslu eða síðu',
-    placeholder: 'Leita að færslu eða síðu…',
     results: 'Niðurstöður',
     places: 'Fara á',
     entries: 'Færslur',
     // The types a new entry can be made of, by the module's own words (Einar, 2026-12-18; decision 103).
     creates: 'Búa til',
-    minChars: 'Sláðu inn minnst tvo stafi til að leita í færslum.',
     loading: 'Leita…',
-    none: 'Engin færsla fannst.',
     failed: 'Leitin tókst ekki. Reyndu aftur.',
+    // Phase V, increment 5 (NV-03, NV-04), DRAFT for Einar's batch, down to `words`: the search finds texts,
+    // files and an open entry's actions. {q}: what was typed; {action}: the action's own words. `openFirst`
+    // is said where no entry is open, `notNow` where the open one doesn't have the action now.
+    label: 'Leita að færslum, skrám og aðgerðum',
+    placeholder: 'Leita að færslum, skrám og aðgerðum…',
+    minChars: 'Sláðu inn minnst tvo stafi til að leita.',
+    none: 'Ekkert fannst fyrir „{q}“. Leitað var í titlum og texta færslna og í heiti, alt-texta, myndatexta og ljósmyndara skráa.',
+    more: 'Fleiri færslur passa við leitina. Skrifaðu meira til að þrengja hana.',
+    recent: 'Þú breyttir síðast',
+    files: 'Skrár',
+    moreFiles: 'Sjá fleiri skrár',
+    actions: 'Aðgerðir í þessari færslu',
+    openFirst: '„{action}“ er gert í færslunni sjálfri. Finndu færsluna og opnaðu hana fyrst.',
+    notNow: '„{action}“ á ekki við um þessa færslu núna.',
+    linkNotCopied: 'Ekki tókst að afrita slóðina.',
+    // Never shown: other words an action is found by, besides the words on its own button,
+    // with commas between them (editor/entry-actions.ts).
+    words: {
+      publish: 'birta, gefa út, setja á vef',
+      unpublish: 'fela, taka niður, taka af vef, afbirta, loka',
+      openSite: 'opna á vef',
+      preview: 'forskoða, skoða',
+      copyLink: 'afrita slóð, tengill, deila',
+      history: 'saga, fyrri útgáfur, endurheimta',
+      trash: 'eyða, henda, fjarlægja',
+    },
   },
   home: {
     waiting: 'Bíður þín',
@@ -403,7 +425,7 @@ export const is = {
       none: 'Engar færslur passa við leitina.',
     },
     // The list's summary line under its heading (Einar, 2026-12-13): how many entries the list holds
-    // under the search and status in force, and how many it shows when MAX_ROWS cuts it.
+    // under the search and status in force, and how many it shows when there are more („Sýna fleiri“).
     summary: {
       one: '{n} færsla',
       many: '{n} færslur',
@@ -414,6 +436,33 @@ export const is = {
     waiting: '{n} með óbirtum breytingum',
     draftOne: '{n} uppkast',
     draftMany: '{n} uppköst',
+    // Phase V, increment 5 (NV-02, NV-05), DRAFT for Einar's batch: the order an editor puts a list in. The menu
+    // stands where the column headings don't; {label} is a column's own name („Titill, A–Ö“). `notSiteOrder` and
+    // `siteOrder` are for a hand-ordered list shown in another order. `capped`: the list shows its last row.
+    sort: {
+      label: 'Raða eftir',
+      asc: '{label}, A–Ö',
+      desc: '{label}, Ö–A',
+      newest: '{label}, nýjast fyrst',
+      oldest: '{label}, elst fyrst',
+      drafts: 'Staða, uppköst fyrst',
+      live: 'Staða, birtar fyrst',
+      notSiteOrder: 'Listinn er ekki í sömu röð og á vefnum.',
+      siteOrder: 'Sýna röðina á vefnum',
+    },
+    capped: 'Aðeins fyrstu {n} færslurnar eru sýndar. Leitaðu til að finna aðrar.',
+    // Phase V, increment 5 (ST-06), DRAFT for Einar's batch: the card under an entry's form with the entries
+    // that refer to it. It says which version refers, never that the site shows it. `askOne` and `askMany` are
+    // the line „Taka af vef“ and „Eyða færslu“ add to their questions.
+    uses: {
+      title: 'Færslur sem vísa hingað',
+      published: 'Í birtri útgáfu',
+      draft: 'Í uppkasti',
+      all: 'Sýna allar ({n})',
+      failed: 'Ekki tókst að athuga hvaða færslur vísa hingað.',
+      askOne: '{n} færsla vísar í þessa.',
+      askMany: '{n} færslur vísa í þessa.',
+    },
     // The switch between a list's views, for a screen reader (the same approval); the views' own names are the library's.
     views: 'Útlit lista',
     // A12: the list of a manually ordered type, in the order the site shows it. DRAFT, for Einar's batch.
@@ -882,8 +931,6 @@ export const is = {
       // H2 (DRAFT): the archive is gone; a deleted entry is in the trash or deleted for good.
       missing: 'Valin færsla finnst ekki (henni hefur verið eytt)',
       loadError: 'Ekki tókst að sækja færslurnar.',
-      truncated: 'Aðeins fyrstu 200 færslurnar eru sýndar.',
-      notListed: 'Valin færsla (ekki meðal þeirra sem sýndar eru)',
       unpublished: 'Þessi færsla er ekki birt. Birta þarf hana áður en hægt er að birta færsluna sem vísar í hana.',
     },
     richText: {

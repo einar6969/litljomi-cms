@@ -22,6 +22,7 @@ const fake = {
       eq: (...a: unknown[]) => (query.calls.push(['eq', ...a]), chain),
       in: (...a: unknown[]) => (query.calls.push(['in', ...a]), chain),
       is: (...a: unknown[]) => (query.calls.push(['is', ...a]), chain),
+      ilike: (...a: unknown[]) => (query.calls.push(['ilike', ...a]), chain),
       order: (...a: unknown[]) => (query.calls.push(['order', ...a]), chain),
       limit: async (...a: unknown[]) => (query.calls.push(['limit', ...a]), answer()),
       maybeSingle: async () => answer(),
@@ -42,8 +43,8 @@ const answered = (n: number, over: object = {}) => {
   const { preview_detail: detail, ...rest } = row(n);
   return { ...rest, detail, media: null, ...over };
 };
-const get = (types: string | null, slug = SLUG) =>
-  GET(new Request(`http://localhost/t/${slug}/reference-options${types === null ? '' : `?types=${types}`}`), { params: Promise.resolve({ tenant: slug }) });
+const get = (types: string | null, slug = SLUG, more = '') =>
+  GET(new Request(`http://localhost/t/${slug}/reference-options${types === null ? '' : `?types=${types}${more}`}`), { params: Promise.resolve({ tenant: slug }) });
 
 beforeEach(() => {
   state.users = 0;
@@ -70,7 +71,7 @@ describe('the reference-options route', () => {
         ['eq', 'tenant_id', TENANT_ID],
         ['in', 'type', ['event', 'news']],
         ['is', 'archived_at', null],
-        ['order', 'title', { ascending: true, nullsFirst: false }],
+        ['order', 'title_order', { ascending: true, nullsFirst: false }],
         ['order', 'id', { ascending: true }],
         ['limit', MAX_REFERENCE_OPTIONS + 1],
       ],
@@ -103,6 +104,52 @@ describe('the reference-options route', () => {
     const body = (await (await get('event')).json()) as { options: unknown[]; truncated: boolean };
     expect(body.options.length).toBe(MAX_REFERENCE_OPTIONS);
     expect(body.truncated).toBe(true);
+  });
+
+  it('searches the title, the fact and the address for each word, as plain characters, and pages with the ones before', async () => {
+    await get('event', SLUG, '&q=%20h%C3%B6fn%20%20100%25%20&page=2');
+    expect(state.queries[1]!.calls).toEqual([
+      ['eq', 'tenant_id', TENANT_ID],
+      ['in', 'type', ['event']],
+      ['is', 'archived_at', null],
+      ['ilike', 'search_text', '%höfn%'],
+      ['ilike', 'search_text', '%100\\%%'],
+      ['order', 'title_order', { ascending: true, nullsFirst: false }],
+      ['order', 'id', { ascending: true }],
+      ['limit', 2 * MAX_REFERENCE_OPTIONS + 1],
+    ]);
+  });
+
+  it('narrows by a whole label of the fact, not by a part of one', async () => {
+    state.list = { data: [{ ...row(1), preview_detail: 'Hönnun, Skipulag' }, { ...row(2), preview_detail: 'Vöruhönnun' }] };
+    const body = (await (await get('event', SLUG, `&facet=${encodeURIComponent('Hönnun')}`)).json()) as { options: { id: string }[] };
+    expect(state.queries[1]!.calls).toContainEqual(['ilike', 'preview_detail', '%Hönnun%']);
+    expect(body.options.map((o) => o.id)).toEqual([row(1).id]);
+  });
+
+  it('answers the entries asked for by id, of the same tenant and types, those in the trash left out', async () => {
+    const response = await get('event', SLUG, `&ids=${row(1).id},${row(2).id}`);
+    expect(response.status).toBe(200);
+    expect(state.queries[1]!.calls.slice(0, 4)).toEqual([['eq', 'tenant_id', TENANT_ID], ['in', 'type', ['event']], ['is', 'archived_at', null], ['in', 'id', [row(1).id, row(2).id]]]);
+  });
+
+  it('says there are more on the last page, which fills what the Data API returns', async () => {
+    state.list = { data: Array.from({ length: 1000 }, (_, i) => row(i)) };
+    expect(((await (await get('event', SLUG, '&page=5')).json()) as { truncated: boolean }).truncated).toBe(true);
+  });
+
+  it.each([
+    ['a page of none', '&page=0'],
+    ['a page past the last', '&page=6'],
+    ['a page that is no number', '&page=x'],
+    ['a search too long', `&q=${'a'.repeat(201)}`],
+    ['an id that is not canonical', `&ids=${row(1).id.toUpperCase().replace('8000', 'A000')}`],
+    ['no ids', '&ids='],
+    ['too many ids', `&ids=${Array.from({ length: 51 }, (_, i) => row(i).id).join(',')}`],
+    ['ids beside a search', `&ids=${row(1).id}&q=a`],
+  ])('answers 400 for %s before reading anything', async (_name, more) => {
+    expect((await get('event', SLUG, more)).status).toBe(400);
+    expect(state.queries).toEqual([]);
   });
 
   it('answers 404 for a tenant the editor is not a member of, or one that is suspended, and lists nothing', async () => {

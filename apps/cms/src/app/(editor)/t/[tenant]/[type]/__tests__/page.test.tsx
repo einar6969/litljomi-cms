@@ -80,6 +80,10 @@ vi.mock('@/lib/supabase/server', () => ({
         rows.calls.push(['limit', ...args]);
         return { data: rows.error ? null : rows.data, error: rows.error };
       },
+      range: async (...args: unknown[]) => {
+        rows.calls.push(['range', ...args]);
+        return { data: rows.error ? null : rows.data, error: rows.error };
+      },
     };
     // The site's address (tenant_sites), for a row's "Afrita slóð": none here, and not recorded.
     const sites = { select: () => sites, eq: () => sites, order: () => sites, limit: async () => ({ data: [], error: null }) };
@@ -224,13 +228,14 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
     ]);
   });
 
-  it('only reads: the functions it calls are the reads of that entry, its history and the switches for automatic releases and sending again, and Auth is asked once', async () => {
+  it('only reads: the functions it calls are the reads of that entry, its history, the switches for automatic releases and sending again and the entries that refer to it, and Auth is asked once', async () => {
     await render();
     expect(rows.rpcs).toEqual([
       { name: 'entry_detail_by_id', args: { p_entry_id: ENTRY_ID } },
       { name: 'entry_history', args: { p_tenant_id: TENANT.id, p_entry_id: ENTRY_ID, p_before_at: null, p_before_id: null, p_limit: 100 } },
       { name: 'feature_enabled', args: { p_feature: 'shared_releases', p_tenant_id: TENANT.id } },
       { name: 'feature_enabled', args: { p_feature: 'send_again', p_tenant_id: TENANT.id } },
+      { name: 'entry_uses', args: { p_entry_id: ENTRY_ID } },
     ]);
     expect(rows.getUser).toBe(1);
   });
@@ -412,8 +417,102 @@ describe('a manually ordered type (A12; spec §5.1)', () => {
   it('a type ordered by a field keeps its list by last change', async () => {
     structure.orderBy = 'date';
     const html = await render();
-    expect(rows.calls.filter(([m]) => m === 'order')).toEqual([['order', 'updated_at', { ascending: false }]]);
+    expect(rows.calls.filter(([m]) => m === 'order')).toEqual([['order', 'updated_at', { ascending: false, nullsFirst: false }], ['order', 'id', { ascending: true }]]);
     expect(html).not.toContain('data-handle');
+  });
+});
+
+describe('the order of a list, and more of it (NV-02, NV-05)', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, slug: null, title: `F${i}`, status: 'published', updated_at: '2026-11-03T12:00:00Z' }));
+  const orders = () => rows.calls.filter(([m]) => m === 'order');
+  const heading = (html: string, name: string) => new RegExp(`<th [^>]*aria-label="${name}"[^>]*>.*?</th>`).exec(html)?.[0] ?? '';
+  beforeEach(() => {
+    structure.orderBy = 'date';
+    rows.data = many(2);
+    rows.counts = { draft: 0, published: 2, changed: 0, unpublished: 0 };
+  });
+
+  it('says which order is in force, and each heading leads to its own or turns it', async () => {
+    const html = await render({ q: 'f' });
+    expect(heading(html, 'Breytt')).toContain('aria-sort="descending"');
+    expect(heading(html, 'Breytt')).toContain('href="/t/acme/news?q=f&amp;sort=updated-asc"');
+    expect(heading(html, 'Titill')).not.toContain('aria-sort');
+    expect(heading(html, 'Titill')).toContain('href="/t/acme/news?q=f&amp;sort=title-asc"');
+    const sorted = await render({ sort: 'title-asc' });
+    expect(heading(sorted, 'Titill')).toContain('aria-sort="ascending"');
+    expect(heading(sorted, 'Titill')).toContain('sort=title-desc');
+    // The list's own order has no words in its address.
+    expect(heading(sorted, 'Breytt')).toContain('href="/t/acme/news"');
+  });
+
+  it('asks for the order chosen, by the Icelandic column', async () => {
+    await render({ sort: 'title-desc' });
+    expect(orders()).toEqual([['order', 'title_order', { ascending: false, nullsFirst: false }], ['order', 'id', { ascending: true }]]);
+  });
+
+  it('keeps the order through the tabs, the search, the clearing and the menu', async () => {
+    const html = await render({ q: 'f', sort: 'status-asc', page: '2' });
+    expect(html).toContain('href="/t/acme/news?q=f&amp;status=draft&amp;sort=status-asc"');
+    expect(html).toMatch(/<a href="\/t\/acme\/news\?sort=status-asc"[^>]*>Hreinsa síu/);
+    expect(html).toMatch(/<select id="entry-sort" name="sort">.*<option value="status-asc" selected="">Staða, uppköst fyrst<\/option>/);
+  });
+
+  it('the menu names every order, the list\'s own first', async () => {
+    const options = [...(await render()).matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
+    expect(options).toEqual([
+      ['updated-desc', 'Breytt, nýjast fyrst'],
+      ['title-asc', 'Titill, A–Ö'],
+      ['title-desc', 'Titill, Ö–A'],
+      ['status-asc', 'Staða, uppköst fyrst'],
+      ['status-desc', 'Staða, birtar fyrst'],
+      ['updated-asc', 'Breytt, elst fyrst'],
+    ]);
+  });
+
+  it('a list ordered by hand, shown in another order, can\'t be moved in, and says how to see its own', async () => {
+    structure.orderBy = 'manual';
+    const html = await render({ sort: 'title-asc' });
+    expect(orders()[0]).toEqual(['order', 'title_order', { ascending: true, nullsFirst: false }]);
+    expect(html).not.toContain('data-handle');
+    expect(html).not.toContain(t.entries.order.help);
+    expect(html).toContain(t.entries.sort.notSiteOrder);
+    expect(html).toMatch(/<a href="\/t\/acme\/news"[^>]*>Sýna röðina á vefnum/);
+    const own = await render();
+    expect(own).toContain('data-handle');
+    expect(own).not.toContain(t.entries.sort.notSiteOrder);
+    expect(own).toContain('<option value="" selected="">Sýna röðina á vefnum</option>');
+    expect(own).not.toContain('aria-sort');
+  });
+
+  it('shows 200 rows and the way to more, all the rows of the pages before with them', async () => {
+    rows.data = many(200);
+    rows.counts = { draft: 0, published: 450, changed: 0, unpublished: 0 };
+    const html = await render({ sort: 'title-asc' });
+    expect(rows.calls).toContainEqual(['range', 0, 199]);
+    expect(html).toMatch(/<a href="\/t\/acme\/news\?sort=title-asc&amp;page=2"[^>]*>Sýna fleiri<\/a>/);
+    rows.data = many(400);
+    expect(await render({ page: '2' })).toContain('page=3');
+    expect(rows.calls).toContainEqual(['range', 0, 399]);
+    rows.data = many(450);
+    expect(await render({ page: '3' })).not.toContain('Sýna fleiri');
+  });
+
+  it('offers no more when the rows are all there, also where a count failed or is a moment ahead', async () => {
+    rows.counts = { draft: 0, published: 3, changed: 0, unpublished: 0 };
+    expect(await render()).not.toContain('Sýna fleiri');
+    rows.counts = { draft: null, published: 2, changed: 0, unpublished: 0 };
+    expect(await render()).not.toContain('Sýna fleiri');
+    rows.data = many(200);
+    expect(await render()).toContain('Sýna fleiri');
+  });
+
+  it('at 1,000 rows says that only those are shown', async () => {
+    rows.data = many(1000);
+    rows.counts = { draft: 0, published: 1200, changed: 0, unpublished: 0 };
+    const html = await render({ page: '9' });
+    expect(rows.calls).toContainEqual(['range', 0, 999]);
+    expect(html).not.toContain('Sýna fleiri');
+    expect(html).toContain('Aðeins fyrstu 1000 færslurnar eru sýndar.');
   });
 });
 
@@ -425,7 +524,7 @@ describe('the date column of a type ordered by a date', () => {
       { id: '00000000-0000-4000-8000-0000000000d2', slug: null, title: 'Án dagsetningar', status: 'draft', sort_at: null, updated_at: '2026-11-03T12:00:00Z' },
     ];
     const html = await render();
-    expect(html).toMatch(/<th role="columnheader" class="w-date">Dagsetning<\/th>/);
+    expect(html).toMatch(/<th role="columnheader" class="w-date" aria-label="Dagsetning"><a [^>]*>Dagsetning/);
     expect(html).toMatch(/<time class="num" dateTime="2026-12-11T00:00:00\+00:00">11\. des\. 2026<\/time>/);
     expect(html.match(/<td role="cell" class="c-date">/g)).toHaveLength(2);
   });
@@ -516,7 +615,7 @@ describe('the contextual column (preview.detail)', () => {
     rows.data = [{ id: '00000000-0000-4000-8000-0000000000e1', slug: null, title: 'Anna', status: 'draft', updated_at: '2026-11-03T12:00:00Z', preview_detail: 'Landslagsarkitekt' }];
     const html = await render();
     expect(rows.calls.find((c) => c[0] === 'select')?.[1]).toContain('preview_detail');
-    expect(html).toMatch(/<th role="columnheader" class="w-detail">Starfsheiti<\/th>/);
+    expect(html).toMatch(/<th role="columnheader" class="w-detail" aria-label="Starfsheiti"><a [^>]*>Starfsheiti/);
     expect(html).toContain('<td role="cell" class="c-detail">Landslagsarkitekt</td>');
     expect(html).toContain('<span class="row-detail">Landslagsarkitekt</span>');
   });

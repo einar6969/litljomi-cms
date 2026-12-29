@@ -46,7 +46,7 @@ vi.mock('@/lib/supabase/server', () => ({
       let type = '';
       const answer = () => (table !== 'entry_list' ? { data: [], error: null, count: 0 } : type === 'lead' ? { data: db.introError ? null : db.intro, error: db.introError } : { data: db.list, error: null, count: 1 });
       const chain: Record<string, unknown> = { maybeSingle: async () => ({ data: null, error: null }), then: (resolve: (v: unknown) => void) => resolve(answer()) };
-      for (const m of ['select', 'is', 'not', 'in', 'order', 'limit', 'ilike']) chain[m] = () => chain;
+      for (const m of ['select', 'is', 'not', 'in', 'order', 'limit', 'range', 'ilike']) chain[m] = () => chain;
       chain.eq = (column: string, value: string) => {
         if (column === 'type') type = value;
         return chain;
