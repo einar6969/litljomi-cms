@@ -52,7 +52,7 @@ export const is = {
   // the only rule (spec §4.4).
   password: {
     title: 'Veldu lykilorð',
-    account: 'Þú ert skráð/ur inn sem',
+    account: 'Þú hefur skráð þig inn sem', // the address follows; reworded without „skráð/ur“ (OB-04)
     intro: 'Veldu lykilorð til að halda áfram. Framvegis skráir þú þig inn með netfanginu og lykilorðinu.',
     label: 'Nýtt lykilorð',
     help: 'Að minnsta kosti 6 stafir.',
@@ -79,7 +79,8 @@ export const is = {
   },
   // The account page (Einar, 2026-11-17): who is signed in, changing the password, and "Skrá út".
   // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
-  // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17.
+  // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17;
+  // `changed` was reworded without „skráð/ur“ since (OB-04).
   account: {
     title: 'Aðgangur', // the sidebar entry, the page's heading and browser title
     site: 'Vefur', // the heading over an only site, outside a tenant; several have `tenants.title`
@@ -88,7 +89,7 @@ export const is = {
     currentPassword: 'Núverandi lykilorð', // the first field's label
     wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
     codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
-    changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // after a change
+    changed: 'Lykilorðinu hefur verið breytt. Búið er að skrá þig út á öðrum tækjum.', // after a change
     // „Gleymt lykilorð?“ (`login.forgotLink`) in the password form, approved by Einar on 2026-12-15:
     // the question, whose second button reuses `trash.cancel`, then what to do next. The same words
     // whatever Auth answers, so they never say that a mail was sent. `{email}` is the account's address.
@@ -157,12 +158,12 @@ export const is = {
     title: 'Ljúka innskráningu',
     intro: 'Smelltu á hnappinn til að skrá þig inn í Litljómi vefstjórn.',
     submit: 'Halda áfram',
-    signedIn: 'Þú ert þegar skráð/ur inn',
+    signedIn: 'Þú hefur þegar skráð þig inn',
     // M3-14: the question asked before a link replaces the visitor's session.
     signedInDetail: 'Áður en skipt er um aðgang sérðu hvaða aðgangi hlekkurinn tilheyrir.',
     replaceTitle: 'Skipta um aðgang?',
     replaceAccount: 'Þessi hlekkur skráir inn sem',
-    replaceDetail: 'Ef þú skiptir verður þú skráð/ur út af aðganginum sem er innskráður núna.',
+    replaceDetail: 'Ef þú skiptir skráist þú út af aðganginum sem er innskráður núna.',
     replace: 'Skipta um aðgang',
     keep: 'Hætta við',
     emailChangeTitle: 'Staðfestu breytingu á netfangi',

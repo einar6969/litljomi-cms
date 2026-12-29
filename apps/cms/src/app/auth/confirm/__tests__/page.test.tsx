@@ -100,7 +100,7 @@ describe('GET /auth/confirm', () => {
   it('tells a signed-in visitor so, still with the one button, without showing the account', async () => {
     auth.getUser.mockResolvedValue(SIGNED_IN);
     const html = await render({ token_hash: HASH, type: 'recovery' });
-    expect(t.confirm.signedIn).toBe('Þú ert þegar skráð/ur inn');
+    expect(t.confirm.signedIn).toBe('Þú hefur þegar skráð þig inn');
     expect(html).toContain(`>${t.confirm.signedIn}</span> ${t.confirm.signedInDetail}<`);
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain(`>${t.confirm.submit}</button>`);
