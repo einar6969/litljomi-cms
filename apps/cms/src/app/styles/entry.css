@@ -833,6 +833,32 @@
     transition-duration: var(--t-0);
   }
 
+  /* The bar over the form is one row: the line stands under it, in the page, and scrolls with it. In
+     the column (1280 px, an entry of a list) it stands with what the bar has to say instead. Below
+     1024 px it is neither: the foot says it. */
+  .bar-notes > .ready,
+  .bar-notes:has(> .ready:only-child),
+  .ready[data-place='under'] {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .ready[data-place='under'] {
+      display: flex;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .page-entry .ready[data-place='under'] {
+      display: none;
+    }
+
+    .page-entry .bar-notes > .ready,
+    .page-entry .bar-notes:has(> .ready:only-child) {
+      display: flex;
+    }
+  }
+
   /* In „Birting“, between the two lines and the action. */
   .ready[data-place='sheet'] {
     margin-top: 12px;

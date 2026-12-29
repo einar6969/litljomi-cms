@@ -9,8 +9,11 @@ type Props = {
   readiness: Readiness;
   /** Called before the form is gone to: what stands over it (the „Birting“ panel) closes first. */
   leave?: () => void;
-  /** Where it stands: under the bar (or in the column), or in the „Birting“ panel. */
-  place?: 'strip' | 'sheet';
+  /**
+   * Where it stands: with what the bar has to say (the column, or an introduction's frame), under the
+   * bar where the bar is over the form, or in the „Birting“ panel.
+   */
+  place?: 'strip' | 'under' | 'sheet';
 };
 
 /**
@@ -23,7 +26,7 @@ export function ReadinessLine({ readiness, leave, place = 'strip' }: Props) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="ready" data-place={place} data-testid="readiness">
+    <div className="ready" data-place={place} data-testid={place === 'under' ? 'readiness-under' : 'readiness'}>
       <button type="button" id={`${id}-sum`} className="lnk ready-sum" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         {readinessLine(readiness)}
         <Icon name={open ? 'chevronUp' : 'chevronDown'} />
