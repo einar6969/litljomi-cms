@@ -1,57 +1,41 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 import { t } from '@/i18n/is';
+import { fromSiteInput, toSiteInput } from '@/lib/icelandic-date';
 import { describedByOf, Field } from '@/ui/Field';
+import { dayOfDateTime } from '../date-distance';
+import { useDateDistance } from '../DateDistance';
 import type { FieldProps } from '../field-registry';
 
-const pad = (n: number, width = 2) => String(Math.abs(n)).padStart(width, '0');
-
-/** `YYYY-MM-DDTHH:MM` of a moment in the browser's time zone, as a datetime-local input shows it. */
-function localWallTime(d: Date): string {
-  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** The browser time zone's offset at that moment, as `±HH:MM`. */
-function offsetOf(d: Date): string {
-  const minutes = -d.getTimezoneOffset();
-  return `${minutes < 0 ? '-' : '+'}${pad(Math.trunc(minutes / 60))}:${pad(minutes % 60)}`;
-}
-
-/** A stored ISO datetime with offset as the input's local value, or '' for none or one it cannot read. */
+/** A stored ISO datetime with offset as the input's value on the site's clock, or '' for none or one it cannot read. */
 export function toLocalInput(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '' : localWallTime(d);
+  return typeof value === 'string' ? toSiteInput(new Date(value)) : '';
 }
 
 /**
- * The input's local value (`YYYY-MM-DDTHH:MM`, seconds dropped) as the ISO datetime with the
- * browser's offset at that moment, as the `datetime` kind stores it; undefined for '' or a value it
- * cannot read. A wall time that does not exist (inside a daylight-saving gap) is moved forward the
- * way the browser moves it, so the stored time and its offset always agree.
+ * The input's value (`YYYY-MM-DDTHH:MM`, seconds dropped), read on the site's clock, as the ISO
+ * datetime with the site's offset that the `datetime` kind stores; undefined for '' or a value it
+ * cannot read.
  */
-export function fromLocalInput(local: string): string | undefined {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
-  if (m === null) return undefined;
-  const [, y, mo, d, h, mi] = m.map(Number) as [number, number, number, number, number, number];
-  const date = new Date(y, mo - 1, d, h, mi);
-  return Number.isNaN(date.getTime()) ? undefined : `${localWallTime(date)}${offsetOf(date)}`;
-}
-
-const noSubscription = () => () => {};
+export const fromLocalInput = fromSiteInput;
 
 /**
- * A date and time, entered in the browser's own time zone (named in the help text) and stored with
- * that zone's offset, so a site in another zone shows the same moment. The server renders it empty:
- * its time zone is not the browser's, and the browser fills it in once it has hydrated.
+ * A date and time, entered and shown on the site's clock (WR-07): Icelandic time, wherever the
+ * editor's computer is, as the help text says. It is stored with that clock's offset, and a value
+ * stored with another offset is shown at the same instant. Under it, the weekday and how far away the
+ * day is (WR-08). The value reads the same on the server as in the browser, so both render it.
  */
 export function DateTimeField({ id, label, required, value, onChange }: FieldProps) {
-  const inBrowser = useSyncExternalStore(noSubscription, () => true, () => false);
-  const zone = inBrowser ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
-  const help = inBrowser ? t.editor.datetime.help.replace('{zone}', zone) : null;
+  const shown = toLocalInput(value);
+  const far = useDateDistance(shown === '' ? null : dayOfDateTime(value));
+  const help = (
+    <>
+      {far}
+      <span>{t.editor.datetime.help}</span>
+    </>
+  );
   // A stored value the input cannot show (not a datetime string) is named in an error.
-  const error = value !== undefined && value !== null && toLocalInput(value) === '' ? t.editor.invalidStored : null;
+  const error = value !== undefined && value !== null && shown === '' ? t.editor.invalidStored : null;
   return (
     <Field label={label} htmlFor={id} required={required} help={help} error={error}>
       <input
@@ -59,8 +43,7 @@ export function DateTimeField({ id, label, required, value, onChange }: FieldPro
         id={id}
         name={id}
         required={required}
-        disabled={!inBrowser}
-        value={inBrowser ? toLocalInput(value) : ''}
+        value={shown}
         aria-invalid={error !== null}
         aria-describedby={describedByOf(id, { help, error })}
         onChange={(e) => onChange(fromLocalInput(e.target.value))}

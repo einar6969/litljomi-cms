@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatDateTime, formatDayHeading, formatDayMonth, formatTime, reykjavikParts } from '../icelandic-date';
+import { formatDate, formatDateTime, formatDayHeading, formatDayMonth, formatTime, fromSiteInput, reykjavikParts, siteDay, toSiteInput } from '../icelandic-date';
 
 describe('the Icelandic dates, in Reykjavík time', () => {
   it('writes a date and time as "16. nóv. 2026, 04:30"', () => {
@@ -74,6 +74,54 @@ describe('the Icelandic dates, in Reykjavík time', () => {
     expect(formatDayMonth(new Date(Number.NaN))).toBe('');
     expect(formatTime('2026-13-45')).toBe('');
     expect(reykjavikParts(new Date(Number.NaN))).toBeNull();
+  });
+});
+
+// WR-07: a date and time in a form is on the site's clock, Reykjavík's, read as UTC+0 by arithmetic.
+describe('the site\'s clock for a form\'s date and time', () => {
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = originalTz;
+  });
+
+  it.each(['UTC', 'Europe/Berlin', 'America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati'])('with the computer in %s, reads and writes the same wall time', (tz) => {
+    process.env.TZ = tz;
+    expect(toSiteInput(new Date('2026-11-14T19:30:00Z'))).toBe('2026-11-14T19:30');
+    expect(toSiteInput(new Date('2026-07-01T00:00:00+02:00'))).toBe('2026-06-30T22:00');
+    expect(fromSiteInput('2026-11-14T19:30')).toBe('2026-11-14T19:30+00:00');
+    expect(fromSiteInput('2026-07-01T00:00')).toBe('2026-07-01T00:00+00:00');
+    expect(siteDay(new Date('2026-12-31T23:59:59Z'))).toEqual({ year: 2026, month: 12, day: 31 });
+    expect(siteDay(new Date('2027-01-01T00:00:00Z'))).toEqual({ year: 2027, month: 1, day: 1 });
+  });
+
+  it('agrees with the Reykjavík calendar the rest of the editor writes', () => {
+    for (const iso of ['2026-01-01T00:00:00Z', '2026-06-21T23:59:00Z', '2026-12-31T23:59:00Z', '2026-03-29T01:30:00Z']) {
+      const parts = reykjavikParts(new Date(iso))!;
+      expect(siteDay(new Date(iso))).toEqual({ year: parts.year, month: parts.month, day: parts.day });
+      expect(toSiteInput(new Date(iso))).toBe(iso.slice(0, 16));
+    }
+  });
+
+  it('what it writes is the instant that was typed', () => {
+    expect(new Date(fromSiteInput('2026-11-14T19:30')!).toISOString()).toBe('2026-11-14T19:30:00.000Z');
+    expect(toSiteInput(new Date(fromSiteInput('2028-02-29T12:00')!))).toBe('2028-02-29T12:00');
+  });
+
+  it('drops seconds, keeps a year under 1000 in four digits, and moves a day the month lacks on as the calendar does', () => {
+    expect(fromSiteInput('2026-11-14T19:30:45')).toBe('2026-11-14T19:30+00:00');
+    expect(fromSiteInput('0099-01-01T00:00')).toBe('0099-01-01T00:00+00:00');
+    expect(toSiteInput(new Date('0099-01-01T00:00:00Z'))).toBe('0099-01-01T00:00');
+    expect(fromSiteInput('2026-02-30T10:00')).toBe('2026-03-02T10:00+00:00');
+  });
+
+  it('reads nothing from what is no date and time', () => {
+    expect(fromSiteInput('')).toBeUndefined();
+    expect(fromSiteInput('2026-11-14')).toBeUndefined();
+    expect(fromSiteInput('á morgun')).toBeUndefined();
+    expect(fromSiteInput('0000-01-01T00:00')).toBeUndefined();
+    expect(toSiteInput(new Date(Number.NaN))).toBe('');
+    expect(toSiteInput(new Date('+010000-01-01T00:00:00Z'))).toBe('');
+    expect(siteDay(new Date(Number.NaN))).toBeNull();
   });
 });
 

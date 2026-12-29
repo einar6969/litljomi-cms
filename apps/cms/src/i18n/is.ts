@@ -468,8 +468,39 @@ export const is = {
       placeholder: 'Veldu…',
       unknown: 'Gildið „{value}“ er ekki lengur í boði. Veldu annað.',
     },
+    // Phase V, increment 1 (DRAFT until Einar approves the batch), WR-07: a date and time is typed and
+    // shown on the site's clock, Reykjavík's, wherever the editor's computer is.
     datetime: {
-      help: 'Tími í tímabelti tölvunnar þinnar ({zone}).',
+      help: 'Íslenskur tími, hvar sem þú ert.',
+    },
+    // The same batch, WR-08: beside a date, its weekday and how far away it is (editor/form/date-distance.ts).
+    // „eftir“ takes the accusative and „fyrir“ the dative; 1, 21, 31 … take `one`, every other number
+    // `many`. „um“ stands where the count is rounded.
+    date: {
+      line: '{weekday}, {distance}',
+      today: 'í dag',
+      tomorrow: 'á morgun',
+      yesterday: 'í gær',
+      ahead: 'eftir {amount}',
+      ago: 'fyrir {amount}',
+      aheadAbout: 'eftir um {amount}',
+      agoAbout: 'fyrir um {amount}',
+      // In lower case, inside a line; `analytics.weekdays` heads a tooltip with a capital.
+      weekdays: {
+        sun: 'sunnudagur',
+        mon: 'mánudagur',
+        tue: 'þriðjudagur',
+        wed: 'miðvikudagur',
+        thu: 'fimmtudagur',
+        fri: 'föstudagur',
+        sat: 'laugardagur',
+      },
+      units: {
+        day: { accusative: { one: 'dag', many: 'daga' }, dative: { one: 'degi', many: 'dögum' } },
+        week: { accusative: { one: 'viku', many: 'vikur' }, dative: { one: 'viku', many: 'vikum' } },
+        month: { accusative: { one: 'mánuð', many: 'mánuði' }, dative: { one: 'mánuði', many: 'mánuðum' } },
+        year: { accusative: { one: 'ár', many: 'ár' }, dative: { one: 'ári', many: 'árum' } },
+      },
     },
     // M2-15: the list input. `{label}`, `{n}`, `{total}`, `{min}` and `{max}` are filled in by the field.
     list: {

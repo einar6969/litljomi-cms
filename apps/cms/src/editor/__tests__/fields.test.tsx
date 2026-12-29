@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 
@@ -109,6 +110,48 @@ describe('TextField and DateField', () => {
     await type(input, '2025-03-04');
     await type(input, '');
     expect(onChange.mock.calls).toEqual([['2025-03-04'], [undefined]]);
+  });
+
+  // WR-08: beside a date, its weekday and how far away it is.
+  it('says the weekday and how far away the date is, in the help the input is described by', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T12:00:00Z') });
+    try {
+      await render(<DateField {...field} value="2026-12-08" onChange={() => {}} />);
+      const far = $('[data-far]')!;
+      expect(far.textContent).toBe('þriðjudagur, fyrir 3 vikum');
+      const help = $('#field-x-help')!;
+      expect(help.contains(far)).toBe(true);
+      expect(help.textContent).toBe('þriðjudagur, fyrir 3 vikum');
+      expect($('#field-x')!.getAttribute('aria-describedby')).toBe('field-x-help');
+      // Quiet text, never a notice or an announcement.
+      expect(far.closest('[role]')).toBeNull();
+      expect(far.hasAttribute('aria-live')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts a date from today in Reykjavík, not where the computer is', async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Asia/Tokyo';
+    // 23:30 on the 29th in Reykjavík: already the 30th in Tokyo.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T23:30:00Z') });
+    try {
+      await render(<DateField {...field} value="2026-12-30" onChange={() => {}} />);
+      expect($('[data-far]')!.textContent).toBe('miðvikudagur, á morgun');
+    } finally {
+      vi.useRealTimers();
+      process.env.TZ = tz;
+    }
+  });
+
+  it('says no distance for an empty date, one that is no day, or on the server', async () => {
+    await render(<DateField {...field} value={undefined} onChange={() => {}} />);
+    expect($('[data-far]')).toBeNull();
+    expect($('#field-x')!.hasAttribute('aria-describedby')).toBe(false);
+    await render(<DateField {...field} value="2026-02-30" onChange={() => {}} />);
+    expect($('[data-far]')).toBeNull();
+    expect(renderToStaticMarkup(<DateField {...field} value="2026-12-08" onChange={() => {}} />)).not.toContain('data-far');
   });
 });
 

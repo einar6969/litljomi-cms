@@ -2,17 +2,26 @@
 // kind: capacity is a whole number from 0, free entry a boolean, category a select, doors open a
 // datetime), as editor_demo against the local CMS and stack. Each input is operated by keyboard;
 // the values are autosaved and come back after a reload.
+//
+// WR-07: a date and time is typed and shown in Icelandic time, wherever the computer is. So the
+// browser here is abroad, in New York (UTC-5 in November, UTC-4 in summer): what is typed is stored
+// as Reykjavík's hour, never the computer's.
 import { t } from '../src/i18n/is';
 import { createEvent } from './support/editor';
+import { editorHeadersOf, entryDetail } from './support/editor-api';
+import { SUPABASE_URL } from './support/local';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
-test.use({ storageState: sessionState('editor_demo'), timezoneId: 'Atlantic/Reykjavik' });
+test.use({ storageState: sessionState('editor_demo'), timezoneId: 'America/New_York' });
 
 const SAVED = { timeout: 10_000 };
 
 test('number, boolean, select and datetime inputs are keyboard-operable and autosave typed values', async ({ page }) => {
-  await createEvent(page);
+  // The editor's own headers, from a read its page makes, to read the stored draft below.
+  const statusRead = page.waitForRequest((r) => r.url().startsWith(`${SUPABASE_URL}/rest/v1/publication_status`));
+  const entryId = await createEvent(page);
+  const editor = await editorHeadersOf(await statusRead);
   await page.getByLabel('Title').fill('Tónleikar í Hörpu');
   // Every demo event field has a component, the program group's included (M2-15).
   await expect(page.getByText(t.editor.unsupportedField)).toHaveCount(0);
@@ -50,14 +59,30 @@ test('number, boolean, select and datetime inputs are keyboard-operable and auto
     await expect(category).toHaveValue('workshop');
   });
 
-  await test.step('datetime: entered in the browser time zone, which the help text names', async () => {
+  await test.step('datetime: entered in Icelandic time, as the help text says, with the weekday and how far away it is', async () => {
     const doors = page.getByLabel('Doors open');
-    await expect(page.locator('#field-doorsOpen-help')).toHaveText(t.editor.datetime.help.replace('{zone}', 'Atlantic/Reykjavik'));
+    const help = page.locator('#field-doorsOpen-help');
+    // Empty: the help says whose clock it is, and names no zone of the computer.
+    await expect(help).toHaveText(t.editor.datetime.help);
     await doors.fill('2026-11-14T19:30');
     await expect(doors).toHaveValue('2026-11-14T19:30');
+    // WR-08: 14 November 2026 is a Saturday; how far away depends on the day the test runs.
+    await expect(help.locator('[data-far]')).toHaveText(/^laugardagur, (í dag|á morgun|í gær|(eftir|fyrir)( um)? \d+ \S+)$/);
+    await expect(help).toContainText(t.editor.datetime.help);
+  });
+
+  await test.step('date: the weekday and how far away it is, under the field', async () => {
+    const start = page.getByLabel('Start date');
+    await expect(page.locator('#field-startDate-help')).toHaveCount(0);
+    await start.fill('2026-12-01');
+    // 1 December 2026 is a Tuesday.
+    await expect(page.locator('#field-startDate-help [data-far]')).toHaveText(/^þriðjudagur, (í dag|á morgun|í gær|(eftir|fyrir)( um)? \d+ \S+)$/);
+    await expect(start).toHaveAttribute('aria-describedby', 'field-startDate-help');
   });
 
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  // Stored as Reykjavík's 19:30 (UTC+0), though the computer is five hours behind it.
+  await expect.poll(() => entryDetail<{ data: { doorsOpen?: string } }>(editor, entryId).then((entry) => entry.data.doorsOpen), SAVED).toBe('2026-11-14T19:30+00:00');
 
   // The saved draft holds the typed values: they come back after a reload.
   await page.reload();
