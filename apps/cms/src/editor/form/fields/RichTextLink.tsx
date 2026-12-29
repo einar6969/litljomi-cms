@@ -94,7 +94,9 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
   }, [documents, active.file]);
 
   // Every way of setting a link goes through `setLink`, on the whole link when the caret is in one.
-  const onLink = () => editor.chain().focus().extendMarkRange('link');
+  // None of them gives the text the focus: closing the control does (`onClose`), once, with the
+  // selection the link left, also after a picker, under which the text can take no focus.
+  const onLink = () => editor.chain().extendMarkRange('link');
   /**
    * Sets the link to `target`. With words selected, or the caret in a link, they are the link. With
    * the caret in plain words and nothing selected there is nothing to link: `setLink` would only store
@@ -111,7 +113,6 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
     if (words === '') return false;
     return editor
       .chain()
-      .focus()
       .insertContentAt(selection.from, { type: 'text', text: words })
       .command(({ tr, commands }) => commands.setTextSelection({ from: tr.selection.to - words.length, to: tr.selection.to }))
       .setLink(attrs)
