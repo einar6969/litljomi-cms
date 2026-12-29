@@ -9,7 +9,11 @@ import { syncSlug } from './auto-slug';
 import { authOrError, failureAmong, loadEntryContext, sessionUserId, type EntryContext } from './entry-context';
 import { readEntryDetail } from './entry-detail';
 
-/** `entryId`: from a save that was to make the entry (`createDraftIn`), the entry there is now, also where the save into it was refused. */
+/**
+ * `entryId`: from a save that was to make the entry (`createDraftIn`), the entry there is now. `made`: it was
+ * there already, from an earlier try whose answer was lost, and nothing of this one was saved: the form saves
+ * into it at version 1.
+ */
 export type SaveDraftResult =
   /**
    * `gaps`: what the publish validator has against the draft as it was just saved (WR-05, `gapsOf`);
@@ -17,7 +21,7 @@ export type SaveDraftResult =
    */
   | { ok: true; version: number; gaps?: Gap[] | null; entryId?: string }
   /** `outdated`: the form is of another version of the type than the one deployed now. Nothing was saved. */
-  | { ok: false; code: 'version_conflict' | 'outdated' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[]; entryId?: string };
+  | { ok: false; code: 'version_conflict' | 'outdated' | 'made' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[]; entryId?: string };
 
 /** The top-level fields that changed since the version the save expects: what the exit endpoint carries. */
 export type DraftChange = { set: Record<string, unknown>; unset: readonly string[] };
@@ -156,8 +160,9 @@ export async function makeEntry(client: SupabaseClient, tenantId: string, type: 
 /**
  * The first save of a form that has no entry yet (WR-12; spec §5.5), for a session and a type the caller has
  * checked: the action's, and the exit endpoint's. It is held to what every save is held to. Sent again after
- * its answer was lost, or by a closing tab beside one on its way, it makes no second entry: the key answers the
- * first, and what this one carries is saved over it at version 1, so that anything saved since is a conflict.
+ * its answer was lost it makes no second entry: the key answers the first, and **nothing of this one is written**
+ * (`made`). The form that is still there then saves into it at version 1, by the version rule. The server must not
+ * do it here: a first try that was held up on the way would come after the second, and put older text over newer.
  */
 export async function createDraftIn(client: SupabaseClient, tenantId: string, type: ContentType, { key, data, schemaVersion }: { key: string; data: unknown; schemaVersion: number }): Promise<SaveDraftResult> {
   if (schemaVersion !== type.version) return { ok: false, code: 'outdated' };
@@ -167,9 +172,7 @@ export async function createDraftIn(client: SupabaseClient, tenantId: string, ty
   if (!made.ok) return made;
   const { entryId } = made;
   if (made.created) return { ok: true, version: 1, gaps: gapsOf(type, parsed.data), entryId };
-  const context = await loadEntryContext(client, entryId);
-  if (!context) return { ok: false, code: 'error' };
-  return { ...(await saveDraftIn(client, context, { entry: { expectedVersion: 1 }, data: parsed.data, schemaVersion })), entryId };
+  return { ok: false, code: 'made', entryId };
 }
 
 /** The stored document with the changed fields in it; anything but an object is stored as an empty one. */

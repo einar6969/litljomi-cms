@@ -137,7 +137,8 @@ export const RESUME_POLL_MS = 5000;
  * written, and from its answer on this is any other form. While nothing is written nothing is sent, and what
  * was written and taken away again before the first save makes nothing. One save at a time holds for the create
  * too, and its key goes with every try, also from the tab's copy, so a create whose answer was lost is not a
- * second entry: the server answers the first, and saves over it by the version rule.
+ * second entry: the server answers the first with nothing written (`made`), and this save goes into it, at
+ * version 1 by the version rule. So a try that was held up on the way never puts its older text over a later one.
  */
 export class AutosaveController {
   private snapshot: AutosaveSnapshot;
@@ -602,8 +603,13 @@ export class AutosaveController {
       // One save is a server action that reads the session, the entry and its tenant before the
       // RPC, all with the editor's own session (Task 23 security design). Do not "optimise" it into
       // a save that trusts a tenant or type the browser sends.
-      const result = await ((exit ? this.sendExit(version, data) : null) ?? this.send(version, data));
+      let result = await ((exit ? this.sendExit(version, data) : null) ?? this.send(version, data));
       if (this.id === null && result.entryId !== undefined) this.made(result.entryId);
+      if (!result.ok && result.code === 'made' && !this.closed) {
+        // Made by an earlier try: what it holds is not known, so all of this is saved, not what changed.
+        this.stored = null;
+        result = await this.send(version, data);
+      }
       if (result.ok) {
         const clean = sent === this.seq;
         if (clean) this.pending = null;

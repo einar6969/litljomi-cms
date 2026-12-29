@@ -80,13 +80,11 @@ describe('createDraftAction (WR-12)', () => {
     ]);
   });
 
-  it('a key that has made its entry already saves over it at version 1, so whatever was saved since is a conflict', async () => {
+  // A first try held up on the way arrives after the second: whatever it carries is older, and must not be saved.
+  it('a key that has made its entry already writes nothing, and says which entry it is', async () => {
     state.rpc.create_entry_with_draft = { data: { entry_id: ENTRY, version: 1, created: false } };
-    await expect(create()).resolves.toMatchObject({ ok: true, version: 4, entryId: ENTRY });
-    expect(state.calls[1]).toEqual({ name: 'save_draft', args: expect.objectContaining({ p_entry_id: ENTRY, p_expected_version: 1, p_data: DATA }) });
-    state.rpc.save_draft = { data: null, error: { code: 'P0001', message: 'version_conflict' } };
-    // The form is told which entry it is all the same, so that it can show the newer version.
-    await expect(create()).resolves.toEqual({ ok: false, code: 'version_conflict', entryId: ENTRY });
+    await expect(create()).resolves.toEqual({ ok: false, code: 'made', entryId: ENTRY });
+    expect(state.calls.map((call) => call.name)).toEqual(['create_entry_with_draft']);
   });
 
   it('refuses, without calling the database: another type, a single page, another tenant, a suspended one, an older form, another user', async () => {

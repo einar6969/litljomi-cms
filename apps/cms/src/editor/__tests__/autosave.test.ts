@@ -1639,8 +1639,8 @@ describe('a new entry', () => {
   });
 
   it('a create that fails or loses its answer is tried again with the same key, and never says saved', async () => {
-    const answers: (() => Promise<Result>)[] = [async () => ({ ok: false, code: 'error' }), () => Promise.reject(new Error('network')), async () => ({ ok: true, version: 2, entryId: MADE })];
-    const { c, making } = form({ create: () => answers.shift()!() });
+    const answers: (() => Promise<Result>)[] = [async () => ({ ok: false, code: 'error' }), () => Promise.reject(new Error('network')), async () => ({ ok: false, code: 'made', entryId: MADE })];
+    const { c, making, save } = form({ create: () => answers.shift()!(), save: saveAnswering({ ok: true, version: 2 }) });
     c.schedule({ title: 'N' });
     await pause();
     expect(c.getSnapshot()).toEqual({ version: 1, state: 'error' });
@@ -1652,6 +1652,8 @@ describe('a new entry', () => {
     expect(c.unsettled()).toBe(true);
     await pause();
     expect(making.mock.calls.map(([key]) => key)).toEqual(['k1', 'k1', 'k1']);
+    // It was there: this one is saved into it as any save, and only then is anything said to be saved.
+    expect(save).toHaveBeenCalledExactlyOnceWith(MADE, 1, {});
     expect(c.getSnapshot()).toEqual({ version: 2, state: 'saved', madeId: MADE });
   });
 
@@ -1676,9 +1678,19 @@ describe('a new entry', () => {
     expect(second.making).toHaveBeenCalledExactlyOnceWith('k1', { title: 'Annað' });
   });
 
+  it('\u201eBirta\u201c after a create whose answer was lost: one press saves into the entry there is, and publishes that', async () => {
+    const answers: (() => Promise<Result>)[] = [() => Promise.reject(new Error('network')), async () => ({ ok: false, code: 'made', entryId: MADE })];
+    const { c, save } = form({ create: () => answers.shift()!(), save: saveAnswering({ ok: true, version: 2 }) });
+    c.schedule({ title: 'N' });
+    await pause();
+    expect(c.getSnapshot().state).toBe('error');
+    expect(await c.prepareToPublish()).toMatchObject({ ok: true, version: 2, entryId: MADE });
+    expect(save).toHaveBeenCalledExactlyOnceWith(MADE, 1, { title: 'N' });
+  });
+
   it('a save refused because the entry was there already, and changed since, is a conflict in that entry', async () => {
     const loadLatest = vi.fn(async () => ({ ok: true as const, version: 3, data: { title: 'Þeirra' } }));
-    const { c, made } = form({ create: async () => ({ ok: false, code: 'version_conflict', entryId: MADE }), loadLatest });
+    const { c, made } = form({ create: async () => ({ ok: false, code: 'made', entryId: MADE }), save: saveAnswering({ ok: false, code: 'version_conflict' }), loadLatest });
     c.schedule({ title: 'Mín' });
     await pause();
     expect(made).toHaveBeenCalledWith(MADE);
