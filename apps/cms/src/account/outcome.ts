@@ -19,8 +19,9 @@ export function currentPasswordFailure(failure: unknown): ChangePasswordFailure 
 
 /**
  * What a refused or failed password update says on the account page: the set-password page's own
- * messages (app/auth/password/outcome.ts), with the two rules about the new password said under its
- * field. Auth's reauthentication refusal cannot follow the sign-in the form has just made; if it
+ * messages (app/auth/password/outcome.ts), with what Auth refuses of the new password itself (a weak
+ * one, whatever the reason, or the one the account has now) said under its field. Auth's
+ * reauthentication refusal cannot follow the sign-in the form has just made; if it
  * ever does, it is a plain failure here, never the set-password page's sentence about a link.
  */
 export function newPasswordFailure(failure: unknown): ChangePasswordFailure {

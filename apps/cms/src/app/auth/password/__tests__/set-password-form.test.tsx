@@ -21,7 +21,9 @@ const EMAIL = 'ritstjori@example.is';
 const PASSWORD = 'nýtt lykilorð 42';
 const CODE = '123456';
 const FACTOR = { id: 'f-1', factor_type: 'totp', status: 'verified' };
-const refusal = (status: number, code: string) => ({ data: { user: null }, error: { name: 'AuthApiError', status, code, message: `refused ${PASSWORD}` } });
+const refusal = (status: number, code: string, more: object = {}) => ({ data: { user: null }, error: { name: 'AuthApiError', status, code, message: `refused ${PASSWORD}`, ...more } });
+/** Auth's refusal of a new password as weak, with its reasons as auth-js gives them. */
+const weak = (...reasons: string[]) => refusal(422, 'weak_password', { name: 'AuthWeakPasswordError', reasons });
 
 let root: Root | undefined;
 let errors: ReturnType<typeof vi.spyOn>;
@@ -89,7 +91,7 @@ describe('<SetPasswordForm /> (PW-03)', () => {
     expect(password().type).toBe('password');
     expect(password().autocomplete).toBe('new-password');
     expect(password().required).toBe(true);
-    // No rule of its own: Auth's minimum of 6 is said in the help and enforced by Auth.
+    // No rule of its own: Auth's minimum is said in the help and enforced by Auth.
     expect(password().minLength).toBe(-1);
     expect(password().getAttribute('aria-describedby')).toBe('password-help');
     expect(document.getElementById('password-help')?.textContent).toBe(t.password.help);
@@ -137,7 +139,9 @@ describe('<SetPasswordForm /> (PW-03)', () => {
   });
 
   it.each([
-    ['too short', refusal(422, 'weak_password'), t.password.tooShort],
+    ['too short', weak('length'), t.password.tooShort],
+    ['among known leaked passwords', weak('pwned'), t.password.leaked],
+    ['weak, with no reason given', refusal(422, 'weak_password'), t.password.weak],
     ['the same as now', refusal(422, 'same_password'), t.password.same],
     ['from a session too old', refusal(400, 'reauthentication_needed'), t.password.stale],
     ['rate limited', refusal(429, 'over_request_rate_limit'), t.login.rateLimited],
@@ -162,7 +166,7 @@ describe('<SetPasswordForm /> (PW-03)', () => {
   });
 
   it('clears an earlier message when it tries again, and goes on', async () => {
-    auth.updateUser.mockResolvedValueOnce(refusal(422, 'weak_password'));
+    auth.updateUser.mockResolvedValueOnce(weak('length'));
     await render();
     await submit('12345');
     expect(alertText()).toBe(t.password.tooShort);

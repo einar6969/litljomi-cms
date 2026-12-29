@@ -22,6 +22,9 @@ describe('signInFailureMessage', () => {
     ['a gateway error', { name: 'AuthRetryableFetchError', status: 503, message: 'Service Unavailable' }],
     ['a thrown TypeError', new TypeError('Failed to fetch')],
     ['an answer without a session', { name: 'AuthInvalidTokenResponseError', status: 500, message: 'Auth session or user missing' }],
+    // Auth doesn't refuse a sign-in for a weak password (sign-in-form.test.tsx). If it ever did, the
+    // answer would still not say that the password was the right one.
+    ['a weak-password refusal', { name: 'AuthWeakPasswordError', status: 422, code: 'weak_password', message: 'Password should be at least 10 characters.', reasons: ['length', 'pwned'] }],
     ['a thrown string', 'boom'],
     ['nothing at all', undefined],
     ['null', null],

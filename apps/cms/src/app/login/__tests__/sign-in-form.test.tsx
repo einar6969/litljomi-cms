@@ -127,6 +127,22 @@ describe('<SignInForm />', () => {
     expect(navigation.goTo).toHaveBeenCalledExactlyOnceWith('/');
   });
 
+  // Decision 113.8 is about new passwords. Auth (v2.197.0, `ResourceOwnerPasswordGrant`) checks the
+  // password at sign-in against its present rules too, and when it is shorter than the minimum or
+  // among known leaked ones it still answers 200 with the session, and says so beside it
+  // (`weak_password`, which auth-js 2.118 hands on as `data.weakPassword` with no error). The form
+  // reads the error alone: such an editor signs in as before and is told nothing.
+  it('signs in as before with a password that Auth now calls weak', async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: { session: {}, user: {}, weakPassword: { reasons: ['length', 'pwned'], message: 'Password should be at least 10 characters.' } },
+      error: null,
+    });
+    await render();
+    await submit(EMAIL, 'abc123');
+    expect(navigation.goTo).toHaveBeenCalledExactlyOnceWith('/');
+    expect(alertText()).toBeNull();
+  });
+
   it.each([
     ['/t/labak', '/t/labak'],
     ['/console', '/console'],
