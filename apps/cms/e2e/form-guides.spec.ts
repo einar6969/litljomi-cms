@@ -1,6 +1,5 @@
 // Phase V, increment 3: the form that guides, as editor_demo against the local CMS and stack.
 //
-// **Written, not run** (2026-12-29): both stack slots were held by other work when this was written.
 // What the rules decide is unit-tested (editor/__tests__/readiness.test.ts, entry-readiness.test.tsx,
 // publish-checks.test.ts, publish-question.test.tsx, placeholder-marks.test.tsx, field-undo.test.tsx,
 // entry-field-fetch.test.tsx, version-comparison.test.tsx, guide.test.ts, field-guide.test.tsx,
