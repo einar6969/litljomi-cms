@@ -31,7 +31,7 @@ Don't read the long documents whole. Open the section your task names.
 - A large or risky piece of work gets a short plan in `docs/plans/`, opening with its status. When it ends, its outcome goes where it belongs (`status.md`, `history.md`, the architecture, perhaps a decision) and the plan is deleted.
 - If the architecture and the code disagree, or a request conflicts with a Guarantee, say so and ask. Don't settle it by editing one to match the other.
 - **A feature whose states can meet in many orders gets its rule in writing first** (decision 115): saving, drafts, conflicts, undo, anything shared between tabs or left half done. Write what must always hold, in a few sentences, and a test that tries random orders of events against it, before the first review. After a second failed review, stop repairing: make the design simpler, or put it to Einar.
-- **How much to set up follows the work** (decision 115). Which review a change needs is in the table under [Review](#review), and whether it needs the full browser run in the one under [Testing](#testing); this one adds to neither and takes from neither:
+- **How much to set up follows the work** (decision 115). Which review a change needs is in the table under [Review](#review), and whether it needs the full browser run in the one under [Testing](#testing); this one takes from neither, and adds one review, of how several parts meet:
 
   | Work | Who builds | What is checked, and how often |
   |---|---|---|

@@ -42,7 +42,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 
 **An authorized initiative is yours to finish** (decision 97): build it, verify it, have it reviewed, watch its CI and fix what fails, merge it, deploy it where that is authorized and check the deploy, then bring the documents up to date and remove its branches and worktrees. Don't hand Einar a wait or a routine step, and don't stop for an approval, a checkpoint or a progress question that nothing binding calls for. Interrupt him for a decision that is his, for what the list below or another rule that binds gives to him (a stop condition, or anything published in a client's tenant, say), or for a blocker that only he can remove.
 
-**Ask twice** (decision 115), where that is practical, and not more often. The look and the copy go to him as soon as the screens are settled, while the rest goes on. The release goes to him when it is ready, with any consequential decision still open. Each is one message, with a recommendation. A decision that would change what is being built doesn't wait for either.
+**Ask twice** (decision 115), where that is practical. The look and the copy go to him as soon as the screens are settled, while the rest goes on. The release goes to him when it is ready, with any consequential decision still open. Each is one message, with a recommendation. A decision that would change what is being built doesn't wait for either.
 
 **Ask Einar first only for:**
 - anything that costs money or changes billing;

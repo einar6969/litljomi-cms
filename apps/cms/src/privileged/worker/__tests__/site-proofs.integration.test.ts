@@ -45,6 +45,11 @@ beforeAll(async () => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', env.apiUrl);
   vi.stubEnv('SUPABASE_SECRET_KEY', env.secretKey);
   editor = await editorClient('editor_demo');
+  // What other suites left to look at on this stack would be claimed first, ten a sweep, and these tests' own
+  // left waiting: no second look of theirs is due any more, and their pending proofs wait a week.
+  await ownerQuery('update cms.site_entry_proofs set second_due_at = null where second_due_at is not null');
+  await ownerQuery(`update cms.site_entry_proofs set next_attempt_at = now() + interval '7 days' where status = 'pending'`);
+  await ownerQuery(`update cms.site_order_proofs set next_attempt_at = now() + interval '7 days' where status = 'pending'`);
 });
 // A claim takes what is due of every active tenant, so each test leaves none of its own behind.
 afterEach(async () => {
