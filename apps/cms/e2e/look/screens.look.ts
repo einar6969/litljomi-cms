@@ -53,6 +53,19 @@ const openJump = async (page: Page) => {
   await expect(page.getByRole('menuitem', { name: t.entries.order.toPlace, exact: true })).toBeVisible();
 };
 
+/** „Leita“ over the page, with this typed and answered. */
+const openSearch = async (page: Page, query = '') => {
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByTestId('search-palette');
+  await expect(palette.getByRole('combobox')).toBeFocused();
+  if (query) await palette.getByRole('combobox').fill(query);
+  await expect(palette.getByRole('status')).not.toContainText(t.search.loading);
+  if (!query) await expect(palette.getByText(t.search.recent)).toBeVisible();
+  // The entries' pictures come after their rows.
+  if (await palette.locator('.row-thumb').count()) await expect(palette.locator('.row-thumb img').first()).toBeVisible();
+  return palette;
+};
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
@@ -93,6 +106,16 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByText(t.search.creates)).toBeVisible();
     },
   },
+  // Phase V, increment 5: „Leita“ with nothing typed; a word found in texts (an image's alt text) and files;
+  // more files than are shown; nothing found; an open entry's action by another word for it, one it doesn't
+  // have now, and one named where no entry is open.
+  search: { path: '', open: (page) => openSearch(page) },
+  'search-text': { path: '', open: async (page) => expect((await openSearch(page, 'himinn')).locator('mark').first()).toBeVisible() },
+  'search-files': { path: '', open: async (page) => expect((await openSearch(page, 'landslag')).getByText(t.search.moreFiles)).toBeVisible() },
+  'search-none': { path: '', open: async (page) => expect((await openSearch(page, 'sundlaug')).getByRole('status')).toContainText('sundlaug') },
+  'search-action': { path: project, open: async (page) => expect((await openSearch(page, 'fela')).getByRole('option').first()).toHaveText(t.publish.unpublishMenu) },
+  'search-action-not-now': { path: ({ draft }) => `/project/${draft}`, open: async (page) => expect((await openSearch(page, 'fela')).getByRole('status')).toContainText('Taka af vef') },
+  'search-action-elsewhere': { path: '/project', open: async (page) => expect((await openSearch(page, 'fela')).getByRole('status')).toContainText('Taka af vef') },
   // „Hjálp“ with the request form (SV-01, the switch `help_request` on): opened from the start page's own
   // line, which is there at both widths, with a few words written and nothing sent.
   'help-request': {

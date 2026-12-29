@@ -101,7 +101,15 @@ What opens over a page is one of three kinds (`shape` of `ui/Dialog`; decision 1
 
 ### Universal search
 
-Cmd/Ctrl+K anywhere in a tenant, or „Leita“ in the sidebar, opens a dialog near the top: one field, then one list. One place takes the key first: a text with words selected or the caret in a link, where it opens „Tengill“ ([The entry editor](#the-entry-editor)). Empty, the list is „Fara á“, the tenant's places (its content types, the library, the trash, „Tölfræði“), filtered as one types. What is typed also finds the types an entry can be made of, under „Búa til“, last („Ný frétt“). From two characters it adds „Færslur“: up to eight entries whose title holds the text, newest change first, each with its picture, title, and type · status. The arrows move, Enter opens, Escape closes; the pointer marks the row under it. Under the list one quiet line says what is happening: two characters needed, searching, nothing found, or that the search failed.
+Cmd/Ctrl+K anywhere in a tenant, or „Leita“ in the sidebar, opens a dialog near the top: one field, then one list in groups. One place takes the key first: a text with words selected or the caret in a link, where it opens „Tengill“ ([The entry editor](#the-entry-editor)).
+
+- **Nothing typed:** „Þú breyttir síðast“, up to five entries the editor was the last to save, then „Fara á“, the tenant's places (its content types, the library, the trash, „Tölfræði“). When the first can't be read, the places stand alone and nothing is said.
+- **Typed,** in this order: „Aðgerðir í þessari færslu“, where an entry is open and the words name one („fela“ finds „Taka af vef…“); the places that match; from two characters „Færslur“, up to eight, those with the words in the title first and then those with them in the text; „Skrár“, up to five, with „Sjá fleiri skrár“ to the library's own search; and last „Búa til“, the types an entry can be made of („Ný frétt“). The first row is marked, but never one under „Búa til“: that is chosen, never met by a quick Enter.
+- **An entry** has its picture, its title and its type · status; a single page goes by its name. One found by its text has the line it was found in between them, at most two lines, with the words marked on the grey the version comparison marks with, never a colour.
+- **An action** opens what its button opens and does nothing more: „Birta“ opens „Birting“, „Taka af vef…“ and „Eyða færslu…“ their questions. The search closes first, so what opens has the focus; a copied address is said under the bar.
+- **Under the list** a quiet line says what is happening: two characters needed, searching, more entries than are shown, nothing found and where it was looked for, or that the search failed. Where an action was named that can't be done here, it says that the entry must be opened first, or that the action doesn't apply to this entry now.
+
+The arrows move, Enter opens, Escape closes; the pointer marks the row under it, and a marked row stays marked as others arrive.
 
 ### The start page
 
