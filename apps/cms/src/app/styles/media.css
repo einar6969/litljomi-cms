@@ -20,6 +20,19 @@
     flex: 1 0 100%;
   }
 
+  /* The list opens on a line of its own, as wide as what is under it, and the button stays where it is
+     (the header's padding is 6 px at the left). A phone's header has its own lines (responsive.css). */
+  @media (min-width: 768px) {
+    .head > .head-acts:has(> .lib-queue) {
+      display: contents;
+    }
+
+    .head-acts > .lib-queue {
+      flex-basis: calc(100% + 6px);
+      margin-left: -6px;
+    }
+  }
+
   /* After an upload, under the sentence that says how many arrived: the way to the newest files,
      where the search, the filter or the sort in use may hide them. */
   .lib-newest .lnk {
