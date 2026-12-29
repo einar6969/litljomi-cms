@@ -45,7 +45,8 @@ select columns_are('cms', 'assets', array['id', 'tenant_id', 'original_path', 'f
     'width', 'height', 'sha256', 'focal_x', 'focal_y', 'default_alt', 'public_path', 'created_at', 'created_by',
     'archived_at', 'caption', 'credit', 'thumb_path', -- media library L1 (117_media_library)
     'trashed_by', -- the trash (119_trash)
-    'details_version', 'details_changed_at', 'details_pending_since'], -- the release record (128_release_record)
+    'details_version', 'details_changed_at', 'details_pending_since', -- the release record (128_release_record)
+    'display_name', 'pages', 'has_text'], -- names and PDFs' facts (150_asset_names)
   'assets columns');
 select set_eq($$ select a.attname::text from pg_catalog.pg_attribute a
      where a.attrelid = 'cms.assets'::regclass and a.attnum > 0 and not a.attisdropped and a.attnotnull $$,
@@ -82,6 +83,7 @@ select set_eq($$ select * from tests.column_privs('authenticated', 'cms.assets')
   $$ values ('id', 'INSERT'), ('tenant_id', 'INSERT'), ('original_path', 'INSERT'), ('filename', 'INSERT'),
             ('mime', 'INSERT'), ('bytes', 'INSERT'), ('width', 'INSERT'), ('height', 'INSERT'), ('sha256', 'INSERT'),
             ('default_alt', 'INSERT'), ('created_by', 'INSERT'),
+            ('display_name', 'INSERT'), ('pages', 'INSERT'), ('has_text', 'INSERT'), ('display_name', 'UPDATE'), -- 150_asset_names
             ('focal_x', 'UPDATE'), ('focal_y', 'UPDATE'), ('default_alt', 'UPDATE'), ('archived_at', 'UPDATE'),
             ('caption', 'UPDATE'), ('credit', 'UPDATE'), ('thumb_path', 'UPDATE') $$, -- media library L1
   'authenticated: insert and update columns on assets exactly §4.5 (never public_path)');
@@ -94,7 +96,7 @@ select is_empty($$ select * from tests.column_privs('anon', 'cms.assets') $$, 'a
 select policies_are('cms', 'assets', array['assets_select_member', 'assets_insert_member', 'assets_update_member'],
   'assets policies: select, insert, update for members');
 select triggers_are('cms', 'assets', array['assets_force_actor', 'assets_check_actor', 'assets_audit_insert',
-    'assets_audit_update', 'assets_set_trashed_by',
+    'assets_audit_update', 'assets_audit_rename', 'assets_set_trashed_by',
     'assets_zz_details_version', -- the release record (128_release_record)
     'assets_activity_insert', 'assets_activity_update'], -- the activity record (129_activity)
   'assets triggers: force_actor and check_actor on created_by (decision 11), the audit triggers (Task 10), the details version and the activity record');

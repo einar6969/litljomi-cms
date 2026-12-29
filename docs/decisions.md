@@ -99,7 +99,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active | Point 5 corrected: a skipped Vercel status can appear on a pull request (2026-12-15) |
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active in part | The behaviour stands where `shared_releases` is on. How a move is found is replaced at the cleanup by 107.5: by its order version, no longer from the audit log (migration `20261227110000_selection_without_audit`). Point 2's grant is revoked at the cleanup's second part (109.3; migration `20261227120000_audit_log_grant`) |
-| [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active | A document field, a page count and a text-layer check are to come by 113.6, once built; the exclusions stand |
+| [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active | A page count and a text-layer check come with 116's first release; a document field is to come by 113.6, once built. The exclusions stand |
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
 | [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active in part | Point 2 is widened by 98: a pull request's run can be the check before a deploy. `main` is still tested after each merge (point 5), but a deploy needn't wait for it. Architecture §8.5 says what a deploy needs |
@@ -125,6 +125,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [113](#113) | The product evaluation: what "Pursue" means, the rulings it reopens (scheduling, preview, search, „Tölfræði“, PDF documents, a replaced draft, passwords), the principle for mail, and three initiatives set apart | Active | The changed rulings take effect as each is built; until then the earlier ones bind as written. **Built and in force since 2026-12-29: items 4, 5, 7 (as 114 has it) and 8. Of item 3's mails, two are built since the same day, with both of their switches off: the publish still unconfirmed with its resolution (`publish_mail`) and the request received (`help_request`). The failed scheduled publication and the reviewer's answer are not built.** The dispositions: [opportunities.md](opportunities.md); what is being built: [plans/phase-v-programme.md](plans/phase-v-programme.md) |
 | [114](#114) | Phase V resumed with increments 5 and 6 and the friction record: search in text inside the tenant boundary, a strictly anonymous friction record, uses as references only, a replaced draft kept seven days, a copy that is always an unpublished draft | Active | Carries out 113.4 and 113.7 and amends the Guarantees in architecture §4.3, §4.5, §4.6, §5.5 and §8.3. Released 2026-12-29 on Einar's approval (the entry's addendum), with six further rulings: among them, each replaced draft kept as its own copy, where 113.7 said one |
 | [115](#115) | The same rigour, spent once: one full browser run and one rehearsal for a release, the look apart from the release, a written rule for features with many states, at most three builders, and a trial of the browser suite on GitHub | Active | Amends 97.2, 97.4 and 97.8. Point 7 is a trial |
+| [116](#116) | Phase V, increment 7, images and files, in two releases: only alt text is read from a file, credits and captions stay the editor's; a derived record of each image use's alt text; an answer fills a file's default only where there is none; publishing several entries may succeed in part | Active | Takes effect as each release is built. Narrows MD-09. Amends the Guarantee in architecture §4.5 with the second release |
 
 ## The decisions
 
@@ -1144,7 +1145,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 90
 
-*Active. A document field, a page count and a text-layer check are to come by 113.6, once built; the exclusions stand.*
+*Active. A page count and a text-layer check come with 116's first release; a document field is to come by 113.6, once built. The exclusions stand.*
 
 90. **PDF documents in the library, linked from text (Einar, 2026-12-12).** On DLD's request to put several-page PDFs on their pages (LB-32). Einar in chat, verbatim: "I agree with the proposed scope: PDF assets within the existing media library, incorporated into content through native file references in rich-text links. No viewer, page extraction, thumbnails or unnecessary SDK changes." "D1: Approve PDF support only." "D2: I agree in principle with the proposed metadata-handling policy, including the documented limitation regarding embedded-image metadata. Establish a reliable and proportionate PDF validation and rewriting approach. A file signature check alone is insufficient. Avoid developing custom PDF processing infrastructure." "D3: Recommend a sensible PDF-specific file size limit based on actual storage and processing constraints. Do not automatically inherit the existing 20 MB image limit." And on the proposal: "Approve the proposed libraries, processing approach, metadata policy and 50 MB PDF limit. Verify the production storage configuration and resource consumption near that limit. Retain the existing 20 MB image limit." "PDF support should, however, be an opt-in module capability, following the existing conventions for rich-text images." "Enforce these capabilities server-side, not merely through conditional UI controls." "Keep this generic and lightweight, without tenant-specific logic or a broader capability-management framework."
 
@@ -1347,6 +1348,24 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 116
+
+*Active. Takes effect as each of the two releases is built; until then architecture §4.5 and §5.6 bind as written.*
+
+116. **Phase V, increment 7: images and files (Einar, 2026-12-29).** Einar was given the state of the increment, a plan in two releases, and three questions with a recommendation for each. He approved the plan, and changed one recommendation. Verbatim:
+    - On what is read from a file: "Automatically populate alt text only, where explicit alt-text metadata exists and the destination field is empty. Image credits and captions must remain entirely manual, without automatic population or suggestions."
+    - On the derived record: "Approved. Preserve tenant isolation and treat empty alt text as unanswered unless the image is explicitly marked decorative."
+    - On a file's own alt text: "Approved. Populate the file's default only when none exists. Preserve the distinction between file-level defaults and context-specific descriptions. Existing descriptions must not be overwritten, and the accessibility session must not publish anything automatically."
+    - On the session: "The dedicated alt-text experience should make even a large backlog feel approachable, intuitive and manageable."
+    - "Proceed with implementation. I trust your engineering judgment regarding sequencing and execution under decision 115."
+
+    What this settles:
+    1. **Two releases.** The first is the upload and the library: renaming a file, alt text read from it, an identical file recognised, a PDF's pages and its missing text layer, and the library grouped by entry. The second is replacing a file, publishing several entries, and the alt-text session.
+    2. **Only alt text is read from a file,** from the metadata field made for it, never from a caption, a title or a description, and only into a field that is empty. Credits and captions are the editor's alone: nothing fills them and nothing suggests them. This narrows MD-09.
+    3. **A derived record of each image use's alt text:** has text, lacks it, or marked „skrautmynd“. It holds no text, and is read under the drafts' own tenant policies. **An empty alt text is unanswered** unless the use is marked decorative. This amends the Guarantee in architecture §4.5, in the second release.
+    4. **An answer in the session is the use's own.** It also becomes the file's default where the file has none; an existing text is never overwritten. The session publishes nothing.
+    5. **Publishing several entries may succeed in part:** where one is refused, the others publish and the refused one is named.
 
 ### 115
 

@@ -123,6 +123,7 @@ select set_eq($$ select t.trigger_name::text, t.event_manipulation::text, t.acti
             ('entries_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_entries()'),
             ('assets_audit_insert', 'INSERT', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_assets()'),
             ('assets_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_assets()'),
+            ('assets_audit_rename', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_asset_rename()'), -- 150_asset_names
             ('publish_requests_audit_insert', 'INSERT', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_publish_requests()'),
             ('publish_requests_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_publish_requests()'),
             ('releases_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_releases()'),
