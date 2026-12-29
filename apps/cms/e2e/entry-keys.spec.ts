@@ -140,7 +140,7 @@ test('what was typed is saved when the tab is hidden, without waiting for the pa
   await expect(page.getByLabel(TITLE)).toHaveValue('Lokið fartölvunni');
 });
 
-test('the browser asks before the tab closes only while a save waits, and the save goes as it asks', async ({ page }) => {
+test('the browser asks before the tab closes only while a save waits, and the save goes as it asks', async ({ page, browserName }) => {
   await createNews(page);
   const asked: string[] = [];
   // Answered „stay“: the page is still there to look at.
@@ -159,8 +159,18 @@ test('the browser asks before the tab closes only while a save waits, and the sa
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await expect(page.getByLabel(TITLE)).toHaveValue('Síðasta setningin');
 
-  // Saved: the tab closes without a question.
+  // Saved: nothing would ask now. (That the listener itself is gone is the unit test's: autosave.test.ts.)
+  expect(
+    await page.evaluate(() => {
+      const closing = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(closing);
+      return closing.defaultPrevented;
+    }),
+  ).toBe(false);
+  // And the tab closes without a question. Playwright's WebKit does not close a page a second time
+  // once a first closing was declined (it asks nothing and the page stays: seen 2026-12-29), so the
+  // closing itself is tried in the other engines.
+  if (browserName === 'webkit') return;
   await page.close({ runBeforeUnload: true });
-  await expect.poll(() => page.isClosed()).toBe(true);
-  expect(asked).toEqual(['beforeunload']);
+  await expect.poll(() => ({ closed: page.isClosed(), asked })).toEqual({ closed: true, asked: ['beforeunload'] });
 });

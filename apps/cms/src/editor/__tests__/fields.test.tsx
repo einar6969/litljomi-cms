@@ -531,11 +531,15 @@ describe('ImageField', () => {
       expect(uploadOriginal).not.toHaveBeenCalled();
     });
 
-    it('is left alone when the focus is elsewhere, in another image field, or in the alt text', async () => {
-      loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    it('goes to the one field that holds the focus: not with the focus elsewhere, and never to another empty field', async () => {
+      uploadOriginal.mockResolvedValue(true);
+      actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const first = vi.fn();
+      const second = vi.fn();
       await render(
         <>
-          <ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />
+          <ImageField {...field} value={undefined} onChange={first} />
+          <ImageField {...field} id="field-y" value={undefined} onChange={second} />
           <button type="button" id="elsewhere">
             Annað
           </button>
@@ -544,14 +548,16 @@ describe('ImageField', () => {
       // Nothing has the focus.
       (document.activeElement as HTMLElement | null)?.blur();
       expect((await paste([png()])).defaultPrevented).toBe(false);
-      // A control outside the field.
+      // A control outside both fields.
       $('#elsewhere')!.focus();
       expect((await paste([png()])).defaultPrevented).toBe(false);
-      // The field's own text input: the paste is the text's.
-      const alt = $<HTMLInputElement>('#field-x-alt')!;
-      alt.focus();
-      expect((await paste([png()], alt)).defaultPrevented).toBe(false);
       expect(uploadOriginal).not.toHaveBeenCalled();
+      // A control of the first field: one upload, to that field alone.
+      libraryButton().focus();
+      expect((await paste([png()])).defaultPrevented).toBe(true);
+      await until(() => expect(first).toHaveBeenCalledTimes(1));
+      expect(uploadOriginal).toHaveBeenCalledTimes(1);
+      expect(second).not.toHaveBeenCalled();
     });
 
     it('is not taken twice while one upload is on its way', async () => {

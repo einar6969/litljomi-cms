@@ -55,6 +55,9 @@ const openJump = async (page: Page) => {
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
+  // stand-in on 127.0.0.1) it is the page's own "not set up" state.
+  analytics: { path: '/analytics' },
   // „Virkni“ with a line opened to its entries, where one is about several (decision 111.5).
   'start-activity': {
     path: '',
