@@ -207,6 +207,8 @@ export const is = {
     // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the start page's D1. „Sýna allar“ opens every waiting entry;
     // the nudge beside the content types appears only when images lack alt text.
     showAll: 'Sýna allar',
+    // Phase V, increment 1 (OB-02), DRAFT for Einar's batch: the way back from the full waiting list.
+    showFewer: 'Sýna færri',
     altMissingOne: '{n} mynd vantar alt-texta.',
     altMissingMany: '{n} myndir vantar alt-texta.',
   },

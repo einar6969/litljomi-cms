@@ -68,15 +68,15 @@ vi.mock('@/privileged/editors/people-route', () => ({
 vi.mock('@/editor/server/top-pages', () => ({ resolveTopPages: vi.fn(async () => []) }));
 
 type Row = { id: string; type: string; title: string; status: string; updated_at: string; draft_version?: number };
-const load = vi.hoisted(() => ({ calls: [] as unknown[][], waiting: [] as Row[], drafts: [] as Row[], activity: { ok: false, code: 'x' } as object }));
+const load = vi.hoisted(() => ({ calls: [] as unknown[][], waiting: [] as Row[], drafts: [] as Row[], activity: { ok: false, code: 'x' } as object, total: null as number | null, showing: false }));
 vi.mock('@/editor/server/tenant-overview', () => ({
   loadTenantOverview: vi.fn(async (...args: unknown[]) => {
     load.calls.push(args);
     return {
       band: { heading: 'Staðan', tag: false, lastPublished: null, viewChanges: false, siteUrl: null },
       waiting: { ok: true, value: load.waiting },
-      waitingTotal: load.waiting.length,
-      showingWaiting: false,
+      waitingTotal: load.total ?? load.waiting.length,
+      showingWaiting: load.showing,
       drafts: { ok: true, value: load.drafts },
       thumbs: new Map(),
       activity: load.activity,
@@ -109,6 +109,8 @@ beforeEach(() => {
   load.calls = [];
   load.waiting = [];
   load.drafts = [];
+  load.total = null;
+  load.showing = false;
   missingAlt.calls = [];
   missingAlt.answer = [2];
   tenant.current = ACTIVE;
@@ -174,6 +176,18 @@ describe('the tenant home', () => {
     await render({ breytingar: ['1'] });
     await render({ breytingar: '2' });
     expect(load.calls.map((call) => (call[1] as { showWaiting: boolean }).showWaiting)).toEqual([true, false, false]);
+  });
+
+  it('offers every waiting entry when more wait than are shown, and the way back in its own words', async () => {
+    load.waiting = [row('e1', 'news')];
+    load.total = 7;
+    const some = await render();
+    expect(some).toMatch(new RegExp(`<a[^>]*href="/t/acme\\?breytingar=1"[^>]*>${t.overview.showAll}</a>`));
+    load.showing = true;
+    const all = await render({ breytingar: '1' });
+    expect(all).toMatch(new RegExp(`<a[^>]*href="/t/acme"[^>]*class="home-more"[^>]*>${t.overview.showFewer}</a>`));
+    expect(all).not.toContain(t.entries.filter.clear);
+    expect(all).not.toContain(t.overview.showAll);
   });
 
   describe('the type label of a waiting row', () => {
