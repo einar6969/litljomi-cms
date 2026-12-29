@@ -83,6 +83,14 @@ export {
   ENTRY_VIEWS,
   type EntryIcon,
   type EntryView,
+  HELP_NOTES_MAX,
+  HELP_NOTE_MAX_LENGTH,
+  HELP_TOPICS,
+  helpTopics,
+  manuallyOrderedLists,
+  type HelpNote,
+  type HelpTopic,
+  type ModuleHelp,
 } from './module.ts';
 export {
   compareSchema,
