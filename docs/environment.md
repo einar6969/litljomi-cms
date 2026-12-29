@@ -256,9 +256,8 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 |---|---|
 | `rls_enabled_no_policy` (info), `cms.invitations`, `cms.invitation_sends` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
 | `rls_enabled_no_policy` (info), `cms.release_expiries` | Meant so, in the same way: the worker's own record of when each release fell due for deletion, which only `service_role` reaches (decision 107; accepted by Einar, 2026-12-28) |
+| `rls_enabled_no_policy` (info), `cms.editor_mails` | Meant so, in the same way: the record of mail to editors, which only `service_role` reaches, through its functions (decision 113.3; migration `20261229120000_editor_mail`; accepted by Einar, 2026-12-29, with its release) |
 | `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
-
-**Proposed, and not accepted until Einar says so:** `rls_enabled_no_policy` (info), `cms.editor_mails`. The record of mail to editors (decision 113.3; migration `20261229120000_editor_mail`) is meant so in the same way: only `service_role` reaches it, through its functions, and with no policy nobody else could, even if granted. The notice appears on the hosted advisor once that migration is pushed; until his word adds it to the table above, it is a finding to put to him.
 
 Any other is a finding: fix it, or put it to Einar. Accepting one is his, and adds a row here.
 

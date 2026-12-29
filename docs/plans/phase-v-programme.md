@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 are authorized** as the first scope; 5 to 11 each start at his word. **Increment 1 was released on 2026-12-29;** increment 2 is in review.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 are authorized** as the first scope; 5 to 11 each start at his word. **Increments 1 to 4 were released on 2026-12-29, and the programme is paused there at Einar's word** ("This is our planned halfway break. Do not begin Increment 5 or any subsequent increment, including preparatory work."). Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -9,6 +9,29 @@ When an increment closes, its outcome goes where it belongs and its part of this
 How the approved opportunities in [opportunities.md](../opportunities.md) are built together: 58 records, five small fixes, two observations to verify and three secondary ideas. The three initiatives set apart (Editorial Intelligence & Assistance, Content Lifecycle & Freshness, Data Resilience) are outside it.
 
 **Evidence.** Everything here was read in the code and the documents on 2026-12-29; nothing was run. Sizes are estimates from that reading. Each increment opens with the probe that would prove its riskiest assumption.
+
+## Where it stands, and where it resumes
+
+**Paused since 2026-12-29, after increment 4. Nothing of increment 5 or later is begun, prepared or branched.** Production runs the release of increment 4 (`git log -1 origin/production`), and `main` has only documentation after it.
+
+**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides) and 4 (mail and the studio's desk); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
+
+**Resuming is Einar's word,** and starts with increment 5 (Finding), which needs his ruling on §4.5 for NV-04 first (the first row of "Five changes" below). Increments 5 to 11 are not authorized yet: each starts at his word.
+
+**Left open by increments 0 to 4,** none of it begun:
+
+| What | State | Waits on |
+|---|---|---|
+| **SV-10, the friction record** | Not built: no table, no function, no client call. It was placed in increment 4 and lands as a small change of its own | Einar's ruling on §4.5 and §4.6 (the second row of "Five changes") |
+| **`publish_mail` and `help_request`** | Built and deployed, **both off** (no row in `cms.feature_switches`). Turning one on is [operations.md](../operations.md), section 12 | Einar's word for each, after three things he named: SendGrid's sending limit, where a request's words are held and processed, and a mail seen to arrive |
+| **A mail actually delivered** | Never seen: every run used a stand-in for the mail service. So is the form in „Hjálp“ on the hosted project | The switches, on `demo` first |
+| **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
+| **A picture's smallest size and a rule between dates** (increment 3) | The notices are built; only `demo`'s fields name any | A client's layout, read per client |
+| **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
+| **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
+| **Comments in `apps/cms/src/i18n/is.ts` still say DRAFT** over the strings of increments 1 to 3, which Einar approved on 2026-12-29 | Comments only; increment 4's are corrected | The next change to that file |
+
+**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all four increments ([status.md](../status.md), "To verify when the occasion comes").
 
 ## In short
 
@@ -72,7 +95,7 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 | 1 | Small things | Refinement | **Released 2026-12-29.** OB-01 to OB-05, WR-07, WR-08, WR-13 (first half), WR-14, NV-01, MD-08, ST-02, ST-05, PP-12 | M | — | A |
 | 2 | Links in text | Refinement | **Released 2026-12-29.** WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
 | 3 | The form that guides | Refinement | **Released 2026-12-29.** WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
-| 4 | Mail and the studio's desk | Extension | SV-01, SV-02, SV-04; SV-10 once its ruling is given | M–L | First migrations; two Guarantees | B |
+| 4 | Mail and the studio's desk | Extension | **Released 2026-12-29,** its two switches off. SV-01, SV-02, SV-04. **SV-10 is not built** and waits on its ruling | M–L | First migrations; two Guarantees | B |
 | 5 | Finding | Extension | NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
 | 6 | Copy, safety and history | Extension | WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
 | 7 | Images and files | Extension | MD-01, MD-02, MD-05, MD-07, MD-09, MD-12 (editor's half), SI-09; MD-03 prepared | XL | Batch publishing | A |
@@ -99,12 +122,10 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 4. Mail and the studio's desk
 
-Editor mail (F5) with its first two users: the publish still unconfirmed after an hour, and the help request with its context, which reaches Litljómi as a mail that can be answered. The help page per client, linked from the dialog. The friction record, placed here so that it counts while the rest is built.
+**Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". Its two switches are off and its friction record is not built; both are in "Where it stands" above.
 
-- Privileged code and one migration for the mail record, a second for the friction record: security review and an upgrade rehearsal.
-- SV-04 needs no new publication state, only a worker's read of the status the editor's page already uses, so mail and page cannot disagree.
-- **SV-10 is built only once Einar has ruled on the two Guarantees it changes** (§4.5 and §4.6, below). Until then the increment goes ahead without it, and nothing of it is merged: no table, no function, no client call. If the ruling comes after the rest has shipped, the friction record lands as a small change of its own.
-- The help page's content: generic task instructions in core, an optional `help` in the module manifest for a client's specifics. The repository is public, so "what is included" stays a general description.
+- **SV-10, when its ruling comes:** one migration of its own (enumerated kinds and reasons; no user, text, name or path), a security review and an upgrade rehearsal, as a small change apart from any increment.
+- **Before a switch goes on** ([operations.md](../operations.md), section 12): the CMS can send, Einar has checked SendGrid's limit and, for `help_request`, confirmed where a request's words are held. A request can be reported as failed while it was in fact sent, when the mail service is slow at every reply; the receipt tells the editor which arrived.
 
 ### 5. Finding
 
@@ -196,13 +217,17 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **SV-11:** arrange the session at DLD.
-2. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
-3. **The ruling on the friction record** (the second row below), which is all that holds SV-10.
+The programme is paused; nothing here is due before Einar resumes it. What he may wish to settle meanwhile, each on its own:
+
+1. **The ruling on the friction record** (the second row below), which is all that holds SV-10.
+2. **The ruling on §4.5 for NV-04** (the first row below), which increment 5 opens with.
+3. **The two switches:** SendGrid's limit, where a help request's words are held, and a mail seen to arrive, then `demo` first.
+4. **SV-11:** arrange the session at DLD.
+5. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
 ### Five changes beyond what decision 113 named
 
-**Unresolved.** Each needs a ruling before the work it governs. Increments 1 to 3 need none of them; in increment 4 only SV-10 waits.
+**Unresolved, all five.** Each needs a ruling before the work it governs. Increments 1 to 4 were released without any of them: SV-10, which the second governs, was left out.
 
 | Where | What changes | Recommendation |
 |---|---|---|
