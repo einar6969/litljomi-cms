@@ -196,7 +196,7 @@ as $$
   select array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
                'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
                'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
-               'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends']
+               'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
@@ -220,8 +220,8 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
   array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
         'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
         'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
-        'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends'],
-  'tenant tables created so far: all twenty-two of the §4.3 list');
+        'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails'],
+  'tenant tables created so far: all twenty-three of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c
