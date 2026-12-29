@@ -300,6 +300,12 @@ test('a file the library already has is found at once, a file is renamed, and th
     await page.getByRole('link', { name: t.library.view.entries }).click();
     await expect(page.getByRole('region', { name: `Bollufrétt ${token}` })).toBeVisible();
     await expect(all).toHaveAccessibleName(t.entries.filter.all);
+    // The same under „Ónotaðar“, whose tabs lead back to the entries.
+    await page.getByRole('link', { name: new RegExp(`^${t.library.filter.unused}`) }).click();
+    await expect(page).toHaveURL(/filter=unused/);
+    await expect(all).toHaveAccessibleName(t.entries.filter.all);
+    await all.click();
+    await expect(page).not.toHaveURL(/filter=/);
     await page.goto(`/t/labak/assets?q=${token}`);
     await page.getByRole('link', { name: t.library.view.entries }).click();
     await expect(page).toHaveURL(/view=entries/);

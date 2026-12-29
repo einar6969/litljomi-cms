@@ -84,7 +84,8 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
     // By entry, a search also finds a file by its entry's title and a file stands under each of its
     // entries, which a count of files does not follow: the tabs then have none, the sections their own.
-    byEntry ? tabFilters.map(() => null) : countLibraryFiles(client, tenant.id, state.q, tabFilters),
+    // Nor under „Ónotaðar“, which lists files but leads back to the entries.
+    state.view === 'entries' ? tabFilters.map(() => null) : countLibraryFiles(client, tenant.id, state.q, tabFilters),
     featureEnabled(client, 'shared_releases', tenant.id),
     state.file === null ? false : featureEnabled(client, 'asset_undo', tenant.id),
     readFilePublication(client, tenant.id).catch(() => null),
