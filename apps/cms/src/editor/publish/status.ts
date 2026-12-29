@@ -152,6 +152,11 @@ export const isFinal = (state: DisplayState): boolean => state.tone !== 'pending
  * - the request's own failures: failed_validation, superseded, rejected, failed.
  *
  * A tenant with no active site never reaches a confirmed state: there is nothing to prove it on.
+ *
+ * The mail about a publish that has not arrived reads its state here (privileged/mail/publish-mail.ts),
+ * and the database lists only the states that call for one: a state that is added or read otherwise here
+ * may need the same in `due` of api.editor_mail_due (20261229120000_editor_mail.sql), by a new migration.
+ * privileged/mail/__tests__/due-filter.integration.test.ts fails while the two differ.
  */
 export function displayState(row: PublicationStatusRow, options: DisplayOptions = {}): DisplayState {
   switch (row.status) {
