@@ -50,9 +50,9 @@ jobs:
       - run: pnpm --filter demo-site test:e2e
 
   # The presentation lane (decisions 91 and 93): a change of nothing but stylesheets, the CMS's
-  # fonts and Markdown can't reach the database, so the database job is skipped for it. For a pull
+  # fonts and Markdown can't reach the database, so the database jobs are skipped for it. For a pull
   # request the change is the PR against its base; for a push to `main`, everything the push brought.
-  # Any other file, a .tsx included, runs the job, and so does any doubt about the comparison.
+  # Any other file, a .tsx included, runs them, and so does any doubt about the comparison.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -88,15 +88,25 @@ jobs:
           echo "base=${base:-none} database=$database"
           echo "database=$database" >> "$GITHUB_OUTPUT"
 
-  database:
+  # The database suites, on three stacks at once: they share one database and one Auth server, so on
+  # one stack they can only run one after another (decision 115). `worker` and `cms` are each other's
+  # complement by SLOW: a test file is in one of them whatever it is called, and a name in SLOW that
+  # no longer exists only moves work to `cms`. Every part must pass; `database` below says so.
+  database-parts:
+    name: database (${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.database == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [policies, worker, cms]
     env:
       # M3-01: the Supabase CLI's own registry setting (2.121.0, internal/utils/docker.go
       # GetRegistry). With it set, every image is pulled from ghcr.io only, with no
       # fallback to public.ecr.aws or Docker Hub (Docker Hub's rate limit, decision 50.4).
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      SLOW: site-proofs retention-expiry
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -108,7 +118,30 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.121.0
-      # The tests use none of these: no Studio, Realtime, edge functions, analytics or pg-meta.
-      - run: supabase start -x studio,realtime,edge-runtime,logflare,vector,postgres-meta
-      - run: pnpm db:test
-      - run: pnpm test:integration
+      # The stack's ports lie in the range Linux takes outgoing connections' ports from, so one that is
+      # open at that moment (an image being pulled, say) can hold a port the stack needs.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      # Without the services no test uses (UNUSED_SERVICES in tools/stack/supabase.ts).
+      - run: pnpm db:start
+      - if: matrix.part == 'policies'
+        run: pnpm db:test
+      - if: matrix.part == 'policies'
+        run: pnpm --filter @litljomi/integration-tests test
+      - if: matrix.part == 'worker'
+        run: pnpm --filter cms test:integration $SLOW
+      - if: matrix.part == 'cms'
+        run: pnpm --filter cms test:integration $(printf -- '--exclude **/%s.integration.test.ts ' $SLOW)
+
+  # One name for the whole of it, which the check before a deploy reads (docs/operations.md, section 8).
+  # `always()`: without it a part that failed would leave this job skipped, and skipped means that the
+  # change can't reach the database. It is skipped only when `changes` said exactly that.
+  database:
+    needs: [changes, database-parts]
+    if: always() && needs.changes.outputs.database != 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PARTS: ${{ needs.database-parts.result }}
+        run: |
+          echo "database parts: $PARTS"
+          [ "$PARTS" = success ]

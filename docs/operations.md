@@ -2013,14 +2013,14 @@ The second line lists the migrations, and the third what they drop. Each drop in
 - **A drop of something deployed code uses, a view that loses a column, or a changed signature: stop.** It breaks the additive rule. Add the new object, deploy the code that uses it, and drop the old one in a later deploy.
 - **A new limit on existing columns:** rows already over it block the migration or stay unvalidated. Count them first, read-only, in the SQL editor: names and counts, no content.
 
-**Rehearsing a migration as an upgrade** (run in full from this text on 2026-12-11, for #157). CI only ever applies migrations to an empty database, so this is the only test of what production will go through. On a slot you hold:
+**Rehearsing a migration as an upgrade** (run in full from this text on 2026-12-11, for #157). CI only ever applies migrations to an empty database, so this is the only test of what production will go through. **Once for a release, on the branch that will be released,** with every migration in it (decision 115). A migration that changes afterwards, or one that comes in with `main`, is rehearsed again. On a slot you hold:
 
 1. Check out `origin/production`, `pnpm install`, `pnpm db:reset`. The database now has exactly production's migrations.
 2. Put rows in it with that code: the seeds (`pnpm seed:local`) and, through the integration or browser tests, a file, a published entry and a delivered release. Note the counts.
 3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
 4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
 5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. Before the tests run, check that every row of step 2 is still there and the old release still reads.
-6. Then `pnpm db:reset` and the full suites on the branch (§8.4). The browser suite's sign-in needs `pnpm db:reset` and `pnpm seed:local` again once the integration tests have run.
+6. Then `pnpm db:reset` and the full suites on the branch (§8.4). The browser suite's run here is the release's one full run, not another. The browser suite's sign-in needs `pnpm db:reset` and `pnpm seed:local` again once the integration tests have run.
 
 Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.
 
