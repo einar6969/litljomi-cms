@@ -72,12 +72,12 @@ describe('the note that something was left unsaved', () => {
 
   it('is each form’s own under the user’s and the entry’s ids, holds no text, and signing out removes them all', () => {
     const store = leftStore(USER);
-    store.write(ENTRY, { form: 'f1', version: 3, at: AT, digest: 'abc', text: 'Leyndarmál' } as never);
-    store.write(ENTRY, { form: 'f2', version: null, at: AT, digest: 'def' });
-    expect(localStorage.getItem(leftKey(USER, ENTRY, 'f1'))).toBe(JSON.stringify({ version: 3, at: AT, digest: 'abc' }));
-    expect(store.read(ENTRY)).toEqual(expect.arrayContaining([{ form: 'f1', version: 3, at: AT, digest: 'abc' }, { form: 'f2', version: null, at: AT, digest: 'def' }]));
+    store.write(ENTRY, { form: 'f1', base: 3, at: AT, digest: 'abc', text: 'Leyndarmál' } as never);
+    store.write(ENTRY, { form: 'f2', base: null, at: AT, digest: 'def' });
+    expect(localStorage.getItem(leftKey(USER, ENTRY, 'f1'))).toBe(JSON.stringify({ base: 3, at: AT, digest: 'abc' }));
+    expect(store.read(ENTRY)).toEqual(expect.arrayContaining([{ form: 'f1', base: 3, at: AT, digest: 'abc' }, { form: 'f2', base: null, at: AT, digest: 'def' }]));
     store.clear(ENTRY, 'f2');
-    expect(store.read(ENTRY)).toEqual([{ form: 'f1', version: 3, at: AT, digest: 'abc' }]);
+    expect(store.read(ENTRY)).toEqual([{ form: 'f1', base: 3, at: AT, digest: 'abc' }]);
     expect(store.read('00000000-0000-4000-8000-0000000000e9')).toEqual([]);
     expect(leftStore('00000000-0000-4000-8000-0000000000b2').read(ENTRY)).toEqual([]);
     localStorage.setItem('annað', 'x');
@@ -85,7 +85,7 @@ describe('the note that something was left unsaved', () => {
     expect(Object.keys(localStorage)).toEqual(['annað']);
   });
 
-  it.each(['{', '{}', JSON.stringify({ version: 0, at: AT, digest: 'a' }), JSON.stringify({ version: '3', at: AT, digest: 'a' }), JSON.stringify({ version: 3, at: 'x', digest: 'a' }), JSON.stringify({ version: 3, at: AT }), 'null'])('reads %s as none', (raw) => {
+  it.each(['{', '{}', JSON.stringify({ base: 0, at: AT, digest: 'a' }), JSON.stringify({ base: '3', at: AT, digest: 'a' }), JSON.stringify({ base: 3, at: 'x', digest: 'a' }), JSON.stringify({ base: 3, at: AT }), 'null'])('reads %s as none', (raw) => {
     localStorage.setItem(`${LEFT_KEY_PREFIX}${USER}:${ENTRY}:f1`, raw);
     expect(leftStore(USER).read(ENTRY)).toEqual([]);
   });
@@ -93,7 +93,7 @@ describe('the note that something was left unsaved', () => {
   it('never throws when the storage refuses, and has none without a user', () => {
     const refusing = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); }, removeItem: () => { throw new Error('x'); } } as unknown as Storage;
     const store = leftStore(USER, refusing);
-    const note = { form: 'f1', version: null, at: AT, digest: 'a' };
+    const note = { form: 'f1', base: null, at: AT, digest: 'a' };
     store.write(ENTRY, note);
     store.clear(ENTRY, 'f1');
     expect(store.read(ENTRY)).toEqual([]);

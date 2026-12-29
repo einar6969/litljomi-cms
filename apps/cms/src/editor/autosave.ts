@@ -128,7 +128,8 @@ export const RESUME_POLL_MS = 5000;
  * request are sent by `leave()` alone, as `dispose()` sends them. What is then not known to be saved is noted
  * (`left`, `note`), also when the form is left inside the CMS (`dispose()`), and the note goes when that save
  * lands. The note is this form's: no other form of the entry takes it away by saving. `start()` decides the
- * notes there are at the next visit, on the draft as it is read then, and says what is known (`sayLeft`).
+ * notes there are at the next visit, on the draft as it is read then, and says what is known (`sayLeft`): that it
+ * is lost only when the draft is still at the version this form last knew (`base`; the invariant is `decideLeft`'s).
  *
  * A save whose answer never came may have landed (a phone that put the page to sleep, a network that
  * dropped). The retry is then refused at the old version, and it is no conflict: when the newer draft is the
@@ -161,8 +162,14 @@ export class AutosaveController {
   private over = false;
   /** The document the draft holds at the snapshot's version, as far as this form knows; null: not known. */
   private stored: Record<string, unknown> | null;
-  /** The seq of the data the save in flight sends. */
-  private sending = 0;
+  /**
+   * The last draft version this form knows the server held, with its content in `stored`: its page's, or its own
+   * last answered save's. Null when it knows none, and for a restored copy, whose text was not made from `stored`,
+   * until a save of it is answered. An unanswered save changes neither, nor does being shown a newer version.
+   */
+  private base: number | null;
+  /** Digests of what was sent since `stored` and may have landed, or may still: not answered yet, not at all, or with a failure. */
+  private readonly loose = new Set<string>();
   /** The last save that threw instead of answering: it may have landed. */
   private unanswered: { version: number; data: unknown; seq: number } | null = null;
   /** The seq of the data the last successful save sent. */
@@ -179,10 +186,6 @@ export class AutosaveController {
   private readonly form: string = randomId();
   /** When the page or the form was left, until it comes back. */
   private leftAt: string | null = null;
-  /** The first save of what was typed last that was sent and may have landed, for the note: one that threw, or was answered with a failure. */
-  private unsure: { version: number; seq: number } | null = null;
-  /** The copy this form offered as it opened, until it is saved or given up: a save of it may have been sent before. */
-  private restored: UnsavedCopy | null = null;
   /** What was said of the notes. */
   private said: LeftSaid[] = [];
   /** This form has noted that something was left. */
@@ -199,6 +202,7 @@ export class AutosaveController {
     this.key = o.fresh?.key ?? '';
     this.snapshot = { version: o.initialVersion, state: 'idle' };
     this.stored = o.initialData ?? null;
+    this.base = o.entryId === null || this.stored === null ? null : o.initialVersion;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -308,32 +312,26 @@ export class AutosaveController {
   }
 
   /**
-   * Once the page or the form was left: notes what is typed and not known to be saved, and which save that
-   * holds all of it was sent and may have landed, if one was: the first of them, when it was sent more than once,
-   * and for a restored copy that is as it was, the version it was made on, since the page before may have sent it.
-   * Again as that changes, while the page lives: until a form opened since has decided the note and taken it
-   * away. An entry not made yet has no page to say it on; one that is made after the form was left has, for what
-   * was typed after.
+   * Once the page or the form was left: notes what is typed and not known to be saved, with the version this form
+   * last knew. Nothing when what waits is what the draft held already (a letter typed and taken away), unless a
+   * save of something else may land after it: then without a `base`, so that it is never called lost. Again as that
+   * changes, while the page lives: until a form opened since has decided the note and taken it away. An entry not
+   * made yet has no page to say it on; one that is made after the form was left has, for what was typed after.
    */
   private note(): void {
     const { left } = this.o;
     const { id, form, leftAt: at } = this;
     if (at === null || id === null || this.pending === null || this.closed || !left) return;
     if (this.noted && !left.read(id).some((note) => note.form === form)) return;
+    const digest = digestOf(this.pending.data);
+    const same = this.stored !== null && sameValue(this.pending.data, this.stored);
+    if (same && ![...this.loose].some((sent) => sent !== digest)) {
+      this.noted = false;
+      left.clear(id, form);
+      return;
+    }
     this.noted = true;
-    left.write(id, { form, version: this.maySaveOver(this.pending.data), at, digest: digestOf(this.pending.data) });
-  }
-
-  /** The version the first save that held all of what is pending went over, if one was sent and may have landed. */
-  private maySaveOver(data: unknown): number | null {
-    if (this.restored !== null && sameValue(data, this.restored.data)) return this.restored.version;
-    if (this.unsure?.seq === this.seq) return this.unsure.version;
-    return this.inFlight && this.sending === this.seq ? this.snapshot.version : null;
-  }
-
-  /** A save was sent at `version` and may have landed. Sent before with the same data, the first one stands. */
-  private mayHaveLanded(version: number, seq: number): void {
-    if (this.unsure?.seq !== seq) this.unsure = { version, seq };
+    left.write(id, { form, base: same ? null : this.base, at, digest });
   }
 
   private flushWaiting(exit: boolean): void {
@@ -364,7 +362,9 @@ export class AutosaveController {
     const theirs = this.snapshot.theirs;
     if (this.snapshot.state !== 'conflict' || theirs?.status !== 'ready') return;
     this.over = true;
+    this.base = null;
     this.stored = theirs.data;
+    this.loose.clear(); // sent over an older version: it lands no more
     this.set({ version: theirs.version, state: 'idle', theirs: undefined });
     this.persist();
     this.clearTimer();
@@ -381,8 +381,9 @@ export class AutosaveController {
     this.clearTimer();
     this.pending = null;
     this.over = false;
-    this.restored = null;
+    this.base = theirs.version;
     this.stored = theirs.data;
+    this.loose.clear();
     this.seq += 1;
     this.persist();
     this.set({ version: theirs.version, state: 'idle', theirs: undefined });
@@ -430,12 +431,13 @@ export class AutosaveController {
       this.o.store?.clear(this.place());
       return;
     }
-    this.restored = copy;
     this.pending = { data: copy.data };
     this.over = copy.over === true;
     // The create may have been sent with this key before the page was read again.
     if (this.id === null && copy.creationKey !== undefined) this.key = copy.creationKey;
     if (copy.version !== this.o.initialVersion) this.stored = null;
+    this.base = null;
+    this.loose.add(digestOf(copy.data)); // the page before may have sent it
     this.seq += 1;
     this.set({ version: copy.version, state: 'restored' });
     this.o.onRestore?.(copy.data);
@@ -443,55 +445,51 @@ export class AutosaveController {
 
   /**
    * What the notes on this entry come to: said once, or not at all, or kept for the next visit while a save may
-   * still be landing. They are decided on the draft as it is read now, once, and only when there is a note: the
-   * page may be an old one that the browser kept, from before the save landed. When it can't be read nothing is
-   * said, and the notes are kept. `offered`: the tab's copy, which this form shows and which speaks for the note
-   * of the same text. `unfit`: a copy it can't show.
+   * still be landing. They are decided on the draft as it is read now, once, and only when there is something to
+   * decide: the page may be an old one that the browser kept, from before the save landed. When it can't be read
+   * nothing is said, and the notes are kept. `offered`: the tab's copy, which this form shows and which speaks for
+   * the note of the same text. `unfit`: a copy it can't show. With no note of it, it doesn't say when it was made
+   * or what it was made from, so it is never called lost; when it can't be decided now it is noted for the next visit.
    */
   private async sayLeft(offered: UnsavedCopy | null, unfit: UnsavedCopy | null): Promise<void> {
     const { id } = this;
     const { left, loadLatest } = this.o;
-    const all = id === null || !left ? [] : left.read(id);
-    if (unfit !== null && !all.some((note) => note.digest === digestOf(unfit.data))) this.sayUnfit(unfit);
+    const at = new Date().toISOString();
+    // From a new entry's form: the create that carried its key may have made an entry, which this page doesn't know.
+    if (unfit?.creationKey !== undefined) this.say([{ at, lost: false }]);
+    if (id === null || !loadLatest) return;
+    const all = left?.read(id) ?? [];
     const own = offered === null || all.length === 0 ? null : digestOf(offered.data);
-    for (const note of all) if (note.digest === own) left!.clear(id!, note.form);
+    for (const note of all) if (note.digest === own) left!.clear(id, note.form);
     const notes = all.filter((note) => note.digest !== own);
-    if (notes.length === 0 || !loadLatest) return;
+    const digest = unfit === null || unfit.creationKey !== undefined ? null : digestOf(unfit.data);
+    const alone = digest === null || all.some((note) => note.digest === digest) ? null : digest;
+    if (notes.length === 0 && alone === null) return;
     // Counted from before the read: a save that lands after it is not in what is read.
     const now = Date.now();
-    let fresh: { version: number; digest: string };
+    let draft: Awaited<ReturnType<typeof loadLatest>> | null = null;
     try {
-      const draft = await loadLatest(id!);
-      if (!draft.ok) return;
-      fresh = { version: draft.version, digest: digestOf(draft.data) };
+      draft = await loadLatest(id);
     } catch {
+      // Not read: as an answer that says so.
+    }
+    if (this.closed) return;
+    if (!draft?.ok || this.disposed) {
+      if (alone !== null) left?.write(id, { form: randomId(), base: null, at, digest: alone });
       return;
     }
-    if (this.closed || this.disposed) return;
+    const fresh = { version: draft.version, digest: digestOf(draft.data) };
     // Another form may have decided a note meanwhile, or the one it is of have learnt more: that one is not this one's to say.
-    const still = left!.read(id!);
-    const said: LeftSaid[] = [];
+    const still = left?.read(id) ?? [];
+    const said: LeftSaid[] = alone === null || alone === fresh.digest ? [] : [{ at, lost: false }];
     for (const note of notes) {
-      if (!still.some((one) => one.form === note.form && one.version === note.version && one.digest === note.digest)) continue;
+      if (!still.some((one) => one.form === note.form && one.base === note.base && one.digest === note.digest)) continue;
       const verdict = decideLeft(note, fresh, now);
       if (verdict === 'wait') continue;
-      left!.clear(id!, note.form);
+      left!.clear(id, note.form);
       if (verdict !== 'landed') said.push({ at: note.at, lost: verdict === 'lost' });
     }
     this.say(said);
-  }
-
-  /**
-   * A copy that can't be shown here and that no note is of. A create that carried its key may have made the entry;
-   * any other is compared with the draft the page holds. The copy doesn't say when it was made, so the time is now.
-   */
-  private sayUnfit({ version, data, creationKey }: UnsavedCopy): void {
-    const { initialVersion, initialData } = this.o;
-    const digest = digestOf(data);
-    const at = new Date().toISOString();
-    const held = initialData === undefined ? null : digestOf(initialData);
-    const verdict = creationKey !== undefined ? 'unsure' : decideLeft({ form: '', version, at, digest }, { version: initialVersion, digest: held }, Infinity);
-    if (verdict !== 'landed') this.say([{ at, lost: verdict === 'lost' }]);
   }
 
   /** Beside what was said before, as the form shows them all. */
@@ -517,9 +515,9 @@ export class AutosaveController {
     if (this.closed || this.snapshot.state !== 'restored') return;
     this.pending = null;
     this.over = false;
-    this.restored = null;
     this.key = this.o.fresh?.key ?? '';
     this.stored = this.o.initialData ?? null;
+    this.base = this.id === null || this.stored === null ? null : this.o.initialVersion;
     this.seq += 1;
     this.set({ version: this.o.initialVersion, state: 'idle' });
     this.persist();
@@ -698,8 +696,10 @@ export class AutosaveController {
     const { data } = only ?? this.pending;
     const sent = only?.seq ?? this.seq;
     const { version } = this.snapshot;
+    const digest = digestOf(data);
+    const before = this.loose.has(digest);
+    this.loose.add(digest);
     this.inFlight = true;
-    this.sending = sent;
     this.set({ state: 'saving' });
     let next: Partial<AutosaveSnapshot>;
     let persistAfter = false;
@@ -712,12 +712,15 @@ export class AutosaveController {
       if (!result.ok && result.code === 'made' && !this.closed) {
         // Made by an earlier try: what it holds is not known, so all of this is saved, not what changed.
         this.stored = null;
+        this.base = null;
         result = await this.send(version, data);
       }
+      // Refused, so it is not there; an earlier try of the same may be.
+      if (!result.ok && result.code !== 'error' && !before) this.loose.delete(digest);
       if (result.ok) {
         const clean = sent === this.seq;
         if (clean) this.pending = null;
-        this.landed(sent, data);
+        this.landed(sent, data, result.version);
         next = { version: result.version, state: clean ? 'saved' : 'idle' };
         persistAfter = true;
       } else if (result.code === 'version_conflict') {
@@ -728,7 +731,7 @@ export class AutosaveController {
           const clean = this.pending !== null && sameValue(this.pending.data, own.data);
           if (clean) this.pending = null;
           else this.rerun = true;
-          this.landed(clean ? this.seq : own.seq, own.data);
+          this.landed(clean ? this.seq : own.seq, own.data, own.version);
           next = { version: own.version, state: clean ? 'saved' : 'idle' };
           persistAfter = true;
         } else next = { state: 'conflict' };
@@ -738,12 +741,10 @@ export class AutosaveController {
         next = { state: 'signed_out' };
       } else {
         if (this.id === null) this.createFailed = true;
-        if (result.code === 'error') this.mayHaveLanded(version, sent);
         next = { state: 'error' };
       }
     } catch {
       this.unanswered = { version, data, seq: sent };
-      this.mayHaveLanded(version, sent);
       next = { state: (await this.sessionLost()) ? 'signed_out' : 'error' };
     }
     this.inFlight = false;
@@ -779,13 +780,13 @@ export class AutosaveController {
   }
 
   /** A save has landed: the draft holds `data`, and nothing goes over somebody else's version any more. */
-  private landed(seq: number, data: unknown): void {
+  private landed(seq: number, data: unknown, version: number): void {
     this.over = false;
     this.savedSeq = seq;
     this.unanswered = null;
-    this.unsure = null;
-    this.restored = null;
     this.stored = isDocument(data) ? data : null;
+    this.base = this.stored === null ? null : version;
+    this.loose.clear();
     if (this.pending === null && this.id !== null) this.o.left?.clear(this.id, this.form);
   }
 
