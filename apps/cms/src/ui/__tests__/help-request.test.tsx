@@ -14,6 +14,7 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 
 const { HelpDialog } = await import('../HelpDialog');
 const { HelpRequests } = await import('../HelpRequest');
+const { HelpPageProvider } = await import('../HelpLink');
 const { t } = await import('@/i18n/is');
 const r = t.app.helpDialog.request;
 
@@ -114,8 +115,8 @@ describe('where it is offered', () => {
   it.each<[string, HelpResult, string]>([
     ['the mail could not be sent', { ok: false, code: 'send_failed' }, r.failed],
     ['the server failed', { ok: false, code: 'error' }, r.failed],
-    ['the session ended', { ok: false, code: 'auth' }, r.failed],
-    ['the form was switched off meanwhile', { ok: false, code: 'off' }, r.failed],
+    ['the session ended', { ok: false, code: 'auth' }, r.unavailable],
+    ['the form was switched off meanwhile', { ok: false, code: 'off' }, r.unavailable],
     ['the limit is reached', { ok: false, code: 'rate_limited' }, r.rateLimited],
   ])('%s: it says so in place, keeps the words, and the address is still there', async (_what, result, message) => {
     send.mockResolvedValue(result);
@@ -152,5 +153,96 @@ describe('where it is offered', () => {
     expect(send).toHaveBeenCalledTimes(1);
     await act(async () => done({ ok: true }));
     expect(dialog().textContent).toContain(r.sent);
+  });
+});
+
+// docs/design-system.md, "Dialogs": a dialog can't be closed while its request is answered, and a refusal
+// is said inside it. Closed too early, a failure would never be said and the words would be gone.
+describe('while a request is on its way', () => {
+  let done!: (result: HelpResult) => void;
+  async function sending() {
+    send.mockReturnValue(new Promise<HelpResult>((resolve) => (done = resolve)));
+    await act(async () =>
+      root.render(
+        <HelpPageProvider href="/t/bakari/help">
+          <HelpRequests offered send={send}>
+            <HelpDialog />
+          </HelpRequests>
+        </HelpPageProvider>,
+      ),
+    );
+    await act(async () => container.querySelector('button')!.click());
+    await write('Myndin birtist ekki.');
+    await press();
+    expect(submit().textContent).toBe(r.sending);
+  }
+  const guide = () => dialog().querySelector<HTMLAnchorElement>('[data-testid="help-guide"]')!;
+  const closeButton = () => dialog().querySelector<HTMLButtonElement>(`button[aria-label="${t.app.helpDialog.close}"]`)!;
+  const ways: [string, () => void][] = [
+    ['Escape', () => dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))],
+    ["the browser's own way to dismiss it", () => dialog().dispatchEvent(new Event('cancel', { cancelable: true }))],
+    ['the close button', () => closeButton().click()],
+    [
+      'the backdrop',
+      () => {
+        dialog().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        dialog().click();
+      },
+    ],
+  ];
+  /** Long enough for a dialog that is closing to have run its exit and unmounted. */
+  const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 400))));
+
+  it.each(ways)('%s does not close it, a failure is said and the words are there, and then it closes', async (_way, close) => {
+    await sending();
+    await act(async () => close());
+    await settle();
+    expect(dialog()).not.toBeNull();
+    await act(async () => done({ ok: false, code: 'send_failed' }));
+    expect(dialog().textContent).toContain(r.failed);
+    expect(box().value).toBe('Myndin birtist ekki.');
+    await act(async () => close());
+    await settle();
+    expect(dialog()).toBeNull();
+  });
+
+  it('the link to the help page is held back too, and leads there again once the answer has come', async () => {
+    await sending();
+    const native = vi.fn();
+    dialog().close = native;
+    expect(guide().getAttribute('aria-disabled')).toBe('true');
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(async () => void guide().dispatchEvent(click));
+    expect(click.defaultPrevented).toBe(true);
+    expect(native).not.toHaveBeenCalled();
+    await act(async () => done({ ok: false, code: 'error' }));
+    expect(guide().hasAttribute('aria-disabled')).toBe(false);
+    // Here the router would follow it; a listener of the page's own keeps jsdom from navigating.
+    dialog().addEventListener('click', (event) => event.preventDefault());
+    await act(async () => guide().click());
+    expect(native).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing can be added to the words, which would be gone when it arrives', async () => {
+    await sending();
+    expect(box().readOnly).toBe(true);
+    await act(async () => done({ ok: false, code: 'send_failed' }));
+    expect(box().readOnly).toBe(false);
+  });
+
+  it('a request that never reached the server lets go of the dialog too, and so does one that arrived', async () => {
+    await sending();
+    expect(closeButton().disabled).toBe(true);
+    await act(async () => done({ ok: true }));
+    expect(dialog().textContent).toContain(r.sent);
+    expect(closeButton().disabled).toBe(false);
+    send.mockRejectedValue(new Error('offline'));
+    await act(async () => closeButton().click());
+    await settle();
+    await act(async () => container.querySelector('button')!.click());
+    await write('Hjálp');
+    await press();
+    expect(dialog().textContent).toContain(r.failed);
+    expect(closeButton().disabled).toBe(false);
   });
 });

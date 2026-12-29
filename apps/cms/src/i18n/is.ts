@@ -34,6 +34,8 @@ export const is = {
         sent: 'Beiðnin er komin til Litljóma. Svarið berst þér í tölvupósti.',
         failed: 'Ekki tókst að senda beiðnina. Reyndu aftur eða sendu tölvupóst á netfangið hér að neðan.',
         rateLimited: 'Of margar beiðnir í bili. Sendu tölvupóst á netfangið hér að neðan.',
+        // The session ended, or the form was switched off meanwhile: trying again from here can't succeed.
+        unavailable: 'Ekki er hægt að senda beiðnina héðan. Sendu tölvupóst á netfangið hér að neðan.',
         or: 'Eða sendu tölvupóst:',
       },
     },

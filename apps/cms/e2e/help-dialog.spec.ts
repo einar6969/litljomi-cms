@@ -162,6 +162,37 @@ test.describe('with the switch on', () => {
     await expect.poll(receipts).toBe(had + 1);
   });
 
+  test('while a request is on its way nothing closes the dialog, and a failure is then said with the words still there', async ({ page }) => {
+    await openHelp(page);
+    const words = `Bíður ${Date.now()}`;
+    await box(page).fill(words);
+    // The server action's answer is held until every way out has been tried, and is then lost.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/t/labak', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await held;
+      await route.abort();
+    });
+    await form(page).getByRole('button', { name: r.send }).click();
+    await expect(form(page).getByRole('button', { name: r.sending })).toBeDisabled();
+    await expect(box(page)).not.toBeEditable();
+    // Twice: Chromium lets a second Escape through a page that refused the first.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.mouse.click(2, 2);
+    await expect(dialog(page).getByRole('button', { name: t.app.helpDialog.close })).toBeDisabled();
+    await dialog(page).getByTestId('help-guide').click({ force: true });
+    await page.waitForTimeout(400);
+    await expect(dialog(page)).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/t/labak');
+    release();
+    await expect(dialog(page).getByRole('alert')).toHaveText(r.failed);
+    await expect(box(page)).toHaveValue(words);
+    await closeBy(page, 'escape');
+    await page.unroute('**/t/labak');
+  });
+
   test('from the start page\'s own line at a phone\'s width, the form is there and fits', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/t/labak');
@@ -202,7 +233,7 @@ test.describe('with the switch on', () => {
     await box(page).fill(`Kemst ekki ${mark}`);
     await setSwitch('labak', 'help_request', false);
     await form(page).getByRole('button', { name: r.send }).click();
-    await expect(dialog(page).getByRole('alert')).toHaveText(r.failed);
+    await expect(dialog(page).getByRole('alert')).toHaveText(r.unavailable);
     await expect(box(page)).toHaveValue(`Kemst ekki ${mark}`);
     expect((await mailsWith(mark)).length).toBe(0);
     await setSwitch('labak', 'help_request', true);

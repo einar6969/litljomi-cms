@@ -48,9 +48,10 @@ export function HelpLink({ topic, newTab = false }: { topic: HelpTopic; newTab?:
 /**
  * The help dialog's way to the help page (ui/HelpDialog). The dialog belongs to the sidebar, which
  * stays through the navigation, so following the link closes the dialog it stands in: the native
- * `close` is the dialog's own way out, which gives the focus back and unmounts it (ui/Dialog).
+ * `close` is the dialog's own way out, which gives the focus back and unmounts it (ui/Dialog). A lock on
+ * the dialog does not stop that `close`, so while a request is on its way (`held`) the link leads nowhere.
  */
-export function HelpPageLink() {
+export function HelpPageLink({ held = false }: { held?: boolean }) {
   const href = useHelpHref();
   if (href === null) return null;
   return (
@@ -60,7 +61,12 @@ export function HelpPageLink() {
         prefetch={false}
         className="help-link"
         data-testid="help-guide"
+        aria-disabled={held || undefined}
         onClick={(event) => {
+          if (held) {
+            event.preventDefault();
+            return;
+          }
           const dialog = event.currentTarget.closest('dialog');
           if (dialog && typeof dialog.close === 'function') dialog.close();
         }}

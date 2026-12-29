@@ -28,25 +28,32 @@ export function HelpRequests({ offered, send, children }: Offer & { children: Re
   return <HelpRequestContext.Provider value={offer}>{children}</HelpRequestContext.Provider>;
 }
 
+/** Told as a request is sent, and once it is answered: the dialog can't be closed in between (ui/HelpDialog). */
+type OnSending = (sending: boolean) => void;
+
 /** The form, or nothing: outside a tenant, with the switch off, and while the answer is still on its way. */
-export function HelpRequestForm() {
+export function HelpRequestForm({ onSending }: { onSending: OnSending }) {
   const offer = useContext(HelpRequestContext);
   if (offer === null) return null;
   return (
     <Suspense fallback={null}>
-      <Offered offer={offer} />
+      <Offered offer={offer} onSending={onSending} />
     </Suspense>
   );
 }
 
-function Offered({ offer }: { offer: Offer }) {
+function Offered({ offer, onSending }: { offer: Offer; onSending: OnSending }) {
   const on = typeof offer.offered === 'boolean' ? offer.offered : use(offer.offered);
-  return on ? <Form send={offer.send} /> : null;
+  return on ? <Form send={offer.send} onSending={onSending} /> : null;
 }
 
-type State = 'writing' | 'sending' | 'sent' | 'failed' | 'rate_limited';
+type State = 'writing' | 'sending' | 'sent' | 'failed' | 'rate_limited' | 'unavailable';
+type Failure = Extract<HelpResult, { ok: false }>['code'];
 
-function Form({ send }: { send: Offer['send'] }) {
+/** What a refusal leaves the form in: `unavailable` where trying again can't succeed (signed out, or no longer offered). */
+const stateAfter = (code: Failure): State => (code === 'rate_limited' ? 'rate_limited' : code === 'auth' || code === 'off' ? 'unavailable' : 'failed');
+
+function Form({ send, onSending }: { send: Offer['send']; onSending: OnSending }) {
   const r = t.app.helpDialog.request;
   const id = useId();
   const [text, setText] = useState('');
@@ -56,16 +63,18 @@ function Form({ send }: { send: Offer['send'] }) {
     event.preventDefault();
     if (state === 'sending' || text.trim() === '') return;
     setState('sending');
+    onSending(true);
     let result: HelpResult;
     try {
       result = await send({ text, path: window.location.pathname, width: window.innerWidth, height: window.innerHeight });
     } catch {
       result = { ok: false, code: 'error' };
     }
+    onSending(false);
     if (result.ok) {
       setText('');
       setState('sent');
-    } else setState(result.code === 'rate_limited' ? 'rate_limited' : 'failed');
+    } else setState(stateAfter(result.code));
   }
 
   if (state === 'sent') {
@@ -76,7 +85,7 @@ function Form({ send }: { send: Offer['send'] }) {
     );
   }
   // What went wrong is said in place, and the words stay in the box.
-  const error = state === 'failed' ? r.failed : state === 'rate_limited' ? r.rateLimited : undefined;
+  const error = state === 'failed' ? r.failed : state === 'rate_limited' ? r.rateLimited : state === 'unavailable' ? r.unavailable : undefined;
   return (
     <>
       <form className="help-request" onSubmit={(event) => void submit(event)} data-testid="help-request">
@@ -86,9 +95,11 @@ function Form({ send }: { send: Offer['send'] }) {
             rows={4}
             maxLength={HELP_TEXT_MAX}
             value={text}
+            // What was sent is what stands here: words added meanwhile would go as it arrives.
+            readOnly={state === 'sending'}
             onChange={(event) => {
               setText(event.target.value);
-              if (state !== 'sending') setState('writing');
+              setState('writing');
             }}
             aria-describedby={error === undefined ? fieldHelpId(id) : `${fieldHelpId(id)} ${fieldErrorId(id)}`}
             aria-invalid={error === undefined ? undefined : true}

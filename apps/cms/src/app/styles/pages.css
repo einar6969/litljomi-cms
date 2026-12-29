@@ -644,6 +644,13 @@
     text-decoration-color: var(--ink);
   }
 
+  /* Held back while a request for help is on its way (ui/HelpDialog). */
+  .help-link[aria-disabled='true'] {
+    color: var(--ink-subtle);
+    text-decoration-color: var(--border);
+    cursor: not-allowed;
+  }
+
   .help-link .ic {
     width: 14px;
     height: 14px;

@@ -15,7 +15,8 @@ import { useShell } from './Shell';
  * Escape and the focus trap come with it; focus returns to the button as it closes). The dialog
  * offers the support address as selectable text with its copy button beside it, and a mailto link. The copy is
  * announced in a polite live region; if the clipboard is missing or refuses, the address text is
- * selected instead and nothing claims it was copied.
+ * selected instead and nothing claims it was copied. While a request for help is on its way nothing
+ * closes the dialog, the link to the help page included: its answer is said here.
  */
 export function HelpDialog({ label, className }: { label?: string; className?: string } = {}) {
   const [open, setOpen] = useState(false);
@@ -40,6 +41,7 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
   const bodyId = useId();
   const address = useRef<HTMLElement>(null);
   const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
 
   // Focus goes back to "Hjálp" as the dialog closes. Below the sidebar breakpoint the trigger can be
   // hidden by then (the drawer closed); the drawer's menu button takes it then.
@@ -76,12 +78,17 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
 
   return (
     <Dialog title={d.title} icon={{ name: 'lifeBuoy' }} describedBy={bodyId} returnFocus={returnFocus} onClosed={onClose} className="help-dialog" testId="help-dialog">
-      {() => (
+      {(_close, lock) => (
         <div className="help-dialog-body">
-          <HelpPageLink />
+          <HelpPageLink held={sending} />
           <p id={bodyId}>{d.body}</p>
           {/* Inside a tenant whose switch is on: a request sent from here (SV-01). Otherwise nothing. */}
-          <HelpRequestForm />
+          <HelpRequestForm
+            onSending={(on) => {
+              lock(on);
+              setSending(on);
+            }}
+          />
           <div className="help-dialog-address">
             <code ref={address}>{email}</code>
             <button type="button" className="icbtn" aria-label={d.copy} title={d.copy} onClick={() => void copy()}>
