@@ -15,7 +15,7 @@ import { siteTime, versionTime } from '../publish/controls';
 import type { PublicationStatusRow } from '../publish/status';
 import type { ReplacedDraft } from '../replaced';
 import type { FieldDescriptor } from './descriptors';
-import { foldHistory, lastConfirmed, newestState, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
+import { foldHistory, lastConfirmed, newestState, onSiteLines, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
 import { loadPublishers } from './publisher-loader';
 import { ReplacedComparison, type ReplacedComparisonProps } from './ReplacedComparison';
 import { VersionComparison, type VersionComparisonProps } from './VersionComparison';
@@ -86,6 +86,7 @@ export function RevisionHistory({
   const rows = foldHistory(items);
   const state = newestState(rows, request, siteRow);
   const confirmedBefore = lastConfirmed(rows, state);
+  const onSite = onSiteLines(rows, state, now);
 
   const { draft } = history;
   const [unread, setUnread] = useState(false);
@@ -228,6 +229,7 @@ export function RevisionHistory({
                         who={who}
                         state={row === rows[0] ? state : null}
                         confirmed={row === rows[1] ? confirmedBefore : null}
+                        onSite={onSite.get(row.item.id) ?? null}
                         now={now}
                         onOpen={open}
                       />
@@ -259,6 +261,7 @@ export function RevisionHistory({
           {opened && isVersion(opened.item) ? (
             <>
               {opened === rows[0] && state ? <StatePill state={state} /> : null}
+              {onSite.has(opened.item.id) ? <p className="vc-note" data-testid="version-on-site">{onSite.get(opened.item.id)}</p> : null}
               <VersionComparison
                 key={opened.item.id}
                 tenantSlug={tenantSlug}
@@ -345,6 +348,8 @@ type RowProps = {
   state: NewestState | null;
   /** The row under an unproven newest one: when it was last confirmed. */
   confirmed: string | null;
+  /** When it was on the site, where that is known. */
+  onSite: string | null;
   now: Date;
   onOpen: (id: string) => void;
 };
@@ -354,7 +359,7 @@ type RowProps = {
  * button, named by its time and described by what the row says; its repeats open in place under it. A
  * withdrawal has nothing to open.
  */
-function Row({ row, fields, who, state, confirmed, now, onOpen }: RowProps) {
+function Row({ row, fields, who, state, confirmed, onSite, now, onOpen }: RowProps) {
   const { item, repeats } = row;
   const id = useId();
   const note = state?.detail ? <span className="rev-note">{state.detail}</span> : null;
@@ -376,6 +381,7 @@ function Row({ row, fields, who, state, confirmed, now, onOpen }: RowProps) {
       {item.action === 'unpublish' ? note : null}
       {state ? <StatePill state={state} /> : null}
       {item.action === 'publish' ? note : null}
+      {onSite ? <span className="rev-note" data-testid="on-site">{onSite}</span> : null}
       {confirmed ? (
         <span className="rev-note rev-confirmed">
           <Icon name="check" />

@@ -270,6 +270,17 @@ describe('„Sýna eldri“', () => {
   });
 });
 
+describe('when a version was on the site (TM-09)', () => {
+  it('stands on its row and over the version opened', async () => {
+    const seen = (at: string) => ({ seen_at: at, held: true });
+    await render({ page: historyPage([{ ...NEWER, ...seen('2026-12-22T13:59:00Z') }, { ...OLDER, ...seen('2026-12-10T18:19:00Z') }]) });
+    const line = 'Á vefnum frá 10. des. kl. 18:19 til 22. des. kl. 13:59';
+    expect(rows().map((r) => r.querySelector('[data-testid="on-site"]')?.textContent)).toEqual(['Á vefnum frá 22. des. kl. 13:59', line]);
+    await click(rows()[1]!.querySelector('button')!);
+    expect(document.querySelector('[data-testid="version-on-site"]')!.textContent).toBe(line);
+  });
+});
+
 describe('the drafts that something else replaced (WR-16)', () => {
   const kept = (id: string, reason: ReplacedDraft['reason'], over: Partial<ReplacedDraft> = {}): ReplacedDraft => ({ id, draft_version: 4, reason, saved_at: '2026-12-27T13:58:00Z', replaced_at: '2026-12-27T14:00:00Z', expires_at: '2027-01-03T14:00:00Z', ...over });
   const drafts = () => [...document.body.querySelectorAll<HTMLElement>('[data-testid="replaced-draft"]')];

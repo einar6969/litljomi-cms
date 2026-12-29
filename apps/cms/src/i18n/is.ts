@@ -690,6 +690,10 @@ export const is = {
       notChecked: 'Birt, ekki staðfest á vef',
       notOnSite: 'Ekki á vefnum núna',
       lastConfirmed: 'Síðast staðfest á vefnum {when}',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), TM-09: when a version was on the site, only
+      // where the evidence is recorded (`onSiteLines`).
+      onSiteFrom: 'Á vefnum frá {from}',
+      onSiteFromTo: 'Á vefnum frá {from} til {to}',
       retryingDetail: 'Vefurinn hefur ekki staðfest hana.',
       uncertainDetail: 'Óvíst er hvor útgáfan sést á vefnum.',
       withdrawalDetail: 'Færslan gæti enn sést á vefnum.',

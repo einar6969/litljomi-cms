@@ -1,5 +1,5 @@
-// What `api.entry_history` and `api.tenant_activity` answer (20261228120000_history_reads.sql, which
-// says what each value means; decision 111). Only types, so the page, the browser and the names'
+// What `api.entry_history` and `api.tenant_activity` answer (20261228120000_history_reads.sql, and
+// 20261230112000_history_on_site.sql for `seen_at` and `held`, say what each value means; decision 111). Only types, so the page, the browser and the names'
 // route read the same shape.
 import type { PublicationStatusRow } from './publish/status';
 
@@ -29,6 +29,13 @@ export type HistoryItem = {
   restored_from: { revision_id: string; at: string } | null;
   /** When every site was seen to show this very publication; null without the evidence. */
   confirmed_at: string | null;
+  /**
+   * When every site was first seen to show this very publication, or, for a withdrawal, to have carried it
+   * out; null without the evidence. Undefined from a database before 20261230112000: then nothing is known.
+   */
+  seen_at?: string | null;
+  /** A publication's: no release since, up to the entry's next step, left the entry out or served an older version of it. */
+  held?: boolean | null;
 };
 
 /** The entry's last committed request, in `api.publication_status`'s columns: `displayState` and `isFinal` read it. */

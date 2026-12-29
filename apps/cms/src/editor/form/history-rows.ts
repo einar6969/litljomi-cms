@@ -155,3 +155,31 @@ export function lastConfirmed(rows: readonly HistoryRow[], state: NewestState | 
   if (!state || !OPEN.has(state.kind) || !newest || before?.item.action !== 'publish' || confirmedAt(newest) !== null) return null;
   return confirmedAt(before);
 }
+
+/**
+ * „Á vefnum frá … til …“ for each row, by its item's id, over all that has been read (TM-09): the version was
+ * on the site from when its first publication was first seen there until what came after it was. A row has
+ * a line only where the evidence is recorded for all of it (decision 111.3):
+ *
+ * - from: the first publication of the row was itself seen. A later repeat that alone was seen says
+ *   nothing of when it began, nor does a run whose beginning was not read;
+ * - in between: no release left the entry out or served an older version, for any publication of the row;
+ * - to: what stands just above, a new version or a withdrawal, was seen;
+ * - the newest row, which has no end, only while the site is proven to show it now (`newestState`).
+ */
+export function onSiteLines(rows: readonly HistoryRow[], state: NewestState | null, now: Date): ReadonlyMap<string, string> {
+  const lines = new Map<string, string>();
+  rows.forEach((row, i) => {
+    const { item, repeats } = row;
+    const from = item.seen_at;
+    if (item.action !== 'publish' || !from || repeatsTheOneBefore(item) || ![item, ...repeats].every((p) => p.held === true)) return;
+    const above = rows[i - 1];
+    if (above === undefined) {
+      if (state?.kind === 'confirmed') lines.set(item.id, h.onSiteFrom.replace('{from}', versionTime(from, now)));
+      return;
+    }
+    const to = above.item.seen_at;
+    if (to && Date.parse(to) >= Date.parse(from)) lines.set(item.id, h.onSiteFromTo.replace('{from}', versionTime(from, now)).replace('{to}', versionTime(to, now)));
+  });
+  return lines;
+}
