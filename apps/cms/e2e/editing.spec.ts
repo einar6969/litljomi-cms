@@ -143,6 +143,78 @@ test('the rich-text area has its field label as its accessible name', async ({ p
   await expect(body).toHaveAccessibleName(BODY);
 });
 
+// OB-07 (Phase V, increment 0): Markdown-style typing. The rich text's input rules are on
+// (packages/rich-text/src/tiptap.ts leaves the headings of levels 2 and 3 and both lists in the starter
+// kit), so `## `, `### `, `- ` and `1. ` typed at the start of a line turn it into a heading or a list.
+// They are typed key by key, as a person types them: text put in at once (`fill`, a paste) goes past
+// the rules, which is probably why an earlier probe saw nothing convert.
+test('typing ## , ### , - and 1. at the start of a line turns it into a heading or a list', async ({ page }) => {
+  await createNews(page);
+  await page.getByLabel(TITLE).fill('Markdown í meginmáli');
+  const body = page.getByRole('textbox', { name: BODY });
+  await body.click();
+  const type = (text: string) => page.keyboard.type(text, { delay: 20 });
+  const pressed = (name: string) => page.getByRole('button', { name, exact: true });
+
+  await test.step('## and a space: a heading', async () => {
+    await type('## ');
+    await expect(body.locator('h2')).toHaveCount(1);
+    await expect(pressed(t.editor.richText.heading2)).toHaveAttribute('aria-pressed', 'true');
+    await type('Fyrirsögn');
+    await expect(body.locator('h2')).toHaveText('Fyrirsögn');
+  });
+
+  await test.step('### and a space: a subheading', async () => {
+    // Enter at the end of a heading starts a paragraph.
+    await page.keyboard.press('Enter');
+    await type('### ');
+    await expect(body.locator('h3')).toHaveCount(1);
+    await expect(pressed(t.editor.richText.heading3)).toHaveAttribute('aria-pressed', 'true');
+    await type('Millifyrirsögn');
+    await expect(body.locator('h3')).toHaveText('Millifyrirsögn');
+  });
+
+  await test.step('- and a space: a bulleted list', async () => {
+    await page.keyboard.press('Enter');
+    await type('- ');
+    await expect(body.locator('ul > li')).toHaveCount(1);
+    await expect(pressed(t.editor.richText.bulletList)).toHaveAttribute('aria-pressed', 'true');
+    await type('Fyrsta');
+    await page.keyboard.press('Enter');
+    await type('Annað');
+    await expect(body.locator('ul > li')).toHaveText(['Fyrsta', 'Annað']);
+  });
+
+  await test.step('1. and a space: a numbered list', async () => {
+    // Enter in an empty item leaves the list.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await type('1. ');
+    await expect(body.locator('ol > li')).toHaveCount(1);
+    await expect(pressed(t.editor.richText.orderedList)).toHaveAttribute('aria-pressed', 'true');
+    await type('Eitt');
+    await page.keyboard.press('Enter');
+    await type('Tvö');
+    await expect(body.locator('ol > li')).toHaveText(['Eitt', 'Tvö']);
+  });
+
+  // What was typed to ask for them is gone from the text.
+  await expect(body).not.toContainText('#');
+  await expect(body).not.toContainText('- ');
+  await expect(body).not.toContainText('1.');
+  await expect(body.locator('h2')).toHaveText('Fyrirsögn');
+  await expect(body.locator('h3')).toHaveText('Millifyrirsögn');
+
+  // Saved as that structure: it comes back after a reload.
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await page.reload();
+  const again = page.getByRole('textbox', { name: BODY });
+  await expect(again.locator('h2')).toHaveText('Fyrirsögn');
+  await expect(again.locator('h3')).toHaveText('Millifyrirsögn');
+  await expect(again.locator('ul > li')).toHaveText(['Fyrsta', 'Annað']);
+  await expect(again.locator('ol > li')).toHaveText(['Eitt', 'Tvö']);
+});
+
 // Decision 39.3: keyboard date entry. The same keys are typed into a plain, uncontrolled
 // <input type="date"> on a page with no network (page.setContent) in the same browser context and
 // locale, and into our field; our field must give exactly what the plain input gives. The segment
