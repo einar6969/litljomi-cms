@@ -6,8 +6,8 @@ import { answering, badRequest, readAnswer, readRouteAccess } from '@/editor/ser
 
 // The previews of a form's images, all in one request (§5.6): `?ids=` holds 1 to 50 file ids,
 // separated by commas, and the answer maps each file the editor may see to its signed thumbnail
-// (or its original, for a file that cannot have one), default alt text and focal point, as
-// `assetPreviewAction` answers for one file. A GET, so the fields' reads stay out of the queue
+// (or its original, for a file that cannot have one), default alt text, focal point and own caption
+// (`assetPreviewAction` answers the first three for one file). A GET, so the fields' reads stay out of the queue
 // Next.js keeps for server actions. Like an action, any signed-in user can call it with any
 // address: the query is validated (400), the session verified (401), the tenant taken from the
 // address through `api.my_tenants` and required to be active (404), and the files read and signed

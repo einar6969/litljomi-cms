@@ -423,22 +423,57 @@ describe('a link to another entry', () => {
     expect(panel()!.textContent).toContain(t.editor.reference.unpublished);
   });
 
-  it('an entry it cannot name is a link to another entry, with nothing claimed of it', async () => {
-    // Not among the entries read (of a type with no page, in the trash, or past the read's limit), and a title that is not set.
+  const entryLine = () => container.querySelector('[data-testid="field-x-entry-link"]')?.textContent;
+  const entryState = () => container.querySelector('[data-testid="field-x-entry-link-state"]')?.textContent;
+
+  it('an entry with no title is a link to another entry, and nothing is said to be wrong with it', async () => {
     references.loadReferenceOptions.mockResolvedValue({ ok: true, options: [option(E2, null)], truncated: false, facets: [] });
-    for (const id of [E1, E2]) {
-      await mount(doc(text('Sjá '), text('verkin', toEntry(id))), { links: ['event'] });
-      await select(7);
-      await openByButton();
-      await until(() => expect(button(r.linkEntry)!.disabled).toBe(false));
-      expect(container.querySelector('[data-testid="field-x-entry-link"]')!.textContent).toBe(r.entryLinkedOther);
-      await act(async () => root.render(null));
-    }
-    // And in a field that is told of no types, where no entries are read.
+    await mount(doc(text('Sjá '), text('verkin', toEntry(E2))), { links: ['event'] });
+    await select(7);
+    await openByButton();
+    await until(() => expect(button(r.linkEntry)!.disabled).toBe(false));
+    expect(entryLine()).toBe(r.entryLinkedOther);
+    expect(entryState()).toBeUndefined();
+  });
+
+  it('an entry that is not among those read is said to be missing, as a reference field says it, once they are read', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    references.loadReferenceOptions.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await mount(doc(text('Sjá '), text('verkin', toEntry(E1))), { links: ['event'] });
+    await select(7);
+    await openByButton();
+    // Not before the entries are read: nothing is claimed of it until then.
+    expect(entryLine()).toBe(r.entryLinkedOther);
+    expect(entryState()).toBeUndefined();
+    await act(async () => answer({ ok: true, options: [option(E2, 'Vortónleikar')], truncated: false, facets: [] }));
+    await until(() => expect(entryState()).toBe(t.editor.reference.missing));
+    expect(entryLine()).toBe(r.entryLinkedOther);
+  });
+
+  it('where the read was cut short, it is said to be not among those shown, and not to be missing', async () => {
+    references.loadReferenceOptions.mockResolvedValue({ ok: true, options: [option(E2, 'Vortónleikar')], truncated: true, facets: [] });
+    await mount(doc(text('Sjá '), text('verkin', toEntry(E1))), { links: ['event'] });
+    await select(7);
+    await openByButton();
+    await until(() => expect(entryState()).toBe(t.editor.reference.notListed));
+    expect(container.textContent).not.toContain(t.editor.reference.missing);
+  });
+
+  it('nothing is claimed where the entries could not be read, or where the field reads none', async () => {
+    references.loadReferenceOptions.mockResolvedValue({ ok: false, code: 'error' });
+    await mount(doc(text('Sjá '), text('verkin', toEntry(E1))), { links: ['event'] });
+    await select(7);
+    await openByButton();
+    await until(() => expect(container.querySelector('[data-testid="field-x-link-entries-error"]')).not.toBeNull());
+    expect(entryLine()).toBe(r.entryLinkedOther);
+    expect(entryState()).toBeUndefined();
+    await act(async () => root.render(null));
+    // A field that is told of no types reads no entries.
     await mount(doc(text('Sjá '), text('verkin', toEntry(E1))));
     await select(7);
     await openByButton();
-    expect(container.querySelector('[data-testid="field-x-entry-link"]')!.textContent).toBe(r.entryLinkedOther);
+    expect(entryLine()).toBe(r.entryLinkedOther);
+    expect(entryState()).toBeUndefined();
   });
 
   it('changes a link to another entry, with the one it leads to marked as taken', async () => {
@@ -519,6 +554,105 @@ describe('one target, whichever way a link is set', () => {
       for (const character of ' x.is ') editorOf().view.dispatch(editorOf().state.tr.insertText(character));
     });
     expect(saved(onChange)).toEqual([['verkin', toEntry(E1)], [' ', null], ['x.is', { href: 'https://x.is/' }], [' ', null]]);
+  });
+});
+
+// With the caret in plain words and nothing selected, a link has no words to stand on. `setLink` would
+// then only store a mark, and the next letter typed would become the link. So the target's own words go
+// in, linked: the address as it was written, the entry's title, the file's name.
+describe('with nothing selected, the link brings its own words', () => {
+  const typeLetters = (letters: string) =>
+    act(async () => {
+      for (const letter of letters) editorOf().view.dispatch(editorOf().state.tr.insertText(letter));
+    });
+
+  it('an address typed into the control goes in as it was written, linked, and what is typed next is not part of it', async () => {
+    const onChange = await mount(doc(text('Sjá hér')));
+    await select(5);
+    await openByButton();
+    await type(address()!, 'www.x.is');
+    await press('Enter', {}, address()!);
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['www.x.is', { href: 'https://www.x.is/' }], ['hér', null]]);
+    expect(panel()).toBeNull();
+    expect(editorOf().state.storedMarks ?? []).toEqual([]);
+    await typeLetters(' og');
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['www.x.is', { href: 'https://www.x.is/' }], [' oghér', null]]);
+  });
+
+  it('a path on the site too, by „Setja tengil“', async () => {
+    const onChange = await mount(doc(text('Sjá ')));
+    await select(5);
+    await openByButton();
+    await type(address()!, ' /verk/ð ');
+    await act(async () => button(r.setLink)!.click());
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['/verk/ð', { href: '/verk/%C3%B0' }]]);
+  });
+
+  it('a chosen entry goes in by its title, linked, and what is typed next is not part of it', async () => {
+    const onChange = await mount(doc(text('Sjá hér')), { links: ['event'] });
+    await select(5);
+    await openByButton();
+    await until(() => expect(button(r.linkEntry)!.disabled).toBe(false));
+    await act(async () => button(r.linkEntry)!.click());
+    await chooseEntry('Opið hús');
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['Opið hús', toEntry(E1)], ['hér', null]]);
+    expect(panel()).toBeNull();
+    expect(editorOf().state.storedMarks ?? []).toEqual([]);
+    await typeLetters('s');
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['Opið hús', toEntry(E1)], ['shér', null]]);
+  });
+
+  it('an entry with no title goes in as „Án titils“', async () => {
+    references.loadReferenceOptions.mockResolvedValue({ ok: true, options: [option(E2, null)], truncated: false, facets: [] });
+    const onChange = await mount(doc(text('Sjá ')), { links: ['event'] });
+    await select(5);
+    await openByButton();
+    await until(() => expect(button(r.linkEntry)!.disabled).toBe(false));
+    await act(async () => button(r.linkEntry)!.click());
+    await chooseEntry(t.entries.untitled);
+    expect(saved(onChange)).toEqual([['Sjá ', null], [t.entries.untitled, toEntry(E2)]]);
+  });
+
+  it('a chosen file goes in by its name, linked, and what is typed next is not part of it', async () => {
+    const onChange = await mount(doc(text('Sjá hér')), { documents: true });
+    await select(5);
+    await openByButton();
+    await act(async () => button(r.linkFile)!.click());
+    await chooseFile();
+    await until(() => expect(saved(onChange)).toEqual([['Sjá ', null], ['reglur.pdf', toFile(F1)], ['hér', null]]));
+    expect(panel()).toBeNull();
+    expect(editorOf().state.storedMarks ?? []).toEqual([]);
+    await typeLetters('s');
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['reglur.pdf', toFile(F1)], ['shér', null]]);
+  });
+
+  it('with the caret in a link nothing is inserted: that link is the one changed', async () => {
+    const onChange = await mount(doc(text('Sjá '), text('verkin', toAddress('https://a.is/')), text(' hér')), { links: ['event'] });
+    await select(7);
+    await openByButton();
+    await until(() => expect(button(r.linkEntry)!.disabled).toBe(false));
+    await act(async () => button(r.linkEntry)!.click());
+    await chooseEntry('Opið hús');
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['verkin', toEntry(E1)], [' hér', null]]);
+  });
+
+  it('with words selected nothing is inserted: they are the link', async () => {
+    const onChange = await mount(doc(text('Sjá verkin hér')));
+    await select(5, 11);
+    await openByButton();
+    await type(address()!, 'www.x.is');
+    await press('Enter', {}, address()!);
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['verkin', { href: 'https://www.x.is/' }], [' hér', null]]);
+  });
+
+  it('an address that is refused inserts nothing', async () => {
+    const onChange = await mount(doc(text('Sjá hér')));
+    await select(5);
+    await openByButton();
+    await type(address()!, '//evil.example');
+    await press('Enter', {}, address()!);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.editor.invalidUrl);
   });
 });
 

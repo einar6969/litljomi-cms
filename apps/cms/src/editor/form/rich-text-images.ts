@@ -73,17 +73,16 @@ export function insertImage(editor: Editor, file: PickedFile): boolean {
 }
 
 /**
- * Changes the image at `pos` to another file with the given alt text. A caption this use has is kept,
- * as it stands under the picture for the editor to see; one it lacks starts from the new file's own.
+ * Changes the image at `pos` to another file, with the alt text and the caption given for this use
+ * (`altOnReplace`, `captionOnReplace`); an empty caption is none.
  */
-export function replaceImage(editor: Editor, pos: number, file: PickedFile, alt: string): boolean {
+export function replaceImage(editor: Editor, pos: number, file: PickedFile, alt: string, caption: string): boolean {
   return editor
     .chain()
     .command(({ tr, commands }) => {
       const node = tr.doc.nodeAt(pos);
       if (!node || node.type.name !== 'image') return false;
-      const caption = storedCaption(node.attrs.caption as string | undefined) ?? storedCaption(file.caption);
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, asset: assetOf(file), alt, caption });
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, asset: assetOf(file), alt, caption: storedCaption(caption) });
       return commands.setNodeSelection(pos);
     })
     .run();
@@ -138,4 +137,16 @@ export function removeImage(editor: Editor, pos: number): boolean {
 export function altOnReplace(currentAlt: string, previousDefault: string | null | undefined, file: PickedFile): string {
   const untouched = currentAlt.trim() === '' || (previousDefault !== undefined && currentAlt === (previousDefault ?? ''));
   return untouched ? (file.defaultAlt ?? '') : currentAlt;
+}
+
+/**
+ * This use's caption once its image is replaced by `file`, by the alt text's rule (`altOnReplace`). A
+ * caption the editor wrote for this use is kept; one they left as it came (the previous file's own
+ * caption, or empty) becomes the new file's, or none where that file has none, so the new picture
+ * never stands under a caption that was the old file's. When the previous file's caption is not known
+ * (its preview failed), a caption is kept.
+ */
+export function captionOnReplace(currentCaption: string, previousCaption: string | null | undefined, file: PickedFile): string {
+  const untouched = currentCaption.trim() === '' || (previousCaption !== undefined && currentCaption === (previousCaption ?? ''));
+  return untouched ? (file.caption ?? '') : currentCaption;
 }

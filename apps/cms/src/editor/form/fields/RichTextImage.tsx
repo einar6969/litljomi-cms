@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import type { PreviewResult } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 
-/** A file's preview in the text: its thumbnail's signed URL and its default alt text. */
-export type ImagePreview = { url: string; defaultAlt: string | null };
+/** A file's preview in the text: its thumbnail's signed URL, its default alt text, and its own caption where the read gave it. */
+export type ImagePreview = { url: string; defaultAlt: string | null; caption?: string | null };
 
 /** The previews of one field's images, asked for once per file and shared by the text and its toolbar. */
 export type ImagePreviews = {
@@ -23,7 +23,7 @@ export function imagePreviews(load: (ref: string) => Promise<PreviewResult>): Im
   const cache = new Map<string, Promise<ImagePreview | null>>();
   const fetchOne = (ref: string): Promise<ImagePreview | null> => {
     const pending = load(ref)
-      .then((result) => (result.ok ? { url: result.url, defaultAlt: result.defaultAlt } : null))
+      .then((result) => (result.ok ? { url: result.url, defaultAlt: result.defaultAlt, ...(result.caption === undefined ? {} : { caption: result.caption }) } : null))
       .catch(() => null)
       .then((preview) => {
         // A failure is not kept, so the next ask tries again.

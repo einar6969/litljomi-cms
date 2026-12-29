@@ -50,7 +50,9 @@ export type Refs = { images: ImageUse[]; documents: string[]; entries: string[] 
  */
 export function refsOf(value: unknown): Refs {
   const refs: Refs = { images: [], documents: [], entries: [] };
-  const walk = (v: unknown, beside: { alt?: unknown; caption?: unknown }, linked: boolean): void => {
+  // `beside`: what stands beside a reference in the object that holds it: an alt text, and, in the
+  // `attrs` of an image in a text only, a caption. `imageAttrs`: `v` is such a node's `attrs`.
+  const walk = (v: unknown, beside: { alt?: unknown; caption?: unknown }, linked: boolean, imageAttrs = false): void => {
     if (Array.isArray(v)) {
       for (const item of v) walk(item, {}, linked);
       return;
@@ -66,8 +68,11 @@ export function refsOf(value: unknown): Refs {
       return;
     }
     // An image in a text keeps its alt and its caption beside the reference (`attrs: { asset, alt,
-    // caption }`); a link in one names its file in its own `attrs`.
-    for (const child of Object.values(v)) walk(child, { alt: v.alt, caption: v.caption }, linked || (v.type === 'link' && child === v.attrs));
+    // caption }`); a link in one names its file in its own `attrs`. Any other object's `caption` is a
+    // field of its own, and no picture's.
+    for (const child of Object.values(v)) {
+      walk(child, { alt: v.alt, ...(imageAttrs ? { caption: v.caption } : {}) }, linked || (v.type === 'link' && child === v.attrs), v.type === 'image' && child === v.attrs);
+    }
   };
   walk(value, {}, false);
   return refs;

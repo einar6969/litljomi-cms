@@ -114,6 +114,14 @@ describe('refsOf', () => {
     const doc = { type: 'doc', content: [image('i1', { alt: 'Hús', caption: 'Húsið við sjóinn' }), image('i2', { alt: '' }), image('i3', { alt: '', caption: '' })] };
     expect(refsOf({ doc, cover: img('i4', 'Forsíða') }).images).toEqual([{ id: 'i1', alt: 'Hús', caption: 'Húsið við sjóinn' }, { id: 'i2', alt: '' }, { id: 'i3', alt: '' }, { id: 'i4', alt: 'Forsíða' }]);
   });
+
+  it("takes a caption only from an image in a text: a group's own field named caption is not its picture's", () => {
+    const card = { caption: 'Texti reitsins', picture: img('i1', 'Hús'), attrs: { caption: 'Ekki mynd í texta', asset: { _ref: 'i2', _kind: 'asset' }, alt: 'Brú' } };
+    expect(refsOf({ card }).images).toEqual([{ id: 'i1', alt: 'Hús' }, { id: 'i2', alt: 'Brú' }]);
+    // Inside a list item of a text too, it is the image's.
+    const doc = { type: 'doc', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'image', attrs: { asset: { _ref: 'i3', _kind: 'asset' }, alt: '', caption: 'Í lista' } }] }] }] };
+    expect(refsOf(doc).images).toEqual([{ id: 'i3', alt: '', caption: 'Í lista' }]);
+  });
 });
 
 describe('what the words of a text do not show', () => {

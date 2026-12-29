@@ -55,6 +55,7 @@ beforeEach(() => {
     url: `http://127.0.0.1:54321/storage/v1/object/sign/media-private/${id}`,
     thumbnail: true,
     defaultAlt: id === A ? 'Sjálfgefinn A' : 'Sjálfgefinn B',
+    caption: id === A ? 'Jón Jónsson, formaður' : null,
     focalX: null,
     focalY: null,
   }));
@@ -214,15 +215,39 @@ describe('RichTextField with the images option', () => {
       expect(actions.updateAssetAction).not.toHaveBeenCalled();
     });
 
-    it("a replaced image keeps the caption this use has; without one it takes the new file's", async () => {
+    // The caption follows the picture as the alt text does. File A's own caption is „Jón Jónsson, formaður“.
+    it("a replaced image keeps a caption the editor wrote; one left as the previous file gave it, or empty, becomes the new file's", async () => {
       actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka', 'Kaka úr safninu')] });
-      const onChange = await mount([para('a'), img(A, 'Minn texti', 'Mín orð'), img(A, 'Minn texti'), para('b')]);
+      const onChange = await mount([para('a'), img(A, 'Minn texti', 'Mín orð'), img(A, 'Minn texti', 'Jón Jónsson, formaður'), img(A, 'Minn texti'), para('b')]);
       await act(async () => void editorOf().commands.setNodeSelection(3));
       await choose(button(t.editor.image.replace)!);
       await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Minn texti', 'Mín orð')));
       await act(async () => void editorOf().commands.setNodeSelection(4));
       await choose(button(t.editor.image.replace)!);
       await until(() => expect(saved(onChange)[2]).toEqual(img(B, 'Minn texti', 'Kaka úr safninu')));
+      await act(async () => void editorOf().commands.setNodeSelection(5));
+      await choose(button(t.editor.image.replace)!);
+      await until(() => expect(saved(onChange)[3]).toEqual(img(B, 'Minn texti', 'Kaka úr safninu')));
+    });
+
+    it("the previous file's caption never stays under a new picture that has none", async () => {
+      actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka')] });
+      const onChange = await mount([para('a'), img(A, 'Minn texti', 'Jón Jónsson, formaður'), para('b')]);
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      await choose(button(t.editor.image.replace)!);
+      await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Minn texti')));
+      expect(JSON.stringify(onChange.mock.lastCall?.[0])).not.toContain('Jón');
+      await until(() => expect(container.querySelector('.rt-cap')).toBeNull());
+      expect(caption().value).toBe('');
+    });
+
+    it("a caption is kept when the previous file's own cannot be read", async () => {
+      loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
+      actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka')] });
+      const onChange = await mount([para('a'), img(A, 'Minn texti', 'Jón Jónsson, formaður'), para('b')]);
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      await choose(button(t.editor.image.replace)!);
+      await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Minn texti', 'Jón Jónsson, formaður')));
     });
 
     it('a field without the images option has no caption control', async () => {

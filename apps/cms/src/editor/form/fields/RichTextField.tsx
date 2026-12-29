@@ -16,7 +16,7 @@ import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
 import { useOptionalEditorTenant } from '../tenant-context';
-import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
+import { altOnReplace, captionOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
 import { withLinkKey } from '../rich-text-links';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 import { RichTextLink } from './RichTextLink';
@@ -34,7 +34,8 @@ import { RichTextLink } from './RichTextLink';
  * toolbar's image button opens the library's picker and puts the chosen file at the cursor with its
  * default alt text and its own caption. The text shows each image's thumbnail, with its caption under
  * it; a selected image's alt text and caption for this use, replace (the same picker) and remove are
- * in the toolbar, and Backspace or Delete removes it too.
+ * in the toolbar, and Backspace or Delete removes it too. On a replace, an alt text or a caption the
+ * editor wrote stays, and one left as the previous file gave it becomes the new file's.
  * Without the option the field is exactly what it was before the option existed.
  *
  * Links (WR-01, WR-02): an address that is typed or pasted becomes a link of itself, and one pasted
@@ -240,7 +241,9 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
       // image it became could change another use of the same file, and the image stays as it was.
       const now = editor.isDestroyed ? null : imageAt(editor, target.pos);
       if (now?.ref !== target.ref) return;
-      replaceImage(editor, target.pos, file, chosen ?? altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
+      // The caption follows the same rule as the alt text: the editor's own is kept, the previous file's own gives way to the new file's.
+      const caption = captionOnReplace(now.caption, previous === null ? undefined : previous.caption, file);
+      replaceImage(editor, target.pos, file, chosen ?? altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file), caption);
     });
   };
 

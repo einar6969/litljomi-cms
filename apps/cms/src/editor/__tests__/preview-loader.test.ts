@@ -42,6 +42,21 @@ describe('loadAssetPreview', () => {
     expect(results.every((r) => r.ok)).toBe(true);
   });
 
+  // MD-06: the file's own caption, which an image in a text is compared with when it is replaced.
+  it("answers the file's own caption where the route gives it, and says nothing of it where the route does not", async () => {
+    answer = (ids) => json(Object.fromEntries(ids.map((i) => [i, preview(1, i === id(1) ? { caption: 'Nýbakað' } : i === id(2) ? { caption: null } : i === id(3) ? { caption: 7 } : {})])));
+    const asked = [1, 2, 3, 4].map((n) => loadAssetPreview('acme', id(n)));
+    await vi.runAllTimersAsync();
+    const results = await Promise.all(asked);
+    expect(results[0]).toMatchObject({ ok: true, caption: 'Nýbakað' });
+    expect(results[1]).toMatchObject({ ok: true, caption: null });
+    // Not a caption, or none in the answer (a server of before): the preview is one all the same, with no word on the caption.
+    for (const unknown of results.slice(2)) {
+      expect(unknown.ok).toBe(true);
+      expect(unknown).not.toHaveProperty('caption');
+    }
+  });
+
   it('asks for a file once when several fields show it, and answers them all', async () => {
     const asked = [loadAssetPreview('acme', id(1)), loadAssetPreview('acme', id(1)), loadAssetPreview('acme', id(2))];
     await vi.runAllTimersAsync();

@@ -15,6 +15,9 @@ import { useOptionalEditorTenant } from '../tenant-context';
 
 const r = t.editor.richText;
 
+/** What a link leads to: one of the three, as `setLink` takes it. */
+type LinkAttributes = { href: string } | { entry: { _ref: string; _kind: 'entry' } } | { asset: { _ref: string; _kind: 'asset' } };
+
 /** Linked files' names, by id, as the editor's session can read them (RLS): one read per file per page. */
 const fileNames = new Map<string, Promise<string | null>>();
 function fileName(id: string): Promise<string | null> {
@@ -47,9 +50,11 @@ type Props = {
  * has one (`setLink`'s rule): an address typed here, an entry chosen in the entries' picker, or, in a
  * field with `documents`, a PDF of the library. It is mounted as it opens, by its button or by ⌘K, and
  * reads the link at the caret then: the address input holds that link's address and takes the focus,
- * Enter sets the link, and Escape closes the control. A link to an entry or a file says which, by its
- * title or its file name. An entry is offered only of the types in `links`, and the entries are read as
- * the control opens (the reference fields' route), never with the form.
+ * Enter sets the link, and Escape closes the control. With nothing selected and the caret outside a
+ * link, the link brings its own words (the address, the entry's title, the file's name). A link to an
+ * entry or a file says which, by its title or its file name, and an entry that is gone says so. An
+ * entry is offered only of the types in `links`, and the entries are read as the control opens (the
+ * reference fields' route), never with the form.
  */
 export function RichTextLink({ editor, id, label, documents, links, onClose }: Props) {
   const active = useEditorState({ editor, selector: ({ editor: e }) => linkTarget(e) });
@@ -61,6 +66,7 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
   const [picking, setPicking] = useState<'entry' | 'file' | null>(null);
   // A picker set the link: the control closes once the picker has.
   const linked = useRef(false);
+  const linking = useRef<Promise<void>>(Promise.resolve());
   const input = useRef<HTMLInputElement>(null);
   const entryButton = useRef<HTMLButtonElement>(null);
 
@@ -89,25 +95,49 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
 
   // Every way of setting a link goes through `setLink`, on the whole link when the caret is in one.
   const onLink = () => editor.chain().focus().extendMarkRange('link');
+  /**
+   * Sets the link to `target`. With words selected, or the caret in a link, they are the link. With
+   * the caret in plain words and nothing selected there is nothing to link: `setLink` would only store
+   * the mark, and the next letter typed would become a link nobody asked for. So `words` (the address
+   * as written, the entry's title, the file's name) go in at the caret and are linked, as a pasted
+   * address is a link of itself; the caret ends after them, outside the link.
+   */
+  const link = (target: LinkAttributes, words: string): boolean => {
+    const attrs = target as unknown as { href: string };
+    const { selection } = editor.state;
+    if (!selection.empty || editor.isActive('link')) return onLink().setLink(attrs).run();
+    const from = selection.from;
+    const to = from + words.length;
+    if (words === '') return false;
+    return editor.chain().focus().insertContentAt(from, { type: 'text', text: words }).setTextSelection({ from, to }).setLink(attrs).setTextSelection(to).run();
+  };
   const applyAddress = () => {
     // setLink refuses an unsafe or empty href (the same rule as the schema).
     const target = typedHref(href);
-    const ok = target !== null && onLink().setLink({ href: target }).run();
+    const ok = target !== null && link({ href: target }, href.trim());
     setInvalid(!ok);
     if (ok) onClose();
   };
   const linkEntry = (entry: string) => {
-    linked.current = onLink().setLink({ entry: { _ref: entry, _kind: 'entry' } } as unknown as { href: string }).run();
+    linked.current = link({ entry: { _ref: entry, _kind: 'entry' } }, entries.loaded?.byId.get(entry)?.title ?? t.entries.untitled);
   };
   const linkFile = (file: PickedFile) => {
     if (file.filename) fileNames.set(file.id, Promise.resolve(file.filename));
-    linked.current = onLink().setLink({ asset: { _ref: file.id, _kind: 'asset' } } as unknown as { href: string }).run();
+    // A file chosen the moment it was uploaded has no name here yet: it is read, as a linked file's is.
+    const named = file.filename ? Promise.resolve(file.filename) : fileName(file.id);
+    const done = named.then((name) => {
+      if (!editor.isDestroyed) linked.current = link({ asset: { _ref: file.id, _kind: 'asset' } }, name ?? t.library.pdf);
+    });
+    linking.current = done;
   };
   const pickerClosed = () => {
     setPicking(null);
-    if (linked.current) onClose();
-    // Nothing chosen: the focus is back on the button that opened the picker, or, when that is nowhere, on the address.
-    else if (document.activeElement === null || document.activeElement === document.body) input.current?.focus();
+    // A file's link may still be waiting for the file's name.
+    void linking.current.then(() => {
+      if (linked.current) onClose();
+      // Nothing chosen: the focus is back on the button that opened the picker, or, when that is nowhere, on the address.
+      else if (document.activeElement === null || document.activeElement === document.body) input.current?.focus();
+    });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
     // A picker is this control's child to React, though it stands beside it in the page: its Escape is its own.
@@ -118,6 +148,9 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
   };
 
   const entry = active.entry === null ? undefined : entries.loaded?.byId.get(active.entry);
+  // Said only once the entries are read: an entry that is not among them is in the trash or deleted,
+  // or, where the read was cut short, perhaps only past its limit. The reference fields' own sentences.
+  const lost = active.entry === null || entry || !entries.loaded ? null : entries.loaded.truncated ? 'unlisted' : 'missing';
   return (
     <span className="rt-link" data-testid={`${id}-link`} onKeyDown={onKeyDown}>
       <label>
@@ -171,6 +204,11 @@ export function RichTextLink({ editor, id, label, documents, links, onClose }: P
         </span>
       ) : null}
       {entry?.status === 'draft' ? <span className="help w-full">{t.editor.reference.unpublished}</span> : null}
+      {lost ? (
+        <span className={lost === 'missing' ? 'err w-full' : 'help w-full'} data-testid={`${id}-entry-link-state`}>
+          {lost === 'missing' ? t.editor.reference.missing : t.editor.reference.notListed}
+        </span>
+      ) : null}
       {documents && active.file !== null ? (
         <span className="help w-full" data-testid={`${id}-file-link`}>
           {r.fileLinked.replace('{heiti}', () => (linkedFile?.id === active.file && linkedFile.name ? `„${linkedFile.name}“` : ''))}

@@ -3,7 +3,7 @@ import { richTextDocSchema } from '@litljomi/rich-text';
 import { richTextExtensions } from '@litljomi/rich-text/editor';
 import { Editor } from '@tiptap/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { altOnReplace, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption } from '../form/rich-text-images';
+import { altOnReplace, captionOnReplace, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption } from '../form/rich-text-images';
 
 // The document changes of the rich-text image control (LABAK stage 3), on a real Tiptap editor with
 // the v1 configuration.
@@ -16,13 +16,15 @@ const img = (ref: string, alt: string, caption?: string) => ({
   attrs: { asset: { _ref: ref, _kind: 'asset' }, alt, ...(caption === undefined ? {} : { caption }) },
 });
 
-let editor: Editor | null = null;
+// Every editor a test makes is destroyed after it: one left behind flushes its DOM observer on a timer,
+// after the test's document is gone.
+const editors: Editor[] = [];
 afterEach(() => {
-  editor?.destroy();
-  editor = null;
+  for (const editor of editors.splice(0)) if (!editor.isDestroyed) editor.destroy();
 });
 const make = (content: unknown) => {
-  editor = new Editor({ extensions: richTextExtensions(), content: content as Record<string, unknown> });
+  const editor = new Editor({ extensions: richTextExtensions(), content: content as Record<string, unknown> });
+  editors.push(editor);
   return editor;
 };
 /** The document as the field saves it. */
@@ -74,9 +76,9 @@ describe('insertImage', () => {
 });
 
 describe('replaceImage, setImageAlt and removeImage', () => {
-  it('replaces the file and the alt text, keeps the caption as stored, and keeps the image selected', () => {
-    const e = make({ type: 'doc', content: [para('a'), img(A, 'Gamall', 'Myndatexti'), para('b')] });
-    expect(replaceImage(e, 3, { id: B, defaultAlt: 'Ný' }, 'Ný')).toBe(true);
+  it('replaces the file, the alt text and the caption with those given, and keeps the image selected', () => {
+    const e = make({ type: 'doc', content: [para('a'), img(A, 'Gamall', 'Gamall texti'), para('b')] });
+    expect(replaceImage(e, 3, { id: B, defaultAlt: 'Ný' }, 'Ný', 'Myndatexti')).toBe(true);
     expect(saved(e).content[1]).toEqual(img(B, 'Ný', 'Myndatexti'));
     expect(selectedImage(e)).toEqual({ pos: 3, ref: B, alt: 'Ný', caption: 'Myndatexti' });
   });
@@ -99,7 +101,7 @@ describe('replaceImage, setImageAlt and removeImage', () => {
   it('refuses a position that holds no image', () => {
     const e = make({ type: 'doc', content: [para('a'), img(A, 'x'), para('b')] });
     const before = e.getJSON();
-    expect(replaceImage(e, 0, { id: B, defaultAlt: null }, '')).toBe(false);
+    expect(replaceImage(e, 0, { id: B, defaultAlt: null }, '', '')).toBe(false);
     expect(setImageAlt(e, 0, 'z')).toBe(false);
     expect(removeImage(e, 0)).toBe(false);
     expect(e.getJSON()).toEqual(before);
@@ -158,11 +160,36 @@ describe('captions', () => {
     }
   });
 
-  it("a replaced image keeps the caption this use has, and one without takes the new file's", () => {
-    const e = make({ type: 'doc', content: [para('a'), img(A, 'x', 'Mín orð'), img(A, 'y'), para('b')] });
-    replaceImage(e, 3, { id: B, defaultAlt: null, caption: 'Úr safninu' }, 'x');
-    replaceImage(e, 4, { id: B, defaultAlt: null, caption: 'Úr safninu' }, 'y');
-    expect(saved(e).content.slice(1, 3)).toEqual([img(B, 'x', 'Mín orð'), img(B, 'y', 'Úr safninu')]);
+  it('a replaced image has the caption it is given, and none when that is empty', () => {
+    const e = make({ type: 'doc', content: [para('a'), img(A, 'x', 'Gamall'), img(A, 'y', 'Gamall'), para('b')] });
+    replaceImage(e, 3, { id: B, defaultAlt: null }, 'x', 'Nýr');
+    replaceImage(e, 4, { id: B, defaultAlt: null }, 'y', ' ');
+    expect(saved(e).content.slice(1, 3)).toEqual([img(B, 'x', 'Nýr'), img(B, 'y')]);
+  });
+});
+
+// A caption follows the picture as the alt text does: picture B is never left under a caption that
+// came from file A (a name, a credit), which the editor never wrote for it.
+describe('captionOnReplace', () => {
+  const next = { id: B, defaultAlt: null, caption: 'Nýr myndatexti' };
+  const bare = { id: B, defaultAlt: null };
+  it("takes the new file's caption when this use's is the previous file's own, or empty", () => {
+    expect(captionOnReplace('Jón Jónsson, formaður', 'Jón Jónsson, formaður', next)).toBe('Nýr myndatexti');
+    expect(captionOnReplace('', 'Jón Jónsson, formaður', next)).toBe('Nýr myndatexti');
+    expect(captionOnReplace('  ', null, next)).toBe('Nýr myndatexti');
+  });
+  it('has none when the new file has none: the previous file\'s caption does not stay under the new picture', () => {
+    expect(captionOnReplace('Jón Jónsson, formaður', 'Jón Jónsson, formaður', bare)).toBe('');
+    expect(captionOnReplace('Jón Jónsson, formaður', 'Jón Jónsson, formaður', { ...bare, caption: null })).toBe('');
+    expect(captionOnReplace('', null, bare)).toBe('');
+  });
+  it('keeps a caption the editor wrote for this use', () => {
+    expect(captionOnReplace('Mín orð', 'Jón Jónsson, formaður', next)).toBe('Mín orð');
+    expect(captionOnReplace('Mín orð', null, next)).toBe('Mín orð');
+    expect(captionOnReplace('Mín orð', null, bare)).toBe('Mín orð');
+  });
+  it("keeps a caption when the previous file's own is not known", () => {
+    expect(captionOnReplace('Gamall texti', undefined, next)).toBe('Gamall texti');
   });
 });
 
