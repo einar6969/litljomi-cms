@@ -1,0 +1,58 @@
+'use client';
+
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { Editor } from '@tiptap/react';
+import { useEffect, useState } from 'react';
+import { t } from '@/i18n/is';
+import { removedLine } from '../undo';
+import { RemovedLine } from '../UndoLine';
+
+/** An image the toolbar's „Fjarlægja“ took out of a text: the document before and after, and where it stood. */
+export type RemovedImage = { before: ProseMirrorNode; after: ProseMirrorNode; pos: number };
+
+/**
+ * WR-15 in a text: the toolbar's „Fjarlægja“ on an image can be taken back from under the text, for
+ * as long as the text is exactly what the removal left. The rule is the form's (`undo.ts`), asked of
+ * the document: any later change, typed or not, and the way back is gone (⌘Z still works in the text,
+ * as it always has). Taking back puts the whole document back as it was, with the image selected, as
+ * one ordinary edit: the field's own `onUpdate` saves it. Backspace and Delete on an image are the
+ * text's own editing and are not wrapped.
+ */
+export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; removed: RemovedImage | null; onGone: () => void }) {
+  // Every transaction may be the change that ends it.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const changed = () => setTick((n) => n + 1);
+    editor.on('transaction', changed);
+    return () => {
+      editor.off('transaction', changed);
+    };
+  }, [editor]);
+  const [announcement, setAnnouncement] = useState('');
+  const line = removedLine(t.editor.resolve.image);
+  useEffect(() => {
+    if (removed !== null) setAnnouncement(line);
+  }, [removed, line]);
+  const stands = removed !== null && !editor.isDestroyed && editor.state.doc.eq(removed.after);
+  useEffect(() => {
+    if (removed !== null && !stands) onGone();
+  }, [removed, stands, onGone]);
+  const undo = () => {
+    if (removed === null || editor.isDestroyed) return;
+    // Asked of the document as it is now, before anything is touched, the focus included.
+    if (!editor.state.doc.eq(removed.after)) return onGone();
+    const done = editor
+      .chain()
+      .focus()
+      .command(({ tr, state }) => {
+        if (!state.doc.eq(removed.after)) return false;
+        tr.replaceWith(0, tr.doc.content.size, removed.before.content);
+        return true;
+      })
+      .setNodeSelection(removed.pos)
+      .run();
+    if (done) setAnnouncement(t.editor.list.undone);
+    onGone();
+  };
+  return <RemovedLine removed={stands ? { line, undo } : null} announcement={announcement} />;
+}

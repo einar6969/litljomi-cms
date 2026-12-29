@@ -1109,6 +1109,19 @@
     font-weight: 500;
   }
 
+  /* WR-15: the undo line beside a field, as a list's heading says it (`.lv-removed`): what was removed
+     or set, muted, and „Afturkalla“ as a link. */
+  .undo-line {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  [data-field] > .undo-line {
+    display: block;
+    margin-top: 8px;
+  }
+
   /* WR-17: „XX“ in a field that cannot mark it in its text: one quiet line under the field, the
      warning's sign in amber. It refuses nothing, so the field itself stays as it is. */
   .xx-note {

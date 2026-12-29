@@ -16,6 +16,8 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { prepareUpload, uploadOriginal } from '../../upload';
 import type { FieldProps } from '../field-registry';
 import { ImageCard } from '../lists/ImageCard';
+import { removedLine, useRemoved } from '../undo';
+import { RemovedLine } from '../UndoLine';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -110,6 +112,17 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
   alt.current = image?.alt ?? '';
   const libraryButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLFieldSetElement>(null);
+  // WR-15: „Fjarlægja“ here can be taken back, until the field next changes. In a panel the removal is
+  // its owner's to take back (a gallery's list, a card with a fixed place), since the panel closes.
+  const removal = useRemoved(value, onChange);
+  // The button that removed, and the one that took it back, go as they are pressed: the focus stays in
+  // the field, on the way to the library, which is there with an image and without.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    libraryButton.current?.focus();
+  }, [ref]);
   // The focal point belongs to the file: after its save, the line says where the change is (stage 6).
   const fileLine = useFileLine(tenant.id, ref, tenant.autoReleases === true);
 
@@ -405,7 +418,14 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
             <div className="acts">
               {picker}
               {fromLibrary}
-              <Button variant="danger" size="sm" onClick={() => onChange(undefined)}>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  refocus.current = true;
+                  removal.remove(removedLine(label));
+                }}
+              >
                 {removeLabel ?? t.editor.image.remove}
               </Button>
               {actions}
@@ -429,6 +449,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
       {image && panel ? null : said}
       {/* Always in the page, empty until a save, so that its first words are announced. */}
       {image && !panel ? <SavedLine line={fileLine.line} testId={`${id}-line`} inForm /> : null}
+      {panel ? null : <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => (refocus.current = true)} />}
       {picking ? (
         <LibraryPicker
           mode="one"
