@@ -2369,7 +2369,7 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last two, of decision 113.3, have no row: they are off,** and turning one on is below ("Editor mail").
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2379,6 +2379,8 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `shared_releases` | The sweep releases a file's details and a move by themselves (§7.1), and the library and an image's panel say so | Those changes, moves included, wait for the tenant's next publish, and the earlier sentences show again |
 | `send_again` | The outlined „Reyna aftur“ after a delivery the system gave up on, and `request_redeliver` (§6.2) | Not shown, and refused (`feature_off`) |
 | `asset_undo` | „Afturkalla“ beside a changed field of a file's details, and `restore_asset_details` (§4.6) | Not shown, and refused (`feature_off`) |
+| `publish_mail` | The sweep mails an editor whose publish a site has still not confirmed an hour after its commit, and once more when the site confirms it (§7.4) | Nothing is listed or claimed (`feature_off`), so nothing is sent. Mails already sent stay sent; a first mail whose second was still to come gets none |
+| `help_request` | The form in „Hjálp“: a request to Litljómi's help address with its context, and a receipt to the editor (§4.4) | The form is not offered and the dialog is the address alone; a request from a page still open is refused (`feature_off`), and the form says that it could not be sent |
 
 What is on, read-only:
 
@@ -2387,6 +2389,46 @@ select f.feature, coalesce(t.slug, 'all tenants') as tenant, f.created_at from c
 ```
 
 Taking one back deletes its row for all and any row for a tenant: `delete from cms.feature_switches where feature = '<feature>';`. **Verify:** the query above no longer lists it.
+
+### Editor mail: its two switches and its record
+
+**HOSTED: Einar's word first, for each switch and each tenant.** Both are off since their migration (`20261229120000_editor_mail`), and no session turns one on by its own judgement, on `demo` either (decision 107.10; `CLAUDE.md`). The mail principle and what each mail says are in §4.4 and §7.4.
+
+**Before either is turned on, check that the CMS can send:** the `vefstjorn` project has `CMS_ALERT_SMTP_HOST`, `CMS_ALERT_SMTP_USER`, `CMS_ALERT_SMTP_PASSWORD`, `CMS_ALERT_EMAIL_FROM`, `CMS_ALERT_EMAIL_TO`, `CMS_NOTIFY_EMAIL_FROM` and `CMS_PUBLIC_URL` ([environment.md](environment.md), sections 6 and 9; names only, Vercel doesn't show the values). Without the SMTP settings or the CMS's own address nothing is claimed and nothing sent, the sweep says so in the log, and the form says that the request could not be sent. The switch then does no harm, and no good.
+
+The one statement for each, in the SQL editor, `demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'publish_mail', id from cms.tenants where slug = 'demo';
+insert into cms.feature_switches (feature, tenant_id) select 'help_request', id from cms.tenants where slug = 'demo';
+```
+
+and for every tenant:
+
+```sql
+insert into cms.feature_switches (feature) values ('publish_mail');
+insert into cms.feature_switches (feature) values ('help_request');
+```
+
+**Verify:** the query under the table above lists the row. For `help_request`, „Hjálp“ in that tenant then shows the form after a reload; one request from `demo` arrives at the help address with the editor's address as Reply-To, and its receipt at the editor's. For `publish_mail` nothing shows until a publish stays unconfirmed for an hour: do not bring that about on a client's site. On `demo`, a publish made while its site can't confirm it (as the local tests do) is the trial; what the local stack has proven is in the pull request.
+
+**`publish_mail` looks back three hours when it is turned on:** a publish committed between one and three hours earlier, still its entry's newest request and still unconfirmed, is mailed at the next sweep. This lists the publishes it will ask about at once, read-only (ids and times, no content). Of those, only the ones the site has not confirmed are mailed, which the editor's page for each entry shows; an empty answer means nothing goes out at once:
+
+```sql
+select t.slug, r.id as request_id, r.entry_id, v.committed_at from cms.publish_requests r join cms.revisions v on v.tenant_id = r.tenant_id and v.entry_id = r.entry_id and v.id = r.revision_id join cms.tenants t on t.id = r.tenant_id where r.action = 'publish' and r.status = 'committed' and v.committed_at <= now() - interval '60 minutes' and v.committed_at > now() - interval '3 hours' and not exists (select 1 from cms.publish_requests x where x.tenant_id = r.tenant_id and x.entry_id = r.entry_id and (x.requested_at, x.id) > (r.requested_at, r.id)) order by v.committed_at;
+```
+
+**The record, read-only.** What was sent, by tenant, kind and state, over the last 30 days. It holds no address, subject or text (§4.3):
+
+```sql
+select coalesce(t.slug, m.tenant_id::text) as tenant, m.kind, m.state, count(*), max(m.created_at) as latest from cms.editor_mails m left join cms.tenants t on t.id = m.tenant_id where m.created_at > now() - interval '30 days' group by 1, 2, 3 order by 1, 2, 3;
+```
+
+- `sent`: it went out.
+- `failed` with fewer than 3 attempts: the sweep tries it again, ten and then twenty minutes later. With 3, or for a `help_request` (never sent again: its text is stored nowhere), it was given up on and the alert `editor_mail.failed` was raised, with the row's id as `mailId`.
+- `sending` for more than a few minutes: the process ended between the claim and its record. Whether that mail went out is not known, and it is never sent again. One such row is no fault; several at once are worth a look at the server log (`[editor-mail]`).
+
+**Taken back** as any other switch: `delete from cms.feature_switches where feature = 'publish_mail';` (or `'help_request'`). The record stays.
 
 ### The proofs: whether they can be trusted
 

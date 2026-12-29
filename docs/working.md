@@ -12,6 +12,7 @@ Don't read the long documents whole. Open the section your task names.
 | Editor components, form fields | `apps/cms/src/editor/`, `apps/cms/src/editor/form/fields/` |
 | Every word an editor sees | `apps/cms/src/i18n/is.ts`; a module's labels in `modules/<client>/src/index.ts` |
 | The emails Auth sends | `supabase/templates/` (the hosted project holds pasted copies) |
+| The mails the CMS sends itself | `apps/cms/src/privileged/mail/` (the one look, `shell.ts`; mail to editors, [architecture.md](architecture.md) §4.4), `privileged/editors/mail.ts` (the invitation), `privileged/worker/alert-email.ts` (alerts, and the SMTP) |
 | The worker and everything holding the secret key | `apps/cms/src/privileged/` |
 | Field kinds, types, validation, projection | `packages/schema/src/`; rich text and the link rule in `packages/rich-text/src/` |
 | What sites use | `packages/sdk/src/`; the reference site is `apps/demo-site/` |
