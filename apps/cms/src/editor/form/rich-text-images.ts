@@ -83,7 +83,7 @@ export function replaceImage(editor: Editor, pos: number, file: PickedFile, alt:
     .command(({ tr, commands }) => {
       const node = tr.doc.nodeAt(pos);
       if (!node || node.type.name !== 'image') return false;
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, asset: assetOf(file), alt, caption: storedCaption(caption) });
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, asset: assetOf(file), alt, caption: storedCaption(caption), decorative: undefined });
       return commands.setNodeSelection(pos);
     })
     .run();
@@ -96,7 +96,8 @@ export function setImageAlt(editor: Editor, pos: number, alt: string): boolean {
     .command(({ tr }) => {
       const node = tr.doc.nodeAt(pos);
       if (!node || node.type.name !== 'image') return false;
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, alt });
+      // An image with a text is not decoration.
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, alt, ...(alt.trim() === '' ? {} : { decorative: undefined }) });
       return true;
     })
     .run();

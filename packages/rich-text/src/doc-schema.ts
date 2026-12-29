@@ -27,7 +27,7 @@ export type RichTextBlock =
   | { type: 'blockquote'; content: RichTextBlock[] }
   | {
       type: 'image';
-      attrs: { asset: { _ref: string; _kind: 'asset' }; alt: string; caption?: string | undefined };
+      attrs: { asset: { _ref: string; _kind: 'asset' }; alt: string; caption?: string | undefined; decorative?: true | undefined };
     };
 
 export interface RichTextListItem {
@@ -109,6 +109,8 @@ const blockSchema: z.ZodType<RichTextBlock> = z.lazy(() =>
         asset: ref('asset'),
         alt: z.string(),
         caption: z.string().optional(),
+        // This use is decoration: its empty alt text is an answer (decision 116.3). Never projected.
+        decorative: z.literal(true).optional(),
       }),
     }),
   ]),

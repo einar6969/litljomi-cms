@@ -21,6 +21,7 @@ import { MAX_ALT_LENGTH } from './asset-metadata';
 import { isPdfMime, prepareUpload, uploadWithProgress } from '../upload';
 import { FileThumb } from './LibraryFiles';
 import { MAX_LIBRARY_PAGE } from './library-filter';
+import { hashOf, identicalFile } from './identical';
 import { fileMeta } from './library-format';
 import { UploadQueueView } from './LibraryUpload';
 import { confirmLabel, selectedLine, selectUploaded, startingAlt, toggleSelection, type PickedFile, type PickMode } from './picker-selection';
@@ -181,10 +182,16 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
         },
         upload: (path, file, onProgress) => uploadWithProgress(client, path, file, onProgress),
         register: async (prepared) => {
-          const result = await registerAssetAction(tenant.slug, prepared.assetId, prepared.path, prepared.filename);
+          const result = await registerAssetAction(tenant.slug, prepared.assetId, prepared.path, prepared.filename, prepared.name);
           const file = fileOfPath.current.get(prepared.path);
           if (result.ok && file) idOfFile.current.set(file, result.assetId);
           return result;
+        },
+        hash: hashOf,
+        identical: async (hash) => {
+          const file = await identicalFile(client, tenant.id, hash);
+          if (file) known.current.set(file.id, file);
+          return file;
         },
         onChange: setSnapshot,
         onBatchEnd: (result) => {
@@ -593,7 +600,25 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
             </div>
             {showQueue ? (
               <div className="picker-queue" inert={inDetails}>
-                <UploadQueueView snapshot={snapshot} queue={getQueue} documents={documents} />
+                <UploadQueueView
+                  snapshot={snapshot}
+                  queue={getQueue}
+                  documents={documents}
+                  // The file there is, taken as an uploaded one would have been.
+                  existing={(file, key) => (
+                    <Button
+                      size="sm"
+                      aria-label={`${t.upload.use}: ${file.filename}`}
+                      onClick={() => {
+                        getQueue().remove(key);
+                        setSelected((s) => selectUploaded(s, [file.id], mode));
+                        setTouched(file.id);
+                      }}
+                    >
+                      {t.upload.use}
+                    </Button>
+                  )}
+                />
               </div>
             ) : null}
             <div className={documents ? 'picker-main' : 'picker-main with-pane'}>

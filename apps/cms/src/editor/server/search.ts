@@ -61,7 +61,7 @@ export async function searchEntries(client: SupabaseClient, scope: SearchScope, 
 export async function searchFiles(client: SupabaseClient, { tenantId, tenantSlug, signal }: SearchScope, q: string): Promise<{ files: FileHit[]; moreFiles: boolean }> {
   const { data, error } = await client
     .from('asset_list')
-    .select('id, filename, kind')
+    .select('id, filename:name, kind')
     .eq('tenant_id', tenantId)
     .is('archived_at', null)
     .ilike('search_text', titlePattern(q))

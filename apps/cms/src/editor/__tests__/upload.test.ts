@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
+import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, cleanName, MAX_NAME_LENGTH, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
 import { MAX_PDF_BYTES as LIB_MAX_PDF_BYTES } from '@/lib/public-pdf';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
@@ -116,5 +116,20 @@ describe('browser storage helpers', () => {
   it('is null when signing fails', async () => {
     const client = { storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: { message: 'x' } }) }) } } as unknown as SupabaseClient;
     await expect(previewUrl(client, 'p')).resolves.toBeNull();
+  });
+});
+
+describe('cleanName: the name the editors see (MD-07)', () => {
+  it('keeps the name as it was, composed and on one line', () => {
+    expect(cleanName('Þórunn á fundi (2).jpg')).toBe('Þórunn á fundi (2).jpg');
+    expect(cleanName('Bo\u0308rn.jpg')).toBe('Börn.jpg');
+    expect(cleanName('  a\n\tb\u0000c\u202egpj.exe ')).toBe('a b c gpj.exe');
+  });
+  it('is null when nothing is left, and cut at the limit without breaking a character', () => {
+    expect(cleanName(' \n\u200e ')).toBeNull();
+    expect([...cleanName('🍞'.repeat(300))!]).toHaveLength(MAX_NAME_LENGTH);
+  });
+  it('comes with a prepared upload, without a folder', () => {
+    expect(prepareUpload(new File(['x'], 'C:\\myndir\\Brauð.png', { type: 'image/png' }), '00000000-0000-4000-8000-0000000000f1')).toMatchObject({ ok: true, name: 'Brauð.png' });
   });
 });

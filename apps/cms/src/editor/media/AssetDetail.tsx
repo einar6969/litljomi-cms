@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { assetPreviewAction, restoreAssetDetailsAction, saveAssetDetailsAction } from '@/app/(editor)/t/[tenant]/asset-actions';
+import { assetPreviewAction, renameAssetAction, restoreAssetDetailsAction, saveAssetDetailsAction } from '@/app/(editor)/t/[tenant]/asset-actions';
+import { MAX_NAME_LENGTH } from '@/editor/upload';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { AltMissing } from '@/ui/AltMissing';
@@ -27,7 +29,13 @@ import { formatBytes, kindLabel } from './library-format';
 /** The file as the panel shows it, read from `api.asset_list` under the editor's session. */
 export type AssetFile = {
   id: string;
+  /** The name the editors see: the one the file was given, else its own. */
   filename: string;
+  /** The file's own name, which its address on the site ends with. */
+  ownName: string;
+  /** A PDF's pages, and whether it holds text; null where that isn't known (files from before it was read), and for an image. */
+  pages: number | null;
+  hasText: boolean | null;
   mime: string;
   /** Null for a PDF (LB-32). */
   width: number | null;
@@ -125,8 +133,8 @@ const inTextField = (target: EventTarget | null) =>
 
 /**
  * One file's details (docs-1.0:docs/plans/media-library.md section 6.1; spec §5.6): its thumbnail with the
- * focal point picker, its type, size, dimensions and upload date, a link to its original, its
- * default alt text, caption and credit saved together with one button, and the entries that use it,
+ * focal point picker, its type, size, dimensions and upload date, a link to its original, its name (MD-07:
+ * `renameAssetAction`, the CMS's alone), its default alt text, caption and credit saved together with one button, and the entries that use it,
  * and „Eyða" (H2: into the trash, refused while the file is in use). The focal point is saved on its
  * own. Both save through `saveAssetDetailsAction` (`api.save_asset_detail_fields`), which returns the version
  * the save produced. Alt text per use is edited in each entry's image field and is what the site
@@ -157,6 +165,9 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     setChain(chainRef.current);
   };
   const [texts, setTexts] = useState(() => textsOf(detailsOf(file)));
+  // The file's name (MD-07) is the CMS's alone: no version, no release and no undo go with it.
+  const [name, setName] = useState({ saved: file.filename, typed: file.filename });
+  const router = useRouter();
   // Saves and undos in flight: no undo is offered while any is.
   const [inFlight, setInFlight] = useState(0);
   const busy = inFlight > 0;
@@ -267,6 +278,34 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const changedTexts = TEXT_FIELDS.filter((f) => next[f] !== saved[f].trim());
   const saveTexts = () => save(Object.fromEntries(changedTexts.map((f) => [CHANGE_KEY[f], orNull(next[f])])) as AssetDetailsChange);
 
+  const nameChanged = name.typed.trim() !== name.saved;
+
+  /** Renames the file; the files beside the panel are read again, to show it. */
+  const rename = async () => {
+    setInFlight((n) => n + 1);
+    try {
+      const result = await renameAssetAction(file.id, name.typed);
+      if (result.ok) {
+        setName({ saved: result.name, typed: result.name });
+        setNotice(null);
+        // A change of the details still on its way keeps its line.
+        setLast((l) => l ?? { version: null, undone: false });
+        router.refresh();
+      } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
+      return result.ok;
+    } catch {
+      setNotice('updateError');
+      return false;
+    } finally {
+      setInFlight((n) => n - 1);
+    }
+  };
+
+  const saveForm = async () => {
+    if (nameChanged && !(await rename())) return;
+    if (changedTexts.length > 0) await saveTexts();
+  };
+
   /**
    * Reads the file again after a broken chain or a refused undo: its version first, so the chain can only
    * be older than the values. A read begun before a later save or undo is not applied (`sequence`); one
@@ -358,6 +397,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   // Each text is a column with a limit of its own: a paste that does not fit is cut with what was
   // left out shown under the field (WR-03), never silently.
   const pastes = { alt: useLostPaste(MAX_ALT_LENGTH), caption: useLostPaste(MAX_CAPTION_LENGTH, false), credit: useLostPaste(MAX_CREDIT_LENGTH) };
+  const namePaste = useLostPaste(MAX_NAME_LENGTH);
   const field = (name: TextField) => ({
     id: `${ID}-${name}`,
     name,
@@ -372,6 +412,12 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     <dl className="lib-facts mono">
       <dt>{t.library.col.type}</dt>
       <dd data-testid="asset-type">{kindLabel(file.mime)}</dd>
+      {file.pages === null ? null : (
+        <>
+          <dt>{t.library.col.pages}</dt>
+          <dd data-testid="asset-pages">{file.pages}</dd>
+        </>
+      )}
       {isDocument ? null : (
         <>
           <dt>{t.library.col.dimensions}</dt>
@@ -384,6 +430,12 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
       <dd data-testid="asset-uploaded">
         <time dateTime={file.createdAt}>{file.uploaded}</time>
       </dd>
+      {name.saved === file.ownName ? null : (
+        <>
+          <dt>{t.library.detail.ownName}</dt>
+          <dd data-testid="asset-own-name">{file.ownName}</dd>
+        </>
+      )}
     </dl>
   );
 
@@ -399,7 +451,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
       {sheet ? null : (
         <div className="lib-panel-h">
           <h2 id={`${ID}-panel-title`} ref={heading} tabIndex={-1} data-testid="asset-filename">
-            {file.filename}
+            {name.saved}
           </h2>
           {closeHref ? (
             <Link ref={close} href={closeHref} scroll={false} className="icbtn lib-close" aria-label={t.library.detail.close}>
@@ -429,15 +481,38 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         ) : (
           <div className="thumb" />
         )}
-        {/* A PDF is only linked to (LB-32): alt text, caption and credit are an image's. */}
-        {isDocument ? null : (
-          <form
-            className="lib-texts"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void saveTexts();
-            }}
+        {file.hasText === false ? (
+          <NoticeBox tone="info" data-testid="asset-scanned">
+            {t.library.scanned}
+          </NoticeBox>
+        ) : null}
+        <form
+          className="lib-texts"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveForm();
+          }}
+        >
+          <Field
+            label={t.library.detail.name}
+            htmlFor={`${ID}-name`}
+            help={t.library.detail.nameHelp}
+            after={<LostText text={namePaste.lost} onDismiss={namePaste.forget} testId={`${ID}-name-lost`} />}
           >
+            <input
+              type="text"
+              id={`${ID}-name`}
+              name="name"
+              maxLength={MAX_NAME_LENGTH}
+              value={name.typed}
+              aria-describedby={fieldHelpId(`${ID}-name`)}
+              onPaste={namePaste.taking((typed) => setName((n) => ({ ...n, typed })))}
+              onChange={(e) => setName((n) => ({ ...n, typed: e.target.value }))}
+            />
+          </Field>
+          {/* A PDF is only linked to (LB-32): alt text, caption and credit are an image's. */}
+          {isDocument ? null : (
+            <>
             <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp} after={lost('alt')} labelAside={undoButton('alt', t.library.detail.alt)}>
               <input type="text" maxLength={MAX_ALT_LENGTH} {...field('alt')} />
             </Field>
@@ -448,12 +523,13 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
             <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp} after={lost('credit')} labelAside={undoButton('credit', t.library.detail.credit)}>
               <input type="text" maxLength={MAX_CREDIT_LENGTH} {...field('credit')} />
             </Field>
-            <Button type="submit" variant="ink" disabled={busy || changedTexts.length === 0}>
-              {t.library.detail.save}
-            </Button>
-            <SavedLine line={line} undone={last?.undone ?? false} testId={`${ID}-line`} />
-          </form>
-        )}
+            </>
+          )}
+          <Button type="submit" variant="ink" disabled={busy || (changedTexts.length === 0 && !nameChanged)}>
+            {t.library.detail.save}
+          </Button>
+          <SavedLine line={line} undone={last?.undone ?? false} testId={`${ID}-line`} />
+        </form>
       </div>
       {live ? <NoticeBox tone="info">{autoReleases ? t.library.detail.liveSoon : t.library.detail.nextPublish}</NoticeBox> : null}
       {notice === 'auth' ? (

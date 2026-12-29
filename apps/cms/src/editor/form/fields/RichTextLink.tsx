@@ -24,7 +24,7 @@ const fileNames = new Map<string, Promise<string | null>>();
 function fileName(id: string): Promise<string | null> {
   let name = fileNames.get(id);
   if (!name) {
-    name = Promise.resolve(createBrowserEditorClient().from('asset_list').select('filename').eq('id', id).maybeSingle())
+    name = Promise.resolve(createBrowserEditorClient().from('asset_list').select('filename:name').eq('id', id).maybeSingle())
       .then(({ data }) => (data as { filename?: string } | null)?.filename ?? null)
       .catch(() => null);
     fileNames.set(id, name);

@@ -94,6 +94,7 @@ describe('link', () => {
 });
 
 describe('image help', () => {
+
   it('carries the module\'s help text, keeps it through withOptions, and leaves it out when none is given', () => {
     const field = image({ label: 'Mynd', help: 'Kemur í stað myndbandsins.' });
     expect(field.help).toBe('Kemur í stað myndbandsins.');

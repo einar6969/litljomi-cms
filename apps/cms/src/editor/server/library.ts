@@ -67,7 +67,8 @@ export type ListedFile = {
   thumb_path: string | null;
 };
 
-const LIST_COLUMNS = 'id, filename, mime, kind, width, height, bytes, created_at, default_alt, thumb_path';
+// The name an editor sees: the one a file was given, else its own (`asset_list.name`).
+const LIST_COLUMNS = 'id, filename:name, mime, kind, width, height, bytes, created_at, default_alt, thumb_path';
 
 /** A file as the picker lists it: with its own caption, which an image put into a text starts from (MD-06). */
 export type PickerListedFile = ListedFile & { caption: string | null };
@@ -89,6 +90,38 @@ export async function loadLibraryFiles(
   const rows = (data ?? []) as ListedFile[];
   const files = rows.slice(0, state.page * LIBRARY_PAGE_SIZE);
   return { files, hasMore: rows.length > files.length, thumbUrls: await signThumbnails(client, files) };
+}
+
+type UseRow = ListedFile & { entry_id: string; type: string; title: string | null };
+
+/**
+ * The files the state lists under the entries that use them (MD-05, `api.asset_use_list`): a row per
+ * entry and file, the entry changed last first, every page up to the state's. An entry whose files
+ * go on past what was read waits for the next page, so that none is shown with some of its files
+ * missing; an entry longer than that is shown as far as it was read, without a count.
+ */
+export async function loadLibraryByEntry(
+  client: SupabaseClient,
+  tenantId: string,
+  state: LibraryState,
+): Promise<{ entries: { entryId: string; type: string; title: string | null; whole: boolean; files: ListedFile[] }[]; hasMore: boolean; thumbUrls: Map<string, string> }> {
+  const { from, to } = libraryRange(state.page);
+  const query = applyLibraryFilter(client.from('asset_use_list').select(`${LIST_COLUMNS}, entry_id, type, title`).eq('tenant_id', tenantId), state);
+  const { data, error } = await query
+    .order('entry_updated_at', { ascending: false, nullsFirst: false })
+    .order('entry_id', { ascending: true })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to);
+  if (error) throw new Error(`asset_use_list: ${error.code}`);
+  const read = (data ?? []) as UseRow[];
+  const rows = read.slice(0, state.page * LIBRARY_PAGE_SIZE);
+  const next = read[rows.length]?.entry_id;
+  const byEntry = new Map<string, UseRow[]>();
+  for (const row of rows) byEntry.set(row.entry_id, [...(byEntry.get(row.entry_id) ?? []), row]);
+  if (next !== undefined && byEntry.size > 1) byEntry.delete(next);
+  const entries = [...byEntry].map(([entryId, files]) => ({ entryId, type: files[0]!.type, title: files[0]!.title, whole: entryId !== next, files }));
+  return { entries, hasMore: read.length > rows.length, thumbUrls: await signThumbnails(client, entries.flatMap((e) => e.files)) };
 }
 
 /**
@@ -116,7 +149,7 @@ export async function loadPickerFiles(
 
 /** One call signs every listed thumbnail, valid 600 seconds like every editor preview (§5.6). */
 const signThumbnails = (client: SupabaseClient, files: readonly ListedFile[]): Promise<Map<string, string>> =>
-  signPaths(client, files.flatMap((f) => (f.thumb_path === null ? [] : [f.thumb_path])));
+  signPaths(client, [...new Set(files.flatMap((f) => (f.thumb_path === null ? [] : [f.thumb_path])))]);
 
 /**
  * Signed URLs of objects in `media-private`, by path, from one call to Storage with the editor's
@@ -192,7 +225,7 @@ export const assetUse = (
   state: usagePill(row, file, proof),
 });
 
-type FileRow = ListedFile & { focal_x: number | null; focal_y: number | null; caption: string | null; credit: string | null; width: number; height: number };
+type FileRow = ListedFile & { own_name: string; pages: number | null; has_text: boolean | null; focal_x: number | null; focal_y: number | null; caption: string | null; credit: string | null; width: number; height: number };
 
 /**
  * One file's details for the panel, if it is in the tenant and not taken out of the library:
@@ -214,7 +247,7 @@ export async function loadLibraryFile(
   const [file, usage, proof] = await Promise.all([
     client
       .from('asset_list')
-      .select(`${LIST_COLUMNS}, focal_x, focal_y, caption, credit`)
+      .select(`${LIST_COLUMNS}, own_name:filename, pages, has_text, focal_x, focal_y, caption, credit`)
       .eq('id', id)
       .eq('tenant_id', tenantId)
       .is('archived_at', null)
@@ -232,6 +265,9 @@ export async function loadLibraryFile(
     file: {
       id: row.id,
       filename: row.filename,
+      ownName: row.own_name,
+      pages: row.pages,
+      hasText: row.has_text,
       mime: row.mime,
       width: row.width,
       height: row.height,

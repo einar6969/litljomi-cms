@@ -154,7 +154,7 @@ describe('the search route', () => {
     expect(state.queries.map((q) => q.table)).toEqual(['my_tenants', 'asset_list', 'draft_asset_refs']);
     expect(state.queries[1]).toEqual({
       table: 'asset_list',
-      columns: 'id, filename, kind',
+      columns: 'id, filename:name, kind',
       calls: [
         ['eq', 'tenant_id', TENANT_ID],
         ['is', 'archived_at', null],

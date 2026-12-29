@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: mocks.registerAssetAction }));
 const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
 vi.mock('../report-friction', () => reports);
+const identical = vi.hoisted(() => ({ hashOf: vi.fn(async (): Promise<string | null> => null), identicalFile: vi.fn(async (): Promise<unknown> => null) }));
+vi.mock('../media/identical', () => identical);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
@@ -92,7 +94,7 @@ describe('LibraryUpload', () => {
     expect(mocks.uploadWithProgress.mock.calls[0]![1]).toMatch(new RegExp(`^${TENANT}/[0-9a-f-]{36}/rugbraud\\.jpg$`));
 
     await act(async () => answer('ok'));
-    expect(mocks.registerAssetAction).toHaveBeenCalledWith('acme', expect.any(String), mocks.uploadWithProgress.mock.calls[0]![1], 'rugbraud.jpg');
+    expect(mocks.registerAssetAction).toHaveBeenCalledWith('acme', expect.any(String), mocks.uploadWithProgress.mock.calls[0]![1], 'rugbraud.jpg', 'Rúgbrauð.jpg');
     expect($('[data-testid="upload-summary"]')?.textContent).toBe('1 skrá er komin í safnið. Ekki tókst að hlaða upp 1 skrá.');
     // The view the editor had stays: the same address is read again, and nothing navigates.
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
@@ -165,6 +167,22 @@ describe('LibraryUpload', () => {
     expect(link(t.upload.showNewest)).toBeUndefined();
   });
 
+  it('says a file is already in the library, with the way to it and to another copy (SI-09)', async () => {
+    mocks.uploadWithProgress.mockResolvedValue('ok');
+    mocks.registerAssetAction.mockResolvedValue({ ok: true, assetId: 'x', defaultAlt: null, scanned: false });
+    identical.hashOf.mockResolvedValueOnce('h');
+    identical.identicalFile.mockResolvedValueOnce({ id: 'a9', filename: 'Rúgbrauð' });
+    await render(<LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets?view=list" narrowed={false} showButton />);
+    await choose([new File([new Uint8Array(4)], 'a.jpg', { type: 'image/jpeg' })]);
+    expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(t.upload.identical.replace('{name}', 'Rúgbrauð'));
+    expect($('[data-testid="upload-summary"]')?.textContent).toBe('1 skrá var þegar í safninu.');
+    expect(link(t.upload.see)?.getAttribute('href')).toBe('/t/acme/assets?view=list&file=a9');
+    await act(async () => button(t.upload.anyway)!.click());
+    expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1);
+    expect($('[data-testid="upload-summary"]')?.textContent).toBe('1 skrá er komin í safnið.');
+  });
+
   it('takes a picture pasted on the page, through the same checks and queue', async () => {
     mocks.uploadWithProgress.mockResolvedValue('ok');
     mocks.registerAssetAction.mockResolvedValue({ ok: true, assetId: 'x' });
@@ -173,7 +191,7 @@ describe('LibraryUpload', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1);
     // The name the upload gives any file of that name.
-    expect(mocks.registerAssetAction).toHaveBeenCalledWith('acme', expect.any(String), expect.any(String), 'image.png');
+    expect(mocks.registerAssetAction).toHaveBeenCalledWith('acme', expect.any(String), expect.any(String), 'image.png', 'image.png');
     expect($('[data-testid="upload-queue"] [role="alert"]')?.textContent).toBe(t.editor.image.type);
     expect($('[data-testid="upload-summary"]')?.textContent).toBe('1 skrá er komin í safnið. Ekki tókst að hlaða upp 1 skrá.');
   });

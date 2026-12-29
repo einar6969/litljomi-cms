@@ -19,6 +19,8 @@ vi.mock('@/editor/media/preview-loader', () => loader);
 // The browser client is only passed to uploadOriginal, which is replaced below.
 const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
 vi.mock('../report-friction', () => reports);
+const identical = vi.hoisted(() => ({ hashOf: vi.fn(async (): Promise<string | null> => null), identicalFile: vi.fn(async (): Promise<unknown> => null) }));
+vi.mock('../media/identical', () => identical);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 // The form's publish panel (Task 25) is tested in publish-panel.test.tsx.
@@ -261,7 +263,7 @@ describe('ImageField', () => {
     expect(path).toMatch(new RegExp(`^${TENANT.id}/[0-9a-f-]{36}/braud\\.png$`));
     expect((file as File).name).toBe('Brauð.png');
     const assetId = (path as string).split('/')[1];
-    expect(actions.registerAssetAction).toHaveBeenCalledWith(TENANT.slug, assetId, path, 'braud.png');
+    expect(actions.registerAssetAction).toHaveBeenCalledWith(TENANT.slug, assetId, path, 'braud.png', 'Brauð.png');
     expect(onChange).toHaveBeenCalledWith({ _ref: assetId, _kind: 'asset', alt: '' });
   });
 
@@ -414,6 +416,43 @@ describe('ImageField', () => {
     await chooseFile($<HTMLInputElement>('#field-x')!, png());
     const assetId = (uploadOriginal.mock.calls[0]![1] as string).split('/')[1];
     expect(onChange).toHaveBeenCalledWith({ _ref: assetId, _kind: 'asset', alt: 'Brauð á borði' });
+  });
+
+  it('starts from the alt text the uploaded file itself carried, but never over one the editor wrote (MD-09)', async () => {
+    uploadOriginal.mockResolvedValue(true);
+    actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId, defaultAlt: 'Úr skránni', scanned: false }));
+    const onChange = vi.fn();
+    await render(<ImageField {...field} value={undefined} onChange={onChange} />);
+    await chooseFile($<HTMLInputElement>('#field-x')!, png());
+    expect(onChange.mock.lastCall![0]).toMatchObject({ alt: 'Úr skránni' });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={onChange} />);
+    await chooseFile($<HTMLInputElement>('#field-x')!, png());
+    expect(onChange.mock.lastCall![0]).toMatchObject({ alt: 'Brauð' });
+  });
+
+  it('asks before it uploads a file the library already has, and takes either answer (SI-09)', async () => {
+    const existing = { id: '00000000-0000-4000-8000-0000000000a2', filename: 'Rúgbrauð', defaultAlt: 'Brauð í safni', caption: null, width: 8, height: 8, bytes: 9, thumbUrl: null };
+    uploadOriginal.mockClear();
+    uploadOriginal.mockResolvedValue(true);
+    actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId, defaultAlt: null, scanned: false }));
+    const press = (name: string) => act(async () => [...container.querySelectorAll('button')].find((b) => b.textContent === name)!.click());
+    const onChange = vi.fn();
+    for (const answer of [t.upload.use, t.upload.anyway]) {
+      identical.hashOf.mockResolvedValueOnce('h');
+      identical.identicalFile.mockResolvedValueOnce(existing);
+      onChange.mockClear();
+      await render(<ImageField {...field} value={undefined} onChange={onChange} />);
+      await chooseFile($<HTMLInputElement>('#field-x')!, png());
+      expect($('[data-testid="field-x-identical"]')?.textContent).toContain('Rúgbrauð');
+      expect(uploadOriginal).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      await press(answer);
+      await until(() => expect(onChange).toHaveBeenCalledTimes(1));
+      expect($('[data-testid="field-x-identical"]')).toBeNull();
+      if (answer === t.upload.use) expect(onChange).toHaveBeenCalledWith({ _ref: existing.id, _kind: 'asset', alt: 'Brauð í safni' });
+    }
+    expect(uploadOriginal).toHaveBeenCalledTimes(1);
   });
 
   it("chooses from the library: an empty field takes the file with its default alt text, a replaced one keeps its own", async () => {

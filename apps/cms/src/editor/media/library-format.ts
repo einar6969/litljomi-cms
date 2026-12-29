@@ -40,10 +40,11 @@ export function fileMeta({ width, height, bytes }: { width: number | null; heigh
 export const filesLine = (n: number): string => pick(n, t.library.filesOne, t.library.filesMany).replace('{n}', String(n));
 export const unusedLine = (u: number): string => pick(u, t.library.unusedOne, t.library.unusedMany).replace('{u}', String(u));
 
-/** The sentence at the end of an upload: how many files arrived, and how many failed, if any. */
-export function uploadResult(done: number, failed: number): string {
+/** The sentence at the end of an upload: how many files arrived, how many were there already, and how many failed. */
+export function uploadResult(done: number, failed: number, identical = 0): string {
   const parts = [];
-  if (done > 0 || failed === 0) parts.push(pick(done, t.upload.resultOne, t.upload.resultMany).replace('{n}', String(done)));
+  if (done > 0 || failed + identical === 0) parts.push(pick(done, t.upload.resultOne, t.upload.resultMany).replace('{n}', String(done)));
+  if (identical > 0) parts.push(pick(identical, t.upload.identicalOne, t.upload.identicalMany).replace('{n}', String(identical)));
   if (failed > 0) parts.push(pick(failed, t.upload.failedOne, t.upload.failedMany).replace('{f}', String(failed)));
   return parts.join(' ');
 }

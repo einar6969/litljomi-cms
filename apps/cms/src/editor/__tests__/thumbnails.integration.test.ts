@@ -80,7 +80,7 @@ async function fetchImage(url: string) {
 describe('thumbnails on real storage (media library L2)', () => {
   it('registration makes, stores and records the thumbnail, and the preview signs it rather than the original', async () => {
     const file = await upload('smamynd');
-    await expect(as(labak, () => registerAssetAction('labak', file.id, file.path, file.filename))).resolves.toEqual({ ok: true, assetId: file.id });
+    await expect(as(labak, () => registerAssetAction('labak', file.id, file.path, file.filename))).resolves.toMatchObject({ ok: true, assetId: file.id });
 
     expect(await storedThumb(file.id)).toBe(thumbPath(file.id));
     expect(await objectOf(thumbPath(file.id))).toEqual([{ mimetype: 'image/webp' }]);

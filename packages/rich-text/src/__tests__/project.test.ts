@@ -160,3 +160,10 @@ describe('resolver output is checked', () => {
     }
   });
 });
+
+it("leaves an image's mark as decoration behind: a site receives the empty alt text alone", () => {
+  const marked = richTextDocSchema.parse({ type: 'doc', content: [{ type: 'image', attrs: { asset: { _ref: A, _kind: 'asset' }, alt: '', decorative: true } }] });
+  const out = projectRichText(marked, resolver({ asset: () => ({ url: 'https://m.test/a.jpg', width: 1, height: 1 }) as never }));
+  expect(JSON.stringify(out)).toContain('"alt":""');
+  expect(JSON.stringify(out)).not.toContain('decorative');
+});

@@ -48,14 +48,19 @@ export interface ImageSlot {
 
 export type ImageField = FieldKind<ImageValue, PublicAsset> & { frames?: readonly ImageFrame[]; slot?: ImageSlot; minWidth?: number; minHeight?: number };
 
-/** `{ _ref, _kind: 'asset', alt }`: an asset reference with the alt text for this use (spec §4.3, §5.1). */
-export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
+/**
+ * `{ _ref, _kind: 'asset', alt }`: an asset reference with the alt text for this use (spec §4.3, §5.1).
+ * `decorative` marks a use as decoration, so that its empty alt text is an answer and not a gap
+ * (decision 116.3). It stays in the CMS: a site receives the empty alt text alone.
+ */
+export type ImageValue = { _ref: string; _kind: 'asset'; alt: string; decorative?: true };
 
 /** A present image value; the `video` kind's still uses it too. */
 export const imageValueSchema: z.ZodType<ImageValue> = z.strictObject({
   _ref: canonicalUuid,
   _kind: z.literal('asset'),
   alt: z.string(),
+  decorative: z.literal(true).optional(),
 }) as unknown as z.ZodType<ImageValue>;
 const base = imageValueSchema;
 

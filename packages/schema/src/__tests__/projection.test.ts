@@ -95,6 +95,12 @@ describe('projectEntry', () => {
     expect(projectEntry(t, data, fakeCtx({ assets: { [A]: extra } })).pic).toEqual({ ...asset('https://m.test/a.jpg'), focal: { x: 0.1, y: 0.9 }, alt: 'per-use alt' });
   });
 
+  it('leaves the mark of a decorative use behind: a site receives the empty alt text alone (decision 116.3)', () => {
+    const pic = { _ref: A, _kind: 'asset', alt: '', decorative: true };
+    const ctx = fakeCtx({ assets: { [A]: asset('https://m.test/a.jpg') } });
+    expect(projectEntry(t, { ...data, pic }, ctx).pic).toEqual({ ...asset('https://m.test/a.jpg'), alt: '' });
+  });
+
   // Media library L3: the file's caption and credit are delivered with every use of the image,
   // additive to bundle format 1 (plan section 3.3); the alt text stays the use's own.
   it("projects the file's caption and credit with every use of the image, the alt per use", () => {

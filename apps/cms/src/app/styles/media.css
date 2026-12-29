@@ -510,6 +510,36 @@
     gap: 20px 16px;
   }
 
+  /* The library by entry (MD-05): a section for each entry, its title over its files. */
+  .lib-entries {
+    display: grid;
+    gap: 36px;
+  }
+
+  .lib-entry-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    margin-bottom: 12px;
+  }
+
+  .lib-entry-h h2 {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .lib-entry-h a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .lib-entry-h a:hover {
+    text-decoration: underline;
+  }
+
   /* A file's card (M1): its 4:3 thumbnail, its name, and its dimensions and size in mono. No box
      around it; the thumbnail carries the ring when the file is open or ticked. */
   .lib-card {

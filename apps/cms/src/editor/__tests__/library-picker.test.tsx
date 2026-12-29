@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => mocks);
 const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
 vi.mock('../report-friction', () => reports);
+const identical = vi.hoisted(() => ({ hashOf: vi.fn(async (): Promise<string | null> => null), identicalFile: vi.fn(async (): Promise<unknown> => null) }));
+vi.mock('../media/identical', () => identical);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('../upload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../upload')>()), uploadWithProgress: mocks.uploadWithProgress }));
 
@@ -269,6 +271,23 @@ describe('LibraryPicker', () => {
       { id: first, defaultAlt: null, alt: '' },
       { id: second, defaultAlt: null, alt: '' },
     ]);
+  });
+
+  it('takes the file the library already has in place of the same one chosen for upload (SI-09)', async () => {
+    const { onPick } = await open('one');
+    mocks.uploadWithProgress.mockClear();
+    identical.hashOf.mockResolvedValueOnce('h');
+    identical.identicalFile.mockResolvedValueOnce(file(99, { defaultAlt: 'Úr safninu' }));
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([new Uint8Array(4)], 'a.jpg', { type: 'image/jpeg' })] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    const use = () => [...dialog().querySelectorAll('button')].find((b) => b.textContent === t.upload.use);
+    await until(() => expect(use()).toBeDefined());
+    await act(async () => use()!.click());
+    expect(use()).toBeUndefined();
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([{ id: id(99), defaultAlt: 'Úr safninu', alt: 'Úr safninu' }]);
+    expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
   });
 
   describe('a pasted picture (MD-08)', () => {

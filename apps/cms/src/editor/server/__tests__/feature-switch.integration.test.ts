@@ -27,7 +27,7 @@ async function noteFor(tenantId: string) {
   // createElement, not JSX: the integration suite collects `.ts` files only.
   const html = renderToStaticMarkup(
     createElement(AssetDetail, {
-      file: { id: ASSET, filename: 'mynd.jpg', mime: 'image/jpeg', width: 10, height: 10, bytes: 1, createdAt: '2026-12-21T12:00:00Z', uploaded: '21. des. 2026', focal: null, defaultAlt: null, caption: null, credit: null },
+      file: { id: ASSET, filename: 'mynd.jpg', ownName: 'mynd.jpg', pages: null, hasText: null, mime: 'image/jpeg', width: 10, height: 10, bytes: 1, createdAt: '2026-12-21T12:00:00Z', uploaded: '21. des. 2026', focal: null, defaultAlt: null, caption: null, credit: null },
       url: 'http://127.0.0.1/thumb',
       usage: LIVE,
       originalHref: '/original',

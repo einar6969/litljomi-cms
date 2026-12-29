@@ -57,12 +57,26 @@ export function safeFilename(name: string, mime: FileMime): string {
   return `${stem === '' ? (isPdfMime(mime) ? 'skjal' : 'mynd') : stem}.${EXTENSION_BY_MIME[mime]}`;
 }
 
-export type PreparedUpload = { ok: true; assetId: string; filename: string; path: string } | { ok: false; reason: 'type' | 'size' };
+/** The longest name the CMS keeps (`cms.assets.display_name`). */
+export const MAX_NAME_LENGTH = 200;
+
+/**
+ * A file's name as the editors see it (MD-07): one line, without control characters or marks that turn
+ * the reading direction, trimmed, at most `MAX_NAME_LENGTH` characters as the database counts them, or
+ * null when nothing is left. Composed (NFC): a Mac hands over „ö“ as two characters, which a search
+ * for „ö“ would not find.
+ */
+export function cleanName(name: string): string | null {
+  const line = name.normalize('NFC').replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ').replace(/ {2,}/g, ' ').trim();
+  return [...line].slice(0, MAX_NAME_LENGTH).join('').trim() || null;
+}
+
+export type PreparedUpload = { ok: true; assetId: string; filename: string; name: string | null; path: string } | { ok: false; reason: 'type' | 'size' };
 
 /**
  * Checks a chosen file before it is uploaded (unsupported or oversized files are refused before
  * upload; a PDF only with `documents`, where the module takes them) and names it: a fresh asset id (`crypto.randomUUID()`, spec §4.3), its storage file name
- * (`safeFilename`) and the path `${tenantId}/${assetId}/${filename}` in `media-private` (§5.6). The
+ * (`safeFilename`), the name the editors see (`cleanName`: the file's own, as it was) and the path `${tenantId}/${assetId}/${filename}` in `media-private` (§5.6). The
  * type is the browser's (from the file name); the server checks the real bytes after upload.
  * `tenantId` is the tenant the page resolved through `api.my_tenants`.
  */
@@ -73,7 +87,7 @@ export function prepareUpload(file: File, tenantId: string, documents = false): 
   if (file.size <= 0 || file.size > (pdf ? MAX_PDF_BYTES : MAX_UPLOAD_BYTES)) return { ok: false, reason: 'size' };
   const assetId = crypto.randomUUID();
   const filename = safeFilename(file.name, file.type);
-  return { ok: true, assetId, filename, path: `${tenantId}/${assetId}/${filename}` };
+  return { ok: true, assetId, filename, name: cleanName(file.name.split(/[/\\]/).pop() ?? ''), path: `${tenantId}/${assetId}/${filename}` };
 }
 
 /**
