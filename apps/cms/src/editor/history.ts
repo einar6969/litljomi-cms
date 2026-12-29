@@ -1,5 +1,5 @@
 // What `api.entry_history` and `api.tenant_activity` answer (20261228120000_history_reads.sql, and
-// 20261230112000_history_on_site.sql for `seen_at` and `held`, say what each value means; decision 111). Only types, so the page, the browser and the names'
+// 20261230112000_history_on_site.sql for `seen_at`, `seen_own` and `held`, say what each value means; decision 111). Only types, so the page, the browser and the names'
 // route read the same shape.
 import type { PublicationStatusRow } from './publish/status';
 
@@ -34,6 +34,11 @@ export type HistoryItem = {
    * out; null without the evidence. Undefined from a database before 20261230112000: then nothing is known.
    */
   seen_at?: string | null;
+  /**
+   * `seen_at` is the item's own request's confirmation, within five minutes of its delivery: it says when the
+   * change came. Not true: `seen_at` says only that it had come by then, and proves no end of what was before it.
+   */
+  seen_own?: boolean;
   /** A publication's: no release since, up to the entry's next step, left the entry out or served an older version of it. */
   held?: boolean | null;
 };

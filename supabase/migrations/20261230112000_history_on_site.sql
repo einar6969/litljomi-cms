@@ -1,7 +1,7 @@
 -- When a version was on the site („Á vefnum frá …“, TM-09; decision 111.3; spec §4.6, §7.4). Generic, every
 -- tenant.
 --
--- api.entry_history gains two keys on each item, and nothing else changes: the same signature, columns,
+-- api.entry_history gains three keys on each item, and nothing else changes: the same signature, columns,
 -- order, pages and every other key, `confirmed_at` included.
 --
 --   `seen_at`  the **earliest** time every site was seen to show this very publication, by exactly the rules
@@ -10,6 +10,11 @@
 --              stays null, the time its own request was seen to be carried out, by the same rules: its delivery
 --              confirmed on every active site, with a page checked, before the next publication's release began
 --              and before the tenant's next release was delivered.
+--   `seen_own` whether `seen_at` says when the change came, and not only that it had come by then: true when that
+--              earliest confirmation is of the item's own request (not a send again), whose release neither left
+--              the entry out nor served its older version, and came within five minutes of that release's
+--              delivery (the five minutes after which a change is called a problem, §4.6). False otherwise, and
+--              without a `seen_at`.
 --   `held`     for a publication: that no delivered release from its own on, and before the one with the
 --              entry's next publication or withdrawal, recorded the entry as left out (omitted), served from an
 --              older version (fallback) or removed. Its own counts because a repeat of a version is a
@@ -18,7 +23,9 @@
 --              withdrawal.
 --
 -- **What may be made of them.** That the version was on the site from its own `seen_at` to the `seen_at` of
--- what came next, only when both are there and it was held. Without the evidence they are null or false, and
+-- what came next, only when both are there, it was held, and what came next has `seen_own`: a confirmation by a
+-- late retry or a send again is only an upper bound on when the older version went. A late beginning only
+-- shortens what is claimed, so it needs no such proof. Without the evidence they are null or false, and
 -- the editor says nothing (decision 111.3). They are times a site was *seen*, not the moment it changed.
 --
 -- **Who reads it:** as before: the caller's own membership first, SECURITY INVOKER, authenticated only. The
@@ -295,6 +302,7 @@ as $$
                'restored_from', restored.source,
                'confirmed_at', case when j.action = 'publish' then confirmed.at end,
                'seen_at', confirmed.first_at,
+               'seen_own', coalesce(confirmed.own_at = confirmed.first_at, false),
                'held', held.is) order by j.rn)
       from judged j
       cross join lateral (
@@ -317,8 +325,10 @@ as $$
       left join lateral (
         -- The publication's own confirmation (rules 1 to 6 of 20261228120000_history_reads.sql), its own request's
         -- or a send again's of the same revision; a withdrawal's, by the same rules, its own request's alone.
-        -- The latest is `confirmed_at`, the earliest `seen_at`; null without the evidence.
-        select pg_catalog.max(ok.at) as at, pg_catalog.min(ok.at) as first_at
+        -- The latest is `confirmed_at`, the earliest `seen_at`; null without the evidence. `own_at` is the item's
+        -- own request's, when it was prompt.
+        select pg_catalog.max(ok.at) as at, pg_catalog.min(ok.at) as first_at,
+               pg_catalog.min(ok.at) filter (where ev.id = j.id and ok.at <= l.delivered_at + interval '5 minutes') as own_at
         from cms.publish_requests ev
         join cms.releases l on l.tenant_id = ev.tenant_id and l.id = ev.release_id and l.status = 'delivered'
                            and l.delivered_at >= timestamptz '2026-11-14 00:00:00+00'

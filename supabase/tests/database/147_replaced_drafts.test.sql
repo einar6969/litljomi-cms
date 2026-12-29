@@ -7,12 +7,14 @@
 --   3. Each way a draft is replaced makes exactly one, with its reason and the replaced draft's own
 --      document, versions and time: a restore, „Halda minni útgáfu“, a take-back, a change of schema by an
 --      editor's save and by the CLI, and an undeclared write by the owner.
---   4. None is made of the empty document of an entry never published, of published content, or of a version that was published.
+--   4. None is made of the empty document of an entry never published, of published content, or of a version
+--      that was published; one is made of a draft whose version a revision has with other content.
 --   5. A refused write leaves none, and no declaration behind it.
 --   6. Taking back: what it refuses, that it writes no activity, and that it can itself be taken back.
 --   7. Who reads a copy: the tenant's members; not another tenant's, a former member, somebody without a
 --      membership, a platform admin at aal2, or anon. service_role never reads the document.
---   8. Expiry: hidden at once, not to be taken back, and deleted by the sweep, bounded.
+--   8. Expiry: hidden at once, not to be taken back, and deleted by the sweep, bounded, by the database's clock
+--      whatever time the caller names.
 --   9. An entry's permanent deletion takes its copies.
 --   10. A copy is never what the search in entries' text (145) reads, and neither trigger needs the other.
 --
@@ -20,9 +22,11 @@
 --   c301 labak  „Eitt“, never published      c302 labak  published as it stands (revision d302)
 --   c303 labak  empty                        c304 demo   „Demo“
 --   c305 labak  „Fimm“, with revision d305 of an older version 9 (not this draft's)
+--   c307 labak  „Sjö“, with revision d307 at the same draft version and other content (a whole-project restore
+--               can repeat versions); made in section 4
 begin;
 \ir _helpers.sql
-select plan(84);
+select plan(92);
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values
@@ -163,6 +167,21 @@ select is(api.save_draft(tests.entry('c302'), 4, '{}', 1, null, null, null), 5, 
 select is(api.restore_draft(tests.entry('c302'), tests.revision('d302'), 5, '{"title": "Birt"}', 1, 'Birt', null, null), 6, 'and a restore over that');
 select tests.act_as_owner();
 select results_eq($$ select tests.new_copies() $$, array['c302 5 1 restore'], 'is copied: it was an unpublished change like any other');
+insert into cms.entries (id, tenant_id, type, created_by) values (tests.entry('c307'), tests.tenant('labak'), 'news', tests.persona('editor_labak'));
+insert into cms.revisions (id, tenant_id, entry_id, draft_version, schema_version, data, title, requested_by) values
+  (tests.revision('d307'), tests.tenant('labak'), tests.entry('c307'), 1, 1, '{"title": "Önnur"}', 'Önnur', tests.persona('editor_labak')),
+  (tests.revision('d308'), tests.tenant('labak'), tests.entry('c307'), 2, 2, '{"title": "Átta"}', 'Átta', tests.persona('editor_labak'));
+insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, updated_by, updated_at) values
+  (tests.entry('c307'), tests.tenant('labak'), 1, '{"title": "Sjö"}', 'Sjö', tests.persona('editor_labak'), '2026-12-01 10:00+00');
+select tests.act_as(tests.persona('editor_labak'));
+select is(api.save_draft_over(tests.entry('c307'), 1, '{"title": "Átta"}', 1, 'Átta', null, null), 2, 'over a draft whose version a revision has with other content');
+select tests.act_as_owner();
+select results_eq($$ select tests.new_copies() $$, array['c307 1 1 conflict Sjö'], 'is copied: the version alone does not say that it was published');
+select tests.act_as(tests.persona('editor_labak'));
+select is(api.save_draft_over(tests.entry('c307'), 2, '{"title": "Níu"}', 1, 'Níu', null, null), 3, 'and over one that a revision has at another schema version');
+select tests.act_as_owner();
+select results_eq($$ select tests.new_copies() $$, array['c307 2 1 conflict Átta'], 'is copied too');
+delete from cms.entries where id = tests.entry('c307');
 
 -- ---------------------------------------------------------------------------
 -- 5. A refused write.
@@ -242,6 +261,13 @@ select is(tests.outcome($$ select api.take_back_draft(tests.entry('c305'), (sele
 select tests.act_as_service();
 select throws_ok($$ select api.worker_delete_expired_replaced_drafts(now(), 0) $$, '22023', null, 'the sweep names how many');
 select is(api.worker_delete_expired_replaced_drafts(now(), 100), 1, 'the sweep deletes what has expired, and nothing else');
+select is(api.worker_delete_expired_replaced_drafts(now() + interval '8 days', 100), 0, 'a time that has not come deletes no copy that is still kept');
+select is(api.worker_delete_expired_replaced_drafts('infinity', 100), 0, 'however far ahead it is');
+select tests.act_as_owner();
+select is((select count(*)::int from cms.replaced_drafts), 6, 'every one is still there');
+update cms.replaced_drafts set expires_at = now() - interval '1 minute' where id in (select id from cms.replaced_drafts order by id limit 3);
+select tests.act_as_service();
+select is(api.worker_delete_expired_replaced_drafts(now() - interval '1 hour', 100), 0, 'an earlier time than now is kept to');
 select is(api.worker_delete_expired_replaced_drafts(now() + interval '8 days', 2), 2, 'at most so many at once');
 select tests.act_as_owner();
 select is((select count(*)::int from cms.replaced_drafts), 4, 'the rest wait for the next sweep');

@@ -14,7 +14,7 @@
 -- draft: everything a copy must not have.
 begin;
 \ir _helpers.sql
-select plan(73);
+select plan(77);
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, slug, order_key, created_by) values
@@ -204,6 +204,16 @@ insert into made select 6, tests.make(tests.key(6), p_checks => tests.checks(200
 select tests.act_as_owner();
 delete from cms.entries where id = (select (answer ->> 'entry_id')::uuid from made where n = 6);
 select is((select count(*)::int from cms.copy_checks), 0, 'an entry deleted for good takes its checks with it');
+-- As it is done: the editor puts it in the trash, and the worker, with the secret key, deletes it for good.
+select tests.act_as(tests.persona('editor_labak'));
+insert into made select 7, tests.make(tests.key(7), p_checks => tests.checks(3));
+select set_config('tests.copy', (select answer ->> 'entry_id' from made where n = 7), true);
+select lives_ok($$ select api.trash_entry((select (answer ->> 'entry_id')::uuid from made where n = 7)) $$, 'a copy with checks still open is put in the trash');
+select is((select count(*)::int from api.copy_check_list where entry_id = (select (answer ->> 'entry_id')::uuid from made where n = 7)), 3, 'where they are still open');
+select tests.act_as_service();
+select is(api.purge_entry(current_setting('tests.copy')::uuid, tests.persona('editor_labak')) ->> 'result', 'deleted', 'service_role, which has nothing on the checks, deletes it for good');
+select tests.act_as_owner();
+select is_empty($$ select 1 from cms.copy_checks where entry_id = current_setting('tests.copy')::uuid $$, 'and they are gone with it');
 select is_empty($$ select 1 from cms.draft_text where body ~ 'p1|title|price' $$, 'and no check was ever text to search');
 
 select * from finish();

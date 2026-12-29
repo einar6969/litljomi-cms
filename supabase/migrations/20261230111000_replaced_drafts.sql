@@ -30,7 +30,9 @@
 --
 -- **When no copy is made,** though the write was not an ordinary edit: the document was empty and the
 -- entry never published (one just created, say), or it is in the history already: the draft held the
--- published content (same_as_published), or a revision was made of exactly that draft version. The draft of
+-- published content (same_as_published), or a revision was made of exactly that draft: its version, its
+-- schema version **and its document**, since after a restore of the whole project versions can repeat with
+-- other content. The draft of
 -- a published entry that somebody emptied is copied: it is an unpublished change like any other, and the
 -- comparison before a restore says that such a change is kept.
 --
@@ -123,7 +125,8 @@ declare
 begin
   if old.same_as_published
      or exists (select 1 from cms.revisions r
-                where r.tenant_id = old.tenant_id and r.entry_id = old.entry_id and r.draft_version = old.version)
+                where r.tenant_id = old.tenant_id and r.entry_id = old.entry_id and r.draft_version = old.version
+                  and r.schema_version = old.schema_version and r.data = old.data)
      or (old.data = '{}'::jsonb
          and not exists (select 1 from cms.revisions r where r.tenant_id = old.tenant_id and r.entry_id = old.entry_id)) then
     return null;
@@ -322,7 +325,8 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 7. The sweep: deletes at most p_limit copies that have expired at p_now, the longest expired first, and
--- answers how many. SKIP LOCKED needs UPDATE, which nobody has, so two sweeps at once may choose the same
+-- answers how many. **By the database's clock too:** a p_now that has not come counts as now, so a caller
+-- with a wrong clock deletes no copy that is still kept. SKIP LOCKED needs UPDATE, which nobody has, so two sweeps at once may choose the same
 -- rows: the second then deletes none of them, which is right.
 create function api.worker_delete_expired_replaced_drafts(p_now timestamptz, p_limit int)
 returns int
@@ -337,7 +341,7 @@ begin
     raise exception 'p_now is required and p_limit is 1 to 1000' using errcode = '22023';
   end if;
   delete from cms.replaced_drafts r
-  where r.id in (select x.id from cms.replaced_drafts x where x.expires_at <= p_now order by x.expires_at, x.id limit p_limit);
+  where r.id in (select x.id from cms.replaced_drafts x where x.expires_at <= least(p_now, pg_catalog.now()) order by x.expires_at, x.id limit p_limit);
   get diagnostics v_count = row_count;
   return v_count;
 end;

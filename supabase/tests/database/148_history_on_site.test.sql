@@ -1,11 +1,13 @@
 -- supabase/tests/database/148_history_on_site.test.sql
 -- When a version was on the site (20261230112000_history_on_site.sql; TM-09, decision 111.3): the keys
--- `seen_at` and `held` of api.entry_history. Every other key is 141's, which runs against the same function.
+-- `seen_at`, `seen_own` and `held` of api.entry_history. Every other key is 141's, which runs against the same function.
 --   1. The definition is as it was: SECURITY INVOKER, stable, authenticated only.
 --   2. `seen_at` of a publication: the earliest confirmation, by the very rules of `confirmed_at`.
 --   3. `seen_at` of a withdrawal: its own request's, by the same rules; `confirmed_at` stays null.
 --   4. `held`: what a release between this publication and the entry's next step recorded.
---   5. Isolation: nobody but a member reads any of it.
+--   5. `seen_own`: that first confirmation is the item's own request's, within five minutes of its delivery. Read
+--      with the version before it, in the sequences where that version's end is not proven.
+--   6. Isolation: nobody but a member reads any of it.
 --
 -- Fixtures: 141's. Request n is e9nn at minute 10n, its version d9nn and its release b9nn (number 10n here),
 -- delivered half a minute later and confirmed at 10n + 1 on the one active site. Entry c901 has 1 to 7, of
@@ -162,7 +164,31 @@ select is(tests.given($$select tests.release(47, tests.records('omitted'))$$, $$
 select is(tests.given($$update cms.publish_requests set release_id = null where id = tests.k('e904'); select tests.release(95, tests.records('omitted'))$$, $$tests.item('e903', 'held')$$), 'false',
   'while the next publication is in no release, every release since counts');
 
--- 5. Isolation, as 141 has it for the whole answer.
+-- 5. Seen by its own request, promptly. Publication 3 is A, and 4 is B, delivered at 40.5. `tests.last_is_b` takes
+-- away what came after B, so that a send again at 100 can be of it.
+create function tests.last_is_b() returns void language sql set search_path = '' as $$
+  update cms.entries set published_rev_id = tests.k('d904'), published_draft_version = 5 where id = tests.k('c901');
+  delete from cms.site_deliveries where release_id in (tests.k('b905'), tests.k('b906'), tests.k('b907'));
+  delete from cms.publish_requests where id in (tests.k('e905'), tests.k('e906'), tests.k('e907'));
+  delete from cms.releases where id in (tests.k('b905'), tests.k('b906'), tests.k('b907'));
+$$;
+select is(tests.given('select 1', $$select string_agg(tests.item(k, 'seen_own'), ' ' order by k) from unnest(array['e901', 'e902', 'e903', 'e904', 'e905', 'e906', 'e907']) k$$), 'true true true true true true true',
+  'every one confirmed by its own request at once, the withdrawal included');
+select is(tests.given(c.sql, $$concat_ws(' ', 'A', tests.seen('e903'), tests.item('e903', 'held'), 'B', tests.seen('e904'), tests.item('e904', 'seen_own'))$$), c.answer, c.label)
+from (values
+  ('select 1', 'A 31.0 true B 41.0 true', 'A seen and held, and B seen by its own request: A''s end is known'),
+  ($$select tests.last_is_b(); update cms.site_deliveries set live_status = 'not_confirmed' where release_id = tests.k('b904'); select tests.request(10, 'c901', 'redeliver', 'd904')$$,
+   'A 31.0 true B 101.0 false', 'B not confirmed until it was sent again later: only that it had come by then'),
+  ($$update cms.site_deliveries set live_confirmed_at = tests.m(46) where release_id = tests.k('b904')$$, 'A 31.0 true B 46.0 false', 'B confirmed by a retry, more than five minutes after its delivery'),
+  ($$update cms.site_deliveries set live_confirmed_at = tests.m(45.5) where release_id = tests.k('b904')$$, 'A 31.0 true B 45.5 true', 'at five minutes it is still prompt'),
+  ($$select tests.last_is_b(); update cms.releases set error = tests.records('omitted') where id = tests.k('b904'); select tests.request(10, 'c901', 'redeliver', 'd904')$$,
+   'A 31.0 true B 101.0 false', 'B left out of its own release and sent again later: A''s held says nothing of the time between'),
+  ($$update cms.releases set error = tests.records('fallback') where id = tests.k('b904')$$, 'A 31.0 true B - false', 'B''s release served its older version'),
+  ($$update cms.site_deliveries set live_status = 'not_confirmed' where release_id = tests.k('b904')$$, 'A 31.0 true B - false', 'B never seen')) as c (sql, answer, label);
+select is(tests.given($$select tests.request(10, 'c901', 'redeliver', 'd907')$$, $$tests.item('e907', 'seen_own')$$), 'true', 'sent again after its own prompt confirmation: that one still stands');
+select is(tests.given($$update cms.site_deliveries set live_confirmed_at = tests.m(56) where release_id = tests.k('b905')$$, $$tests.seen('e905') || ' ' || tests.item('e905', 'seen_own')$$), '56.0 false', 'a withdrawal seen to be carried out later than that proves no end either');
+
+-- 6. Isolation, as 141 has it for the whole answer.
 select tests.act_as(tests.persona('editor_demo'));
 select is(api.entry_history(tests.tenant('labak'), tests.k('c901')), null, 'another tenant''s editor reads nothing');
 select tests.act_as(tests.persona('platform_admin'), 'aal2');

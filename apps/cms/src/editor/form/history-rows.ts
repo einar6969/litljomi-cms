@@ -164,7 +164,9 @@ export function lastConfirmed(rows: readonly HistoryRow[], state: NewestState | 
  * - from: the first publication of the row was itself seen. A later repeat that alone was seen says
  *   nothing of when it began, nor does a run whose beginning was not read;
  * - in between: no release left the entry out or served an older version, for any publication of the row;
- * - to: what stands just above, a new version or a withdrawal, was seen;
+ * - to: what stands just above, a new version or a withdrawal, was seen, promptly and by its own request
+ *   (`seen_own`). One seen first by a late retry or a send again may have been there long before, so the row says
+ *   nothing at all, never a „frá“ alone;
  * - the newest row, which has no end, only while the site is proven to show it now (`newestState`).
  */
 export function onSiteLines(rows: readonly HistoryRow[], state: NewestState | null, now: Date): ReadonlyMap<string, string> {
@@ -178,7 +180,7 @@ export function onSiteLines(rows: readonly HistoryRow[], state: NewestState | nu
       if (state?.kind === 'confirmed') lines.set(item.id, h.onSiteFrom.replace('{from}', versionTime(from, now)));
       return;
     }
-    const to = above.item.seen_at;
+    const to = above.item.seen_own === true ? above.item.seen_at : null;
     if (to && Date.parse(to) >= Date.parse(from)) lines.set(item.id, h.onSiteFromTo.replace('{from}', versionTime(from, now)).replace('{to}', versionTime(to, now)));
   });
   return lines;
