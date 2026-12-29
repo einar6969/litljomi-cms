@@ -30,6 +30,7 @@ import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
+import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
@@ -114,7 +115,7 @@ type EditorProps = {
  */
 async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, uses] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -123,6 +124,11 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     // A read that fails takes nothing from the form: the history asks again as it opens.
     readReplaced(client, tenant.id, entryId).catch((error: unknown) => {
       console.error('[editor] the replaced drafts could not be read:', error instanceof Error ? error.message : 'unknown error');
+      return [];
+    }),
+    // A copy's places to look over (WR-10): a read that fails says nothing of them here, and the publish asks.
+    readOpenChecks(client, { tenantId: tenant.id, tenantSlug: tenant.slug, entryId, type }, storedData(entry)).catch((error: unknown) => {
+      console.error('[editor] the checks of a copied entry could not be read:', error instanceof Error ? error.message : 'unknown error');
       return [];
     }),
     askUses ? readEntryUses(client, tenant.slug, entryId) : undefined,
@@ -149,6 +155,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     // Only one of the entry's own versions, by its own time: anything else in the address says nothing.
     restored: (typeof restored === 'string' && history?.items.find((item) => item.revision_id === restored)?.at) || null,
     replaced,
+    copyChecks,
     // Only one of the entry's own that is still kept, by its own time.
     taken: (typeof taken === 'string' && replaced.find((copy) => copy.id === taken)?.saved_at) || null,
     initialStatus,

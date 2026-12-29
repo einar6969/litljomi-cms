@@ -52,6 +52,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
     lines: [
       { when: 'lists', text: 'Opnaðu færslu úr lista til að breyta henni, eða stofnaðu nýja með hnappinum efst á listanum. Fyrir flesta lista er líka hægt að stofna færslu með „{entries.new}“ á síðunni „{tenant.home}“.' },
       { when: 'lists', text: 'Titill færslu er skrifaður efst á síðunni, þar sem stendur „{entries.untitled}“ á meðan hann vantar.' },
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10.
+      { when: 'lists', text: 'Með „{entries.copy}“ í „{entries.bar.more}“ býrðu til nýja færslu úr annarri. Afritið er alltaf uppkast og sýnir hvað þarf að yfirfara.' },
       'Það er enginn vistunarhnappur. Breytingar vistast sjálfkrafa á meðan þú skrifar: fyrst stendur „{editor.saving}“ og síðan „{editor.saved}“.',
       '„{editor.saved}“ merkir að uppkastið er geymt í vefstjórninni. Á vefinn fer það ekki fyrr en þú birtir.',
       'Til að vista strax ýtirðu á ⌘S á Mac eða Ctrl+S á öðrum tölvum.',

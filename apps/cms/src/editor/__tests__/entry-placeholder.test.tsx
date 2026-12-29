@@ -40,12 +40,16 @@ const FIELDS = [
 const DATA = { title: 'Opnar XX', intro: 'Texti', programme: [{ _key: 'a', value: { heading: 'Setning' } }, { _key: 'b', value: { heading: 'kl. XX' } }] };
 const p = t.publish.placeholder;
 const ASK = {
-  ask: 'placeholder',
+  ask: true,
   version: 3,
-  places: [
-    { key: 'programme', name: 'Dagskrá 2: Fyrirsögn', itemKeys: ['b'], controlId: 'field-programme-b-heading', count: 1 },
-    { key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 },
-  ],
+  copied: null,
+  placeholder: {
+    places: [
+      { key: 'programme', name: 'Dagskrá 2: Fyrirsögn', itemKeys: ['b'], controlId: 'field-programme-b-heading', count: 1 },
+      { key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 },
+    ],
+    more: 0,
+  },
 };
 
 let container: HTMLDivElement;
@@ -67,7 +71,7 @@ afterEach(async () => {
 const render = () =>
   act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={DATA} initialVersion={3} initialGaps={[]} initialStatus={null} />));
 const publishButtons = () => [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent === t.publish.publish);
-const dialog = () => document.querySelector<HTMLElement>('[data-testid="placeholder-question"]');
+const dialog = () => document.querySelector<HTMLElement>('[data-testid="ask-first"]');
 const inDialog = (name: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === name)!;
 
 describe('„XX“ and publishing, in the form (WR-17)', () => {
@@ -87,7 +91,7 @@ describe('„XX“ and publishing, in the form (WR-17)', () => {
     await render();
     await act(async () => publishButtons()[0]!.click());
     expect(requestPublishAction).toHaveBeenCalledWith(ENTRY, 3);
-    expect(document.querySelectorAll('[data-testid="placeholder-question"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="ask-first"]')).toHaveLength(1);
     expect([...dialog()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Dagskrá 2: Fyrirsögn', 'Titill']);
     const item = container.querySelector<HTMLElement>('[data-item-key="b"]')!;
     expect(item.querySelector('[data-item-body]')?.hasAttribute('hidden')).toBe(true);

@@ -40,6 +40,7 @@ async function landedOn(page: Page, topic: string) {
 async function createPartner(page: Page, name: string): Promise<void> {
   await page.goto('/t/demo/partner');
   await page.getByRole('link', { name: 'New partner' }).click();
+  await page.waitForURL('**/_new');
   await page.getByLabel('Name').fill(name);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await page.waitForURL(PARTNER_URL);

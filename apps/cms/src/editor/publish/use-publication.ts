@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PublishPreparation } from '@/editor/autosave';
-import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type AskedPlace, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type PublishActionResult, type PublishAsk } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { usePolled } from '../media/use-polled';
@@ -78,6 +78,8 @@ export type PublicationOptions = {
    * says the entry is also taken off the site). Before the first status read: as the page read it.
    */
   onSiteChange?: (onSite: boolean) => void;
+  /** Told when a publish settled what a copied entry still had to have looked over (WR-10). */
+  onCopiedConfirmed?: () => void;
 };
 
 /** The way to the site, as three segments under the status; only the steps that are on the way there have one. */
@@ -125,11 +127,11 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
 }
 
 /**
- * What the editor is asked before a publish goes on (WR-17): the saved draft at `version` holds a
- * placeholder in each of `places`, and in `more` places beyond them. `id` tells one asking from the next; `returnFocus` is the control
- * the publish was asked from.
+ * What the editor is asked before a publish goes on: the saved draft at `version` holds a placeholder (WR-17),
+ * or what came with a copy and nobody has looked over (WR-10), or both. `id` tells one asking from the next;
+ * `returnFocus` is the control the publish was asked from.
  */
-export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; more: number; returnFocus: RefObject<HTMLElement | null> };
+export type PublishQuestion = Omit<PublishAsk, 'ask'> & { id: number; returnFocus: RefObject<HTMLElement | null> };
 
 const requestNotice = (result: Extract<PublishActionResult, { error: unknown }>['error']): string => {
   switch (result) {
@@ -231,6 +233,7 @@ export function usePublication({
   loadPublishedVersion = loadEntryPublishedVersion,
   loadDraftStatus = loadEntryDraftStatus,
   onSiteChange,
+  onCopiedConfirmed,
   initialStatus,
   initialSite,
   loadSite,
@@ -269,6 +272,8 @@ export function usePublication({
   const requestedAtRef = useRef<number | null>(null);
   const awaitingRef = useRef(awaiting);
   awaitingRef.current = awaiting;
+  const copiedRef = useRef(onCopiedConfirmed);
+  copiedRef.current = onCopiedConfirmed;
   const labelsRef = useRef(fieldLabels);
   labelsRef.current = fieldLabels;
   const loadPublishedVersionRef = useRef(loadPublishedVersion);
@@ -431,10 +436,11 @@ export function usePublication({
           // A read that answered while the question was out knows more, and its row is kept.
           setCommittedRow((now) => (now === undefined ? known : now));
           questionId.current += 1;
-          setQuestion({ id: questionId.current, version: result.version, places: result.places, more: result.more, returnFocus: askedFrom });
+          setQuestion({ id: questionId.current, version: result.version, placeholder: result.placeholder, copied: result.copied, returnFocus: askedFrom });
           return false;
         }
         if ('requestId' in result) {
+          if ('copiedConfirmed' in result) copiedRef.current?.();
           releaseHold();
           releaseRef.current = release;
           release = null;

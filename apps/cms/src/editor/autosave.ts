@@ -756,6 +756,8 @@ export type AutosaveActions = {
   pendingData: () => unknown;
   prepareToPublish: () => Promise<PublishPreparation>;
   settle: () => Promise<boolean>;
+  /** The version the last save answered, read when it is asked, where a render's snapshot may be older. */
+  savedVersion: () => number;
   /** ⌘S (WR-14): what waits is sent now, or tried again after a failure. */
   saveNow: () => void;
   /** The entry was moved to the trash: what waits is dropped, and leaving asks nothing. */
@@ -847,6 +849,7 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
       pendingData: () => controller.pendingData(),
       prepareToPublish: () => controller.prepareToPublish(),
       settle: () => controller.settle(),
+      savedVersion: () => controller.getSnapshot().version,
       saveNow: () => controller.saveNow(),
       abandon: () => controller.abandon(),
     }),

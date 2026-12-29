@@ -16,6 +16,8 @@ export type FieldDescriptor = {
   help?: string;
   /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`); present only when it has any. */
   helpWhen?: HelpWhen[];
+  /** Whether a copied entry asks to have the value looked over, where the module says (`FieldKind.confirmOnCopy`). */
+  confirmOnCopy?: boolean;
   /** A text field's longest length on publish (a draft keeps more), a number field's largest value, or a list's most items. */
   max?: number;
   /** A text field: what it holds, where a value that looks wrong gets a notice (WR-06). */
@@ -134,6 +136,7 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
     ...(typeof field.help === 'string' && field.help !== '' ? { help: field.help } : {}),
     // Plain copies, as for the choices below.
     ...(field.helpWhen && field.helpWhen.length > 0 ? { helpWhen: field.helpWhen.map(({ field: sibling, equals, help }) => ({ field: sibling, equals, help })) } : {}),
+    ...(typeof field.confirmOnCopy === 'boolean' ? { confirmOnCopy: field.confirmOnCopy } : {}),
     ...(field.kind === 'text' && format ? { format } : {}),
     ...(field.kind === 'text' && target ? { target: { ...target } } : {}),
     ...(rules.length > 0 ? { rules } : {}),

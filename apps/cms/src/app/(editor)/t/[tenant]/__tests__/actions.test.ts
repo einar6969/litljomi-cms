@@ -33,7 +33,7 @@ const fake = {
 };
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 
-const { createDraftAction, loadDraftAction, openSingletonAction, saveDraftAction: saveDraftAs } = await import('../actions');
+const { confirmCopiedAction, copyEntryAction, createDraftAction, loadDraftAction, openSingletonAction, saveDraftAction: saveDraftAs } = await import('../actions');
 /** A save by the signed-in editor the form was opened for (M2-17: every save names its user). */
 const saveDraftAction = (id: string, expectedVersion: number, data: unknown) => saveDraftAs(id, expectedVersion, data, USER);
 
@@ -114,6 +114,72 @@ describe('createDraftAction (WR-12)', () => {
     await expect(create()).resolves.toEqual({ ok: false, code: 'error' });
     state.rpc.create_entry_with_draft = { data: 'x' };
     await expect(create()).resolves.toEqual({ ok: false, code: 'error' });
+  });
+});
+
+describe('copyEntryAction and confirmCopiedAction (WR-10)', () => {
+  const COPY = '00000000-0000-4000-8000-0000000000e2';
+  const KEY = '00000000-0000-4000-8000-0000000000c2';
+  const DATA = { [TYPE.preview.title]: 'Frumrit' };
+  // A published entry: its slug, its place, its versions and its dates are all there to be carried over by mistake.
+  const source = (over: Record<string, unknown> = {}) => ({
+    data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name, slug: 'frumrit', data: DATA, schema_version: TYPE.version, draft_version: 9, published_draft_version: 9, first_published_at: '2026-06-01', order_position: 3, status: 'published', ...over },
+  });
+  beforeEach(() => {
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name, slug: 'frumrit' } };
+    state.rpc.entry_detail_by_id = source();
+    state.rpc.create_entry_with_draft = { data: { entry_id: COPY, version: 1, created: true } };
+  });
+
+  it('makes an entry of the saved draft and nothing else of the source, with what to look over, and leads to it', async () => {
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: true, href: `/t/${SLUG}/${TYPE.name}/${COPY}` });
+    const [made, slug, ...rest] = state.calls;
+    expect(made).toEqual({
+      name: 'create_entry_with_draft',
+      args: { p_tenant_id: TENANT_ID, p_type: TYPE.name, p_creation_key: KEY, p_data: DATA, p_schema_version: TYPE.version, p_title: 'Frumrit', p_sort_at: null, p_preview_detail: null, p_checks: [{ place: TYPE.preview.title, value_hash: expect.stringMatching(/^[0-9a-f]{64}$/) }] },
+    });
+    // Its own slug, from its title, on the copy; the source is only read.
+    expect(slug).toEqual({ name: 'set_slug', args: { p_entry_id: COPY, p_slug: 'frumrit' } });
+    expect(rest).toEqual([]);
+  });
+
+  it('the same key again leads to the copy made before, and saves nothing over it', async () => {
+    state.rpc.create_entry_with_draft = { data: { entry_id: COPY, version: 1, created: false } };
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toMatchObject({ ok: true });
+    expect(state.calls.map((call) => call.name)).toEqual(['create_entry_with_draft']);
+  });
+
+  it('refuses an entry in the trash, one that is not there, a single page, and a draft it cannot bring up to date', async () => {
+    state.rpc.entry_detail_by_id = source({ status: 'archived' });
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: false, code: 'error' });
+    state.rpc.entry_detail_by_id = source({ schema_version: TYPE.version + 1 });
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: false, code: 'error' });
+    state.rpc.entry_detail_by_id = { data: null };
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: false, code: 'error' });
+    state.tables.entry_list = { data: null };
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: false, code: 'error' });
+    state.tables = { my_tenants: { data: { id: TENANT_ID, slug: singletonModule.tenant, name: 'T', status: 'active' } }, entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: SINGLETON.name } } };
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: false, code: 'error' });
+    expect(state.calls).toEqual([]);
+  });
+
+  it('refuses arguments of another shape, and a caller without a session, before anything is read', async () => {
+    for (const [id, key] of [['x', KEY], [ENTRY, 'x'], [ENTRY, undefined]] as const) await expect(copyEntryAction(id, key as string)).resolves.toEqual({ ok: false, code: 'error' });
+    state.user = null;
+    await expect(copyEntryAction(ENTRY, KEY)).resolves.toEqual({ ok: false, code: 'auth' });
+    expect([state.queries, state.calls, state.reads]).toEqual([[], [], []]);
+  });
+
+  it('settles the places named of the entry named, and says so only when it is done', async () => {
+    state.rpc.confirm_copied = { data: 1 };
+    await expect(confirmCopiedAction(ENTRY, ['title', 'list/#a/value'])).resolves.toEqual({ ok: true });
+    expect(state.calls).toEqual([{ name: 'confirm_copied', args: { p_entry_id: ENTRY, p_places: ['title', 'list/#a/value'] } }]);
+    state.rpc.confirm_copied = { error: { code: '42501' } };
+    await expect(confirmCopiedAction(ENTRY, ['title'])).resolves.toEqual({ ok: false });
+    state.calls = [];
+    // Never all of them by leaving the places out.
+    for (const places of [undefined, null, [], [''], ['x'.repeat(1001)], Array(201).fill('x')]) await expect(confirmCopiedAction(ENTRY, places as string[])).resolves.toEqual({ ok: false });
+    expect(state.calls).toEqual([]);
   });
 });
 

@@ -97,7 +97,7 @@ describe('the field registry', () => {
 
   it("describes the demo event's scalar fields with their options", () => {
     const fields = Object.fromEntries(describeFields(getType('demo', 'event')!).map((f) => [f.key, f]));
-    expect(fields.capacity).toEqual({ key: 'capacity', kind: 'number', label: 'Capacity', required: false, min: 0, integer: true });
+    expect(fields.capacity).toEqual({ key: 'capacity', kind: 'number', label: 'Capacity', required: false, min: 0, integer: true, confirmOnCopy: false });
     expect(fields.freeEntry).toEqual({ key: 'freeEntry', kind: 'boolean', label: 'Free entry', required: false });
     expect(fields.category?.options).toEqual([
       { value: 'concert', label: 'Concert' },

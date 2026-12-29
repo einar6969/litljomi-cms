@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
+import { copyEntryAction, createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
 import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -22,7 +22,7 @@ import { publishControls, restoredLine, siteTime, takenLine } from '../publish/c
 import type { Gap } from '../publish/gaps';
 import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
-import { PlaceholderQuestion } from '../publish/PlaceholderQuestion';
+import { AskFirst } from '../publish/AskFirst';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
@@ -34,6 +34,8 @@ import { keepsVersion, type ReplacedDraft } from '../replaced';
 import type { Workspace } from '../workspace';
 import type { EntryUse } from '../server/entry-uses';
 import { changedFields } from './conflict';
+import { CopiedList, CopiedNote, CopiedProvider, useCopied } from './Copied';
+import type { OpenCheck } from './copy-checks';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
 import { IntroFrame } from './IntroFrame';
@@ -56,6 +58,8 @@ import { SaveLine, SaveWord } from './SaveLine';
 import { TitleInput } from './TitleInput';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
+
+const NO_CHECKS: readonly OpenCheck[] = [];
 
 /** A new entry's page (new-entry.ts): its own id, the type, where the tab keeps the copy, its address, and what is done when the entry is made after the form was left. */
 type Fresh = { pageId: string; type: string; slot: string; href: string; madeAway: () => void };
@@ -118,6 +122,10 @@ type Props = {
   inline?: { publish: string };
   /** Ways to images that belong to another form (`TypeDefinition.shortcuts`). */
   shortcuts?: readonly FormShortcut[];
+  /** A copied entry: what came with it and is still to be looked over, as the page read it (WR-10). */
+  copyChecks?: readonly OpenCheck[];
+  /** Goes to another page of the CMS: the copy just made. */
+  openPage?: (href: string) => void;
   /** The entries that refer to this one, as the page read them (ST-06). Null: the read failed. Absent: not asked. */
   uses?: readonly EntryUse[] | null;
   /** Reads the history again after a request this page saw committed, and each „Sýna eldri“. */
@@ -189,6 +197,8 @@ export function EntryForm({
   frame = 'entry',
   inline,
   shortcuts = [],
+  copyChecks = NO_CHECKS,
+  openPage = (href) => window.location.assign(href),
   uses,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
@@ -296,7 +306,7 @@ export function EntryForm({
   const [leftUnsaved, setLeftUnsaved] = useState<string | null>(null);
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
   const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, savedByMe: initialHistory?.draft?.saved_by === userId, onLeftUnsaved: setLeftUnsaved });
-  const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, abandon } = autosave;
+  const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, savedVersion, abandon } = autosave;
   const entryId = givenId ?? autosave.madeId ?? null;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
@@ -356,6 +366,25 @@ export function EntryForm({
   // Whether the publish panel says the entry is on the site or on its way there (H2).
   const [onSite, setOnSite] = useState(published);
 
+  const { value: copied, confirmedAll } = useCopied({ entryId, checks: copyChecks, fields, data, initialData });
+  // „Afrita færslu“ (WR-10): what waits is saved first, so the copy is of what is on the screen. The key is this
+  // version's: pressed again after an answer that was lost, it leads to the same copy.
+  const [copying, setCopying] = useState<'busy' | 'failed' | null>(null);
+  const copyKey = useRef({ version: 0, key: '' });
+  const copyEntry = async () => {
+    if (entryId === null || copying === 'busy') return;
+    setCopying('busy');
+    // A save that fails says so itself, and nothing is copied.
+    if (!(await settle().catch(() => false))) return setCopying(null);
+    const version = savedVersion();
+    if (copyKey.current.version !== version) copyKey.current = { version, key: crypto.randomUUID() };
+    const made = await copyEntryAction(entryId, copyKey.current.key).catch(() => null);
+    if (!made?.ok) return setCopying('failed');
+    copyKey.current = { version: 0, key: '' };
+    setCopying(null);
+    openPage(made.href);
+  };
+
   const title = entryName(data[titleKey]);
   // The browser title follows the entry's title as it is saved, never as it is typed. A single page,
   // and an introduction above its list, are named by their place in the navigation, which no save
@@ -383,6 +412,7 @@ export function EntryForm({
     initiallySameAsPublished: sameAsPublished,
     fieldLabels,
     onSiteChange: trashable ? setOnSite : undefined,
+    onCopiedConfirmed: confirmedAll,
     initialStatus,
     initialSite: initialHistory?.site,
     loadSite,
@@ -596,6 +626,8 @@ export function EntryForm({
       </>
     ),
   };
+  // A list's entry, once it is made; a single page has its one entry.
+  const copyable = trashable && entryId !== null;
   const notices = (
     <>
       {taken ? (
@@ -654,7 +686,7 @@ export function EntryForm({
         >
           {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
           <FormKeys onSave={askSave} help={false} />
-          <PlaceholderQuestion publication={publication} go={goToField} />
+          <AskFirst publication={publication} go={goToField} />
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
@@ -687,10 +719,11 @@ export function EntryForm({
   return (
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
+        <CopiedProvider value={copied}>
         {browserTitle}
         <FormKeys onSave={askSave} />
-        {/* WR-17: what a publish asks first, whichever of this entry's controls it was pressed in. */}
-        <PlaceholderQuestion publication={publication} go={goToField} />
+        {/* WR-17, WR-10: what a publish asks first, whichever of this entry's controls it was pressed in. */}
+        <AskFirst publication={publication} go={goToField} />
         {header}
         <EditorBar
           {...actions}
@@ -700,6 +733,7 @@ export function EntryForm({
           controls={controls}
           saveWord={<SaveWord state={autosave.state} pending={pending} nothing={untouched} />}
           untouched={untouched}
+          copy={copyable ? { run: () => void copyEntry(), state: copying } : null}
           siteUrl={siteAddress}
           addressSure={addressSure}
           siteLink={siteAddress ?? siteHome}
@@ -735,6 +769,7 @@ export function EntryForm({
         {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
         <div className="ed-page">
           {notices}
+          <CopiedList copied={copied} />
           <form onSubmit={(e) => e.preventDefault()} className="ed-form">
             {header ? null : (
               <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
@@ -749,6 +784,7 @@ export function EntryForm({
                         {p.line}
                       </p>
                     ))}
+                    <CopiedNote id={`field-${titleKey}`} />
                     {setBack(titleField.key)}
                   </>
                 ) : (
@@ -770,6 +806,7 @@ export function EntryForm({
           </form>
           {uses === undefined ? null : <EntryUses uses={uses} />}
         </div>
+        </CopiedProvider>
       </LeavingProvider>
     </EditorTenantProvider>
   );

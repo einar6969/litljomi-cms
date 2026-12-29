@@ -17,7 +17,7 @@ vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({})
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 vi.mock('next/link', () => ({ default: ({ href, children, prefetch: _prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 
-const { PlaceholderQuestion } = await import('../publish/PlaceholderQuestion');
+const { AskFirst } = await import('../publish/AskFirst');
 const { usePublication } = await import('../publish/use-publication');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -55,7 +55,7 @@ const live: PublicationStatusRow = {
 } as PublicationStatusRow;
 
 type Publish = NonNullable<PublicationOptions['publish']>;
-type Setup = { publish: Publish; initialStatus?: PublicationStatusRow; loadStatus?: () => Promise<PublicationStatusRow>; prepare?: () => Promise<PublishPreparation>; version?: number; go?: (place: AskedPlace) => void; href?: string };
+type Setup = { publish: Publish; initialStatus?: PublicationStatusRow; loadStatus?: () => Promise<PublicationStatusRow>; prepare?: () => Promise<PublishPreparation>; version?: number; go?: (place: AskedPlace) => void; href?: string; onCopiedConfirmed?: () => void };
 
 let current!: Publication;
 function Harness(setup: Setup) {
@@ -69,14 +69,14 @@ function Harness(setup: Setup) {
     publish: ((...args: Parameters<Publish>) => ref.current.publish(...args)) as Publish,
     prepare: setup.prepare && (() => ref.current.prepare!()),
   }));
-  const publication = usePublication({ entryId: ENTRY, version: setup.version ?? 5, initiallyPublished: true, publishedVersion: 4, fieldLabels: {}, initialStatus: setup.initialStatus ?? live, ...fns });
+  const publication = usePublication({ entryId: ENTRY, version: setup.version ?? 5, initiallyPublished: true, publishedVersion: 4, fieldLabels: {}, initialStatus: setup.initialStatus ?? live, onCopiedConfirmed: setup.onCopiedConfirmed, ...fns });
   current = publication;
   return (
     <>
       <button type="button" data-testid="publish" onClick={() => void publication.publishNow()}>
         {t.publish.publish}
       </button>
-      <PlaceholderQuestion publication={publication} go={setup.go} href={setup.href} />
+      <AskFirst publication={publication} go={setup.go} href={setup.href} />
     </>
   );
 }
@@ -97,9 +97,9 @@ afterEach(async () => {
 
 const render = (setup: Setup) => act(async () => root.render(<Harness {...setup} />));
 const press = () => act(async () => container.querySelector<HTMLButtonElement>('[data-testid="publish"]')!.click());
-const dialog = () => document.querySelector<HTMLElement>('[data-testid="placeholder-question"]');
+const dialog = () => document.querySelector<HTMLElement>('[data-testid="ask-first"]');
 const button = (name: string) => [...(dialog()?.querySelectorAll<HTMLElement>('button, a') ?? [])].find((b) => b.textContent === name)!;
-const ask = (version: number, ...places: AskedPlace[]): PublishActionResult => ({ ask: 'placeholder', version, places, more: 0 });
+const ask = (version: number, ...places: AskedPlace[]): PublishActionResult => ({ ask: true, version, placeholder: { places, more: 0 }, copied: null });
 
 describe('a publish that asks first (WR-17)', () => {
   it('asks in a dialog that names the fields, and has requested nothing', async () => {
@@ -125,7 +125,7 @@ describe('a publish that asks first (WR-17)', () => {
   });
 
   it('says how many places it does not name', async () => {
-    await render({ publish: async () => ({ ask: 'placeholder', version: 5, places: [TITLE], more: 12 }) });
+    await render({ publish: async () => ({ ask: true, version: 5, placeholder: { places: [TITLE], more: 12 }, copied: null }) });
     await press();
     expect(dialog()?.textContent).toContain(p.more.replace('{n}', '12'));
     // More than the one named: the plural, and the way to the first.
@@ -239,6 +239,52 @@ describe('a publish that asks first (WR-17)', () => {
     expect(current.question).not.toBeNull();
     await act(async () => current.dismissQuestion(current.question!.id));
     expect(current.question).toBeNull();
+  });
+
+  // WR-10: what a copied entry still holds from its source, in the same dialog.
+  describe('about a copied entry', () => {
+    const START: AskedPlace = { key: 'startDate', name: 'Upphaf', itemKeys: [], controlId: 'field-startDate', count: 1 };
+    const cp = t.publish.copied;
+
+    it('names what nobody has looked over, and one press confirms it all and publishes', async () => {
+      const settled = vi.fn();
+      const publish = vi.fn<Publish>(async (_id, version, confirmed) => (confirmed === version ? { requestId: SENT, copiedConfirmed: true } : { ask: true, version, placeholder: null, copied: { places: [TITLE, START], more: 3 } }));
+      await render({ publish, onCopiedConfirmed: settled });
+      await press();
+      const text = dialog()!.textContent!;
+      for (const words of [cp.title, cp.bodyMany, p.more.replace('{n}', '3')]) expect(text).toContain(words);
+      for (const words of [p.title, p.about, p.bodyMany]) expect(text).not.toContain(words);
+      expect([...dialog()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Titill', 'Upphaf']);
+      expect(settled).not.toHaveBeenCalled();
+      await act(async () => button(cp.confirm).click());
+      expect(publish).toHaveBeenLastCalledWith(ENTRY, 5, 5);
+      expect(settled).toHaveBeenCalledTimes(1);
+      expect(current.publishing).toBe(true);
+    });
+
+    it('is asked together with „XX“, under one heading, and goes to the first of all', async () => {
+      const go = vi.fn();
+      await render({ publish: async () => ({ ask: true, version: 5, placeholder: { places: [HEADING], more: 0 }, copied: { places: [START], more: 0 } }), go });
+      await press();
+      const text = dialog()!.textContent!;
+      for (const words of [t.publish.askBoth, p.bodyOne, cp.bodyOne, p.about]) expect(text).toContain(words);
+      expect(button(cp.confirm)).toBeDefined();
+      expect(button(p.confirm)).toBeUndefined();
+      await act(async () => button(p.goMany).click());
+      expect(go).toHaveBeenCalledWith(HEADING);
+    });
+
+    it('is not said to be settled when the request was refused, or when settling it failed', async () => {
+      const settled = vi.fn();
+      const answers: PublishActionResult[] = [{ ask: true, version: 5, placeholder: null, copied: { places: [START], more: 0 } }, { error: 'version_conflict' }, { ask: true, version: 5, placeholder: null, copied: { places: [START], more: 0 } }, { requestId: SENT }];
+      await render({ publish: async () => answers.shift()!, onCopiedConfirmed: settled });
+      await press();
+      await act(async () => button(cp.confirm).click());
+      await press();
+      await act(async () => button(cp.confirm).click());
+      expect(answers).toEqual([]);
+      expect(settled).not.toHaveBeenCalled();
+    });
   });
 
   it('a publish with nothing to ask about goes on as it always has', async () => {

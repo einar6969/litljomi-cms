@@ -120,6 +120,15 @@ test('„saga“ and „eyða“ open what their buttons open, and the focus is 
   const id = await createNews(page);
   await page.getByLabel('Titill').fill(`Aðgerðir ${randomBytes(4).toString('hex')}`);
   await saved(page);
+  // „Búa til“ opens the form of a new entry, and makes nothing: the entry here is left as it is.
+  await page.keyboard.press('ControlOrMeta+k');
+  await field(page).fill('ný frétt');
+  await options(page).filter({ hasText: /^Ný frétt$/ }).click();
+  await page.waitForURL((url) => url.pathname === '/t/labak/news/_new');
+  await expect(page.getByTestId('not-made')).toBeVisible();
+  await expect(palette(page)).toHaveCount(0);
+  await page.goBack();
+  await page.waitForURL(new RegExp(`/t/labak/news/${id}$`));
   await page.keyboard.press('ControlOrMeta+k');
   await field(page).fill('saga');
   await expect(marked(page)).toHaveText(t.editor.history.title);

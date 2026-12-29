@@ -33,7 +33,7 @@ const OPTIONS = [
 ];
 
 /** One field of every kind, built with the given display options. */
-const everyKind = (o: { help?: string; helpWhen?: { field: string; equals: string | number | boolean; help: string }[] }): Record<string, AnyFieldKind> => ({
+const everyKind = (o: { help?: string; helpWhen?: { field: string; equals: string | number | boolean; help: string }[]; confirmOnCopy?: boolean }): Record<string, AnyFieldKind> => ({
   text: text({ label: 'L', ...o }),
   number: number({ label: 'L', ...o }),
   boolean: boolean({ label: 'L', ...o }),
@@ -62,10 +62,22 @@ describe('display options on every field kind', () => {
     }
   });
 
+  it('every factory carries confirmOnCopy, yes and no, and refuses what is neither', () => {
+    for (const mark of [true, false]) {
+      for (const [kind, field] of Object.entries(everyKind({ confirmOnCopy: mark }))) {
+        expect(field.confirmOnCopy, kind).toBe(mark);
+        expect(field.withOptions({ label: 'Annað' }).confirmOnCopy, kind).toBe(mark);
+        expect(field.withOptions({ confirmOnCopy: !mark }).confirmOnCopy, kind).toBe(!mark);
+      }
+    }
+    expect(() => text({ label: 'L', confirmOnCopy: 'yes' as unknown as boolean })).toThrow(/true or false/);
+  });
+
   it('a field without them is exactly what it was: no key at all', () => {
     for (const [kind, field] of Object.entries(everyKind({}))) {
       expect('help' in field, kind).toBe(false);
       expect('helpWhen' in field, kind).toBe(false);
+      expect('confirmOnCopy' in field, kind).toBe(false);
     }
     expect('help' in text({ label: 'L', help: '  ' })).toBe(false);
   });
@@ -85,10 +97,10 @@ describe('display options on every field kind', () => {
 
   it('none of it is in the snapshot or the delivery types', () => {
     const fields = (guided: boolean) => ({
-      title: text({ label: 'T', required: true, max: 80, ...(guided ? { help: 'H', target: { words: 8 } } : {}) }),
+      title: text({ label: 'T', required: true, max: 80, ...(guided ? { help: 'H', target: { words: 8 }, confirmOnCopy: false } : {}) }),
       kind: select({ label: 'K', options: OPTIONS }),
       email: text({ label: 'E', max: 200, ...(guided ? { format: 'email' as const } : {}) }),
-      starts: date({ label: 'S' }),
+      starts: date({ label: 'S', ...(guided ? { confirmOnCopy: false } : {}) }),
       ends: date({ label: 'E', ...(guided ? { helpWhen: [{ field: 'kind', equals: 'event', help: 'Hvenær lýkur?' }] } : {}) }),
       picture: image({ label: 'P', ...(guided ? { minWidth: 1600, minHeight: 900 } : {}) }),
       lines: list(text({ label: 'A', max: 40 }), { label: 'Ls', ...(guided ? { empty: 'Engar línur enn.' } : {}) }),

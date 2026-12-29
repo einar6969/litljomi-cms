@@ -3,7 +3,7 @@ import type { FieldOptionOverrides } from './field-kind.ts';
 
 export interface ExtendOptions {
   label?: string;
-  /** A field's label, required flag, `help` and `helpWhen`; a rich-text field's `images` and `documents` too. */
+  /** A field's label, required flag, `help`, `helpWhen` and `confirmOnCopy`; a rich-text field's `images` and `documents` too. */
   fieldOverrides?: Partial<Record<string, FieldOptionOverrides>>;
   extraFields?: Record<string, AnyFieldKind>;
   /** The editor's sections for the new type (`TypeDefinition.sections`); without it, the base's. */

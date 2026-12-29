@@ -278,6 +278,8 @@ export const is = {
       openSite: 'opna á vef',
       preview: 'forskoða, skoða',
       copyLink: 'afrita slóð, tengill, deila',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10.
+      copyEntry: 'afrita, tvöfalda, eintak',
       history: 'saga, fyrri útgáfur, endurheimta',
       trash: 'eyða, henda, fjarlægja',
     },
@@ -401,6 +403,11 @@ export const is = {
     // A row's quiet action (RowActions): copies the entry's address on the site. Einar, 2026-11-16 (the Motion Lab's wording).
     copyLink: 'Afrita slóð',
     linkCopied: 'Slóð afrituð',
+    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10: in „Meira“ and ⌘K. `copying` and
+    // `copyFailed` are said under the bar.
+    copy: 'Afrita færslu',
+    copying: 'Bý til afrit…',
+    copyFailed: 'Ekki tókst að afrita færsluna. Reyndu aftur.',
     // Phase C copy batch (DRAFT until Einar approves it): the entry's bar.
     bar: {
       history: 'Birting og fyrri útgáfur',
@@ -544,6 +551,17 @@ export const is = {
     outdatedForm: {
       title: 'Formið er af eldri gerð',
       body: 'Vefstjórnin var uppfærð á meðan síðan var opin og ekki er hægt að vista héðan. Síðustu breytingarnar þínar eru enn á skjánum. Afritaðu það sem þú vilt halda og hladdu síðan síðunni aftur.',
+    },
+    // The same batch (DRAFT), WR-10: a copied entry's own page. The card over the form names what is left to
+    // look over; the note stands under each field, with its button. {field}: the field's name, for a screen reader.
+    copied: {
+      title: 'Úr afritinu: {n} atriði til að yfirfara',
+      body: 'Þessi færsla er afrit. Breyttu því sem á ekki lengur við og staðfestu hitt.',
+      note: 'Kom með úr afritinu. Á þetta enn við?',
+      noteText: 'Textinn kom með úr afritinu. Lestu hann yfir: nöfn, verð og dagsetningar geta leynst í honum.',
+      confirm: 'Á enn við',
+      confirmed: 'Staðfest: {field}',
+      failed: 'Ekki tókst að staðfesta. Reyndu aftur.',
     },
     // The same batch (DRAFT), WR-13: said once, at the next visit after a page was closed with something
     // unsaved that did not land (editor/left-unsaved.ts).
@@ -1117,7 +1135,7 @@ export const is = {
     },
     // The same batch, WR-17: „XX“ typed where a fact is missing. The spot is marked while writing
     // (`note`, `noteIn` under a field that cannot mark it in the text), and publishing with one left asks
-    // first, in a dialog (editor/publish/PlaceholderQuestion.tsx). It asks and never refuses: „XX“ can be
+    // first, in a dialog (editor/publish/AskFirst.tsx). It asks and never refuses: „XX“ can be
     // a Roman numeral.
     placeholder: {
       note: 'Hér stendur „XX“. Spurt verður áður en birt er.',
@@ -1132,6 +1150,15 @@ export const is = {
       goMany: 'Fara í fyrsta reitinn',
       open: 'Opna færsluna',
       confirm: 'Birta samt',
+    },
+    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10: the same question about a copied entry
+    // with something not yet looked over; `askBoth` heads it when „XX“ is asked about too.
+    askBoth: 'Birta færsluna svona?',
+    copied: {
+      title: 'Birta án þess að yfirfara afritið?',
+      bodyOne: 'Þessi reitur er óbreyttur úr afritinu og hefur ekki verið staðfestur:',
+      bodyMany: 'Þessir reitir eru óbreyttir úr afritinu og hafa ekki verið staðfestir:',
+      confirm: 'Staðfesta allt og birta',
     },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
     // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“

@@ -594,6 +594,40 @@
     visibility: hidden;
   }
 
+  /* What a copied entry still has to have looked over (WR-10): a card over the form, with a way to each. */
+  .copied {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 18px 26px 20px;
+    border-radius: var(--r-surface);
+    background: var(--surface);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .copied h2 {
+    font-weight: 500;
+  }
+
+  .copied p {
+    color: var(--ink-muted);
+  }
+
+  .copied .ready-list {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .copying {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-muted);
+    font-size: 13px;
+  }
+
   /* The title is the heading: the field itself, as wide as its words, with a line under them and the
      pencil after them. Being typed in, it is a field like any other. */
   .ed-title-row {

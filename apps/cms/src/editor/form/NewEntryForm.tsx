@@ -62,7 +62,7 @@ export function NewEntryForm({ pageId, type, ...props }: Props) {
     const base = `/t/${encodeURIComponent(props.tenant.slug)}`;
     if ([base, `${base}/${encodeURIComponent(type)}`].includes(window.location.pathname)) router.refresh();
   };
-  return <EntryForm {...props} entryId={null} fresh={{ pageId, type, slot, href: newEntryHref(props.tenant.slug, type), madeAway }} initialData={NOTHING} initialVersion={1} />;
+  return <EntryForm openPage={(href) => router.push(href)} {...props} entryId={null} fresh={{ pageId, type, slot, href: newEntryHref(props.tenant.slug, type), madeAway }} initialData={NOTHING} initialVersion={1} />;
 }
 
 const NOTHING: Record<string, unknown> = {};

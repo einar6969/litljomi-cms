@@ -97,6 +97,7 @@ vi.mock('@/lib/supabase/server', () => ({
         order: () => chain,
         limit: (n: number) => {
           filters.push(['limit', n]);
+          if (table === 'copy_check_list') return Promise.resolve({ data: [], error: null }) as never;
           if (table === 'replaced_draft_list') return Promise.resolve({ data: state.replacedError ? null : state.replaced, error: state.replacedError }) as never;
           // entry_list by type and slug with no tenant named: the early lookup, answered at once.
           if (table === 'entry_list' && !filters.some((f) => f[0] === 'eq' && f[1] === 'tenant_id')) {
@@ -239,7 +240,7 @@ describe('the entry page', () => {
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     // Then the history, the publishing state, the replaced drafts, the switches and the entries that refer to this one, and nothing else.
-    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
+    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:copy_check_list', 'from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
       `rpc:entry_detail_by_id:${ENTRY_ID}`,
       `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,

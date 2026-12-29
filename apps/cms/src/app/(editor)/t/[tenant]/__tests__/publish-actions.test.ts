@@ -42,6 +42,7 @@ vi.mock('@/lib/worker-trigger', () => ({
   },
 }));
 
+const { contentHash } = await import('@litljomi/cms-schema');
 const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
@@ -80,7 +81,7 @@ describe('requestPublishAction', () => {
       { table: 'entry_list', filters: [['id', ENTRY]] },
       { table: 'my_tenants', filters: [['id', TENANT_ID]] },
     ]);
-    // The saved draft is read first, with the same session, for what an editor is asked about (WR-17).
+    // The saved draft is read first, with the same session, for what an editor is asked about (WR-17, WR-10).
     expect(state.calls).toEqual([
       { name: 'entry_detail_by_id', args: { p_entry_id: ENTRY } },
       { name: 'request_publish', args: { p_entry_id: ENTRY, p_expected_draft_version: 7 } },
@@ -167,10 +168,10 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
   it('asks instead of requesting when the saved draft holds XX, and says where', async () => {
     state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XX' });
     await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({
-      ask: 'placeholder',
+      ask: true,
       version: 7,
-      places: [{ key: KEY, name: FIELD.label, itemKeys: [], controlId: `field-${KEY}`, count: 1 }],
-      more: 0,
+      placeholder: { places: [{ key: KEY, name: FIELD.label, itemKeys: [], controlId: `field-${KEY}`, count: 1 }], more: 0 },
+      copied: null,
     });
     // Nothing was requested, and the worker was not told of anything.
     expect(requested()).toEqual([]);
@@ -197,7 +198,7 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
     const [defined, shownFirst] = found.pair;
     open(found.of, { [defined.key]: HOLDS[defined.kind], [shownFirst.key]: HOLDS[shownFirst.kind] });
     const answer = await requestPublishAction(ENTRY, 7);
-    expect('ask' in answer && answer.places.map((place) => place.key)).toEqual([shownFirst.key, defined.key]);
+    expect('ask' in answer && answer.placeholder!.places.map((place) => place.key)).toEqual([shownFirst.key, defined.key]);
   });
 
   // The app's draft validator limits an item's key to 64 characters; a draft saved past the app need not.
@@ -205,7 +206,7 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
     const found = types.flatMap((of) => of.fields.filter((f) => f.kind === 'list' && f.of !== undefined && f.of.kind in HOLDS).map((list) => ({ of, list })))[0]!;
     open(found.of, { [found.list.key]: [{ _key: 'k'.repeat(10_000), value: HOLDS[found.list.of!.kind] }] });
     const answer = await requestPublishAction(ENTRY, 7);
-    expect('ask' in answer && answer.places).toEqual([{ key: found.list.key, name: found.list.label, itemKeys: [], controlId: `field-${found.list.key}`, count: 1 }]);
+    expect('ask' in answer && answer.placeholder!.places).toEqual([{ key: found.list.key, name: found.list.label, itemKeys: [], controlId: `field-${found.list.key}`, count: 1 }]);
     expect(JSON.stringify(answer).length).toBeLessThan(1_000);
   });
 
@@ -215,23 +216,27 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
     open(found.of, { [found.list.key]: items });
     const answer = await requestPublishAction(ENTRY, 7);
     if (!('ask' in answer)) throw new Error('not asked');
-    expect(answer.places).toHaveLength(20);
-    expect([answer.places[0]!.itemKeys, answer.places[19]!.itemKeys]).toEqual([['k0'], ['k19']]);
-    expect(answer.more).toBe(10);
+    expect(answer.placeholder!.places).toHaveLength(20);
+    expect([answer.placeholder!.places[0]!.itemKeys, answer.placeholder!.places[19]!.itemKeys]).toEqual([['k0'], ['k19']]);
+    expect(answer.placeholder!.more).toBe(10);
   });
 
   it('publishes exactly as before once the editor has confirmed this very version', async () => {
     state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XX' });
     await expect(requestPublishAction(ENTRY, 7, 7)).resolves.toEqual({ requestId: REQUEST });
-    // The same request as an unasked publish makes, and no read of the draft at all.
-    expect(state.calls).toEqual([{ name: 'request_publish', args: { p_entry_id: ENTRY, p_expected_draft_version: 7 } }]);
+    // The same request as an unasked publish makes, and no read of the draft at all; then what a copy may have
+    // had open is settled.
+    expect(state.calls).toEqual([
+      { name: 'request_publish', args: { p_entry_id: ENTRY, p_expected_draft_version: 7 } },
+      { name: 'confirm_copied', args: { p_entry_id: ENTRY } },
+    ]);
     await runAfter();
     expect(state.triggered).toEqual([REQUEST]);
   });
 
   it('a confirmation of another version is none: a draft saved since is asked about afresh', async () => {
     state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XX' }, 8);
-    await expect(requestPublishAction(ENTRY, 8, 7)).resolves.toMatchObject({ ask: 'placeholder', version: 8 });
+    await expect(requestPublishAction(ENTRY, 8, 7)).resolves.toMatchObject({ ask: true, version: 8 });
     expect(requested()).toEqual([]);
   });
 
@@ -270,6 +275,45 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
     }
     expect(state.queries).toEqual([]);
     expect(state.calls).toEqual([]);
+  });
+
+  describe('and about what came with a copy (WR-10)', () => {
+    const check = (value: unknown, place = KEY) => ({ place, value_hash: contentHash(value) });
+    beforeEach(() => {
+      state.rpc.entry_detail_by_id = draft({ [KEY]: 'Afrit' });
+      state.tables.copy_check_list = { data: [check('Afrit')] };
+      state.rpc.confirm_copied = { data: 1 };
+    });
+
+    it('asks while the value is the one that was copied and nobody has confirmed it, of this entry and tenant', async () => {
+      await expect(requestPublishAction(ENTRY, 7)).resolves.toMatchObject({ ask: true, version: 7, placeholder: null, copied: { places: [{ key: KEY }], more: 0 } });
+      expect(state.queries.at(-1)).toEqual({ table: 'copy_check_list', filters: [['tenant_id', TENANT_ID], ['entry_id', ENTRY]] });
+      expect(requested()).toEqual([]);
+    });
+
+    it('asks nothing once the value was changed, or its row is gone', async () => {
+      state.rpc.entry_detail_by_id = draft({ [KEY]: 'Afrit, yfirfarið' });
+      await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ requestId: REQUEST });
+      state.rpc.entry_detail_by_id = draft({ [KEY]: 'Afrit' });
+      state.tables.copy_check_list = { data: [] };
+      await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ requestId: REQUEST });
+    });
+
+    it('settles it all once the request is made, and says so only when that was done', async () => {
+      await expect(requestPublishAction(ENTRY, 7, 7)).resolves.toEqual({ requestId: REQUEST, copiedConfirmed: true });
+      state.rpc.confirm_copied = { error: { code: '57014' } };
+      await expect(requestPublishAction(ENTRY, 7, 7)).resolves.toEqual({ requestId: REQUEST });
+      state.calls = [];
+      state.rpc.request_publish = { error: { code: 'P0001', message: 'version_conflict' } };
+      await expect(requestPublishAction(ENTRY, 7, 7)).resolves.toEqual({ error: 'version_conflict' });
+      expect(state.calls.map((call) => call.name)).toEqual(['request_publish']);
+    });
+
+    it('never publishes unasked where the checks could not be read', async () => {
+      state.tables.copy_check_list = { error: { code: '57014' } };
+      await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ error: 'error' });
+      expect(requested()).toEqual([]);
+    });
   });
 
   it('a withdrawal and a send again ask nothing', async () => {

@@ -3,6 +3,7 @@
 import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { compareRevision, type CompareRevisionResult } from '@/editor/server/compare-revision';
+import { copyEntry, type CopyEntryResult } from '@/editor/server/copy-entry';
 import { authOrError, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
 import { compareReplaced, takeBackDraft, type CompareReplacedResult, type TakeBackDraftResult } from '@/editor/server/replaced-drafts';
@@ -26,7 +27,7 @@ export type LoadDraftResult =
   | { ok: true; version: number; data: Record<string, unknown> }
   | { ok: false; code: 'auth' | 'invalid' | 'error' };
 
-export type { CompareReplacedResult, CompareRevisionResult, RestoreRevisionResult, SaveDraftResult, TakeBackDraftResult, UpdateDraftSchemaResult };
+export type { CompareReplacedResult, CompareRevisionResult, CopyEntryResult, RestoreRevisionResult, SaveDraftResult, TakeBackDraftResult, UpdateDraftSchemaResult };
 
 /**
  * The first save of a form that has no entry yet (WR-12): makes the entry with what was written, once for each
@@ -47,6 +48,41 @@ export async function createDraftAction(tenantSlug: string, type: string, key: s
     return await createDraftIn(client, tenant.id, contentType, { key: args.data.key, data, schemaVersion: args.data.schemaVersion });
   } catch {
     return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * „Afrita færslu“ (WR-10): a new, unpublished entry with the text of another's saved draft (`copyEntry`). The
+ * browser sends the entry and a random key of its own, never data: the server reads the draft with the
+ * editor's session. The same key again leads to the same copy.
+ */
+export async function copyEntryAction(id: string, key: string): Promise<CopyEntryResult> {
+  const args = z.object({ id: entryId, key: z.uuid() }).safeParse({ id, key });
+  if (!args.success) return { ok: false, code: 'error' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await copyEntry(client, args.data.id, args.data.key);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/** The most places one confirmation names, and the longest: what a copy records (editor/form/copy-checks.ts). */
+const copiedPlaces = z.array(z.string().min(1).max(1000)).min(1).max(200);
+
+/**
+ * „Á enn við“ (WR-10): the places named of a copied entry are looked over (`api.confirm_copied`, under RLS).
+ * The draft is not touched. `ok` only when the database has answered that it is done.
+ */
+export async function confirmCopiedAction(id: string, places: string[]): Promise<{ ok: boolean }> {
+  const args = z.object({ id: entryId, places: copiedPlaces }).safeParse({ id, places });
+  if (!args.success) return { ok: false };
+  try {
+    const { error } = await (await createEditorClient()).rpc('confirm_copied', { p_entry_id: args.data.id, p_places: args.data.places });
+    return { ok: !error };
+  } catch {
+    return { ok: false };
   }
 }
 
