@@ -17,7 +17,7 @@ import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
 import { useOptionalEditorTenant } from '../tenant-context';
 import { altOnReplace, captionOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
-import { withLinkKey } from '../rich-text-links';
+import { focusText, withLinkKey } from '../rich-text-links';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 import { RichTextLink } from './RichTextLink';
 
@@ -199,7 +199,7 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
   /** Closes the link control; the text takes the focus where it was. */
   const closeLink = () => {
     setLinkAsked(null);
-    if (!editor.isDestroyed) editor.commands.focus();
+    focusText(editor);
   };
   // The library's picker, open to insert an image at the cursor or to replace the selected one.
   const [picking, setPickingTarget] = useState<'insert' | SelectedImage | null>(null);
@@ -208,7 +208,7 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
   // Given to the element itself, Safari puts the caret at the start of the text, the editor takes
   // that for a move of the caret, and the image just put in is no longer the one selected.
   const [fromText, setFromText] = useState(false);
-  const backToText = useMemo<RefObject<HTMLElement | null>>(() => ({ current: { focus: () => void (editor.isDestroyed || editor.view.focus()) } as HTMLElement }), [editor]);
+  const backToText = useMemo<RefObject<HTMLElement | null>>(() => ({ current: { focus: () => focusText(editor, () => editor.view.focus()) } as HTMLElement }), [editor]);
   const setPicking = (target: 'insert' | SelectedImage | null) => {
     if (target !== null) setFromText(editor.view.hasFocus());
     setPickingTarget(target);
@@ -325,7 +325,7 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
           onClose={() => {
             setPicking(null);
             // Focus goes back to the control that opened the picker; when that was nowhere, to the text.
-            if (!editor.isDestroyed && (document.activeElement === null || document.activeElement === document.body)) editor.commands.focus();
+            if (document.activeElement === null || document.activeElement === document.body) focusText(editor);
           }}
         />
       ) : null}

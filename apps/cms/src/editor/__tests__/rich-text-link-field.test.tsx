@@ -33,10 +33,11 @@ vi.mock('@/ui/SearchPalette', () => ({ default: () => <div data-testid="palette"
 
 const { RichTextField } = await import('../form/fields/RichTextField');
 const { EditorTenantProvider } = await import('../form/tenant-context');
-const { linkKeyApplies, typedHref } = await import('../form/rich-text-links');
+const { focusText, linkKeyApplies, typedHref } = await import('../form/rich-text-links');
 const { Sidebar } = await import('@/ui/Sidebar');
 const { richTextDocSchema } = await import('@litljomi/rich-text');
 const { GapCursor } = await import('@tiptap/pm/gapcursor');
+const { TextSelection } = await import('@tiptap/pm/state');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -712,6 +713,72 @@ describe('with nothing selected, the link brings its own words', () => {
     await press('Enter', {}, address()!);
     expect(onChange).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.editor.invalidUrl);
+  });
+});
+
+// Safari gives a text that takes the focus a caret at its start, at times after the editor has put its
+// own selection back; the editor then takes it for a move of the caret (WebKit, 2026-12-29). What a
+// browser does is in e2e/links.spec.ts; here, what `focusText` puts back and what it leaves alone.
+describe('the text takes the focus back with its selection', () => {
+  const frames = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 200))));
+  const at = () => [editorOf().state.selection.from, editorOf().state.selection.to];
+  /** What Safari does a moment after the focus: a caret at the start, which the editor takes as the person's. */
+  const jumpTo = (pos: number) => setTimeout(() => editorOf().view.dispatch(editorOf().state.tr.setSelection(TextSelection.create(editorOf().state.doc, pos))), 5);
+
+  it('a caret that jumps to the very start right after the focus is put back where the selection was', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    await act(async () => focusText(editorOf(), () => (editorOf().view.focus(), void jumpTo(1))));
+    await frames();
+    expect(at()).toEqual([5, 11]);
+  });
+
+  it('a selected image too', async () => {
+    const image = { type: 'image', attrs: { asset: { _ref: IMAGE, _kind: 'asset' }, alt: '' } };
+    await mount({ type: 'doc', content: [{ type: 'paragraph', content: [text('a')] }, image, { type: 'paragraph', content: [text('b')] }] }, { images: true });
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await act(async () => focusText(editorOf(), () => (editorOf().view.focus(), void jumpTo(1))));
+    await frames();
+    expect(at()).toEqual([3, 4]);
+  });
+
+  it('a caret the person put anywhere else stays there, and so does one at the start that was there already', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    await act(async () => focusText(editorOf(), () => (editorOf().view.focus(), void jumpTo(3))));
+    await frames();
+    expect(at()).toEqual([3, 3]);
+    await select(1);
+    await act(async () => focusText(editorOf(), () => editorOf().view.focus()));
+    await frames();
+    expect(at()).toEqual([1, 1]);
+  });
+
+  it('a text that changed meanwhile is left as it is', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    await act(async () =>
+      focusText(editorOf(), () => {
+        editorOf().view.focus();
+        setTimeout(() => {
+          const tr = editorOf().state.tr.insertText('X', 1, 1);
+          editorOf().view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)));
+        }, 5);
+      }),
+    );
+    await frames();
+    expect(at()).toEqual([1, 1]);
+    expect(editorOf().getText()).toBe('XSjá verkin okkar');
+  });
+
+  it('a caret that jumps only after the frames it is watched for is the person\'s', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    await act(async () => focusText(editorOf(), () => editorOf().view.focus()));
+    await frames();
+    await select(1);
+    await frames();
+    expect(at()).toEqual([1, 1]);
   });
 });
 

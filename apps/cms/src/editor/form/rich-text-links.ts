@@ -3,7 +3,7 @@
 // control. No I/O and no component.
 import { canonicalHref } from '@litljomi/rich-text';
 import { addressHref } from '@litljomi/rich-text/editor';
-import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import { Extension, type Editor, type Extensions } from '@tiptap/react';
 import { isSearchKey } from '@/ui/search-key';
 
@@ -73,4 +73,38 @@ export function linkTarget(editor: Editor): LinkTarget {
 export function typedHref(text: string): string | null {
   const typed = text.trim();
   return canonicalHref(typed) ?? addressHref(typed, { deliberate: true });
+}
+
+/** How many frames the text's selection is watched after it takes the focus back (`focusText`). */
+const SETTLE_FRAMES = 4;
+
+/**
+ * Gives the text the focus back with the selection it has, after a control or a picker that worked on
+ * it: `focus` does the focusing, by default the editor's own (`commands.focus`, which also scrolls the
+ * caret into view).
+ *
+ * Safari gives an editable that takes the focus a caret at its start, and where the page was changing
+ * as it did (a picker closing, the link control going away) it does so a moment after the editor has
+ * put its own selection back. The editor then takes that caret for a move by the person, and what is
+ * typed next lands at the top of the text (seen in WebKit, 2026-12-29: every time after an entry was
+ * linked with nothing selected). So for a few frames after the focus, a caret that has jumped to the
+ * very start of an unchanged text is put back where the selection was. Nothing else is touched: a
+ * text that changed, or a selection anywhere else, is the person's own.
+ */
+export function focusText(editor: Editor, focus: () => void = () => void editor.commands.focus()): void {
+  if (editor.isDestroyed) return;
+  const { doc, selection } = editor.state;
+  focus();
+  let frames = SETTLE_FRAMES;
+  const settle = () => {
+    if (editor.isDestroyed || editor.state.doc !== doc) return;
+    const now = editor.state.selection;
+    if (!now.eq(selection) && now.empty && now.from === Selection.atStart(doc).from && editor.view.hasFocus()) {
+      editor.view.dispatch(editor.state.tr.setSelection(selection));
+      return;
+    }
+    frames -= 1;
+    if (frames > 0) requestAnimationFrame(settle);
+  };
+  requestAnimationFrame(settle);
 }
