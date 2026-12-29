@@ -231,6 +231,20 @@ const SCREENS: Record<string, Screen> = {
       await expect(line.getByRole('link').first()).toBeVisible();
     },
   },
+  // WR-06 (increment 3): a value that does not look like what the field holds, here the studio's
+  // email on its contact page. The notice informs and refuses nothing.
+  'field-format': {
+    path: '/contact',
+    serial: true,
+    open: async (page) => {
+      const field = page.locator('#field-email');
+      if ((await field.inputValue()) !== 'nonni@daemi') {
+        await field.fill('nonni@daemi');
+        await expect(page.getByRole('status')).toHaveText(t.editor.saved);
+      }
+      await expect(page.locator('.fnote[data-notice="email"]')).toBeVisible();
+    },
+  },
   // WR-15: the undo line beside a field, here a video's still chosen and then removed. The video is
   // empty again afterwards, so the draft is left as it was.
   'field-undo': {
@@ -337,19 +351,6 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
     },
   },
   // WR-06: a format. The site's „Tagline“ stands for an email field; what is typed is the same each time.
-  'field-format': {
-    path: () => '/site-info',
-    serial: true,
-    open: async (page) => {
-      const field = page.getByLabel('Tagline');
-      if ((await field.inputValue()) !== 'nonni@daemi') {
-        await field.fill('nonni@daemi');
-        await expect(page.getByRole('status')).toHaveText(t.editor.saved);
-      }
-      await expect(page.locator('.fnote[data-notice="email"]')).toBeVisible();
-      await toTop(page.locator('[data-field="title"]').first());
-    },
-  },
   // MD-13: the gallery's count, and in the photo's panel the notice.
   'image-small': {
     path: ({ gallery }) => `/event/${gallery}`,
