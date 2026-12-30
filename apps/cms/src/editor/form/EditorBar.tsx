@@ -14,7 +14,7 @@ import { StatusBadge } from '@/ui/StatusBadge';
 import { useMedia } from '@/ui/use-media';
 import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
-import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import { PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import type { HistoryFrame } from './RevisionHistory';
 import { SiteShare } from './SiteShare';
@@ -405,13 +405,22 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       </a>
     ) : null;
   /** The one action: „Birta“, „Birtir…“ until its commit, a green „Reyna aftur“ after a publish that failed before its commit, or „Opna á vef“. */
-  const action = (className = '') => {
+  const action = (className = '', previewPages: ReactNode = null) => {
     // Nothing to open without a site: the preview stays the way to see it.
-    if (controls.action === 'open') return openSite(className) ?? previewButton;
+    if (controls.action === 'open')
+      return (
+        openSite(className) ?? (
+          <>
+            {previewButton}
+            {previewPages}
+          </>
+        )
+      );
     const words = controls.action === 'retry' ? c.retry : controls.action === 'publishing' ? t.publish.publishing : (scope?.publish ?? t.publish.publish);
     return (
       <>
         {previewButton}
+        {previewPages}
         <Button variant="primary" disabled={blocked || untouched || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
@@ -586,7 +595,8 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               ) : null}
               <span className="bar-acts">
                 {site.retry ? <span className="bar-retry">{retry}</span> : null}
-                {action('bar-open-btn')}
+                {/* Only here: „Birting“ is a modal dialog, which a menu would open behind. */}
+                {action('bar-open-btn', <PreviewPages preview={preview_} disabled={blocked || unmade} />)}
               </span>
             </div>
           </div>

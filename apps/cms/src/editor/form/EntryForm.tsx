@@ -112,6 +112,8 @@ type Props = {
   siteUrl?: string | null;
   /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
   siteHome?: string | null;
+  /** The site's pages the entry is shown on, after the one „Forskoða“ opens (`previewPages`). */
+  previewPages?: readonly string[];
   /** The type's fields side by side in so many columns, where there is room (`TypeDefinition.columns`). */
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
@@ -194,6 +196,7 @@ export function EntryForm({
   sections: givenSections,
   siteUrl = null,
   siteHome = null,
+  previewPages,
   columns,
   workspace = null,
   frame = 'entry',
@@ -608,7 +611,7 @@ export function EntryForm({
     save: <SaveLine state={autosave.state} pending={pending} asked={saveAsked} nothing={untouched} />,
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
-    preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
+    preview: { entryId, fieldLabels, version: autosave.version, pages: previewPages, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
     history: (panel: HistoryFrame) => entryId === null ? null : (
       <RevisionHistory
         {...panel}

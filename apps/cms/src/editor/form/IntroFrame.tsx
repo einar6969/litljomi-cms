@@ -8,7 +8,7 @@ import { Icon } from '@/ui/Icon';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import type { Controls } from '../publish/controls';
-import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import { PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import { PublicationState } from './EditorBar';
 import type { HistoryFrame } from './RevisionHistory';
@@ -88,6 +88,7 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
             {preview_.busy ? t.preview.opening : t.preview.open}
             <Icon name="arrowUpRight" />
           </Button>
+          <PreviewPages preview={preview_} disabled={blocked} name={name} size="sm" />
           <Button variant="primary" size="sm" aria-disabled={publication.publishing || undefined} disabled={blocked} onClick={(e) => (publication.publishing ? undefined : void publication.publishNow(e.currentTarget))}>
             {publication.publishing ? t.publish.publishing : publish}
           </Button>

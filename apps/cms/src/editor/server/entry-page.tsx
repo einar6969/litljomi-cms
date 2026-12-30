@@ -22,6 +22,7 @@ import { structureLabel } from '@/editor/structure';
 import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
 import { t } from '@/i18n/is';
 import { entryName } from '@/lib/page-title';
+import { previewPages } from '@/lib/preview-pages';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { currentTenant, isActive, type MyTenant } from '@/lib/tenant';
@@ -162,6 +163,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     uses,
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
+    previewPages: pagesBeside(getModule(tenant.slug)!, type, entryId, entry.slug ?? null),
     // The entry's own address on the site, by its slug now, whatever its status: „Afrita slóð“ offers
     // it while the entry is published and „Opna á vef“ when nothing waits; the form reads it again
     // after its first publish, which locks the slug.
@@ -239,6 +241,7 @@ export async function newEntryEditor({ tenant, type, client, userId, another }: 
         history={NO_HISTORY}
         trashable
         siteHome={siteHome}
+        previewPages={pagesBeside(manifest, type, pageId, null)}
         back={{ href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`, label: structureLabel(manifest.structure, type.name) ?? type.label, name: t.entries.back }}
         fixedHeading={inHeading ? undefined : type.label}
         sections={formSections(type, inHeading ? type.preview.title : '')}
@@ -248,6 +251,9 @@ export async function newEntryEditor({ tenant, type, client, userId, another }: 
     </main>
   );
 }
+
+/** The pages of the site the entry is shown on beside the one „Forskoða“ opens, each of which the token route accepts. */
+const pagesBeside = (manifest: ModuleManifest, type: ContentType, id: string, slug: string | null): string[] => previewPages(manifest, { id, type: type.name, slug, sortAt: null }).slice(1);
 
 const NO_HISTORY: HistoryPage = { items: [], next: null, site: null, draft: null };
 

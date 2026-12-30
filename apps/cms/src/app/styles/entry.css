@@ -179,6 +179,13 @@
     box-shadow: none;
   }
 
+  /* The other pages to preview, in a menu close beside „Forskoða“ (PreviewPages). */
+  .btn.btn-line.btn-pages {
+    flex: none;
+    margin-left: -4px;
+    padding: 0 10px;
+  }
+
   .bar-acts .btn-go {
     min-width: 68px;
   }
@@ -341,6 +348,10 @@
     .page-entry .bar-acts .btn {
       flex: 1;
       min-height: var(--control-h);
+    }
+
+    .page-entry .bar-acts .btn-pages {
+      flex: none;
     }
 
     /* The history and Meira, under the actions, each with its word. */

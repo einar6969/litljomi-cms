@@ -2,19 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { t } from '@/i18n/is';
-import { Button } from '@/ui/Button';
+import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { Menu, MenuItem } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { previewRefusal } from './status';
 
 export type PreviewTokenAnswer = { status: number; body: unknown };
 
 /** POST /api/preview-token from the editor's own origin, with the session cookies (spec §7.5). */
-async function requestPreviewToken(entryId: string): Promise<PreviewTokenAnswer> {
+async function requestPreviewToken(entryId: string, path?: string): Promise<PreviewTokenAnswer> {
   const res = await fetch('/api/preview-token', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ entryId }),
+    body: JSON.stringify({ entryId, path }),
     credentials: 'same-origin',
     cache: 'no-store',
   });
@@ -38,7 +39,10 @@ type Props = {
   fieldLabels?: Readonly<Record<string, string>>;
   /** The draft version the editor sees: a message about the draft is cleared when it changes. */
   version?: number;
-  request?: (entryId: string) => Promise<PreviewTokenAnswer>;
+  /** The other pages of the site the entry's module shows it on, after the one „Forskoða“ opens (`previewPages`), for `PreviewPages`. */
+  pages?: readonly string[];
+  /** Asks for a token; `path` is one of `pages`, or absent for the first page. */
+  request?: (entryId: string, path?: string) => Promise<PreviewTokenAnswer>;
   /** Opens the new tab; called synchronously in the click. Null when the browser blocked it. */
   openTab?: () => PreviewTab | null;
   /** Used only when the browser blocked the new tab: the old same-tab behaviour. */
@@ -79,22 +83,25 @@ const failureNotice = (a: PreviewTokenAnswer, labels: Readonly<Record<string, st
 /** What opening a preview needs: Props without the button's own `disabled`. */
 export type PreviewOptions = Omit<Props, 'disabled'>;
 
+const NO_PAGES: readonly string[] = [];
+
 /**
  * Opening a preview (spec §7.5, plan M3-12): asks the privileged token route for a preview token
  * of the saved draft and opens the site's preview route with it in a new tab. The site verifies the
- * token, turns on draft mode and shows the entry's page with the draft. The editor's own page never
- * sees a preview secret; the route answers only the token and the site's URL. A draft that does not
- * satisfy its type's publishing requirements gets no token (422 `draft_invalid` with the fields at
- * fault): the new tab is closed and `notice` names the fields, as a refused publish does. Shared by
+ * token, turns on draft mode and shows the entry's page with the draft, a missing text or picture marked
+ * where it belongs. The editor's own page never sees a preview secret; the route answers only the token and
+ * the site's URL. A draft with something wrong that no mark can stand for (a missing date, a value that
+ * won't do) gets no token (422 `draft_invalid` with the fields at fault): the new tab is closed and `notice`
+ * names the fields, as a refused publish does. Shared by
  * the entry's "Forskoða" button and the list's row action (RowActions).
  */
-export function usePreview({ entryId, unsaved, fieldLabels = {}, version, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: PreviewOptions) {
+export function usePreview({ entryId, unsaved, fieldLabels = {}, version, pages = NO_PAGES, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: PreviewOptions) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // What the notice says is about the draft as it was: a changed draft clears it.
   useEffect(() => setNotice(null), [version]);
 
-  const open = async () => {
+  const open = async (path?: string) => {
     setNotice(null);
     if (entryId === null) return;
     if (unsaved()) {
@@ -106,7 +113,7 @@ export function usePreview({ entryId, unsaved, fieldLabels = {}, version, reques
     setBusy(true);
     let answer: PreviewTokenAnswer;
     try {
-      answer = await request(entryId);
+      answer = await (path === undefined ? request(entryId) : request(entryId, path));
     } catch {
       answer = { status: 0, body: null };
     }
@@ -122,7 +129,35 @@ export function usePreview({ entryId, unsaved, fieldLabels = {}, version, reques
     setNotice(failureNotice(answer, fieldLabels));
   };
 
-  return { busy, notice, open };
+  return { busy, notice, open, pages };
+}
+
+/**
+ * The other pages the entry is shown on, in a menu beside „Forskoða“, which opens the first with one click
+ * (decision 117.8). Nothing where there is no other page. A page is named by its address on the site; the
+ * home page by its name. Not for a modal dialog's inside, which a menu would open behind.
+ */
+export function PreviewPages({ preview, disabled, name, size = 'default' }: { preview: ReturnType<typeof usePreview>; disabled: boolean; /** What is previewed, where the page has several previews. */ name?: string; size?: 'default' | 'sm' }) {
+  if (preview.pages.length === 0) return null;
+  return (
+    <Menu
+      label={t.preview.otherPages}
+      disabled={disabled || preview.busy}
+      triggerClassName={`${buttonClasses('secondary', size)} btn-pages`}
+      trigger={
+        <>
+          <span className="sr-only">{name === undefined ? t.preview.otherPages : `${t.preview.otherPages}: ${name}`}</span>
+          <Icon name="chevronDown" />
+        </>
+      }
+    >
+      {preview.pages.map((path) => (
+        <MenuItem key={path} icon="arrowUpRight" onSelect={() => void preview.open(path)}>
+          {path === '/' ? t.home.frontPage : path}
+        </MenuItem>
+      ))}
+    </Menu>
+  );
 }
 
 /** "Forskoða" on the entry's page: `usePreview` as a button, its failure as a notice under it. */

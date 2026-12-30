@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
-import { PreviewButton, type PreviewTab, type PreviewTokenAnswer } from '../publish/PreviewButton';
+import { PreviewButton, PreviewPages, usePreview, type PreviewOptions, type PreviewTab, type PreviewTokenAnswer } from '../publish/PreviewButton';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -180,5 +180,44 @@ describe('PreviewButton', () => {
       expect(request).not.toHaveBeenCalled();
       expect(alertText()).toBe(t.preview.unsaved);
     });
+  });
+});
+
+// Decision 117.8: the entry's other pages, beside the button that opens the first.
+describe('PreviewPages', () => {
+  const Beside = ({ disabled = false, ...options }: PreviewOptions & { disabled?: boolean }) => <PreviewPages preview={usePreview(options)} disabled={disabled} />;
+  const mount = async (options: Partial<PreviewOptions> & { disabled?: boolean }) => {
+    const request = vi.fn(async (): Promise<PreviewTokenAnswer> => ({ status: 200, body: { token: 'a.b', expiresAt: 1, url: URL_OK } }));
+    const navigate = vi.fn();
+    const openTab = vi.fn((): PreviewTab => ({ navigate, close: vi.fn() }));
+    await act(async () => root.render(<Beside entryId={ENTRY} unsaved={() => false} request={request} openTab={openTab} {...options} />));
+    return { request, navigate, openTab };
+  };
+  const items = async () => {
+    await act(async () => void button().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  };
+
+  it('is not there when there is no other page', async () => {
+    await mount({});
+    expect(container.innerHTML).toBe('');
+    await mount({ pages: [] });
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('names each page, the home page by its name, and previews the one chosen, its tab opened in the click', async () => {
+    const { request, navigate, openTab } = await mount({ pages: ['/', '/um-okkur'] });
+    expect(button().textContent).toBe(t.preview.otherPages);
+    const [home, about] = await items();
+    expect([home!.textContent, about!.textContent]).toEqual([t.home.frontPage, '/um-okkur']);
+    await act(async () => about!.click());
+    expect(openTab.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[0]!);
+    expect(request).toHaveBeenCalledWith(ENTRY, '/um-okkur');
+    expect(navigate).toHaveBeenCalledWith(URL_OK);
+  });
+
+  it('is disabled with the button beside it', async () => {
+    await mount({ pages: ['/'], disabled: true });
+    expect(button().disabled).toBe(true);
   });
 });
