@@ -598,8 +598,30 @@ const videoTitle = async (page: Page) => {
   await toTop(title);
 };
 
+const openShare = async (page: Page) => {
+  await chooseFromMenu(page, t.sharedPreview.menu);
+  const dialog = page.getByTestId('share-dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
 /** What the form guides by (increment 3a), on the demo tenant, whose module has each of these. */
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
+  // PP-01: „Deila forskoðun“ before a link, once it is made (each width makes one, in place of the last), and with answers; the entry's card.
+  'share-none': { path: ({ gallery }) => `/event/${gallery}`, open: openShare },
+  'share-made': {
+    path: ({ share }) => `/event/${share}`,
+    serial: true,
+    open: async (page) => {
+      const dialog = await openShare(page);
+      const another = dialog.getByRole('button', { name: t.sharedPreview.another });
+      if (await another.isVisible()) await another.click();
+      await dialog.getByRole('button', { name: t.sharedPreview.make }).click();
+      await expect(dialog.getByTestId('shared-address')).toBeVisible();
+    },
+  },
+  'share-answers': { path: ({ shared }) => `/event/${shared}`, open: openShare },
+  'share-card': { path: ({ shared }) => `/event/${shared}`, open: (page) => page.getByTestId('shared-card').filter({ visible: true }).scrollIntoViewIfNeeded() },
   // Increment 8: a great deal of every kind that waits, short and with „Sýna allar“ (also at 1024 px), what a colleague changed, and a list with
   // its dots and „Allt er rétt“. (A source that fails has no picture: it would fail for every screen at once.)
   'people-start': { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
@@ -728,4 +750,42 @@ test.describe('demo', () => {
     if (screen.serial) test.describe.serial(name, pictures);
     else pictures();
   }
+});
+
+// PP-01: the page of a shared preview, as somebody without an account sees it: open, with what is missing, with the
+// thanks, and ended. The answer is not sent: the pictures only read, so what the server would say is put in its place.
+test.describe('a shared preview', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  const r = t.sharedPreview.reader;
+  const states: Record<string, { at: 'sharedAt' | 'endedAt'; open: (page: Page) => Promise<unknown> }> = {
+    open: { at: 'sharedAt', open: (page) => expect(page.getByRole('button', { name: r.send })).toBeVisible() },
+    missing: {
+      at: 'sharedAt',
+      open: async (page) => {
+        await page.getByText(r.change, { exact: true }).click();
+        await page.getByRole('button', { name: r.send }).click();
+        await expect(page.getByText(r.needName)).toBeVisible();
+      },
+    },
+    answered: {
+      at: 'sharedAt',
+      open: async (page) => {
+        await page.route('**/api/shared-preview/answer', (route) => route.fulfill({ json: { answered: true } }));
+        await page.getByText(r.ok, { exact: true }).click();
+        await page.getByLabel(r.name).fill('Jóna Jónsdóttir');
+        await page.getByRole('button', { name: r.send }).click();
+        await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
+      },
+    },
+    ended: { at: 'endedAt', open: (page) => expect(page.getByRole('heading', { name: r.ended })).toBeVisible() },
+  };
+  for (const [name, { at, open }] of Object.entries(states))
+    for (const [width, height] of [[1440, 900], [375, 812]] as const)
+      test(`shared-page-${name} ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto((JSON.parse(readFileSync(LOOK_DEMO_IDS, 'utf8')) as LookDemoIds)[at]);
+        await open(page);
+        await page.waitForFunction(() => document.fonts.status === 'loaded');
+        await page.screenshot({ path: join(LOOK_SHOTS, `shared-page-${name}-${width}.png`), fullPage: true, animations: 'disabled', style: 'nextjs-portal { display: none }' });
+      });
 });

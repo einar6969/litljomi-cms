@@ -25,8 +25,10 @@ export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
  * these): `help`, a workshop that ends before it starts; `near` and `over`, a video's title close to its
  * limit and past it; `target`, an introduction with a length to aim for; `gallery`, a picture too small
  * for its place beside one that is not; `alt`, another such gallery, for a paste into its alt text.
+ * `share`, `shared`: events to share a preview of, the second with a link and answers; `sharedAt`, `endedAt`: the addresses of its
+ * link and of one that has ended.
  */
-export type LookDemoIds = { help: string; near: string; over: string; target: string; gallery: string; alt: string };
+export type LookDemoIds = { share: string; shared: string; sharedAt: string; endedAt: string; help: string; near: string; over: string; target: string; gallery: string; alt: string };
 /** An editor who is the only one of their site: the seed's labak (the others' looks give their sites a second). */
 export const LOOK_ALONE_SESSION = join(SESSION_DIR, 'look-alone.json');
 export const LOOK_DEMO_SESSION = join(SESSION_DIR, 'look-demo.json');

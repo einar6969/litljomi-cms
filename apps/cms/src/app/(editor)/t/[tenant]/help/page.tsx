@@ -4,6 +4,7 @@ import { buildHelp } from '@/editor/help/build';
 import { HelpView } from '@/editor/help/HelpView';
 import { tenantMetadata } from '@/editor/page-title';
 import { featureEnabled } from '@/editor/server/feature-switch';
+import { sharesPreview } from '@/editor/server/shared-preview';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
@@ -31,12 +32,12 @@ export default async function HelpPage({ params }: Props) {
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
   const client = await createEditorClient();
-  const [autoReleases, schedules, publishLater, linkCheck] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id), featureEnabled(client, 'scheduled_publishing', tenant.id), featureEnabled(client, 'link_check', tenant.id)]);
+  const [autoReleases, schedules, publishLater, linkCheck, shares] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id), featureEnabled(client, 'scheduled_publishing', tenant.id), featureEnabled(client, 'link_check', tenant.id), sharesPreview(client, tenant.id)]);
   return (
     <>
       <TopBar title={tenant.name} />
       <main className="page page-help">
-        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules, publishLater, linkCheck })} />
+        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules, publishLater, linkCheck, sharesPreview: shares })} />
       </main>
     </>
   );
