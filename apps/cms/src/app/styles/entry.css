@@ -1559,4 +1559,77 @@
     margin: 12px 0 0 -8px;
     padding-inline: 8px;
   }
+
+  /* ---- „Svona birtist færslan“ (ShareCardDialog; ST-01) ---- */
+  .share-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .share-body > .btn {
+    align-self: flex-start;
+  }
+
+  .share-reading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-muted);
+  }
+
+  .share-part {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .share-part h3 {
+    font-weight: 600;
+  }
+
+  .share-card,
+  .share-result {
+    overflow: hidden;
+    border: 1px solid var(--muted);
+    border-radius: var(--r-control);
+    overflow-wrap: anywhere;
+  }
+
+  /* The shape of a large card's picture; a picture of another shape is cut as the services cut it. */
+  .share-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    background: var(--muted);
+  }
+
+  .share-words,
+  .share-result {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+  }
+
+  .share-site,
+  .share-address {
+    color: var(--ink-subtle);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .share-title {
+    font-weight: 600;
+  }
+
+  .share-description {
+    color: var(--ink-muted);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
 }

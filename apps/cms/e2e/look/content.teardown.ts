@@ -13,4 +13,5 @@ test('content off', async () => {
   await arrangeLinks('dld', []);
   await setSwitch('dld', 'link_check', false);
   await setSwitch('demo', 'shared_preview', false);
+  await setSwitch('demo', 'share_card', false);
 });

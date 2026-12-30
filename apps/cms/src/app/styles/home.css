@@ -137,6 +137,24 @@
     padding-bottom: 12px;
   }
 
+  /* SI-02: nothing waits, in one quiet line. */
+  .home-quiet {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding-block: 16px;
+  }
+
+  .home-quiet svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--ink-subtle);
+  }
+
+  .home-quiet-head {
+    font-weight: 600;
+  }
+
   .home-work-list {
     display: flex;
     flex-direction: column;

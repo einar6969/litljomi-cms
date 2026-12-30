@@ -21,6 +21,7 @@ import type { Scheduling } from '../publish/use-schedule';
 import type { HistoryFrame } from './RevisionHistory';
 import { SharePreviewQuestion } from './share/SharePreview';
 import type { SharedPreview } from './share/use-shared-preview';
+import { ShareCardDialog } from './ShareCardDialog';
 import { SiteShare } from './SiteShare';
 import { ScheduleLine } from './Unpublish';
 
@@ -237,6 +238,8 @@ type BarProps = {
   siteUrl: string | null;
   /** The address is known to be the one the site serves now (not a slug from before a first publish). */
   addressSure?: boolean;
+  /** „Svona birtist færslan“ (ST-01), where the switch is on and the site shows the type: what is on the screen is saved first. */
+  shareCard?: { save: () => Promise<boolean> } | null;
   /** The time set for the entry to leave the site, and what sets and cancels it. */
   scheduling: Scheduling;
   /** The time set for the draft to be published, and the question „Birta síðar…“ asks, given its close. */
@@ -283,7 +286,7 @@ type BarProps = {
   untouched?: boolean;
 };
 
-type Open = 'history' | 'unpublish' | 'later' | 'share' | 'trash' | 'publication' | null;
+type Open = 'history' | 'unpublish' | 'later' | 'share' | 'card' | 'trash' | 'publication' | null;
 
 /**
  * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
@@ -295,7 +298,7 @@ type Open = 'history' | 'unpublish' | 'later' | 'share' | 'trash' | 'publication
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, scheduling, appearing, publishLaterQuestion, sharing = null, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, shareCard = null, scheduling, appearing, publishLaterQuestion, sharing = null, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -380,7 +383,8 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // A time to publish at: where there is something to publish, and none is set. One to leave at: of what is on the site, or is to be.
   const canPublishLater = appearing.offered && appearing.waiting === null && !appearing.fired && controls.action !== 'open' && !untouched;
   const canLeave = published || (!!appearing.waiting && scheduling.offered);
-  const acts = copy !== null || canCopy || sharing !== null || canPublishLater || canLeave || trashQuestion !== null;
+  const canShowCard = shareCard !== null && preview.entryId !== null && siteLink !== null;
+  const acts = canShowCard || copy !== null || canCopy || sharing !== null || canPublishLater || canLeave || trashQuestion !== null;
   const noteItem = writing?.offered ? writing : null;
   const hasMenu = acts || helpHref !== null || noteItem !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
@@ -590,6 +594,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                       {t.people.notes.addNamed}
                     </MenuItem>
                   ) : null}
+                  {canShowCard ? (
+                    <MenuItem icon="globe" disabled={blocked} onSelect={ask('card')}>
+                      {t.shareCard.title}
+                    </MenuItem>
+                  ) : null}
                   {copy ? (
                     <MenuItem icon="layers" disabled={blocked || copy.state === 'busy'} onSelect={copy.run}>
                       {t.entries.copy}
@@ -610,7 +619,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                       {t.publish.schedule.publish.menu}
                     </MenuItem>
                   ) : null}
-                  {(noteItem || copy || sharing || canCopy || canPublishLater) && (canLeave || trashQuestion) ? <MenuSeparator /> : null}
+                  {(noteItem || canShowCard || copy || sharing || canCopy || canPublishLater) && (canLeave || trashQuestion) ? <MenuSeparator /> : null}
                   {canLeave ? (
                     <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
                       {t.publish.unpublishMenu}
@@ -703,6 +712,9 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         </div>
       </div>
       {scope?.others}
+      {open === 'card' && shareCard && preview.entryId !== null ? (
+        <ShareCardDialog entryId={preview.entryId} save={shareCard.save} fieldLabels={preview.fieldLabels} onClosed={() => setOpen(null)} returnFocus={menuTrigger} />
+      ) : null}
       {open === 'publication' ? (
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
           {(close) => (

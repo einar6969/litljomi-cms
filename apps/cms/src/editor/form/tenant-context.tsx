@@ -11,7 +11,7 @@ import { createContext, useContext } from 'react';
  * `scheduled_withdrawal` is on, so „Taka af vef“ may offer a later time (decision 113.1); absent is off.
  * `sharesPreview`: whether an entry's preview can be shared (switch `shared_preview`, and a site that previews); absent is off.
  */
-export type EditorTenant = { id: string; slug: string; autoReleases?: boolean; sendAgain?: boolean; schedules?: boolean; publishLater?: boolean; sharesPreview?: boolean };
+export type EditorTenant = { id: string; slug: string; autoReleases?: boolean; sendAgain?: boolean; schedules?: boolean; publishLater?: boolean; sharesPreview?: boolean; /** „Svona birtist færslan“ (ST-01): the switch is on and the site shows this type. */ shareCard?: boolean };
 
 const EditorTenantContext = createContext<EditorTenant | null>(null);
 

@@ -125,6 +125,10 @@ export const namesOf = (read: Promise<People>): Promise<Names> =>
     },
   );
 
+/** Whether „Svona birtist færslan“ is offered (ST-01): the site shows entries of the type, and the switch `share_card` is on. */
+const cardOffered = async (client: EditorProps['client'], tenant: EditorProps['tenant'], type: EditorProps['type']): Promise<boolean> =>
+  Object.hasOwn(getModule(tenant.slug)!.site, type.name) && (await featureEnabled(client, 'share_card', tenant.id));
+
 /**
  * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
  * whether the tenant's automatic releases are on (the switch `shared_releases`, asked once with the
@@ -134,7 +138,7 @@ export const namesOf = (read: Promise<People>): Promise<Names> =>
  */
 async function readForm({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, schedules, publishLater, initialSchedules, replaced, copyChecks, uses, previewPages, notes, sharing] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, schedules, publishLater, shareCard, initialSchedules, replaced, copyChecks, uses, previewPages, notes, sharing] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -142,6 +146,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken,
     featureEnabled(client, 'send_again', tenant.id),
     featureEnabled(client, 'scheduled_withdrawal', tenant.id),
     featureEnabled(client, 'scheduled_publishing', tenant.id),
+    cardOffered(client, tenant, type),
     readSchedules(client, tenant.id, entryId),
     // A read that fails takes nothing from the form: the history asks again as it opens.
     readReplaced(client, tenant.id, entryId).catch((error: unknown) => {
@@ -162,7 +167,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken,
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
-    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater, sharesPreview: sharing.offered },
+    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater, sharesPreview: sharing.offered, shareCard },
     initialSchedules,
     initialShared: sharing.shared,
     userId,
@@ -246,13 +251,14 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
 export async function newEntryEditor({ tenant, type, client, userId, names, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId' | 'names'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
   const pageId = randomUUID();
-  const [siteHome, autoReleases, sendAgain, schedules, publishLater, shares, shortcuts, previewPages] = await Promise.all([
+  const [siteHome, autoReleases, sendAgain, schedules, publishLater, shares, shareCard, shortcuts, previewPages] = await Promise.all([
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
     featureEnabled(client, 'scheduled_withdrawal', tenant.id),
     featureEnabled(client, 'scheduled_publishing', tenant.id),
     sharesPreview(client, tenant.id),
+    cardOffered(client, tenant, type),
     readShortcuts(client, tenant, manifest, type),
     pagesBeside(client, tenant, type, { id: pageId, slug: null, data: {} }),
   ]);
@@ -266,7 +272,7 @@ export async function newEntryEditor({ tenant, type, client, userId, names, anot
         another={another}
         pageId={pageId}
         type={type.name}
-        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater, sharesPreview: shares }}
+        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater, sharesPreview: shares, shareCard }}
         userId={userId}
         fields={fields}
         schemaVersion={type.version}

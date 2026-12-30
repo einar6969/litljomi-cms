@@ -33,6 +33,11 @@ const privilegedExceptPreviewTokenPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/token-route(\\.ts)?$))`, message: PREVIEW_TOKEN_ONLY_MESSAGE },
 ];
 // M3-11 (spec §7.5): the preview endpoint's route handler may import only its entry,
+// ST-01: „Svona birtist færslan“ imports `privileged/preview/share-card-route`, under the same rules.
+const SHARE_CARD_ONLY_MESSAGE = 'The share card route may import only privileged/preview/share-card-route from privileged/.';
+const privilegedExceptShareCardPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/share-card-route(\\.ts)?$))`, message: SHARE_CARD_ONLY_MESSAGE },
+];
 // `privileged/preview/endpoint-route`, under the same rules.
 const PREVIEW_ENDPOINT_ONLY_MESSAGE = 'The preview endpoint route may import only privileged/preview/endpoint-route from privileged/.';
 const privilegedExceptPreviewEndpointPaths = [
@@ -227,6 +232,7 @@ const secret = { paths: [], selectors: secretSyntax };
 const privileged = boundary(privilegedPaths);
 const privilegedExceptPipeline = boundary(privilegedExceptPipelinePaths);
 const privilegedExceptPreviewToken = boundary(privilegedExceptPreviewTokenPaths);
+const privilegedExceptShareCard = boundary(privilegedExceptShareCardPaths);
 const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpointPaths);
 const privilegedExceptSharedPreview = boundary(privilegedExceptSharedPreviewPaths);
 const privilegedExceptShare = boundary(privilegedExceptSharePaths);
@@ -315,6 +321,11 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/api/preview-token/route.ts'],
     rules: rulesOf(secret, privilegedExceptPreviewToken, modules, supabase, integrationTests),
+  },
+  // ST-01: the share card route handler may import its entry from privileged/ (§7.5).
+  {
+    files: ['apps/cms/src/app/api/share-card/route.ts'],
+    rules: rulesOf(secret, privilegedExceptShareCard, modules, supabase, integrationTests),
   },
   // M3-11: the preview endpoint's route handler may import its entry from privileged/ (§7.5). The
   // brackets of the dynamic segment are escaped: unescaped, they are a character class.

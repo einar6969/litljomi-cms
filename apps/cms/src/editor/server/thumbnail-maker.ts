@@ -80,6 +80,39 @@ export async function withDecoder<T>(decode: () => Promise<T>): Promise<T | null
   }
 }
 
+/** The widest the picture of a shared link is drawn for the editor (ST-01). */
+export const SHARE_IMAGE_WIDTH = 600;
+
+/**
+ * The picture a site names for its shared link, as the editor is shown it (ST-01): its own width and height, upright,
+ * and a JPEG at most `SHARE_IMAGE_WIDTH` wide as a data URL, which the page's policy allows. Under the same limits as a
+ * thumbnail; null for what a thumbnail is not made of, SVG among them.
+ */
+export async function makeShareImage(bytes: Uint8Array): Promise<{ width: number; height: number; src: string } | null> {
+  if (bytes.byteLength === 0) return null;
+  try {
+    return await withDecoder(async () => {
+      const meta = await sharp(bytes).metadata();
+      if (!meta.format || !DECODED_FORMATS.has(meta.format)) return null;
+      if (!meta.width || !meta.height || meta.width * meta.height > MAX_THUMBNAIL_PIXELS) return null;
+      const footprint = decodeFootprint(meta);
+      if (footprint === null || footprint > MAX_DECODE_BYTES) return null;
+      const small = await sharp(bytes, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
+        .rotate()
+        .resize({ width: SHARE_IMAGE_WIDTH, withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 80 })
+        .timeout({ seconds: THUMBNAIL_TIMEOUT_SECONDS })
+        .toBuffer();
+      // Orientations 5 to 8 lie on their side.
+      const turned = (meta.orientation ?? 1) >= 5;
+      return { width: turned ? meta.height : meta.width, height: turned ? meta.width : meta.height, src: `data:image/jpeg;base64,${small.toString('base64')}` };
+    });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The one place a file's thumbnail may be: `{tenant_id}/{asset_id}/thumb/480.webp`, four path
  * segments where an original has three, so it can never be another file's original. The form

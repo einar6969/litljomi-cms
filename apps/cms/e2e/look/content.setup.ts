@@ -248,6 +248,8 @@ test('content on demo', async ({ page }) => {
     await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
   }
   await rpc('save_draft', { p_entry_id: shared, p_expected_version: 2, p_data: { title: 'Þorláksmessutónleikar', startDate: '2027-05-11', location: 'Harpa' }, p_schema_version: 1, p_title: 'Þorláksmessutónleikar', p_sort_at: null, p_preview_detail: null });
+  // ST-01: „Svona birtist færslan“ in an event's „Meira“.
+  await setSwitch('demo', 'share_card', true);
 
   // Increment 8: partners to go stale, events a colleague has changed and left notes on, and one for the trash.
   for (const [i, name] of ['Hljómahöllin', 'Bakaríið við höfnina', 'Vélsmiðjan'].entries()) {
