@@ -17,6 +17,7 @@ import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice } from '@/ui/Notice';
 import { LabelEnd } from '@/ui/LabelEnd';
 import type { FieldProps } from '../field-registry';
+import { useLocked } from '../locked';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
 import { withPlaceholderMarks } from '../placeholder-marks';
 import { useOptionalEditorTenant } from '../tenant-context';
@@ -153,13 +154,18 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     },
   });
 
+  const locked = useLocked();
+  useEffect(() => {
+    editor?.setEditable(!locked, false);
+  }, [editor, locked]);
+
   return (
     <div className="fld">
       <span id={labelId} className="lab">
         {label}
         {required ? <RequiredMarker /> : null}
       </span>
-      <div className="rt-box">
+      <div className="rt-box" data-locked={locked ? '' : undefined}>
         {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} onImageRemoved={setRemovedImage} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>

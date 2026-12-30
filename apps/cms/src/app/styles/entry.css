@@ -598,6 +598,11 @@
     min-width: 0;
   }
 
+  /* What disables a field's control while the form is locked (locked.tsx): no box of its own. */
+  .as-one {
+    display: contents;
+  }
+
   .page-ed .ed-head {
     padding: 4px 6px 10px;
   }
@@ -790,8 +795,8 @@
   }
 
   /* A name already said by the section's heading: kept for a screen reader. */
-  [data-named] > .fld > .lab,
-  [data-named] > .fld > fieldset > legend,
+  [data-named] > .as-one > .fld > .lab,
+  [data-named] > .as-one > .fld > fieldset > legend,
   .ed-sec-aside [data-named] .lv-title {
     position: absolute;
     width: 1px;
@@ -802,7 +807,7 @@
   }
 
   /* And the box of a group that is its section. */
-  [data-named] > .fld > fieldset > .grp {
+  [data-named] > .as-one > .fld > fieldset > .grp {
     padding: 0;
     border: 0;
     background: none;
@@ -998,9 +1003,9 @@
     height: 14px;
   }
 
-  [data-refused] > .fld :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select),
-  [data-refused] > .fld .drop,
-  [data-refused] > .fld .seg {
+  [data-refused] > .as-one > .fld :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select),
+  [data-refused] > .as-one > .fld .drop,
+  [data-refused] > .as-one > .fld .seg {
     border-color: var(--danger);
     background-color: var(--danger-bg);
   }

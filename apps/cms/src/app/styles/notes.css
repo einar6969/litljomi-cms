@@ -438,21 +438,28 @@
     }
   }
 
+  /* A locked form's (`NotedField`): the mark stands under the field, whose control is disabled. */
+  .memos-locked {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
   /* The name of a field alone in its section is the section's heading: the mark stands at the section's corner. */
   [data-named] {
     position: relative;
   }
 
-  [data-named] > .fld:has(> .lab-end) > .lab-end,
-  [data-named] > .fld > fieldset > .lab-end {
+  [data-named] > .as-one > .fld:has(> .lab-end) > .lab-end,
+  [data-named] > .as-one > .fld > fieldset > .lab-end {
     position: absolute;
     top: -46px;
     right: 0;
   }
 
   /* With a line of help the section has its name beside its field, and the mark stands after the field. */
-  .ed-sec-aside [data-named] > .fld:has(> .lab-end) > .lab-end,
-  .ed-sec-aside [data-named] > .fld > fieldset > .lab-end {
+  .ed-sec-aside [data-named] > .as-one > .fld:has(> .lab-end) > .lab-end,
+  .ed-sec-aside [data-named] > .as-one > .fld > fieldset > .lab-end {
     position: static;
     grid-area: auto / 1 / auto / -1;
     justify-self: end;

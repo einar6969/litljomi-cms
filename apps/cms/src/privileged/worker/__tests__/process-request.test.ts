@@ -176,6 +176,22 @@ describe('processRequestById', () => {
     expect(called('worker_commit_publish')).toEqual([]);
   });
 
+  it.each([
+    ['2027-01-04T12:00:00Z', true],
+    ['2027-01-05T11:59:00Z', false],
+  ])('a publication whose set time was %s is refused only when that is more than a day before it was made', async (scheduledFor, late) => {
+    const data = read({});
+    handlers = {
+      worker_claim_request: () => ({ data: claimed() }),
+      worker_read_request: () => ({ data: { ...data, request: { ...data.request, scheduled_for: scheduledFor, requested_at: '2027-01-05T12:01:00Z' } } }),
+      worker_reject_request: () => ({}),
+      worker_commit_publish: () => ({ data: 'committed' }),
+    };
+    const outcome = await processRequestById('r1');
+    expect(outcome.status).toBe(late ? 'failed_validation' : 'committed');
+    expect(called('worker_reject_request').map((c) => c.args.p_error)).toEqual(late ? [{ code: 'schedule_late' }] : []);
+  });
+
   it('the two codes are distinct', () => {
     expect(DRAFT_OUTDATED).not.toBe(DRAFT_SCHEMA_AHEAD);
   });

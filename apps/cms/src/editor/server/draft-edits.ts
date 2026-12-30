@@ -22,9 +22,9 @@ type Data = Record<string, unknown>;
 /**
  * `outdated`: the draft is of an older version of its type, which the editor brings up to date in the entry
  * itself (§5.3). `gone`: the change has nothing to change there. `same`: the draft is already as the change
- * would make it. `conflict`: somebody was saving, twice.
+ * would make it. `conflict`: somebody was saving, twice. `locked`: the draft waits for the time it is to be published.
  */
-export type EditFailure = 'gone' | 'same' | 'outdated' | 'conflict' | 'auth' | 'error';
+export type EditFailure = 'gone' | 'same' | 'outdated' | 'locked' | 'conflict' | 'auth' | 'error';
 export type EditResult = { ok: true; context: EntryContext; before: EntryDetail; data: Data; version: number } | { ok: false; code: EditFailure };
 
 const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -50,7 +50,7 @@ export async function editDraft(client: SupabaseClient, entryId: string, tenantI
     if (data === 'gone' || data === 'same') return { ok: false, code: data };
     const saved = await saveDraftIn(client, context, { entry: { expectedVersion: before.draft_version }, data, schemaVersion: context.type.version });
     if (saved.ok) return { ok: true, context, before, data, version: saved.version };
-    if (saved.code !== 'version_conflict') return { ok: false, code: saved.code === 'auth' ? 'auth' : 'error' };
+    if (saved.code !== 'version_conflict') return { ok: false, code: saved.code === 'auth' ? 'auth' : saved.code === 'draft_locked' ? 'locked' : 'error' };
   }
   return { ok: false, code: 'conflict' };
 }

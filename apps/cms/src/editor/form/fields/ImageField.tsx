@@ -21,6 +21,7 @@ import type { FieldProps } from '../field-registry';
 import { ImageCard } from '../lists/ImageCard';
 import { removedLine, useRemoved } from '../undo';
 import { RemovedLine } from '../UndoLine';
+import { useLocked } from '../locked';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -261,9 +262,10 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
   // none while an upload is on its way, and only into an empty field. Heard on the window, where the
   // browser sends a paste made outside text; a paste elsewhere on the page, or into this field's alt
   // text, is not this field's.
+  const locked = useLocked();
   const pasted = useRef((_file: File) => {});
   pasted.current = (file) => {
-    if (!busy) void upload(file);
+    if (!busy && !locked) void upload(file);
   };
   const empty = useRef(ref === null);
   empty.current = ref === null;
@@ -283,8 +285,8 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     onDragOver: (event: DragEvent) => {
       if (!hasFiles(event)) return;
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
-      setOver(true);
+      if (event.dataTransfer) event.dataTransfer.dropEffect = busy || locked ? 'none' : 'copy';
+      setOver(!locked);
     },
     onDragLeave: (event: DragEvent) => {
       if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false);
@@ -294,7 +296,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
       event.preventDefault();
       setOver(false);
       const file = event.dataTransfer.files[0];
-      if (file && !busy) void upload(file);
+      if (file && !busy && !locked) void upload(file);
     },
   };
 

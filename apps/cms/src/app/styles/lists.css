@@ -52,7 +52,7 @@
   }
 
   /* Whole lists under one another are parts of the page: a hairline between them, as between sections. */
-  .ed-sec:not(.ed-cols) > [data-field]:has(> .lv) + [data-field]:has(> .lv) {
+  .ed-sec:not(.ed-cols) > [data-field]:has(> .as-one > .lv) + [data-field]:has(> .as-one > .lv) {
     margin-top: 12px;
     padding-top: 28px;
     border-top: 1px solid var(--border);
@@ -497,7 +497,7 @@
     font: 500 13px/18px var(--body);
   }
 
-  [data-refused] > .fld .refc {
+  [data-refused] > .as-one > .fld .refc {
     border-color: var(--danger);
     background: var(--danger-bg);
   }

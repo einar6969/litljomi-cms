@@ -7,8 +7,11 @@ import { isEmpty } from './form/version-refs';
 import { decideLeft, type LeftSaid, type LeftStore } from './left-unsaved';
 import type { UnsavedCopy, UnsavedStore } from './unsaved';
 
-/** `outdated`: the type has changed since the form was opened (a deploy), so nothing can be saved from it any more. */
-export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored' | 'outdated';
+/**
+ * `outdated`: the type has changed since the form was opened (a deploy), so nothing can be saved from it any more.
+ * `locked`: nor here, for somebody has set a time for the draft to be published since (§6.1).
+ */
+export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored' | 'outdated' | 'locked';
 
 /**
  * One save of the entry's draft: `saveDraftAction` with the form's user bound to it. `over`: the editor
@@ -227,8 +230,8 @@ export class AutosaveController {
     this.seq += 1;
     this.persist();
     // A restored copy is saved only when the editor chooses to (saveRestored): edits are kept until then.
-    // Nor can anything be saved from an outdated form: they stay on the screen, to be copied.
-    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
+    // Nor can anything be saved from an outdated form or into a locked draft: they stay on the screen, to be copied.
+    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated' || this.snapshot.state === 'locked') return;
     if (this.snapshot.state === 'saved') this.set({ state: 'idle' });
     // Something waits now though the snapshot is the same: who watches `unsettled()` is told.
     else if (first) this.notify();
@@ -243,7 +246,7 @@ export class AutosaveController {
    */
   private takenBack(data: unknown): boolean {
     const s = this.snapshot.state;
-    if (this.id !== null || this.inFlight || this.unanswered !== null || this.createFailed || s === 'restored' || s === 'outdated' || !holdsNothing(data)) return false;
+    if (this.id !== null || this.inFlight || this.unanswered !== null || this.createFailed || s === 'restored' || s === 'outdated' || s === 'locked' || !holdsNothing(data)) return false;
     this.clearTimer();
     this.pending = null;
     this.seq += 1;
@@ -262,7 +265,7 @@ export class AutosaveController {
    * nothing: it reads the newer version again if that failed.
    */
   retry(): void {
-    if (this.closed || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
+    if (this.closed || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated' || this.snapshot.state === 'locked') return;
     if (this.snapshot.state === 'conflict') {
       if (this.snapshot.theirs?.status === 'failed') void this.loadTheirs();
       return;
@@ -358,7 +361,7 @@ export class AutosaveController {
    */
   saveNow(): void {
     const s = this.snapshot.state;
-    if (this.closed || s === 'conflict' || s === 'restored' || s === 'outdated') return;
+    if (this.closed || s === 'conflict' || s === 'restored' || s === 'outdated' || s === 'locked') return;
     if ((s === 'error' || s === 'signed_out') && this.pending !== null && !this.inFlight) this.retry();
     else this.flushWaiting(false);
   }
@@ -650,7 +653,7 @@ export class AutosaveController {
 
   private blockedState(): boolean {
     const s = this.snapshot.state;
-    return s === 'conflict' || s === 'signed_out' || s === 'restored' || s === 'outdated';
+    return s === 'conflict' || s === 'signed_out' || s === 'restored' || s === 'outdated' || s === 'locked';
   }
 
   private releaseHold(id: number): void {
@@ -701,7 +704,7 @@ export class AutosaveController {
   /** `force`: also after unmount, for the edits `dispose` sends once (directly or after a save in flight). */
   private async save(force = false, only?: { data: unknown; seq: number }, exit = false): Promise<void> {
     if (this.closed || (this.disposed && !force) || this.pending === null) return;
-    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
+    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated' || this.snapshot.state === 'locked') return;
     // A later pending document stays pending (`clean` is false): it is held, then saved.
     const { data } = only ?? this.pending;
     const sent = only?.seq ?? this.seq;
@@ -747,6 +750,8 @@ export class AutosaveController {
         } else next = { state: 'conflict' };
       } else if (result.code === 'outdated') {
         next = { state: 'outdated' };
+      } else if (result.code === 'draft_locked') {
+        next = { state: 'locked' };
       } else if (result.code === 'auth') {
         next = { state: 'signed_out' };
       } else {

@@ -252,9 +252,8 @@ select tests.act_as_owner();
 select tests.pass('5 minutes');
 delete from cms.memberships where user_id = tests.persona('outsider');
 select is(tests.fire(), 1, 'the request is made');
-select tests.work();
 select results_eq($$ select status, error ->> 'code' from cms.publish_requests where entry_id = tests.entry('c561') order by requested_at desc, id desc limit 1 $$,
-  $$ values ('rejected', 'forbidden') $$, 'and refused');
+  $$ values ('rejected', 'forbidden') $$, 'and refused as it is made');
 select is((select published_rev_id from cms.entries where id = tests.entry('c561')), null, 'nothing is published');
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.save('c561'), '8', 'and the draft is free');
@@ -442,11 +441,12 @@ begin
         for k in 1..2 loop
           continue when exists (select 1 from pg_catalog.jsonb_array_elements(queue) q where (q ->> 0)::int = k);
           if up[k] <= clock then
-            queue := queue || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_array(k, 'publish', ver[k], up_by[k], 1));
+            -- Set by somebody without access: refused as it is made.
+            if up_by[k] = 1 or b_in then queue := queue || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_array(k, 'publish', ver[k], up_by[k], 1)); end if;
             up[k] := null; up_by[k] := null; n := n - 1; fired := fired + 1;
           elsif down[k] <= clock then
             if live[k] is not null then
-              queue := queue || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_array(k, 'unpublish', null, down_by[k], 1));
+              if down_by[k] = 1 or b_in then queue := queue || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_array(k, 'unpublish', null, down_by[k], 1)); end if;
               n := n - 1;
             end if;
             down[k] := null; down_by[k] := null;

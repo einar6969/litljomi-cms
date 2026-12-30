@@ -183,6 +183,10 @@ async function migrateOne(ctx: Context, first: OutdatedDraft): Promise<Outcome> 
       ctx.error(`REPORTED ${draft.entry_id}: the draft no longer exists (not_found)`);
       return 'reported';
     }
+    if (saved.message === 'draft_locked') {
+      ctx.error(`REPORTED ${draft.entry_id}: a time is set for it to be published (draft_locked); draft left at schema version ${draft.schema_version}, and its publication will be refused unless it is cancelled and the draft updated`);
+      return 'reported';
+    }
     if (saved.message !== 'version_conflict') throw new Failure(`FAILED: saving draft ${draft.entry_id}: ${saved.detail}`);
     if (attempt === 2) {
       ctx.error(`REPORTED ${draft.entry_id}: changed during the migration twice (version_conflict); draft left as it is`);
@@ -246,6 +250,10 @@ async function backfillOne(ctx: Context, first: OutdatedDraft): Promise<Backfill
     }
     if (saved.message === 'not_found') {
       ctx.error(`REPORTED ${draft.entry_id}: the draft no longer exists (not_found)`);
+      return 'reported';
+    }
+    if (saved.message === 'draft_locked') {
+      ctx.error(`REPORTED ${draft.entry_id}: a time is set for it to be published (draft_locked); left as it is`);
       return 'reported';
     }
     if (saved.message !== 'version_conflict') throw new Failure(`FAILED: writing the detail of ${draft.entry_id}: ${saved.detail}`);

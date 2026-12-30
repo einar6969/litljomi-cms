@@ -31,12 +31,12 @@ export default async function HelpPage({ params }: Props) {
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
   const client = await createEditorClient();
-  const [autoReleases, schedules] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id)]);
+  const [autoReleases, schedules, publishLater] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id), featureEnabled(client, 'scheduled_publishing', tenant.id)]);
   return (
     <>
       <TopBar title={tenant.name} />
       <main className="page page-help">
-        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules })} />
+        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules, publishLater })} />
       </main>
     </>
   );

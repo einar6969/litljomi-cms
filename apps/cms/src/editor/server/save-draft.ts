@@ -20,8 +20,11 @@ export type SaveDraftResult =
    * null or absent when that is not known. It says nothing of what else publishing checks.
    */
   | { ok: true; version: number; gaps?: Gap[] | null; entryId?: string }
-  /** `outdated`: the form is of another version of the type than the one deployed now. Nothing was saved. */
-  | { ok: false; code: 'version_conflict' | 'outdated' | 'made' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[]; entryId?: string };
+  /**
+   * `outdated`: the form is of another version of the type than the one deployed now. `draft_locked`: a time is set
+   * for the draft to be published, and nothing changes it until then (§6.1). Nothing was saved.
+   */
+  | { ok: false; code: 'version_conflict' | 'draft_locked' | 'outdated' | 'made' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[]; entryId?: string };
 
 /** The top-level fields that changed since the version the save expects: what the exit endpoint carries. */
 export type DraftChange = { set: Record<string, unknown>; unset: readonly string[] };
@@ -104,7 +107,7 @@ export async function saveDraftIn(client: SupabaseClient, context: EntryContext,
     p_sort_at: sortAt,
     p_preview_detail: detail,
   });
-  if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
+  if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict', 'draft_locked']) };
   if (typeof result.data !== 'number') return { ok: false, code: 'error' };
   await syncSlug(client, context.entryId, context.slug, title);
   return { ok: true, version: result.data, gaps: gapsOf(context.type, parsed.data) };

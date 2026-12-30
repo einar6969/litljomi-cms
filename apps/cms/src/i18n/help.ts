@@ -27,7 +27,7 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * it waits for the next publication. `schedules`: a time can be set for an entry to leave the site (the
  * switch `scheduled_withdrawal`).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules';
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
 export type HelpTask = { readonly title: string; readonly lines: readonly HelpLine[] };
@@ -80,6 +80,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Breytingar á birtri færslu fara ekki á vefinn fyrr en þú birtir aftur. Þangað til stendur „{entries.statuses.changed}“ við uppkastið og gestir sjá síðustu birtu útgáfuna.',
       { when: 'workspace', text: 'Þar sem nokkrar síður eru saman í flipum er hver síða birt fyrir sig. Hnappurinn segir hvaða síðu hann birtir.' },
       'Hvort breytingin er komin á vefinn sést á línunni „{publish.controls.site}“.',
+      // Phase V, Release 3 (decision 118).
+      { when: 'publishLater', text: 'Ef færslan á að birtast síðar velurðu „{entries.bar.more}“, „{publish.schedule.publish.menu}“ og síðan dag og tíma. Hún birtist þá sjálfkrafa, eins og hún var þegar þú valdir tímann. Þangað til er hún læst. Þú eða annar ritstjóri getur hætt við með „{publish.schedule.publish.cancel}“ og þá er aftur hægt að breyta henni.' },
     ],
   },
   'site-status': {

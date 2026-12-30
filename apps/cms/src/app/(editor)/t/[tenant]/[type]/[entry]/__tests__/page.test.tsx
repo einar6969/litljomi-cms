@@ -16,9 +16,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 const form = vi.hoisted(() => ({ together: null as { notes: unknown; names: Promise<unknown> } | null }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; initialSchedule: unknown; back: { href: string }; together: { notes: unknown; names: Promise<unknown> } }) => (
+  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; initialSchedules: unknown; back: { href: string }; together: { notes: unknown; names: Promise<unknown> } }) => (
     ((form.together = p.together), null),
-    <div data-notes={JSON.stringify(p.together.notes)} data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} data-schedule={JSON.stringify(p.initialSchedule)} />
+    <div data-notes={JSON.stringify(p.together.notes)} data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} data-schedule={JSON.stringify(p.initialSchedules)} />
   ),
 }));
 vi.mock('@/editor/form/NewEntryForm', () => ({
@@ -60,7 +60,7 @@ const state = vi.hoisted(() => ({
   replacedError: null as { code: string } | null,
   status: null as unknown,
   notes: [] as unknown[] | null,
-  schedules: [] as { due_at: string }[] | null,
+  schedules: [] as { action: string; due_at: string }[] | null,
   /** api.feature_enabled for `shared_releases`: its answer, or a failure. */
   feature: { data: false, error: null } as { data: unknown; error: { code: string } | null } | 'throw',
   singleton: false,
@@ -233,7 +233,7 @@ describe('the entry page', () => {
   it("asks the tenant's switches for automatic releases and for sending again once each, with the form, and gives the form their answers", async () => {
     state.feature = { data: true, error: null };
     let html = await render();
-    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`, `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`, `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`, `rpc:feature_enabled:scheduled_publishing,${TENANT.id}`]);
     expect(html).toContain('data-auto-releases="true"');
     // „Reyna aftur“ at the site line only where the switch `send_again` is on (stage 6).
     expect(html).toContain('data-send-again="true"');
@@ -243,17 +243,17 @@ describe('the entry page', () => {
       state.feature = feature;
       state.log = [];
       html = await render();
-      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(3);
+      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(4);
       expect(html).toContain('data-auto-releases="false"');
       expect(html).toContain('data-send-again="false"');
     }
   });
 
   it('gives the form the time that waits to the minute, and tells a failed read from none', async () => {
-    state.schedules = [{ due_at: '2027-01-05T10:00:00+00:00' }];
-    expect(await render()).toContain('data-schedule="{&quot;at&quot;:&quot;2027-01-05T10:00+00:00&quot;}"');
+    state.schedules = [{ action: 'unpublish', due_at: '2027-01-05T10:00:00+00:00' }];
+    expect(await render()).toContain('data-schedule="{&quot;publish&quot;:null,&quot;unpublish&quot;:{&quot;at&quot;:&quot;2027-01-05T10:00+00:00&quot;}}"');
     state.schedules = [];
-    expect(await render()).toContain('data-schedule="null"');
+    expect(await render()).toContain('data-schedule="{&quot;publish&quot;:null,&quot;unpublish&quot;:null}"');
     state.schedules = null;
     expect(await render()).toContain('data-schedule="&quot;unread&quot;"');
   });
@@ -274,7 +274,7 @@ describe('the entry page', () => {
       `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,
       `rpc:feature_enabled:shared_releases,${TENANT.id}`,
       `rpc:feature_enabled:send_again,${TENANT.id}`,
-      `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`,
+      `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`, `rpc:feature_enabled:scheduled_publishing,${TENANT.id}`,
       `rpc:entry_uses:${ENTRY_ID}`,
     ]);
   });

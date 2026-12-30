@@ -15,7 +15,7 @@ import type { PublicationStatusRow } from '../publish/status';
 import type { Publication, PublicationOptions } from '../publish/use-publication';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), schedulePublishAction: vi.fn(), unschedulePublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 
 const { EditorBar } = await import('../form/EditorBar');
 const { HelpPageProvider } = await import('@/ui/HelpLink');
@@ -163,6 +163,8 @@ function Harness(setup: Setup) {
         column={setup.column}
         siteLink={siteLink}
         scheduling={NO_TIME}
+        appearing={{ ...NO_TIME, action: 'publish' }}
+        publishLaterQuestion={() => null}
         unpublishQuestion={() => null}
         trashQuestion={null}
         notes={null}
@@ -172,7 +174,7 @@ function Harness(setup: Setup) {
   );
 }
 
-const NO_TIME = { offered: false, waiting: null, busy: false, set: async () => null, cancel: async () => undefined, problem: null, said: '' };
+const NO_TIME = { action: 'unpublish', offered: false, waiting: null, busy: false, set: async () => null, cancel: async () => false, forget: () => undefined, fired: false, problem: null, said: '' } as const;
 
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 async function renderBar(setup: Setup) {

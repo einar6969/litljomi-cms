@@ -16,6 +16,7 @@ import { fill, useListItems } from '../lists/list-items';
 import { ReferenceCards } from '../lists/ReferenceCards';
 import { TextLines } from '../lists/TextLines';
 import { refOf, useReferenceOptions, type LoadedReferences } from '../lists/use-reference-options';
+import { useLocked } from '../locked';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems, useRefusedItems } from '../refused-items';
 
 /**
@@ -84,6 +85,8 @@ function BoxedList({ id, label, required, value, onChange, of, min, max, help, n
   const list = useListItems<unknown>({ value, onChange, max, label: of?.label ?? label });
   const { items } = list;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  // The buttons that open an item are held with the rest: a locked form shows them all.
+  const locked = useLocked();
   const [focus, setFocus] = useState<Focus | null>(null);
   // Dragging starts from the handle only, so text in an item's inputs stays selectable.
   const [armed, setArmed] = useState<string | null>(null);
@@ -183,7 +186,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max, help, n
         {items.map((item, index) => {
           const name = list.nameOf(index);
           const say = (s: string) => fill(s, { item: name });
-          const closed = collapsible && !open.has(item._key);
+          const closed = collapsible && !locked && !open.has(item._key);
           const bodyId = `${id}-${item._key}-body`;
           const summary = itemSummary(of, item.value, loaded);
           return (

@@ -46,7 +46,7 @@ vi.mock('@/lib/worker-trigger', () => ({
 }));
 
 const { contentHash } = await import('@litljomi/cms-schema');
-const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction, scheduleUnpublishAction, unscheduleUnpublishAction } = await import('../publish-actions');
+const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction, schedulePublishAction, scheduleUnpublishAction, unschedulePublishAction, unscheduleUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REQUEST = '00000000-0000-4000-8000-0000000000d1';
@@ -428,6 +428,41 @@ describe('a set time to leave the site', () => {
     state.user = null;
     await expect(unscheduleUnpublishAction(ENTRY)).resolves.toEqual({ error: 'auth' });
     await expect(scheduleUnpublishAction(ENTRY, AT)).resolves.toEqual({ error: 'auth' });
+  });
+});
+
+// The same point of decision 113, the other way: what the worker would refuse is asked while somebody is there to answer.
+describe('a set time to be published at', () => {
+  const AT = '2027-01-05T10:00+00:00';
+  const draft = (over: Record<string, unknown> = {}) => (state.rpc.entry_detail_by_id = { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name, draft_version: 7, schema_version: TYPE.version, data: {}, ...over } });
+  const asked = () => state.calls.map((call) => call.name);
+
+  it('a draft that lacks what publishing needs is refused before the time is set, and so are another version and an outdated draft', async () => {
+    draft();
+    await expect(schedulePublishAction(ENTRY, 7, AT)).resolves.toEqual({ error: 'gaps' });
+    draft({ draft_version: 8 });
+    await expect(schedulePublishAction(ENTRY, 7, AT)).resolves.toEqual({ error: 'conflict' });
+    draft({ schema_version: TYPE.version - 1 });
+    await expect(schedulePublishAction(ENTRY, 7, AT)).resolves.toEqual({ error: 'outdated' });
+    expect(asked()).not.toContain('schedule_publish');
+  });
+
+  it('refuses anything but an entry, a version and a time to the minute with its offset, before any call', async () => {
+    for (const [id, version, at] of [['x', 7, AT], [ENTRY, 0, AT], [ENTRY, 7, '2027-01-05'], [ENTRY, 7, 'infinity']] as const) {
+      await expect(schedulePublishAction(id, version, at)).resolves.toEqual({ error: 'invalid' });
+    }
+    await expect(unschedulePublishAction('x')).resolves.toEqual({ error: 'invalid' });
+    expect(state.calls).toEqual([]);
+  });
+
+  it('cancels it with the editor\'s session, and tells a cancelling from nothing having waited', async () => {
+    state.rpc.unschedule_publish = { data: true };
+    await expect(unschedulePublishAction(ENTRY)).resolves.toEqual({ cancelled: true });
+    state.rpc.unschedule_publish = { data: false };
+    await expect(unschedulePublishAction(ENTRY)).resolves.toEqual({ cancelled: false });
+    state.user = null;
+    await expect(unschedulePublishAction(ENTRY)).resolves.toEqual({ error: 'auth' });
+    await expect(schedulePublishAction(ENTRY, 7, AT)).resolves.toEqual({ error: 'auth' });
   });
 });
 

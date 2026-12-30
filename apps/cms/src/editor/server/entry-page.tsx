@@ -35,7 +35,7 @@ import { reviewLine } from './review-line';
 import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { readNotes } from './people';
-import { readSchedule } from './schedule';
+import { readSchedules } from './schedule';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
@@ -133,14 +133,15 @@ export const namesOf = (read: Promise<People>): Promise<Names> =>
  */
 async function readForm({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, schedules, initialSchedule, replaced, copyChecks, uses, previewPages, notes] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, schedules, publishLater, initialSchedules, replaced, copyChecks, uses, previewPages, notes] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
     featureEnabled(client, 'scheduled_withdrawal', tenant.id),
-    readSchedule(client, tenant.id, entryId),
+    featureEnabled(client, 'scheduled_publishing', tenant.id),
+    readSchedules(client, tenant.id, entryId),
     // A read that fails takes nothing from the form: the history asks again as it opens.
     readReplaced(client, tenant.id, entryId).catch((error: unknown) => {
       console.error('[editor] the replaced drafts could not be read:', error instanceof Error ? error.message : 'unknown error');
@@ -158,8 +159,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken,
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
-    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules },
-    initialSchedule,
+    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater },
+    initialSchedules,
     userId,
     entryId,
     // With the types a link in a text may lead to: those with a page of their own on the site.
@@ -241,11 +242,12 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
 export async function newEntryEditor({ tenant, type, client, userId, names, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId' | 'names'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
   const pageId = randomUUID();
-  const [siteHome, autoReleases, sendAgain, schedules, shortcuts, previewPages] = await Promise.all([
+  const [siteHome, autoReleases, sendAgain, schedules, publishLater, shortcuts, previewPages] = await Promise.all([
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
     featureEnabled(client, 'scheduled_withdrawal', tenant.id),
+    featureEnabled(client, 'scheduled_publishing', tenant.id),
     readShortcuts(client, tenant, manifest, type),
     pagesBeside(client, tenant, type, { id: pageId, slug: null, data: {} }),
   ]);
@@ -259,13 +261,12 @@ export async function newEntryEditor({ tenant, type, client, userId, names, anot
         another={another}
         pageId={pageId}
         type={type.name}
-        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules }}
+        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater }}
         userId={userId}
         fields={fields}
         schemaVersion={type.version}
         titleKey={type.preview.title}
         initialStatus={null}
-        initialSchedule={null}
         history={NO_HISTORY}
         trashable
         siteHome={siteHome}

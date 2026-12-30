@@ -6,6 +6,7 @@ import { isSingleton } from '@litljomi/cms-schema';
 import { describeFields, formSections } from '@/editor/form/descriptors';
 import { titleInHeading } from '@/editor/form/title-in-heading';
 import { findingsOf } from '@/editor/publish/checks';
+import { gapsOf } from '@/editor/publish/gaps';
 import { MAX_AT_ONCE } from '@/editor/publish/several';
 import { anchor, byReadingOrder, locate, type Step } from '@/editor/publish/places';
 import { readOpenChecks } from '@/editor/server/copy-checks';
@@ -237,17 +238,19 @@ export async function requestUnpublishAction(entryIdArg: string): Promise<Reques
 }
 
 /** Why a time could not be set or cancelled, for the words beside it. */
-export type ScheduleError = 'invalid' | 'past' | 'far' | 'off' | 'auth' | 'tenant_inactive' | 'not_published' | 'error';
+export type ScheduleError = 'invalid' | 'past' | 'far' | 'order' | 'off' | 'auth' | 'tenant_inactive' | 'not_published' | 'in_flight' | 'conflict' | 'no_changes' | 'gaps' | 'reference' | 'outdated' | 'error';
 
-const SCHEDULE_ERRORS: Readonly<Record<string, ScheduleError>> = { due_past: 'past', due_far: 'far', feature_off: 'off', tenant_inactive: 'tenant_inactive', not_published: 'not_published' };
+const SCHEDULE_ERRORS: Readonly<Record<string, ScheduleError>> = { due_past: 'past', due_far: 'far', feature_off: 'off', tenant_inactive: 'tenant_inactive', not_published: 'not_published', due_order: 'order', in_flight: 'in_flight', version_conflict: 'conflict', no_changes: 'no_changes', reference_waits: 'reference' };
 
 /** The entry as the editor's own session has it, then the call: what both schedule actions share. Nothing is requested, so no worker is triggered. */
-async function schedule(id: string, call: (client: Client, entry: string) => PromiseLike<RpcAnswer>): Promise<{ data: unknown } | { error: ScheduleError }> {
+async function schedule<Stopped = never>(id: string, call: (client: Client, entry: string) => PromiseLike<RpcAnswer>, first?: (client: Client, context: EntryContext) => Promise<Stopped | { error: ScheduleError } | null>): Promise<{ data: unknown } | { error: ScheduleError } | Stopped> {
   try {
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { error: 'auth' };
     const context = await loadEntryContext(client, id);
     if (!context) return { error: 'error' };
+    const stopped = await first?.(client, context);
+    if (stopped) return stopped;
     const { data, error, status } = await call(client, context.entryId);
     if (!error) return { data };
     return { error: (error.code === 'P0001' && error.message ? SCHEDULE_ERRORS[error.message] : undefined) ?? authOrError({ error, status }) };
@@ -275,6 +278,53 @@ export async function unscheduleUnpublishAction(entryIdArg: string): Promise<{ c
   const args = entryId.safeParse(entryIdArg);
   if (!args.success) return { error: 'invalid' };
   const result = await schedule(args.data, (client, entry) => client.rpc('unschedule_unpublish', { p_entry_id: entry }));
+  return 'error' in result ? result : { cancelled: result.data === true };
+}
+
+/**
+ * Sets when the draft at `version` is published (decision 113.1; `api.schedule_publish` in
+ * 20270103100000_timed_publication.sql), or replaces the time there is. From then on nothing changes the draft until
+ * it is published or this is cancelled. The answer is the time as it was stored, to the minute, or the question a
+ * publish asks first (`askFirst`), which a second call answers by naming the version as confirmed.
+ *
+ * Nobody may be looking when the time comes, so what the worker would refuse a publish for is asked now: what the
+ * draft lacks (`gapsOf`), and an entry it refers to that will not be on the site. The worker asks all of it again.
+ */
+export async function schedulePublishAction(entryIdArg: string, version: number, at: string, confirmedVersion?: number): Promise<{ at: string } | { error: ScheduleError } | PublishAsk> {
+  const args = z
+    .object({ id: entryId, version: draftVersion, at: z.iso.datetime({ offset: true, precision: -1 }), confirmed: draftVersion.optional() })
+    .safeParse({ id: entryIdArg, version, at, confirmed: confirmedVersion });
+  if (!args.success) return { error: 'invalid' };
+  const asked = args.data.confirmed === args.data.version;
+  const result = await schedule<PublishAsk>(
+    args.data.id,
+    async (client, entry) => {
+      const answer = await client.rpc('schedule_publish', { p_entry_id: entry, p_expected_version: args.data.version, p_due_at: args.data.at });
+      // As a publish does: what a copied entry still had open is settled with it. Should that fail, it is asked again another time.
+      if (!answer.error && asked) await client.rpc('confirm_copied', { p_entry_id: entry }).then(() => undefined, () => undefined);
+      return answer;
+    },
+    async (client, context) => {
+      const read = await readEntryDetail(client, context.entryId, context.tenantId);
+      if (read.error) return { error: authOrError({ error: read.error, status: read.status }) };
+      if (!read.data || read.data.draft_version !== args.data.version) return { error: 'conflict' };
+      if (read.data.schema_version !== context.type.version) return { error: 'outdated' };
+      const gaps = gapsOf(context.type, read.data.data);
+      if (gaps === null || gaps.length > 0) return { error: gaps === null ? 'error' : 'gaps' };
+      if (asked) return null;
+      const question = await askFirst(client, context, args.data.version);
+      return question !== null && 'error' in question ? { error: question.error === 'auth' ? 'auth' : 'error' } : question;
+    },
+  );
+  if ('error' in result || 'ask' in result) return result;
+  return typeof result.data === 'string' ? { at: result.data } : { error: 'error' };
+}
+
+/** Cancels it, and with it the withdrawal that was to follow, of an entry that is not on the site. As `unscheduleUnpublishAction`. */
+export async function unschedulePublishAction(entryIdArg: string): Promise<{ cancelled: boolean } | { error: ScheduleError }> {
+  const args = entryId.safeParse(entryIdArg);
+  if (!args.success) return { error: 'invalid' };
+  const result = await schedule(args.data, (client, entry) => client.rpc('unschedule_publish', { p_entry_id: entry }));
   return 'error' in result ? result : { cancelled: result.data === true };
 }
 

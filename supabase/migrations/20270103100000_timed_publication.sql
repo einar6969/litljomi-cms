@@ -135,6 +135,7 @@ $$;
 --   no_changes         that very version is on the site
 --   due_past, due_far  as for a withdrawal
 --   due_order          the entry is to leave the site at that time or before it
+--   reference_waits    the draft refers to an entry that is not on the site and is not to be by then
 -- A change of the time names the same version: the draft is locked. Answers the time as it was set.
 create function api.schedule_publish(p_entry_id uuid, p_expected_version int, p_due_at timestamptz)
 returns timestamptz
@@ -194,6 +195,15 @@ begin
   if exists (select 1 from cms.entry_schedules s
              where s.tenant_id = v_entry.tenant_id and s.entry_id = p_entry_id and s.action = 'unpublish' and s.due_at <= v_due_at) then
     raise exception 'due_order' using errcode = 'P0001';
+  end if;
+  -- The commit would refuse it. Said now, to somebody who can do something about it.
+  if exists (select 1 from cms.draft_refs f
+             join cms.entries o on o.tenant_id = f.tenant_id and o.id = f.target_entry_id
+             where f.tenant_id = v_entry.tenant_id and f.entry_id = p_entry_id and o.id <> p_entry_id
+               and (o.archived_at is not null or (o.published_rev_id is null and not exists (
+                      select 1 from cms.entry_schedules w
+                      where w.tenant_id = o.tenant_id and w.entry_id = o.id and w.action = 'publish' and w.due_at <= v_due_at)))) then
+    raise exception 'reference_waits' using errcode = 'P0001';
   end if;
   insert into cms.entry_schedules (tenant_id, entry_id, action, due_at, draft_version)
   values (v_entry.tenant_id, p_entry_id, 'publish', v_due_at, v_version)
@@ -314,7 +324,7 @@ $$;
 -- the publication is asked for first, and the withdrawal once that is decided. A publication whose draft refers to an
 -- entry that is itself due or on its way, and not on the site, is left for the next run for ten minutes.
 create or replace function api.worker_fire_schedules(p_limit int default 50)
-returns table (request_id uuid, tenant_id uuid, entry_id uuid)
+returns table (request_id uuid, tenant_id uuid, entry_id uuid, action text, scheduled_for timestamptz, rejected boolean)
 language plpgsql
 security invoker
 set search_path = ''
@@ -374,6 +384,16 @@ begin
       insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, scheduled_for)
       values (v_schedule.tenant_id, v_schedule.entry_id, v_schedule.action, v_schedule.draft_version, v_schedule.set_by, v_schedule.due_at)
       returning id into request_id;
+      action := v_schedule.action;
+      scheduled_for := v_schedule.due_at;
+      -- As the commits ask it, and with their answer.
+      rejected := not exists (select 1 from cms.memberships m
+                              where m.tenant_id = v_schedule.tenant_id and m.user_id = v_schedule.set_by);
+      if rejected then
+        update cms.publish_requests r
+        set status = 'rejected', error = pg_catalog.jsonb_build_object('code', 'forbidden')
+        where r.id = request_id;
+      end if;
       return next;
     end if;
     delete from cms.entry_schedules s

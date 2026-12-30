@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { copyEntryAction, createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
 import { previewPagesAction } from '@/app/(editor)/t/[tenant]/preview-actions';
-import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { entrySiteLinkAction, schedulePublishAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
 import { signOut } from '@/app/login/actions';
@@ -27,7 +27,7 @@ import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
 import { AskFirst } from '../publish/AskFirst';
 import { usePreviewPages } from '../publish/use-preview-pages';
-import type { Schedule } from '../publish/schedule';
+import { NOTHING_WAITS, type Schedules } from '../publish/schedule';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { useSchedule } from '../publish/use-schedule';
 import { noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
@@ -70,6 +70,8 @@ import { present } from './together/Present';
 import { NEW_ON_ENTRY } from './together/use-notes';
 import { useTogether, type TogetherRead } from './together/use-together';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
+import { Locked } from './locked';
+import { LockedNotice, PublishLaterQuestion } from './PublishLater';
 import { ScheduleSaid, UnpublishQuestion } from './Unpublish';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
@@ -115,7 +117,7 @@ type Props = {
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
   /** The time that waits for the entry to leave the site (decision 113.1); null for none, 'unread' when it could not be read. */
-  initialSchedule?: Schedule | null | 'unread';
+  initialSchedules?: Schedules | 'unread';
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
   back?: { href: string; label: string; name: string; home?: boolean };
   /**
@@ -216,7 +218,7 @@ export function EntryForm({
   readSiteLink = entrySiteLinkAction,
   restored = null,
   initialStatus,
-  initialSchedule = null,
+  initialSchedules = NOTHING_WAITS,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
   review,
@@ -344,7 +346,7 @@ export function EntryForm({
   const [leftUnsaved, setLeftUnsaved] = useState<LeftSaid[]>([]);
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
   const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, onLeftUnsaved: setLeftUnsaved, outOfDate });
-  const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, savedVersion, abandon } = autosave;
+  const { schedule: autosaveLater, takeTheirs, pendingData, close, discardRestored, settle, saveNow, savedVersion, abandon } = autosave;
   const entryId = givenId ?? autosave.madeId ?? null;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
@@ -374,7 +376,9 @@ export function EntryForm({
     saveNow();
     setSaveAsked((n) => n + 1);
   }, [saveNow]);
-  const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored' || autosave.state === 'outdated';
+  const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored' || autosave.state === 'outdated' || autosave.state === 'locked';
+  // A time is set for the draft to be published: nothing changes it until then. A change that is on its way as it is set is dropped with it.
+  const locked = useRef(false);
   const reloadTheirs = useCallback(() => {
     const theirs = takeTheirs();
     if (theirs === null) return;
@@ -391,14 +395,15 @@ export function EntryForm({
   }, [forgetGaps, saveMine]);
   const change = useCallback(
     (key: string, value: unknown) => {
+      if (locked.current) return;
       const next = { ...latest.current };
       if (value === undefined) delete next[key];
       else next[key] = value;
       latest.current = next;
       setData(next);
-      schedule(next);
+      autosaveLater(next);
     },
-    [schedule],
+    [autosaveLater],
   );
   // F3: a field set from outside itself (TM-13: one field of an earlier version), through `change` like
   // any edit, mounted anew to show it, with its way back beside it (form/undo.ts).
@@ -407,7 +412,7 @@ export function EntryForm({
   const outside = useFieldSets({ read: readValues, data, change, generation, focus: focusField });
   const setBack = (key: string) => {
     const line = outside.line(key);
-    return line === null ? null : <UndoLine line={line} onUndo={() => outside.undo(key)} />;
+    return line === null || locked.current ? null : <UndoLine line={line} onUndo={() => outside.undo(key)} />;
   };
   const fieldLabels = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, f.label])), [fields]);
   // Whether the publish panel says the entry is on the site or on its way there (H2).
@@ -465,7 +470,25 @@ export function EntryForm({
     initialSite: initialHistory?.site,
     loadSite,
   });
-  const scheduling = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: initialSchedule === 'unread' ? undefined : initialSchedule, publication });
+  const waits = initialSchedules === 'unread' ? undefined : initialSchedules;
+  // What is on the screen is saved first, and the time is set for that very version.
+  const publishLater = async (id: string, at: string, confirmed?: number) => (setBothSaid(false), (await settle().catch(() => false)) ? schedulePublishAction(id, savedVersion(), at, confirmed) : { error: 'error' as const });
+  const [bothSaid, setBothSaid] = useState(false);
+  const publishAhead = useSchedule({ action: 'publish', entryId, tenantId: tenant.id, offered: tenant.publishLater === true && !inline, initial: waits && waits.publish, publication, schedule: publishLater });
+  const withdrawing = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: waits && waits.unpublish, publication, follows: !!publishAhead.waiting });
+  // Of an entry that isn't on the site, cancelling the publication cancels the withdrawal that was to follow, in the database too.
+  const goesWithIt = !publication.published && !!publishAhead.waiting ? (withdrawing.waiting ?? null) : null;
+  const cancelAppearing = async () => {
+    const cancelled = await publishAhead.cancel();
+    if (cancelled && goesWithIt) {
+      withdrawing.forget();
+      setBothSaid(true);
+    }
+    return cancelled;
+  };
+  const appearing = { ...publishAhead, cancel: cancelAppearing, said: bothSaid && publishAhead.said ? t.publish.schedule.publish.cancelledBothSaid : publishAhead.said };
+  const isLocked = !!appearing.waiting || appearing.fired;
+  locked.current = isLocked;
   // The pages „Forskoða“ offers beside the first: of the saved draft, whose date may have moved it.
   const beside = usePreviewPages({
     entryId,
@@ -580,10 +603,12 @@ export function EntryForm({
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
         onFocus={(e) => together.notes.focused(f.key, e)}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
-        <NotedField field={f.key} label={f.label}>
+        <NotedField field={f.key} label={f.label} locked={isLocked}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
           <Refused.Provider value={refusedAtControl(f.key, problems)}>
-            <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
+            <Locked locked={isLocked}>
+              <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
+            </Locked>
           </Refused.Provider>
         </RefusedItems.Provider>
         {problems?.map((p, i) => (
@@ -678,16 +703,17 @@ export function EntryForm({
         onOlder={(before, page) => setHistory((held) => withOlder(held, before, page))}
         settle={settle}
         unsaved={pending || autosave.state === 'saving'}
-        blocked={blocked}
+        // Nothing is put into a draft that is locked.
+        blocked={blocked || isLocked}
         publishing={publication.publishing}
         onFetchField={outside.set}
         replaced={replaced}
         onReadReplaced={() => void readReplaced(entryId)}
       />
     ),
-    scheduling,
+    scheduling: withdrawing,
     unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => (
-      <UnpublishQuestion publication={publication} scheduling={scheduling} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} lock={lock} />
+      <UnpublishQuestion publication={publication} scheduling={withdrawing} follows={!!appearing.waiting} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} lock={lock} />
     ),
     notes: (
       <>
@@ -700,6 +726,7 @@ export function EntryForm({
   const copyable = trashable && entryId !== null;
   const notices = (
     <>
+      {isLocked ? <LockedNotice scheduling={appearing} leaves={goesWithIt} /> : null}
       {taken ? (
         <Notice tone="success" role="status">
           <span suppressHydrationWarning>{takenLine(taken, new Date())}</span>
@@ -757,7 +784,7 @@ export function EntryForm({
         >
           {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
           <FormKeys onSave={askSave} help={false} />
-          <ScheduleSaid scheduling={scheduling} />
+          <ScheduleSaid said={appearing.said || withdrawing.said} />
           <AskFirst publication={publication} go={goToField} />
           <FieldFromAddress fields={fields} data={data} />
           <div className="intro-notices">{notices}</div>
@@ -808,6 +835,8 @@ export function EntryForm({
         {header}
         <EditorBar
           {...actions}
+          appearing={appearing}
+          publishLaterQuestion={(close, lock) => <PublishLaterQuestion scheduling={appearing} blocked={blocked} close={close} lock={lock} />}
           back={back}
           title={fixedHeading ?? title}
           heading={heading}
@@ -854,7 +883,7 @@ export function EntryForm({
         {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
         {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
         <NotesSaid notes={together.notes} />
-        <ScheduleSaid scheduling={scheduling} />
+        <ScheduleSaid said={appearing.said || withdrawing.said} />
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />
@@ -864,7 +893,9 @@ export function EntryForm({
                 {titleField ? (
                   <>
                     <Refused.Provider value={refusedAtControl(titleField.key, refusedTitle)}>
-                      <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
+                      <Locked locked={isLocked}>
+                        <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
+                      </Locked>
                     </Refused.Provider>
                     {refusedTitle?.map((p, i) => (
                       <p key={i} id={refusalId(titleField.key, i)} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
@@ -1108,12 +1139,14 @@ function SaveProblem({ state, retry }: { state: ReturnType<typeof useAutosave>['
           </div>
         </Notice>
       );
-    case 'outdated':
+    case 'locked':
+    case 'outdated': {
+      const words = state === 'locked' ? t.editor.lockedForm : t.editor.outdatedForm;
       // Nothing can be saved from here: the page has to be opened again, once what was typed is copied.
       return (
         <Notice as="div" tone="error" role="alert">
-          <strong>{t.editor.outdatedForm.title}</strong>
-          <p>{t.editor.outdatedForm.body}</p>
+          <strong>{words.title}</strong>
+          <p>{words.body}</p>
           <div className="note-acts">
             <Button size="sm" onClick={() => window.location.reload()}>
               {t.editor.reload}
@@ -1121,6 +1154,7 @@ function SaveProblem({ state, retry }: { state: ReturnType<typeof useAutosave>['
           </div>
         </Notice>
       );
+    }
     case 'error':
       return (
         <Notice as="div" tone="error" role="alert">

@@ -15,7 +15,7 @@ import { COLUMN, useMedia } from '@/ui/use-media';
 import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
 import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
-import { leavesLine } from '../publish/schedule';
+import { aheadLine } from '../publish/schedule';
 import type { Publication } from '../publish/use-publication';
 import type { Scheduling } from '../publish/use-schedule';
 import type { HistoryFrame } from './RevisionHistory';
@@ -161,10 +161,10 @@ function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
  * The two lines of the publishing controls (B.2): „Vefurinn“, what visitors see and its proof, and
  * „Uppkast“, what is saved here; under the site line „Reyna aftur“ where a send again can help, or,
  * once the site has confirmed, the entry's address to copy and share (`share`, ST-02), and the time set for it
- * to leave (`leaves`, decision 113.1). In the column
+ * to leave (`leaves`, decision 113.1); under the draft's, the time set for it to appear (`appears`). In the column
  * from 1280 px and in the „Birting“ panel.
  */
-export function PublishLines({ controls, saveWord, retry, share = null, leaves = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; leaves?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
+export function PublishLines({ controls, saveWord, retry, share = null, leaves = null, appears = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; leaves?: ReactNode; appears?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
   const { site, draft } = controls;
   return (
     <div className="pub-lines">
@@ -208,6 +208,7 @@ export function PublishLines({ controls, saveWord, retry, share = null, leaves =
             {draft.detail.text}
           </p>
         ) : null}
+        {appears}
       </div>
     </div>
   );
@@ -236,6 +237,9 @@ type BarProps = {
   addressSure?: boolean;
   /** The time set for the entry to leave the site, and what sets and cancels it. */
   scheduling: Scheduling;
+  /** The time set for the draft to be published, and the question „Birta síðar…“ asks, given its close. */
+  appearing: Scheduling;
+  publishLaterQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   /** The question „Taka af vef…“ asks, given its close. */
   unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   /** The question „Eyða færslu…“ asks, given its close; null for a single page. */
@@ -275,7 +279,7 @@ type BarProps = {
   untouched?: boolean;
 };
 
-type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
+type Open = 'history' | 'unpublish' | 'later' | 'trash' | 'publication' | null;
 
 /**
  * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
@@ -287,7 +291,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, scheduling, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, scheduling, appearing, publishLaterQuestion, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -369,7 +373,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // The way from the publishing controls to their task on the help page (SV-02), last in Meira: null
   // where the tenant has no help page to lead to.
   const helpHref = useHelpHref('publishing');
-  const acts = copy !== null || canCopy || published || trashQuestion !== null;
+  // A time to publish at: where there is something to publish, and none is set. One to leave at: of what is on the site, or is to be.
+  const canPublishLater = appearing.offered && appearing.waiting === null && !appearing.fired && controls.action !== 'open' && !untouched;
+  const canLeave = published || (!!appearing.waiting && scheduling.offered);
+  const acts = copy !== null || canCopy || canPublishLater || canLeave || trashQuestion !== null;
   const noteItem = writing?.offered ? writing : null;
   const hasMenu = acts || helpHref !== null || noteItem !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
@@ -381,11 +388,12 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     timeReturn.current = null;
     setOpen(which);
   };
-  const changeTime = (from: HTMLElement) => {
+  const changeTime = (which: Open) => (from: HTMLElement) => {
     timeReturn.current = open === 'publication' ? returnTo.current : from;
-    setOpen('unpublish');
+    setOpen(which);
   };
-  const leaves = <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={changeTime} />;
+  const leaves = <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={changeTime('unpublish')} />;
+  const appears = <ScheduleLine scheduling={appearing} blocked={blocked || publication.publishing} onChange={changeTime('later')} />;
 
   // ⌘K finds these here (editor/entry-actions.ts), each as available as its button and doing what it
   // does; „Birta“ only opens „Birting“, where it is pressed. None that opens a dialog while another of
@@ -536,7 +544,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
               {save}
             </span>
-            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} lastSaved={lastSaved} />
+            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} appears={appears} lastSaved={lastSaved} />
             {here?.face}
             <button
               ref={historyButton}
@@ -575,8 +583,13 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                       <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
                     </MenuItem>
                   ) : null}
-                  {(noteItem || copy || canCopy) && (published || trashQuestion) ? <MenuSeparator /> : null}
-                  {published ? (
+                  {canPublishLater ? (
+                    <MenuItem icon="calendar" disabled={blocked || unmade || publication.publishing} onSelect={ask('later')}>
+                      {t.publish.schedule.publish.menu}
+                    </MenuItem>
+                  ) : null}
+                  {(noteItem || copy || canCopy || canPublishLater) && (canLeave || trashQuestion) ? <MenuSeparator /> : null}
+                  {canLeave ? (
                     <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
                       {t.publish.unpublishMenu}
                     </MenuItem>
@@ -617,11 +630,13 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   {note.text}
                 </p>
               ) : null}
-              {scheduling.waiting && !note ? (
-                <p className="bar-note" suppressHydrationWarning>
-                  {leavesLine(scheduling.waiting.at, new Date())}
-                </p>
-              ) : null}
+              {[appearing, scheduling].map(({ action: what, waiting }) =>
+                waiting && !note ? (
+                  <p key={what} className="bar-note" suppressHydrationWarning>
+                    {aheadLine(what, waiting.at, new Date())}
+                  </p>
+                ) : null,
+              )}
               {/* What the draft still lacks, in words; the panel it opens has the way to each (WR-05). */}
               {readiness ? (
                 <p className="bar-note bar-ready">
@@ -670,7 +685,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
           {(close) => (
             <div className="pub-sheet" ref={sheet}>
-              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} lastSaved={lastSaved} />
+              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} appears={appears} lastSaved={lastSaved} />
               {readiness?.line(close)}
               <div ref={sheetActs} className="pub-sheet-acts">
                 {action()}
@@ -715,6 +730,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       {open === 'unpublish' ? (
         <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={timeReturn.current ? timeReturn : menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}
+        </Dialog>
+      ) : null}
+      {open === 'later' ? (
+        <Dialog title={about(t.publish.schedule.publish.title)} icon={{ name: 'calendar' }} onClosed={() => setOpen(null)} returnFocus={timeReturn.current ? timeReturn : menuTrigger} testId="publish-later-dialog">
+          {publishLaterQuestion}
         </Dialog>
       ) : null}
       {open === 'trash' && trashQuestion ? (

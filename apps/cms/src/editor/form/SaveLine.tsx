@@ -9,7 +9,7 @@ import type { AutosaveState } from '../autosave';
 export const CONFIRM_MS = 2000;
 
 /** A save did not land, and the notice above the form says why. */
-const notLanded = (state: AutosaveState): boolean => state === 'error' || state === 'signed_out' || state === 'conflict' || state === 'outdated';
+const notLanded = (state: AutosaveState): boolean => state === 'error' || state === 'signed_out' || state === 'conflict' || state === 'outdated' || state === 'locked';
 
 /**
  * Whether the entry is saved, in a quiet word beside the publication's state: „Vistar…“ from the first
