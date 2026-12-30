@@ -192,11 +192,56 @@ select tests.act_as_owner();
 select tests.pass('5 minutes');
 delete from cms.memberships where user_id = tests.persona('outsider');
 select is(tests.fire(), 1, 'their request is made');
-select tests.work();
 select results_eq($$ select status, error ->> 'code' from cms.publish_requests where entry_id = tests.entry('c531') order by requested_at desc, id limit 1 $$,
-  $$ values ('rejected', 'forbidden') $$, 'and refused at the commit, as one made by hand is');
+  $$ values ('rejected', 'forbidden') $$, 'and refused as it is made: it is never on its way');
 select isnt((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'the entry stands');
+select tests.pass('1 second');
+select tests.act_as(tests.persona('editor_labak'));
+select api.trash_entry(tests.entry('c531'));
+select tests.act_as_owner();
+select tests.work();
+select is((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'so a colleague''s trashing just after asks for its own withdrawal');
+select tests.act_as(tests.persona('editor_labak'));
+select api.restore_entry(tests.entry('c531'));
+select tests.act_as_owner();
+select tests.publish('c531');
 insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('outsider'));
+
+-- And their time cancels nobody's publication: it waits until that is decided, and is refused then.
+select tests.act_as(tests.persona('outsider'));
+select api.schedule_unpublish(tests.entry('c531'), tests.in_minutes(5));
+select tests.act_as_owner();
+select tests.pass('5 minutes');
+delete from cms.memberships where user_id = tests.persona('outsider');
+select tests.act_as(tests.persona('editor_labak'));
+select api.request_publish(tests.entry('c531'), 1);
+select tests.act_as_owner();
+select is(tests.fire(), 0, 'a publication on its way: the time waits');
+select tests.work();
+select results_eq($$ select action, status from cms.publish_requests where entry_id = tests.entry('c531') order by requested_at desc, id desc limit 1 $$,
+  $$ values ('publish', 'committed') $$, 'the publication goes through');
+select tests.pass('1 minute');
+select is(tests.fire(), 1, 'and then their request is made');
+select isnt((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'and refused: the entry stands');
+insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('outsider'));
+
+-- A withdrawal by hand that is refused takes no waiting time with it.
+select tests.act_as(tests.persona('editor_labak'));
+select api.schedule_unpublish(tests.entry('c531'), tests.in_minutes(5));
+select tests.act_as_owner();
+select tests.pass('5 minutes');
+select tests.act_as(tests.persona('outsider'));
+select api.request_unpublish(tests.entry('c531'));
+select tests.act_as_owner();
+delete from cms.memberships where user_id = tests.persona('outsider');
+select is(tests.fire(), 0, 'a withdrawal on its way: the time waits');
+select tests.work();
+select is(tests.fire(), 1, 'that one was refused: the time''s own request is made');
+select tests.pass('1 second');
+select tests.work();
+select is((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'and the entry leaves the site');
+insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('outsider'));
+select tests.publish('c531');
 
 -- A suspended tenant's waits, and goes when it is active again.
 select tests.act_as(tests.persona('editor_labak'));
@@ -253,6 +298,16 @@ select set_eq($$ select entry_id from cms.publish_requests where scheduled_for i
   $$ values (tests.entry('c532')), (tests.entry('c539')) $$, 'one from each tenant, though the other''s next was due before');
 select is(tests.fire(0), 1, 'the bound is never less than one');
 select tests.work();
+-- Three a tenant, as many as the worker takes in one: a request it doesn't take within the hour fails, a row waits.
+delete from cms.entry_schedules;
+insert into cms.entries (tenant_id, type, created_by) select tests.tenant('labak'), 'news', tests.persona('editor_labak') from pg_catalog.generate_series(1, 5);
+insert into cms.entry_schedules (tenant_id, entry_id, due_at, set_by)
+  select e.tenant_id, e.id, now() - interval '1 minute', tests.persona('editor_labak') from cms.entries e
+  where e.tenant_id = tests.tenant('labak') and e.type = 'news' and e.published_rev_id is null and not exists (select 1 from cms.publish_requests r where r.entry_id = e.id) order by e.created_at desc limit 5;
+select is((select count(*)::int from cms.entry_schedules), 5, 'five due in one tenant');
+select tests.fire(200);
+select is((select count(*)::int from cms.entry_schedules), 2, 'three are seen to, the rest wait');
+delete from cms.entry_schedules;
 
 -- ---------------------------------------------------------------------------
 -- 4. The secret key makes no request that no schedule asks for.
@@ -380,9 +435,11 @@ begin
         n := tests.fire();
         for k in 1..3 loop
           if active and due[k] <= clock then
-            last_of := (select pg_catalog.substr(q, 4, 1) from unnest(queue) with ordinality as x (q, o) where q like 'e' || k || '%' order by o desc limit 1);
-            if (live[k] or exists (select 1 from unnest(queue) q where q like 'e' || k || 'ap%')) and last_of is distinct from 'u' then
-              queue := queue || pg_catalog.format('e%sau%s@%s', k, due_by[k], clock);
+            -- While anything of the entry is undecided its time waits.
+            continue when exists (select 1 from unnest(queue) q where q like 'e' || k || '%');
+            if live[k] then
+              -- Set by somebody without access: refused as it is made, and never in the queue.
+              if due_by[k] = 1 or b_in then queue := queue || pg_catalog.format('e%sau%s@%s', k, due_by[k], clock); end if;
               made := made + 1; n := n - 1; fired := fired + 1;
             end if;
             due[k] := null; due_by[k] := null;

@@ -54,6 +54,12 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
   const [open, setOpen] = useState<'history' | 'unpublish' | null>(null);
   const menuWrap = useRef<HTMLSpanElement>(null);
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
+  // „Breyta tíma“ takes the focus back; opened from „Meira“, that does.
+  const askedFrom = useRef<HTMLElement | null>(null);
+  const ask = (from: HTMLElement | null) => {
+    askedFrom.current = from;
+    setOpen('unpublish');
+  };
   const preview_ = usePreview(preview);
   // The actions go once nothing is left to publish (the request committed, nothing changed since):
   // focus that was on them goes to the menu beside them.
@@ -82,7 +88,7 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
           {notes}
         </div>
       ) : null}
-      <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={() => setOpen('unpublish')} />
+      <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={(from) => ask(from)} />
       {children}
       {/* After the text, so Tab goes from what was written to what sends it, and to „Meira“ last, as they stand. */}
       {toPublish ? (
@@ -100,7 +106,7 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
           {publication.published ? (
             <>
               <MenuSeparator />
-              <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={() => setOpen('unpublish')}>
+              <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={() => ask(null)}>
                 {t.publish.unpublishMenu}
               </MenuItem>
             </>
@@ -109,7 +115,7 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
       </span>
       {open === 'history' ? history({ sub: name, onClosed: () => setOpen(null), returnFocus: menuTrigger }) : null}
       {open === 'unpublish' ? (
-        <Dialog title={`${t.publish.unpublish}: ${name}`} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
+        <Dialog title={`${t.publish.unpublish}: ${name}`} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={askedFrom.current ? askedFrom : menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}
         </Dialog>
       ) : null}

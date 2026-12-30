@@ -26,7 +26,10 @@ export function placeOf(path: readonly (string | number)[], data: unknown): stri
  * Text a site may compute with instead of showing: an address, an email address, a number, a year, a
  * phone number. Never marked, whatever the field is called.
  */
-const COMPUTED = /^(?:[a-z][a-z0-9+.-]*:\S+|www\.\S+|\S+@\S+\.\S+|[\d\s()+.,:/–-]+)$/i;
+const COMPUTED = /^(?:[a-z][a-z0-9+.-]*:\S+|www\.\S+|[\d\s()+.,:/–-]+)$/i;
+/** Three parts that can't overlap, so a long text is looked through once. */
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
+const isComputed = (text: string): boolean => COMPUTED.test(text) || (EMAIL.test(text) && text.lastIndexOf('.') > text.indexOf('@'));
 
 /** The places in the projected `data` whose values a visitor reads as text. */
 export function textPlaces(type: ContentType, data: Record<string, unknown>): PreviewField[] {
@@ -34,7 +37,7 @@ export function textPlaces(type: ContentType, data: Record<string, unknown>): Pr
   const visit = (field: AnyFieldKind, value: unknown, path: string): void => {
     switch (field.kind) {
       case 'text':
-        if (typeof value === 'string' && value.trim() !== '' && !(field as TextField).format && !COMPUTED.test(value.trim())) out.push({ path, label: field.label });
+        if (typeof value === 'string' && value.trim() !== '' && !(field as TextField).format && !isComputed(value.trim())) out.push({ path, label: field.label });
         return;
       case 'richText':
         if (isRecord(value)) out.push({ path, label: field.label });

@@ -111,7 +111,7 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('admin_add_membership', 'void'), ('worker_claim_request', 'cms.publish_requests'),
             ('worker_record_alert', 'void'),
             -- Timed withdrawal (153_timed_withdrawal).
-            ('worker_fire_schedules', 'TABLE(request_id uuid, tenant_id uuid, entry_id uuid)'),
+            ('worker_fire_schedules', 'TABLE(request_id uuid, tenant_id uuid, entry_id uuid, action text, scheduled_for timestamp with time zone, rejected boolean)'),
             -- The weekly link check (155_link_check).
             ('worker_begin_link_check', 'TABLE(release_id uuid, tenant_slug text, release_number integer, bundle_path text)'),
             ('worker_store_links', 'boolean'),

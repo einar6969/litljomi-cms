@@ -54,6 +54,12 @@ describe('what a preview says of its places', () => {
     ]);
   });
 
+  it('looks through a long text once, whatever is in it', () => {
+    const start = performance.now();
+    const long = `${'@.'.repeat(50_000)} x`;
+    expect(textPlaces(defineType({ name: 'long', version: 1, label: 'x', fields: { title: text({ label: 'Titill' }) }, preview: { title: 'title' }, orderBy: 'title' }), { title: long })).toHaveLength(1);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
   it.each(['+354 555 1234', '101', 'www.example.is', 'post@example.is', 'tel:5551234', '12:30–14:00'])('no text a site computes with (%s)', (value) => {
     expect(textPlaces(type, { title: value })).toEqual([]);
   });

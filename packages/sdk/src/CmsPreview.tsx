@@ -1,11 +1,22 @@
 'use client';
 
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { BundlePreview } from './bundle.ts';
 import { PREVIEW_ENDED_PATH, previewIsOpen } from './preview-cookie.ts';
 
 // Its own file, loaded only by a page that shows a preview: a visitor's page never fetches it.
 const PreviewOverlay = lazy(() => import('./PreviewOverlay.tsx'));
+
+/** The bar is beside the page and never takes it down: a file that didn't load, or an old browser, and there is no bar. */
+class WithoutTheBar extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 /**
  * For a site's root layout, last in `<body>` (0.5.0): `<CmsPreview preview={(await cms().getBundle()).preview} />`.
@@ -22,10 +33,10 @@ export function CmsPreview({ preview }: { preview: BundlePreview | null | undefi
 
   useEffect(() => {
     setMounted(true);
-    if (!shown && previewIsOpen(document.cookie)) window.location.replace(PREVIEW_ENDED_PATH);
+    if (!shown && previewIsOpen(document.cookie, window.location.protocol === 'https:')) window.location.replace(PREVIEW_ENDED_PATH);
     // A page the browser had kept, from before a preview was opened or from before it was left.
     const kept = (event: PageTransitionEvent) => {
-      if (event.persisted && previewIsOpen(document.cookie) !== shown) window.location.reload();
+      if (event.persisted && previewIsOpen(document.cookie, window.location.protocol === 'https:') !== shown) window.location.reload();
     };
     window.addEventListener('pageshow', kept);
     return () => window.removeEventListener('pageshow', kept);
@@ -33,8 +44,10 @@ export function CmsPreview({ preview }: { preview: BundlePreview | null | undefi
 
   if (!preview || !mounted) return null;
   return (
-    <Suspense fallback={null}>
-      <PreviewOverlay preview={preview} />
-    </Suspense>
+    <WithoutTheBar>
+      <Suspense fallback={null}>
+        <PreviewOverlay preview={preview} />
+      </Suspense>
+    </WithoutTheBar>
   );
 }

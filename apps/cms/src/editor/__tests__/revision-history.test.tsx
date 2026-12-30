@@ -199,6 +199,13 @@ describe('a version opened', () => {
     expect(dialog().querySelector('.dlg-body > .pill')!.textContent).toBe(h.current);
   });
 
+  it('says of a withdrawal that its time was chosen beforehand', async () => {
+    const readSetAhead = vi.fn(async () => new Set(['w']) as ReadonlySet<string>);
+    await render({ page: historyPage([withdrawal('w', '2026-12-24T10:00:00Z', { actor: 'jona' }), withdrawal('v', '2026-12-20T10:00:00Z', { actor: 'jona' }), OLDER]), readSetAhead });
+    expect(rows().slice(0, 2).map(by)).toEqual([`Jóna Jónsdóttir, ${t.publish.schedule.ahead}`, 'Jóna Jónsdóttir']);
+    expect(readSetAhead).toHaveBeenCalledTimes(1);
+  });
+
   it('what the site shows is proven only by the site, and withdrawn once the entry is', async () => {
     await render({ request: requestRow('b', { ...NOT_CONFIRMED, live_retrying: true }) });
     await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));

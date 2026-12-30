@@ -136,8 +136,18 @@ export const SHARED_STATE_QUIET_SECONDS = 30;
 export const SHARED_STATE_MAX_WAIT_SECONDS = 120;
 export const SHARED_STATE_MIN_INTERVAL_SECONDS = 60;
 
-/** Set times made into requests per sweep at most (step 0b); the database allows 1 to 200. */
-export const SCHEDULES_PER_SWEEP = 50;
+type Fired = { request_id: string; tenant_id: string; entry_id: string; action: string; scheduled_for: string; rejected: boolean };
+
+/** Step 0b. Set by somebody who has lost access since, a request is refused as it is made: nobody is there to see it, so the operator is told. */
+async function fireSchedules(db: SupabaseClient): Promise<void> {
+  const fired = (await callRpc<Fired[] | null>(db, 'worker_fire_schedules', { p_limit: SCHEDULES_PER_SWEEP })) ?? [];
+  for (const row of fired) {
+    if (row.rejected) await alert('publish_request.schedule_rejected', { tenantId: row.tenant_id, requestId: row.request_id, entryId: row.entry_id, action: row.action, scheduledFor: row.scheduled_for, errors: { code: 'forbidden' } });
+  }
+}
+
+/** Set times made into requests per sweep at most (step 0b): as many as step 1 takes, so that none is left to age as a request. */
+export const SCHEDULES_PER_SWEEP = 10;
 
 /** Trash items purged per sweep at most (step 6); the database allows 1 to 100. */
 export const TRASH_PURGE_PER_SWEEP = 50;
@@ -311,7 +321,7 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   await failStaleReleases(db).catch(failed('stale_releases'));
 
   // 0b. What was set to happen by now, asked for as an editor asks.
-  await callRpc(db, 'worker_fire_schedules', { p_limit: SCHEDULES_PER_SWEEP }).catch(failed('schedules'));
+  await fireSchedules(db).catch(failed('schedules'));
 
   // 1. Requests the fast path never processed (or left validating).
   await processPendingRequests().catch(failed('pending_requests'));

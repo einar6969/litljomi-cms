@@ -16,9 +16,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 const form = vi.hoisted(() => ({ together: null as { notes: unknown; names: Promise<unknown> } | null }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; back: { href: string }; together: { notes: unknown; names: Promise<unknown> } }) => (
+  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; initialSchedule: unknown; back: { href: string }; together: { notes: unknown; names: Promise<unknown> } }) => (
     ((form.together = p.together), null),
-    <div data-notes={JSON.stringify(p.together.notes)} data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
+    <div data-notes={JSON.stringify(p.together.notes)} data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} data-schedule={JSON.stringify(p.initialSchedule)} />
   ),
 }));
 vi.mock('@/editor/form/NewEntryForm', () => ({
@@ -60,6 +60,7 @@ const state = vi.hoisted(() => ({
   replacedError: null as { code: string } | null,
   status: null as unknown,
   notes: [] as unknown[] | null,
+  schedules: [] as { due_at: string }[] | null,
   /** api.feature_enabled for `shared_releases`: its answer, or a failure. */
   feature: { data: false, error: null } as { data: unknown; error: { code: string } | null } | 'throw',
   singleton: false,
@@ -103,6 +104,7 @@ vi.mock('@/lib/supabase/server', () => ({
         order: () => (table === 'entry_note_list' && filters.push(['order']) && filters.filter((f) => f[0] === 'order').length === 2 ? (Promise.resolve({ data: state.notes, error: state.notes === null ? { code: '57014' } : null }) as never) : chain),
         limit: (n: number) => {
           filters.push(['limit', n]);
+          if (table === 'entry_schedule_list') return Promise.resolve({ data: state.schedules, error: state.schedules === null ? { code: '57014' } : null }) as never;
           if (table === 'copy_check_list') return Promise.resolve({ data: [], error: null }) as never;
           if (table === 'replaced_draft_list') return Promise.resolve({ data: state.replacedError ? null : state.replaced, error: state.replacedError }) as never;
           // entry_list by type and slug with no tenant named: the early lookup, answered at once.
@@ -157,6 +159,7 @@ const render = async (entry = ENTRY_ID, searchParams: Record<string, string> = {
 };
 
 beforeEach(() => {
+  state.schedules = [];
   people.read.mockReset().mockResolvedValue({ ok: true, you: USER, people: [], invitations: 0 });
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
@@ -244,6 +247,15 @@ describe('the entry page', () => {
       expect(html).toContain('data-auto-releases="false"');
       expect(html).toContain('data-send-again="false"');
     }
+  });
+
+  it('gives the form the time that waits to the minute, and tells a failed read from none', async () => {
+    state.schedules = [{ due_at: '2027-01-05T10:00:00+00:00' }];
+    expect(await render()).toContain('data-schedule="{&quot;at&quot;:&quot;2027-01-05T10:00+00:00&quot;}"');
+    state.schedules = [];
+    expect(await render()).toContain('data-schedule="null"');
+    state.schedules = null;
+    expect(await render()).toContain('data-schedule="&quot;unread&quot;"');
   });
 
   it('starts the tenant lookup, the check of the editor and the read of an entry id together', async () => {

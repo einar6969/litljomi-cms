@@ -283,7 +283,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
         </section>
       ) : null}
 
-      <Agenda agenda={together.agenda} peoplePromise={peoplePromise} tenantSlug={tenantSlug} structure={structure} showAll={showAll} now={now} />
+      <Agenda agenda={together.agenda} tenantSlug={tenantSlug} structure={structure} showAll={showAll} now={now} />
 
       <Changes changes={together.changes} thumbs={together.changeThumbs} status={overview.status} peoplePromise={peoplePromise} tenantSlug={tenantSlug} structure={structure} typeLabel={typeLabel} showAll={showAll} now={now} />
 

@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn() }));
-const { aheadTime, leavesLine } = await import('../publish/schedule');
+const { aheadTime, leavesLine, scheduleOf } = await import('../publish/schedule');
 const { useSchedule } = await import('../publish/use-schedule');
-const { ScheduleLine, UnpublishQuestion } = await import('../form/Unpublish');
+const { ScheduleLine, ScheduleSaid, UnpublishQuestion } = await import('../form/Unpublish');
 type Scheduling = import('../publish/use-schedule').Scheduling;
 type Publication = import('../publish/use-publication').Publication;
 type Options = Parameters<typeof useSchedule>[0];
@@ -18,9 +18,7 @@ type Options = Parameters<typeof useSchedule>[0];
 
 const s = t.publish.schedule;
 const NOW = Date.parse('2027-01-04T12:00:00Z');
-const AT = '2027-01-05T10:00:00+00:00';
-const ME = '00000000-0000-4000-8000-0000000000b1';
-const OTHER = '00000000-0000-4000-8000-0000000000b2';
+const AT = '2027-01-05T10:00+00:00';
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 
 let container: HTMLDivElement;
@@ -40,7 +38,7 @@ const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeA
 const button = (words: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === words);
 const click = (el: Element | undefined) => act(async () => (el as HTMLElement).click());
 const line = () => container.querySelector('[data-testid="schedule-line"]')!;
-const spoken = () => line().querySelector('[aria-live]')!.textContent;
+const spoken = () => container.querySelector('[data-testid="schedule-said"]')!.textContent;
 
 describe('the words', () => {
   const now = new Date(NOW);
@@ -73,11 +71,12 @@ function Page({ dialog, ...over }: Partial<Options> & { dialog?: boolean }) {
   const [published, set] = useState(true);
   setPublished = set;
   const publication = { published, readAgain, publishing: false, unpublishNow } as unknown as Publication;
-  const scheduling = useSchedule({ entryId: ENTRY, tenantId: 't', userId: ME, offered: true, initial: null, publication, schedule, unschedule, load, ...over });
+  const scheduling = useSchedule({ entryId: ENTRY, tenantId: 't', offered: true, initial: null, publication, schedule, unschedule, load, ...over });
   state = scheduling;
   return (
     <>
       <ScheduleLine scheduling={scheduling} blocked={false} onChange={() => undefined} />
+      <ScheduleSaid scheduling={scheduling} />
       {dialog ? <UnpublishQuestion publication={publication} scheduling={scheduling} usesOf={null} usesKnown={false} blocked={false} close={close} lock={lock} /> : null}
     </>
   );
@@ -96,7 +95,7 @@ describe('the line', () => {
 
   it('says when, and cancels in one press; the button names what it cancels, and the focus stays in the line', async () => {
     unschedule.mockResolvedValue({ cancelled: true });
-    await show({ initial: { at: AT, by: OTHER } });
+    await show({ initial: { at: AT } });
     expect(line().textContent).toContain('Fer af vef á morgun kl. 10:00');
     const cancel = button(s.cancel)!;
     expect(cancel.getAttribute('aria-label')).toBe('Hætta við að taka færsluna af vef á morgun kl. 10:00');
@@ -110,10 +109,10 @@ describe('the line', () => {
   });
 
   it('a cancelling that failed leaves the time and says so; one that found nothing reads the state again and claims nothing', async () => {
-    await show({ initial: { at: AT, by: ME } });
+    await show({ initial: { at: AT } });
     unschedule.mockResolvedValue({ error: 'error' });
     await click(button(s.cancel));
-    expect(state.waiting).toEqual({ at: AT, by: ME });
+    expect(state.waiting).toEqual({ at: AT });
     expect(line().querySelector('[role="alert"]')!.textContent).toContain(s.cancelFailed);
     unschedule.mockResolvedValue({ cancelled: false });
     await click(button(s.cancel));
@@ -123,16 +122,23 @@ describe('the line', () => {
   });
 
   it('with the switch off a time can still be cancelled, not changed', async () => {
-    await show({ offered: false, initial: { at: AT, by: ME } });
+    await show({ offered: false, initial: { at: AT } });
     expect(button(s.change)).toBeUndefined();
     expect(button(s.cancel)).toBeDefined();
   });
 });
 
 describe('as time passes', () => {
+  it('a page left open over midnight says the day as it is then', async () => {
+    await show({ initial: { at: AT } });
+    expect(line().textContent).toContain('Fer af vef á morgun kl. 10:00');
+    await pass(12 * 60 * 60_000 + 1_000);
+    expect(line().textContent).toContain('Fer af vef í dag kl. 10:00');
+  });
+
   it('when it comes, asks what waits until nothing does, and then reads the entry\'s state', async () => {
-    load.mockResolvedValue({ at: AT, by: ME });
-    await show({ initial: { at: AT, by: ME } });
+    load.mockResolvedValue({ at: AT });
+    await show({ initial: { at: AT } });
     await pass(60 * 60_000);
     load.mockClear();
     await pass(21 * 60 * 60_000 + 1_000);
@@ -146,15 +152,15 @@ describe('as time passes', () => {
   });
 
   it('a time that somebody moved meanwhile is the one shown', async () => {
-    load.mockResolvedValue({ at: '2027-01-09T10:00:00+00:00', by: OTHER });
-    await show({ initial: { at: AT, by: ME } });
+    load.mockResolvedValue({ at: '2027-01-09T10:00:00+00:00' });
+    await show({ initial: { at: AT } });
     await pass(22 * 60 * 60_000 + 5 * 60_000);
-    expect(state.waiting).toEqual({ at: '2027-01-09T10:00:00+00:00', by: OTHER });
+    expect(state.waiting).toEqual({ at: '2027-01-09T10:00:00+00:00' });
     expect(readAgain).not.toHaveBeenCalled();
   });
 
   it('an entry that leaves the site in any other way takes the time with it, and it is not back when it is published again', async () => {
-    await show({ initial: { at: AT, by: ME } });
+    await show({ initial: { at: AT } });
     await act(async () => setPublished(false));
     expect(state.waiting).toBeNull();
     await act(async () => setPublished(true));
@@ -189,7 +195,7 @@ describe('the dialog', () => {
     expect(schedule).toHaveBeenCalledExactlyOnceWith(ENTRY, '2027-01-05T10:00+00:00');
     expect(close).toHaveBeenCalledTimes(1);
     expect(lock.mock.calls).toEqual([[true], [false]]);
-    expect(state.waiting).toEqual({ at: AT, by: ME });
+    expect(state.waiting).toEqual({ at: AT });
     expect(unpublishNow).not.toHaveBeenCalled();
     await pass(500);
     expect(spoken()).toBe('Færslan fer af vef á morgun kl. 10:00.');
@@ -211,8 +217,16 @@ describe('the dialog', () => {
   });
 
   it('opens at the time that waits, to change it', async () => {
-    await show({ dialog: true, initial: { at: AT, by: OTHER } });
+    await show({ dialog: true, initial: { at: AT } });
     expect(radio(s.later).checked).toBe(true);
     expect(container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!.value).toBe('2027-01-05T10:00');
+  });
+
+  it('saves the time it opened at, also as the database writes one, with seconds', async () => {
+    schedule.mockResolvedValue({ at: '2027-01-05T10:00:00+00:00' });
+    await show({ dialog: true, initial: scheduleOf({ due_at: '2027-01-05T10:00:00+00:00' }) });
+    await click(button(s.set));
+    expect(schedule).toHaveBeenCalledExactlyOnceWith(ENTRY, '2027-01-05T10:00+00:00');
+    expect(state.waiting).toEqual({ at: '2027-01-05T10:00+00:00' });
   });
 });

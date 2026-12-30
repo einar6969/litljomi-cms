@@ -13,7 +13,7 @@ import {
   type PreviewClaims,
 } from '../index.ts';
 import { marksIn } from '../marks.ts';
-import { PREVIEW_OPEN_COOKIE, previewIsOpen } from '../preview-cookie.ts';
+import { PREVIEW_OPEN_COOKIE, previewIsOpen, previewOpenCookie } from '../preview-cookie.ts';
 
 const NOW = 1_800_000_000;
 // Test values only, each 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
@@ -43,7 +43,7 @@ describe('createPreviewHandler', () => {
     // The second only says that a preview is open: the page's script may read it, so it holds nothing else.
     expect(res.headers.getSetCookie()).toEqual([
       `${PREVIEW_COOKIE}=${t}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure`,
-      `${PREVIEW_OPEN_COOKIE}=1; Path=/; SameSite=Lax; Secure`,
+      `__Host-${PREVIEW_OPEN_COOKIE}=1; Path=/; SameSite=Lax; Secure`,
     ]);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
@@ -52,7 +52,7 @@ describe('createPreviewHandler', () => {
     const { get } = setup();
     const res = await get({ token: token({}, P2), path: '/' }, 'http://localhost:3101');
     expect(res.status).toBe(307);
-    expect(res.headers.get('set-cookie')).not.toMatch(/Secure/);
+    expect(res.headers.get('set-cookie')).not.toMatch(/Secure|__Host-/);
   });
   it('draft mode only after a valid token: missing, tampered, wrong secret, expired, other tenant all give 401', async () => {
     const { enableDraftMode, get } = setup();
@@ -131,7 +131,7 @@ describe('a preview that has ended', () => {
     expect(res.headers.get('location')).toBe('/');
     expect(res.headers.getSetCookie()).toEqual([
       `${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`,
-      `${PREVIEW_OPEN_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`,
+      `__Host-${PREVIEW_OPEN_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure`,
     ]);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(disableDraftMode).toHaveBeenCalledTimes(1);
@@ -146,8 +146,11 @@ describe('a preview that has ended', () => {
 
 describe('previewIsOpen', () => {
   it('only by its own cookie', () => {
-    expect(previewIsOpen(`a=b; ${PREVIEW_OPEN_COOKIE}=1`)).toBe(true);
-    for (const cookies of ['', `${PREVIEW_OPEN_COOKIE}=`, `x${PREVIEW_OPEN_COOKIE}=1`, `a=${PREVIEW_OPEN_COOKIE}=1`, `${PREVIEW_COOKIE}=1`]) expect(previewIsOpen(cookies), cookies).toBe(false);
+    expect(previewIsOpen(`a=b; ${PREVIEW_OPEN_COOKIE}=1`, false)).toBe(true);
+    expect(previewIsOpen(`a=b; ${previewOpenCookie(true)}=1`, true)).toBe(true);
+    // The plain name can be set for the site by any other host under its domain.
+    expect(previewIsOpen(`${PREVIEW_OPEN_COOKIE}=1`, true)).toBe(false);
+    for (const cookies of ['', `${PREVIEW_OPEN_COOKIE}=`, `x${PREVIEW_OPEN_COOKIE}=1`, `a=${PREVIEW_OPEN_COOKIE}=1`, `${PREVIEW_COOKIE}=1`]) expect(previewIsOpen(cookies, false), cookies).toBe(false);
   });
 });
 

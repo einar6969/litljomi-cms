@@ -70,7 +70,7 @@ import { present } from './together/Present';
 import { NEW_ON_ENTRY } from './together/use-notes';
 import { useTogether, type TogetherRead } from './together/use-together';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
-import { UnpublishQuestion } from './Unpublish';
+import { ScheduleSaid, UnpublishQuestion } from './Unpublish';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
@@ -114,8 +114,8 @@ type Props = {
   taken?: string | null;
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
-  /** The time that waits for the entry to leave the site (decision 113.1); null for none, undefined when it was not read. */
-  initialSchedule?: Schedule | null;
+  /** The time that waits for the entry to leave the site (decision 113.1); null for none, 'unread' when it could not be read. */
+  initialSchedule?: Schedule | null | 'unread';
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
   back?: { href: string; label: string; name: string; home?: boolean };
   /**
@@ -465,7 +465,7 @@ export function EntryForm({
     initialSite: initialHistory?.site,
     loadSite,
   });
-  const scheduling = useSchedule({ entryId, tenantId: tenant.id, userId, offered: tenant.schedules === true, initial: initialSchedule, publication });
+  const scheduling = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: initialSchedule === 'unread' ? undefined : initialSchedule, publication });
   // The pages „Forskoða“ offers beside the first: of the saved draft, whose date may have moved it.
   const beside = usePreviewPages({
     entryId,
@@ -757,6 +757,7 @@ export function EntryForm({
         >
           {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
           <FormKeys onSave={askSave} help={false} />
+          <ScheduleSaid scheduling={scheduling} />
           <AskFirst publication={publication} go={goToField} />
           <FieldFromAddress fields={fields} data={data} />
           <div className="intro-notices">{notices}</div>
@@ -853,6 +854,7 @@ export function EntryForm({
         {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
         {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
         <NotesSaid notes={together.notes} />
+        <ScheduleSaid scheduling={scheduling} />
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />
