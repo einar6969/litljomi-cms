@@ -88,6 +88,42 @@ test('a time is set, moved and cancelled, and waits on the start page meanwhile'
   await expect(page.getByRole('link', { name: title }).filter({ hasText: 'Fer af vef' })).toHaveCount(0);
 });
 
+test('where the bar is over the form it is said under it, and changed and cancelled there', async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await publishedEvent(page);
+  const under = page.getByTestId('schedule-line-under');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await question(page).getByRole('radio', { name: s.later }).check();
+  await question(page).getByLabel(s.at).fill(at10(1));
+  await question(page).getByRole('button', { name: s.set }).click();
+  await expect(question(page)).toHaveCount(0);
+
+  // At every width it is in view once: under the bar, in the column, or in the foot.
+  await expect(under).toContainText('Fer af vef á morgun kl. 10:00');
+  await expect(line(page)).toHaveCount(0);
+  await page.setViewportSize({ width: 1279, height: 800 });
+  await expect(under).toBeInViewport();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(under).toBeHidden();
+  await expect(line(page)).toHaveCount(1);
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await expect(under).toBeHidden();
+  await expect(page.locator('.bar-dock')).toContainText('Fer af vef á morgun kl. 10:00');
+
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const change = under.getByRole('button', { name: s.change });
+  await change.click();
+  await expect(question(page).getByLabel(s.at)).toHaveValue(at10(1));
+  await page.keyboard.press('Escape');
+  await expect(question(page)).toHaveCount(0);
+  await expect(change).toBeFocused();
+  await under.getByRole('button', { name: /^Hætta við að taka/ }).click();
+  await expect(under.getByRole('button')).toHaveCount(0);
+  // Empty, it takes no room, and the focus it had is not lost.
+  await expect(under).toBeFocused();
+  await expect(under).toHaveCSS('position', 'absolute');
+});
+
 test('on a phone it is said in the foot, and changed and cancelled in „Birting“', async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await publishedEvent(page);
