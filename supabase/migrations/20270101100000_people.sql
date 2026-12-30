@@ -531,7 +531,7 @@ $$;
 
 -- The sweep: presence older than five minutes, by the database's clock. Answers how many. **It gives way:** the end of
 -- a membership and the deletion of an entry take the same rows in an order of their own, and of two that wait for each
--- other it must never be those that fail. So it waits half a second, less than Postgres takes to end a deadlock
+-- other it should be this that yields, not they. So it waits half a second, less than Postgres takes to end a deadlock
 -- (1 s), and then leaves everything to the next minute's sweep.
 create function api.worker_delete_stale_presence()
 returns int
