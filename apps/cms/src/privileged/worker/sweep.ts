@@ -66,6 +66,8 @@
 //   6b. Copies of replaced drafts past their seven days (decision 113.7; §5.5) are deleted, at most
 //      REPLACED_DRAFTS_PER_SWEEP per sweep, at the options' clock
 //      (api.worker_delete_expired_replaced_drafts). An editor stops seeing one the moment it expires.
+//   6c. Who had an entry open (decision 117; §4.3) is deleted once its last sign is five minutes old, by the
+//      database's clock (api.worker_delete_stale_presence). It stopped being shown after 90 seconds.
 //   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
 //      still not confirmed an hour after its commit, the one when the site then confirms it, and another
 //      attempt at mails whose sending failed. Last, after the alerts for the steps that failed, so that
@@ -270,6 +272,7 @@ const STEP_LABELS = {
   release_cleanup: 'removing expired release files',
   trash_purge: 'deleting expired trash',
   replaced_drafts: 'deleting expired copies of replaced drafts',
+  stale_presence: 'deleting stale presence',
 } as const;
 
 export type SweepStep = keyof typeof STEP_LABELS;
@@ -363,6 +366,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 6b. The copies of replaced drafts past their seven days.
   await callRpc(db, 'worker_delete_expired_replaced_drafts', { p_now: clockOf(options), p_limit: REPLACED_DRAFTS_PER_SWEEP }).catch(failed('replaced_drafts'));
+
+  // 6c. Presence nobody is behind any more.
+  await callRpc(db, 'worker_delete_stale_presence', {}).catch(failed('stale_presence'));
 
   // One alert per failed step; alert() never rejects. Platform alerts: no tenant. Before the mail, which
   // can take what is left of the run.

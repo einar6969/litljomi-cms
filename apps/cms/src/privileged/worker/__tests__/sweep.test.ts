@@ -102,6 +102,7 @@ beforeEach(() => {
     worker_claim_entry_checks: () => ({ data: [] }),
     worker_purge_expired: () => ({ data: [] }),
     worker_delete_expired_replaced_drafts: () => ({ data: 0 }),
+    worker_delete_stale_presence: () => ({ data: 0 }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
   };
 });
@@ -161,6 +162,7 @@ describe('runSweep', () => {
       'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
       'worker_delete_expired_replaced_drafts',
+      'worker_delete_stale_presence',
     ]);
   });
 
@@ -200,6 +202,7 @@ describe('runSweep', () => {
       'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
       'worker_delete_expired_replaced_drafts',
+      'worker_delete_stale_presence',
     ]);
   });
 
@@ -284,10 +287,10 @@ describe('runSweep', () => {
 
   // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 5): step 6 purges what has been in the trash past
   // its window, at the sweep's clock; the database chooses what is due and what may go.
-  it('purges expired trash and then the expired copies of replaced drafts, last, at its clock, 50 and 200 at most', async () => {
+  it('purges expired trash, then the expired copies of replaced drafts at its clock, 50 and 200 at most, and last stale presence', async () => {
     await runSweep(clock);
 
-    expect(withoutRetryReads(order).slice(-2)).toEqual(['worker_purge_expired', 'worker_delete_expired_replaced_drafts']);
+    expect(withoutRetryReads(order).slice(-3)).toEqual(['worker_purge_expired', 'worker_delete_expired_replaced_drafts', 'worker_delete_stale_presence']);
     expect(args.find((c) => c.fn === 'worker_delete_expired_replaced_drafts')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 200 });
     expect(args.find((c) => c.fn === 'worker_purge_expired')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 50 });
   });
@@ -308,13 +311,14 @@ describe('runSweep', () => {
     ]);
   });
 
-  it('a failing deletion of expired copies is reported like any other step, and a failing purge does not stop it', async () => {
+  it('a failing deletion of expired copies or stale presence is reported like any other step, and a failure before it does not stop it', async () => {
     handlers.worker_purge_expired = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
     handlers.worker_delete_expired_replaced_drafts = () => ({ error: { code: '08006', message: 'connection failure' } });
+    handlers.worker_delete_stale_presence = () => ({ error: { code: '08006', message: 'connection failure' } });
 
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
 
-    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed').map((c) => c[1].step)).toEqual(['trash_purge', 'replaced_drafts']);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed').map((c) => c[1].step)).toEqual(['trash_purge', 'replaced_drafts', 'stale_presence']);
   });
 
   it('a failing step before it does not stop the purge of expired trash', async () => {
