@@ -8,7 +8,7 @@ import { t } from '../src/i18n/is';
 import { toSiteInput } from '../src/lib/icelandic-date';
 import { setSwitch } from './support/console-admin';
 import { newDemoEvent } from './support/demo-release';
-import { chooseFromMenu } from './support/entry-bar';
+import { chooseFromMenu, untilHydrated } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -32,6 +32,7 @@ async function publishedEvent(page: Page): Promise<{ title: string; slug: string
   await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toHaveCount(0, PUBLISHED);
   await expect(async () => {
     await page.reload();
+    await untilHydrated(page, t.entries.bar.more);
     await chooseFromMenu(page, t.publish.unpublishMenu);
     await expect(question(page)).toBeVisible({ timeout: 2_000 });
   }).toPass(PUBLISHED);

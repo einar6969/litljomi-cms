@@ -93,7 +93,7 @@ select set_eq($$ select * from tests.column_privs('authenticated', 'cms.entry_sc
   $$ values ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('due_at', 'INSERT'), ('draft_version', 'INSERT'),
             ('due_at', 'UPDATE'), ('set_by', 'UPDATE'), ('set_at', 'UPDATE'), ('draft_version', 'UPDATE') $$, 'authenticated: the version besides, never the account at an insert');
 select is_empty($$ select * from tests.column_privs('service_role', 'cms.entry_schedules') $$, 'service_role sets and changes none');
-select set_eq($$ select * from tests.column_privs('service_role', 'cms.publish_requests') where column2 = 'INSERT' $$,
+select set_eq($$ select * from tests.column_privs('service_role', 'cms.publish_requests') where priv = 'INSERT' $$,
   $$ values ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('requested_by', 'INSERT'), ('scheduled_for', 'INSERT'), ('draft_version', 'INSERT') $$,
   'service_role: what a schedule''s request takes');
 select set_eq($$ select p.proname::text, r from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace,
@@ -223,6 +223,7 @@ select is((select published_rev_id from cms.entries where id = tests.entry('c561
 -- Published by hand before its time: nothing waits, and the withdrawal stands.
 select tests.act_as(tests.persona('editor_labak'));
 select api.schedule_publish(tests.entry('c561'), 5, tests.in_minutes(5)), api.schedule_unpublish(tests.entry('c561'), tests.in_minutes(10));
+select tests.act_as_owner();
 select tests.publish('c561');
 select is(tests.waiting('c561'), 'unpublish', 'published by hand: the publication has nothing left to do');
 -- Taken down by hand while a change waits: the change still comes, and what follows it.
@@ -263,7 +264,7 @@ insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), 
 -- ---------------------------------------------------------------------------
 -- 5. c561 refers to c563, which isn't on the site.
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.outcome($$ select api.save_draft(tests.entry('c561'), 8, pg_catalog.jsonb_build_object('title', 'x', 'person', pg_catalog.jsonb_build_object('_type', 'reference', '_ref', tests.entry('c563'))), 1, 'x', null) $$), '9', 'a reference');
+select is(tests.outcome($$ select api.save_draft(tests.entry('c561'), 8, pg_catalog.jsonb_build_object('title', 'x', 'person', pg_catalog.jsonb_build_object('_ref', tests.entry('c563'), '_kind', 'entry')), 1, 'x', null) $$), '9', 'a reference');
 select isnt_empty($$ select 1 from cms.draft_refs where entry_id = tests.entry('c561') and target_entry_id = tests.entry('c563') $$, 'the fixture refers to it');
 select is(tests.outcome($$ select api.schedule_publish(tests.entry('c561'), 9, tests.in_minutes(6)) $$), 'P0001 reference_waits', 'what it refers to won''t be on the site');
 select api.schedule_publish(tests.entry('c563'), 2, tests.in_minutes(7));
