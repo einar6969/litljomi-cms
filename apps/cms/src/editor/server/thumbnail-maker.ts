@@ -5,7 +5,7 @@
 // rather than a copy that could drift. It loads sharp, a native library: import it from server code
 // (./thumbnail.ts, which is server-only) or from Node, never from a client component.
 import sharp, { type Metadata } from 'sharp';
-import { mayBeRead } from './image-header';
+import { readable } from './image-header';
 
 /** The longest side of a thumbnail, in pixels. */
 export const THUMBNAIL_SIZE = 480;
@@ -86,23 +86,24 @@ export const thumbnailPath = (tenantId: string, assetId: string): string => `${t
 /**
  * A thumbnail of an original: its longest side at most 480 px (never enlarged), WebP, turned
  * upright as its EXIF orientation says, with no metadata (no EXIF, GPS, ICC or XMP: sharp copies
- * none unless asked). Null for anything but a JPEG, PNG or WebP, for an image over 100 megapixels
- * or whose decoding would hold more than MAX_DECODE_BYTES (both checked from the header, before any
- * pixel is decoded, and a WebP's size before sharp is given it: ./image-header.ts), for one that fails to decode or takes longer than the time limit, and when too
- * many others wait for the decoder (`withDecoder`). The header is read in the decoder's turn too: a
- * WebP's alone can briefly take its canvas's memory. Only the first frame of an animated image is
- * read.
+ * none unless asked). Null for a file the server does not read (`readable`, ./image-header.ts:
+ * anything but a JPEG, PNG or WebP among them), for an image over 100 megapixels or whose decoding
+ * would hold more than MAX_DECODE_BYTES (both checked from the header, before any pixel is decoded),
+ * for one that fails to decode or takes longer than the time limit, and when too many others wait for
+ * the decoder (`withDecoder`), in whose turn the header is read too. Only the first frame of an
+ * animated image is read.
  */
 export async function makeThumbnail(bytes: Uint8Array): Promise<Uint8Array | null> {
-  if (!mayBeRead(bytes)) return null;
   try {
     return await withDecoder(async () => {
-      const meta = await sharp(bytes).metadata();
+      const image = readable(bytes);
+      if (image === null) return null;
+      const meta = await sharp(image).metadata();
       if (!meta.format || !DECODED_FORMATS.has(meta.format)) return null;
       if (!meta.width || !meta.height || meta.width * meta.height > MAX_THUMBNAIL_PIXELS) return null;
       const footprint = decodeFootprint(meta);
       if (footprint === null || footprint > MAX_DECODE_BYTES) return null;
-      const thumbnail = await sharp(bytes, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
+      const thumbnail = await sharp(image, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
         .rotate()
         .resize({ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 80 })

@@ -244,7 +244,8 @@ function endOfScan(input: Input, from: number): number {
 // ---------------------------------------------------------------------------------------------
 // PNG
 
-const PNG_KEPT = new Set([
+/** The chunks a PNG is drawn from; sharp is given these and little else (editor/server/image-header.ts). */
+export const PNG_PICTURE_CHUNKS: ReadonlySet<string> = new Set([
   'IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', // the picture
   'cHRM', 'gAMA', 'iCCP', 'sBIT', 'sRGB', 'cICP', 'mDCV', 'cLLI', // its colours
   'bKGD', 'pHYs', // background and density
@@ -265,7 +266,7 @@ function png(input: Input): Uint8Array<ArrayBuffer> {
     const chunk = input.slice(position, end);
     if ((position === 8) !== (type === 'IHDR')) throw new UnreadableImage('a PNG that does not start with its header');
     if (type === 'acTL') animated = true;
-    if (PNG_KEPT.has(type)) {
+    if (PNG_PICTURE_CHUNKS.has(type)) {
       if (animated || (type !== 'fcTL' && type !== 'fdAT')) out.write(chunk); // frames only of an animation
     } else if (type === 'eXIf') {
       if (!exif) {
