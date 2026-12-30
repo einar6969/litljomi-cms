@@ -17,6 +17,20 @@ export const readNotes = (client: SupabaseClient, tenantId: string, entryIds: re
     ? Promise.resolve({ ok: true, value: [] })
     : rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).in('entry_id', entryIds.slice(0, LISTED)).order('entry_id').order('place'));
 
+/** Whether an entry the caller can see is this tenant's: someone may edit two, and the address names one. */
+export async function isEntryOf(client: SupabaseClient, tenantId: string, entryId: string): Promise<boolean> {
+  const { data, error } = await client.from('entry_list').select('id').eq('tenant_id', tenantId).eq('id', entryId).limit(1);
+  if (error) throw new Error(`entry_list: ${error.code}`);
+  return (data ?? []).length > 0;
+}
+
+/** Whether a note is on this entry of this tenant. */
+export async function isNoteOf(client: SupabaseClient, tenantId: string, entryId: string, noteId: string): Promise<boolean> {
+  const { data, error } = await client.from('entry_note_list').select('id').eq('tenant_id', tenantId).eq('entry_id', entryId).eq('id', noteId).limit(1);
+  if (error) throw new Error(`entry_note_list: ${error.code}`);
+  return (data ?? []).length > 0;
+}
+
 async function entriesById(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<Map<string, OverviewEntry>>> {
   if (ids.length === 0) return { ok: true, value: new Map() };
   const found = await rows<OverviewEntry>(client.from('entry_list').select(ENTRY_COLUMNS).eq('tenant_id', tenantId).is('archived_at', null).in('id', [...new Set(ids)]));

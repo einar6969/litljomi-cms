@@ -10,6 +10,7 @@ const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const NEXT = '00000000-0000-4000-8000-0000000000e2';
 
 const sent: { url: string; body: Record<string, unknown>; keepalive?: boolean }[] = [];
+let referrers: (string | undefined)[] = [];
 let status = 200;
 let others: unknown = [];
 let visibility: DocumentVisibilityState = 'visible';
@@ -31,11 +32,13 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   sent.length = 0;
+  referrers = [];
   status = 200;
   others = [];
   visibility = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    referrers.push(init.referrerPolicy);
     sent.push({ url, body: JSON.parse(init.body as string) as Record<string, unknown>, keepalive: init.keepalive });
     return Response.json({ others }, { status });
   }));
@@ -58,6 +61,8 @@ describe('who else has an entry open', () => {
     others = [];
     await pass(HERE_MS);
     expect(said()).toBe('nobody');
+    // The page's own address names the entry, so it isn't sent along.
+    expect(referrers).toEqual(['no-referrer', 'no-referrer']);
     expect(sent).toEqual([3, 4].map((version) => ({ url: '/t/demo/here', body: { user: USER, open: { id: ENTRY, version } }, keepalive: false })));
   });
   it('says nothing while hidden, and asks at once when shown', async () => {

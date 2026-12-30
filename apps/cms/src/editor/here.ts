@@ -15,10 +15,10 @@ const answer = z.object({ others: z.array(z.uuid()) });
 
 type Message = { user: string } | { user: string; open: { id: string; version: number } } | { user: string; close: string };
 
-/** Says it. The accounts that have the entry open, `gone` when it is no use to ask again (no session, no such entry), or null for any other failure. */
+/** Says it, without the page's own address, which names the entry (117.3). The accounts that have the entry open, `gone` when it is no use to ask again (no session, no such entry), or null for any other failure. */
 async function say(tenantSlug: string, message: Message, keepalive = false): Promise<string[] | 'gone' | null> {
   try {
-    const response = await fetch(`/t/${encodeURIComponent(tenantSlug)}/here`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(message), credentials: 'same-origin', cache: 'no-store', redirect: 'manual', keepalive });
+    const response = await fetch(`/t/${encodeURIComponent(tenantSlug)}/here`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(message), credentials: 'same-origin', cache: 'no-store', redirect: 'manual', referrerPolicy: 'no-referrer', keepalive });
     if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 404) return 'gone';
     if (response.status !== 200) return null;
     const read = answer.safeParse(await response.json());
