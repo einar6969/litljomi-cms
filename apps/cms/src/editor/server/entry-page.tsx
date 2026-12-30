@@ -31,6 +31,7 @@ import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
+import { reviewLine } from './review-line';
 import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { readNotes } from './people';
@@ -288,20 +289,22 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
   const manifest = getModule(tenant.slug)!;
-  const [form, workspace, shortcuts] = outdated || trashed
-    ? [null, null, []]
-    : await Promise.all([
-        readForm({ tenant, type, client, userId, loaded, restored, taken, names }),
-        readWorkspace(client, tenant, manifest, type.name),
-        readShortcuts(client, tenant, manifest, type),
-      ]);
-  const published = entry.status === 'published' || entry.status === 'changed';
-  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);
-  const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   // A singleton has no list to go back to: its type's page shows this entry.
   const singleton = isSingleton(manifest, type.name);
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const listLabel = structureLabel(manifest.structure, type.name) ?? type.label;
+  const [form, workspace, shortcuts, review] = outdated || trashed
+    ? [null, null, [], null]
+    : await Promise.all([
+        readForm({ tenant, type, client, userId, loaded, restored, taken, names }),
+        readWorkspace(client, tenant, manifest, type.name),
+        readShortcuts(client, tenant, manifest, type),
+        // A type with a list has it over the list.
+        singleton ? reviewLine(client, tenant, type.name, listLabel, `${tenantPath}/${encodeURIComponent(type.name)}`) : null,
+      ]);
+  const published = entry.status === 'published' || entry.status === 'changed';
+  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);
+  const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   const stored = storedData(entry);
   const title = previewTitle(type, stored);
   // Back to the list at this entry's row (#e-<id>, ReturnMark); a singleton goes home.
@@ -331,6 +334,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
             back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName, home: singleton && !list }}
             frame={singleton ? 'page' : 'entry'}
             fixedHeading={inHeading ? undefined : singleton ? listLabel : type.label}
+            review={review}
             sections={formSections(type, inHeading ? type.preview.title : '')}
             columns={type.columns}
             workspace={workspace && { ...workspace, current: type.name }}

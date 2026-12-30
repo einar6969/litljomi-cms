@@ -78,13 +78,31 @@ vi.mock('@/editor/server/tenant-overview', () => ({
       waitingTotal: load.total ?? load.waiting.length,
       showingWaiting: load.showing,
       drafts: { ok: true, value: load.drafts },
+      draftsHeld: false,
       thumbs: new Map(),
       activity: load.activity,
-      trashSoon: { count: 0, soonest: null },
+      trashSoon: { ok: true, value: { count: 0, soonest: null } },
       status: { ok: false, code: 'x' },
     };
   }),
 }));
+
+// What waits besides entries (editor/server/home-people.ts); its lines are editor/home/__tests__/home-view.test.tsx's.
+const together = vi.hoisted(() => ({ calls: [] as unknown[][] }));
+vi.mock('@/editor/server/home-people', () => ({
+  loadHomePeople: vi.fn(async (...args: unknown[]) => {
+    together.calls.push(args);
+    return { due: { ok: true, value: [] }, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map() };
+  }),
+}));
+const notes = vi.hoisted(() => ({ calls: [] as unknown[][] }));
+vi.mock('@/editor/server/people', () => ({
+  readNewestNotes: vi.fn(async (...args: unknown[]) => {
+    notes.calls.push(args);
+    return { ok: true, value: new Map() };
+  }),
+}));
+vi.mock('@/editor/here', () => ({ NoteVisit: ({ userId }: { userId: string }) => <i data-note-visit={userId} /> }));
 
 const missingAlt = vi.hoisted(() => ({ calls: [] as unknown[][], answer: 2 as number | null | Error }));
 vi.mock('@/editor/server/alt-round', () => ({
@@ -113,6 +131,8 @@ beforeEach(() => {
   load.showing = false;
   missingAlt.calls = [];
   missingAlt.answer = 2;
+  together.calls = [];
+  notes.calls = [];
   tenant.current = ACTIVE;
   extra.structure = [];
   website.id = null;
@@ -131,7 +151,7 @@ describe('the tenant home', () => {
     expect(html).toContain('<main class="page page-home">');
     expect(html).toContain('<h1 class="kicker home-kicker">Acme</h1>');
     expect(html).toContain('Staðan');
-    expect(html).toMatch(/<p class="greet home-greet">(Góðan daginn|Gott kvöld|Gaman að sjá þig)\.<\/p>/);
+    expect(html).toMatch(/<p class="greet home-greet" tabindex="-1">(Góðan daginn|Gott kvöld|Gaman að sjá þig)\.<\/p>/);
     expect(html).toContain('data-new-entry="news"');
     expect(html).toContain('data-activity=""');
     expect(html).toContain('data-editors=""');
@@ -146,7 +166,7 @@ describe('the tenant home', () => {
     user.name = 'Jón-Gunnar Ólafsson';
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T20:00:00Z') });
     try {
-      expect(await render()).toContain('<p class="greet home-greet">Gott kvöld, Jón-Gunnar.</p>');
+      expect(await render()).toContain('<p class="greet home-greet" tabindex="-1">Gott kvöld, Jón-Gunnar.</p>');
     } finally {
       vi.useRealTimers();
     }
@@ -164,11 +184,20 @@ describe('the tenant home', () => {
     expect(html).toContain('href="/t/acme/assets/alt"');
   });
 
-  it('leaves the reminder out when the count cannot be read, and still shows the page', async () => {
+  it('says so when the count cannot be read, and still shows the page', async () => {
     missingAlt.answer = new Error('image_use_list: 42501');
     const html = await render();
-    expect(html).not.toContain('alt-texta');
+    expect(html).not.toContain('myndir bíða alt-texta');
+    expect(html).toContain(t.people.altsNotRead);
     expect(html).toContain('Staðan');
+  });
+
+  it('notes the visit, and asks for what others changed and the notes of the rows it lists', async () => {
+    load.waiting = [row('e1', 'news')];
+    load.drafts = [row('d1', 'news', 'draft')];
+    expect(await render()).toContain('data-note-visit="u1"');
+    expect(together.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], review: {}, mediaPathOf: expect.any(Function), now: expect.any(Date) }]]);
+    expect(notes.calls).toEqual([[client, ACTIVE.id, ['e1', 'd1']]]);
   });
 
   it('asks for the waiting entries only for the exact param', async () => {

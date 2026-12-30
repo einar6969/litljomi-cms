@@ -115,6 +115,8 @@ type Props = {
    * edited in place (`titleKey`).
    */
   fixedHeading?: string;
+  /** Under a single page's heading: when its content was last known right (`reviewLine`). */
+  review?: ReactNode;
   /** The form's parts under their headings (`formSections`), the title field left out unless `fixedHeading`. */
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
@@ -208,6 +210,7 @@ export function EntryForm({
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
+  review,
   sections: givenSections,
   siteUrl = null,
   siteHome = null,
@@ -767,10 +770,11 @@ export function EntryForm({
         </PageHeader>
       </div>
       <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />
+      {review}
     </>
   ) : frame === 'page' ? (
     <div ref={heading}>
-      <PageHeader title={fixedHeading ?? title} />
+      <PageHeader title={fixedHeading ?? title}>{review}</PageHeader>
     </div>
   ) : null;
 

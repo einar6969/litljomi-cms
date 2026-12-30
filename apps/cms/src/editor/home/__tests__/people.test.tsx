@@ -9,6 +9,7 @@ import { t } from '@/i18n/is';
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 
 const { Activity, Editors } = await import('../People');
+const { AloneEditors } = await import('../AloneEditors');
 type People = import('../People').People;
 
 const NOW = new Date('2026-12-18T12:00:00Z');
@@ -85,9 +86,22 @@ describe('„Ritstjórar“', () => {
     expect(html).not.toContain(t.home.litljomi);
   });
 
-  it('is not there for one editor alone, or without names', async () => {
-    if (!PEOPLE.ok) return;
-    expect(await renderEditors({ ...PEOPLE, people: [PEOPLE.people[0]!, PEOPLE.people[2]!] })).toBe('');
-    expect(await renderEditors({ ok: false })).toBe('');
+  // „One editor“: Litljómi's account does not count as a second (PP-10).
+  const alone = () => ({ ...(PEOPLE as Extract<People, { ok: true }>), people: [(PEOPLE as Extract<People, { ok: true }>).people[0]!, (PEOPLE as Extract<People, { ok: true }>).people[2]!] });
+  const element = (people: People) => Editors({ peoplePromise: Promise.resolve(people), tenantSlug: 'acme' });
+
+  it('to the one editor there is, is the card with the word about it', async () => {
+    expect((await element(alone()))?.type).toBe(AloneEditors);
+  });
+
+  it('has no word about it once an invitation waits', async () => {
+    const html = await renderEditors({ ...alone(), invitations: 1 });
+    expect(html).toContain('Anna Jónsdóttir');
+    expect(html).not.toContain(t.people.alone.text);
+  });
+
+  it("says nothing of it to Litljómi, and nothing at all without names", async () => {
+    expect(await element({ ...alone(), you: 'staff' })).toBeNull();
+    expect(await element({ ok: false })).toBeNull();
   });
 });

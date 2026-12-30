@@ -241,45 +241,151 @@
     text-align: right;
   }
 
-  .home-notes {
+  /* A note under a row: one quiet line, its text clipped. */
+  .home-work-note {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
-  }
-
-  .home-notes-col {
-    flex-direction: column;
     align-items: flex-start;
-    padding-top: 0;
-    border-top: 0;
+    gap: 7px;
+    font-size: 12.5px;
+    line-height: 18px;
   }
 
-  .home-note {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    min-height: 34px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: var(--subtle);
-    color: var(--ink);
-    font-size: 13px;
-    text-decoration: none;
-  }
-
-  .home-note:hover {
-    background: var(--hover);
-  }
-
-  .home-note .ic {
+  .home-work-note .ic {
+    flex: none;
+    margin-top: 1px;
     color: var(--ink-muted);
   }
 
-  .home-note::after {
-    content: '→';
-    color: var(--ink-subtle);
+  .home-work-note-w,
+  .home-line-note {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 5px;
+    min-width: 0;
+  }
+
+  .home-note-text {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .home-note-by,
+  .home-line-meta {
+    color: var(--ink-muted);
+    font-size: 12.5px;
+  }
+
+  /* -- what waits that is no entry: an icon in the pictures' column -- */
+  .home-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 58px;
+    padding: 11px 0;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+
+  .home-line-i {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 64px;
+    color: var(--ink-muted);
+  }
+
+  .home-line-t {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .home-line-title {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+  }
+
+  .review-failed {
+    color: var(--danger-text);
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  /* „Bíður þín“ goes with its last line (a confirmation, editor/ConfirmType.tsx). */
+  .home-work:not(:has(.home-work-list > li, .home-more)) {
+    display: none;
+  }
+
+  /* -- changed since your last visit -- */
+  .home-changes {
+    padding-bottom: 12px;
+  }
+
+  .home-changed {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    text-decoration: none;
+  }
+
+  .home-changed .row-thumb {
+    width: 48px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .home-changed-title {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+    font-size: 14px;
+  }
+
+  .home-changed:hover .home-changed-title {
+    text-decoration: underline;
+  }
+
+  .home-who {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .home-who .home-av {
+    width: 24px;
+    height: 24px;
+    font-size: 9px;
+  }
+
+  /* -- the one editor of a site -- */
+  .home-alone {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .home-alone-acts {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   /* -- the grid: figures 7/5, then the timeline 8/4 -- */
@@ -309,16 +415,6 @@
     flex-direction: column;
     gap: 14px;
     min-width: 0;
-  }
-
-  .home-aside {
-    padding: 4px 6px;
-  }
-
-  .home-aside-h {
-    margin-bottom: 8px;
-    color: var(--ink-muted);
-    font: 400 12.5px/18px var(--body);
   }
 
   /* -- the figures -- */
@@ -939,7 +1035,6 @@
     }
 
     .home-rank,
-    .home-note,
     .home-more,
     .home-help-link {
       min-height: 44px;
@@ -948,6 +1043,81 @@
     .home-more {
       display: inline-flex;
       align-items: center;
+    }
+  }
+
+  /* A line's actions stay at its end while there is room. */
+  @media (max-width: 1023px) {
+    .home-line .home-acts {
+      width: auto;
+    }
+  }
+
+  /* -- a phone: a line with one action is itself the link, and a changer is their circle -- */
+  @media (max-width: 767px) {
+    .home-line:not(.home-line-one) .home-acts {
+      width: 100%;
+    }
+
+    .home-line {
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+
+    .home-line-i {
+      width: 20px;
+    }
+
+    .home-line-one {
+      flex-wrap: nowrap;
+    }
+
+    .home-line-one .home-acts {
+      width: auto;
+    }
+
+    /* The link covers the line; its words stay its name. */
+    .home-line-one .home-go {
+      position: static;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    .home-line-one .home-go::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    .home-line-one .home-go::after {
+      content: '→';
+      color: var(--ink-subtle);
+    }
+
+    .home-go-t {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .home-who-n {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .home-alone .icbtn {
+      width: 44px;
+      height: 44px;
     }
   }
 

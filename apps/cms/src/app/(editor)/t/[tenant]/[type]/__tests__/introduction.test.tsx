@@ -38,6 +38,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => ({
     auth: { getUser: async () => ({ data: { user: db.user }, error: db.user ? null : { name: 'AuthSessionMissingError' } }) },
     rpc: async (name: string) => {
+      // The list's dots: a read of what others changed, which these tests are not about.
+      if (name === 'changes_since_visit') return { data: [], error: null };
       db.rpcs.push(name);
       if (name === 'entry_history') return { data: HISTORY, error: null };
       return { data: db.detail, error: null, status: 200 };
