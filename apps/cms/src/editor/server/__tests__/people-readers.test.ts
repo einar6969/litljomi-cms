@@ -124,14 +124,20 @@ describe('the start page’s reading', () => {
     entry_note_list: [note('due', { remind_on: '2026-12-01' })],
     entry_list: [entry('e1', { type: 'fresh', updated_at: '2026-12-29T00:00:00Z' }), entry('old', { type: 'older', updated_at: '2025-01-01T00:00:00Z' }), entry('less', { type: 'old', updated_at: '2026-01-01T00:00:00Z' })],
   };
-  const load = (broken: string[] = []) =>
-    loadHomePeople(api(tables, { broken, changes: [{ entry_id: 'e1', saved_by: 'u2', saved_at: '2026-12-30T10:00:00Z' }] }).client, { tenantId: T, structure: [], review: { fresh: 6, old: 6, older: 6 }, mediaPathOf: () => null, now: NOW });
+  const load = (broken: string[] = [], more: Partial<typeof tables> = {}) =>
+    loadHomePeople(api({ ...tables, ...more }, { broken, changes: [{ entry_id: 'e1', saved_by: 'u2', saved_at: '2026-12-30T10:00:00Z' }] }).client, { tenantId: T, structure: [], review: { fresh: 6, old: 6, older: 6 }, mediaPathOf: () => null, now: NOW });
 
   it('has the due notes, the stale types alone, the longest first, and the changes', async () => {
     const read = await load();
     expect(value(read.due).map(({ item }) => item.id)).toEqual(['due']);
     expect(value(read.stale).map((r) => r.type)).toEqual(['older', 'old']);
     expect(value(read.changes).map(({ entry: of }) => of.id)).toEqual(['e1']);
+  });
+
+  it('tells the page when more notes are due than it is given', async () => {
+    expect((await load()).moreDue).toBe(false);
+    const read = await load([], { entry_note_list: Array.from({ length: 201 }, (_, i) => note(`n${i}`, { remind_on: '2026-12-01' })) });
+    expect([value(read.due).length, read.moreDue]).toEqual([200, true]);
   });
 
   it('says of each part that it is not read, and keeps the others', async () => {

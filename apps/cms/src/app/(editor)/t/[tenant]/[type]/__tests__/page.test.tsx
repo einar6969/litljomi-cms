@@ -191,7 +191,7 @@ describe('the mark on an entry somebody else has changed (decision 117.13)', () 
     rows.changes = [change];
     const html = await render();
     expect(html.match(/class="changed-dot"/g)).toHaveLength(1);
-    expect(html).toContain('Síðast breytt 3. nóv');
+    expect(html).toContain('Síðast breytt 3. nóv. kl. 12:00');
     expect(html).not.toContain(t.home.otherEditor);
   });
 

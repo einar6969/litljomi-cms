@@ -238,4 +238,20 @@ describe('an open entry and the end of its editor\'s membership (20270101100000_
       await tidy();
     }
   });
+
+  it('the sweep gives way to whoever holds an old sign, without an error, and deletes it the next time', async () => {
+    const user = PERSONAS.editor_labak.id;
+    const e = await entry();
+    await withTx('editor_labak', (c) => c.query('select api.open_entry($1, 1)', [e.id]));
+    await ownerQuery(`update cms.entry_presence set seen_at = now() - interval '6 minutes' where user_id = $1 and entry_id = $2`, [user, e.id]);
+    const left = () => ownerQuery('select 1 from cms.entry_presence where user_id = $1 and entry_id = $2', [user, e.id]);
+
+    const holder = await pgAs('editor_labak');
+    await holder.query('delete from cms.entry_presence where entry_id = $1', [e.id]);
+    expect(await withTx('service', (c) => one<number>(c, 'select api.worker_delete_stale_presence()'))).toBe(0);
+    await holder.query('rollback');
+    expect(await left()).toHaveLength(1);
+    expect(await withTx('service', (c) => one<number>(c, 'select api.worker_delete_stale_presence()'))).toBeGreaterThanOrEqual(1);
+    expect(await left()).toEqual([]);
+  });
 });

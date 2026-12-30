@@ -20,7 +20,7 @@ const row: ListRow = { id: 'e1', href: '/t/acme/news/e1', siteUrl: null, title: 
 describe('the mark on a changed entry', () => {
   it('says who and when, for a pointer and for a screen reader', async () => {
     const html = renderToStaticMarkup(await ChangedMark({ peoplePromise: Promise.resolve(people), id: 'birkir', time: 'í gær kl. 16:20' }));
-    expect(html).toContain(`title="${words('Birkir Valsson')}"`);
+    expect(html).toContain('title="Birkir Valsson breytti í gær kl. 16:20"');
     expect(html).toMatch(new RegExp(`<span class="sr-only"> ${words('Birkir Valsson')}</span>`));
   });
 

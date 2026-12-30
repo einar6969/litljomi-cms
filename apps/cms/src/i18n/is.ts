@@ -318,7 +318,7 @@ export const is = {
       signedOut: 'Innskráningin er útrunnin. Skráðu þig inn aftur í nýjum flipa og reyndu svo aftur hér.',
       notRead: 'Ekki tókst að sækja minnispunkta.',
       // After the last of the 200 due notes the start page lists. Not yet approved: Einar reads it with the release.
-      more: 'Fleiri minnispunktar bíða en komast fyrir hér. Þeir birtast þegar þú fjarlægir aðra eða færir dagsetningu þeirra.',
+      more: 'Hér komast ekki allir minnispunktar fyrir. Fleiri birtast þegar þú fjarlægir minnispunkt eða færir dagsetningu hans.',
     },
     review: {
       confirmed: 'Síðast yfirfarið {when}',

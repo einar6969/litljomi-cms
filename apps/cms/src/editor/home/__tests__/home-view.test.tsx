@@ -130,6 +130,9 @@ describe('„Bíður þín“', () => {
     const few = await render({ together: full });
     expect(lines(few).map((line) => line.textContent)).not.toContain(t.people.notes.more);
     expect(link(few, t.overview.showAll)).toBeTruthy();
+    // Notes that could not be read are said to be that, and nothing more.
+    const unread = await render({ together: { due: { ok: false, code: 'x' }, moreDue: true }, showAll: true });
+    expect(lines(unread).map((line) => line.textContent)).not.toContain(t.people.notes.more);
   });
 
   it('keeps a note that fell due long ago, with its day and author', async () => {

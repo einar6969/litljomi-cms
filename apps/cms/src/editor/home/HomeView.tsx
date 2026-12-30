@@ -146,6 +146,8 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const draftRows = drafts.ok ? drafts.value : [];
   const entriesUnread = !waiting.ok || !drafts.ok;
   const due = shownOf(together.due.ok ? together.due.value : [], SHOWN.notes, showAll, DUE_LISTED);
+  // Said only beside the notes themselves: where they could not be read, that is what the page says.
+  const moreDue = together.due.ok && together.moreDue;
   const stale = shownOf(together.stale.ok ? together.stale.value : [], SHOWN.stale, showAll);
   const notesUnread = !together.due.ok || !notes.ok;
   const soon = trashSoon.ok && trashSoon.value.count > 0 && trashSoon.value.soonest ? trashLine(trashSoon.value.count, trashSoon.value.soonest, now) : null;
@@ -162,7 +164,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const row = (entry: OverviewEntry, draft: boolean) => (
     <WorkRow key={entry.id} row={entry} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={draft} note={noteOf(entry.id)} peoplePromise={peoplePromise} userId={userId} />
   );
-  const moreBesideStale = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0);
+  const moreBesideStale = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0 || moreDue);
   const staleTypes = together.stale.ok ? together.stale.value : [];
   const fewer = showAll && (showingWaiting || draftsHeld || due.shown.length > SHOWN.notes || stale.shown.length > SHOWN.stale);
   return (
@@ -217,7 +219,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
                 </span>
               </WaitingLine>
             ))}
-            {showAll && together.moreDue ? (
+            {showAll && moreDue ? (
               <li className="home-line">
                 <span className="home-line-i">
                   <Icon name="calendar" />
