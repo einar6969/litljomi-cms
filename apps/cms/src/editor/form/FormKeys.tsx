@@ -71,12 +71,15 @@ export function keyGroups(mac: boolean): KeyGroup[] {
   ];
 }
 
+/** ⌘S, or Ctrl+S. */
+export const isSaveKey = (event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>): boolean => (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's';
+
 /** Something is open over the page: a dialog (ui/Dialog, the search) or a menu. */
 const overlayOpen = (): boolean => document.querySelector('dialog[open], [role="dialog"], [role="menu"]') !== null;
 
 /**
  * The entry form's keys (WR-14). ⌘S, or Ctrl+S, saves now (`onSave`) wherever the focus is, a field
- * included, and the browser's „save page“ never opens; held down, it saves once. „?“ opens the list of
+ * included but for a note's form, whose keys are its own (together/Notes.tsx), and the browser's „save page“ never opens; held down, it saves once. „?“ opens the list of
  * keys (`help`), but not while typing in a field, where it is a question mark, and not while a dialog
  * or a menu is open. Publishing has no key: it stays a deliberate press (decision 113).
  */
@@ -86,7 +89,7 @@ export function FormKeys({ onSave, help = true }: { onSave: () => void; help?: b
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.metaKey || event.ctrlKey;
-      if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
+      if (isSaveKey(event)) {
         event.preventDefault();
         if (!event.repeat) onSave();
         return;

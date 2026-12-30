@@ -89,7 +89,20 @@ describe('who else has an entry open', () => {
     await pass(HERE_MS * 3);
     expect(sent).toHaveLength(4);
   });
-  it('a failure names nobody and is tried again; a lost session or entry is not', async () => {
+  it.each([
+    ['the route', () => ({ status: 401 })],
+    ['the proxy, which sends it to sign in', () => ({ status: 200, type: 'opaqueredirect' })],
+  ])('a lost session names nobody, and the page goes on once the same editor has signed in again (%s)', async (_, lost) => {
+    others = [OTHER];
+    await render(<Page entryId={ENTRY} />);
+    await pass(0);
+    vi.mocked(fetch).mockResolvedValueOnce({ ...lost(), json: async () => ({ others: [OTHER] }) } as unknown as Response);
+    await pass(HERE_MS);
+    expect(said()).toBe('nobody');
+    await pass(HERE_MS);
+    expect(said()).toBe(OTHER);
+  });
+  it('a failure names nobody and is tried again; an entry that is gone is not', async () => {
     others = [OTHER];
     await render(<Page entryId={ENTRY} />);
     await pass(0);

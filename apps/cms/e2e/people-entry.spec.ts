@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { arrangeDemoAccount, removeUser } from './support/console-admin';
+import { newDemoEvent } from './support/demo-release';
 import { createEvent } from './support/editor';
 import { editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { chooseFromMenu, untilHydrated } from './support/entry-bar';
@@ -147,6 +148,87 @@ test('nothing moves as the other comes and goes, wide or on a phone, and there a
       await expect(page.locator('.here-words')).toBeInViewport({ ratio: 1 });
     }
   }
+});
+
+test('the bar holds everything in one row, and nothing in it moves as the other comes: a face, the menu of other pages and „Reyna aftur“', async () => {
+  await newDemoEvent(page, `Viðburður ${randomBytes(3).toString('hex')}`);
+  const address = page.url();
+  await expect(page.getByRole('button', { name: t.preview.otherPages })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  // A publish that failed before its commit: „Reyna aftur“ takes the place of „Birta“, beside all the rest. Only the
+  // browser's read says so; nothing on the stack.
+  await page.route('**/rest/v1/publication_status*', async (route) => {
+    const response = await route.fetch();
+    const read = (await response.json()) as Record<string, unknown> | Record<string, unknown>[];
+    const failed = (r: Record<string, unknown>) => ({ ...r, status: 'failed' });
+    await route.fulfill({ response, json: Array.isArray(read) ? read.map(failed) : failed(read) });
+  });
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(page.locator('.bar-acts').getByRole('button', { name: t.publish.controls.retry })).toBeVisible();
+  const row = () =>
+    page.locator('.bar-row').evaluate((bar) => {
+      const shown = [...bar.querySelectorAll<HTMLElement>('.bar-back, .bar-status, .bar-icon, .bar-acts > *, .here-face')].filter((el) => el.getClientRects().length > 0);
+      const boxes = shown.map((el) => ({ face: el.matches('.here-face'), box: el.getBoundingClientRect() })).sort((a, b) => a.box.x - b.box.x);
+      const edge = bar.getBoundingClientRect();
+      return {
+        places: boxes.filter(({ face }) => !face).map(({ box }) => [box.x, box.y, box.width, box.height].map(Math.round).join()),
+        face: boxes.some(({ face }) => face),
+        over: Math.max(...boxes.map(({ box }) => box.right - edge.right), document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        overlap: Math.max(...boxes.slice(1).map(({ box }, i) => boxes[i]!.box.right - box.x)),
+        // One row: every middle on the same line (what failed is said under it, in a row of its own).
+        off: Math.max(...boxes.map(({ box }) => Math.abs(box.y + box.height / 2 - (boxes[0]!.box.y + boxes[0]!.box.height / 2)))),
+      };
+    });
+  for (const width of [1024, 1279]) {
+    await page.setViewportSize({ width, height: 800 });
+    await birkir.goto('/t/demo');
+    await expect(async () => {
+      await askAgain(page);
+      await expect(said(page)).toHaveText('', { timeout: 1_000 });
+    }).toPass(SAVED);
+    const alone = await row();
+    expect(alone.face).toBe(false);
+    await birkir.goto(address);
+    await expect(async () => {
+      await askAgain(page);
+      await expect(page.locator('.here-face')).toBeVisible({ timeout: 1_000 });
+    }).toPass(SAVED);
+    const both = await row();
+    expect(both.face).toBe(true);
+    expect(both.places, `${width}`).toEqual(alone.places);
+    expect([both.off <= 1, both.over <= 0.5, both.overlap <= 0.5], `${width}: ${JSON.stringify(both)}`).toEqual([true, true, true]);
+  }
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('an unsaved note is there when the editor comes back to the entry, the browser asks before it is lost, and ⌘S saves it', async () => {
+  const id = await createEvent(page);
+  await page.goto(`/t/demo/event/${id}`);
+  await untilHydrated(page);
+  await card(page).getByRole('button', { name: n.addNamed }).click();
+  await text(page).fill('Hálfur minnispunktur');
+  await page.locator('.bar-back').click();
+  await page.waitForURL(/\/t\/demo\/event(#.*)?$/);
+  await page.goBack();
+  await expect(text(page)).toHaveValue('Hálfur minnispunktur');
+
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.dismiss();
+  });
+  await text(page).click();
+  await page.evaluate(() => setTimeout(() => window.location.reload(), 0));
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  await expect(text(page)).toHaveValue('Hálfur minnispunktur');
+
+  await text(page).press('ControlOrMeta+s');
+  await expect(noteWith(page, 'Hálfur minnispunktur')).toBeVisible();
+  await expect(form(page)).toHaveCount(0);
+  // Saved: nothing is asked.
+  await page.reload();
+  await expect(noteWith(page, 'Hálfur minnispunktur')).toBeVisible();
+  expect(asked).toHaveLength(1);
 });
 
 test('by keyboard: a note on a field, changed and removed, with the focus never lost', async () => {

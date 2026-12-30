@@ -12,7 +12,7 @@ import { readReviews } from './people';
  * its one entry. Null for a type the module doesn't say goes stale, of which nothing is read. `here`: the page's own
  * address, which „Reyna aftur“ reads again when the read failed.
  */
-export async function reviewLine(client: SupabaseClient, tenant: { id: string; slug: string }, type: string, label: string, here: string): Promise<ReactElement | null> {
+export async function reviewLine(client: SupabaseClient, tenant: { id: string; slug: string }, userId: string, type: string, label: string, here: string): Promise<ReactElement | null> {
   const months = getModule(tenant.slug)?.review?.[type];
   if (months === undefined) return null;
   const now = new Date();
@@ -30,5 +30,5 @@ export async function reviewLine(client: SupabaseClient, tenant: { id: string; s
   const reviewed = read.value[0]?.reviewed;
   if (!reviewed) return null;
   const words = reviewed.by === 'confirmation' ? t.people.review.confirmed : t.people.review.changed;
-  return <TypeReviewLine key={type} tenantSlug={tenant.slug} type={type} label={label} text={words.replace('{when}', dayDistance(reviewed.on, now))} />;
+  return <TypeReviewLine key={type} tenantSlug={tenant.slug} userId={userId} type={type} label={label} text={words.replace('{when}', dayDistance(reviewed.on, now))} />;
 }

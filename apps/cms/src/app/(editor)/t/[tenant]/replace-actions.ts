@@ -15,7 +15,7 @@ const slugShape = z.string().max(100);
 export async function replacePlanAction(tenantSlug: string, from: string, to: string): Promise<{ ok: true; plan: ReplacePlan } | TenantFailure> {
   const args = z.strictObject({ slug: slugShape, from: assetIdShape, to: assetIdShape }).safeParse({ slug: tenantSlug, from, to });
   if (!args.success) return { ok: false, code: 'invalid' };
-  return inTenant(args.data.slug, async (client, tenant) => {
+  return inTenant(args.data.slug, null, async (client, tenant) => {
     const plan = await loadReplacePlan(client, tenant, args.data.from, args.data.to);
     return plan === null ? ({ ok: false, code: 'invalid' } as const) : ({ ok: true, plan } as const);
   });
@@ -27,7 +27,7 @@ const replaceArgs = z.strictObject({ slug: slugShape, from: assetIdShape, to: as
 export async function replaceFileAction(tenantSlug: string, from: string, to: string, entryIds: string[]): Promise<{ ok: true; replaced: Replaced } | TenantFailure> {
   const args = replaceArgs.safeParse({ slug: tenantSlug, from, to, ids: entryIds });
   if (!args.success) return { ok: false, code: 'invalid' };
-  return inTenant(args.data.slug, async (client, tenant) => {
+  return inTenant(args.data.slug, null, async (client, tenant) => {
     if (!(await mayReplace(client, tenant.id, args.data.from, args.data.to))) return { ok: false, code: 'invalid' } as const;
     return { ok: true, replaced: await replaceFile(client, tenant, args.data.from, args.data.to, [...new Set(args.data.ids)]) } as const;
   });

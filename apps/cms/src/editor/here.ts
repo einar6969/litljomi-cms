@@ -15,12 +15,12 @@ const answer = z.object({ others: z.array(z.uuid()) });
 
 type Message = { user: string } | { user: string; open: { id: string; version: number } } | { user: string; close: string };
 
-/** Says it, without the page's own address, which names the entry (117.3). The accounts that have the entry open, `gone` when it is no use to ask again (no session, no such entry), or null for any other failure. */
+/** Says it, without the page's own address, which names the entry (117.3). The accounts that have the entry open, `gone` when it is no use to ask again (no such entry), or null for any other failure. A lost session is one of those: 401, or the proxy's way to sign in (`opaqueredirect`). */
 async function say(tenantSlug: string, message: Message, keepalive = false): Promise<string[] | 'gone' | null> {
   try {
     const response = await fetch(`/t/${encodeURIComponent(tenantSlug)}/here`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(message), credentials: 'same-origin', cache: 'no-store', redirect: 'manual', referrerPolicy: 'no-referrer', keepalive });
-    if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 404) return 'gone';
-    if (response.status !== 200) return null;
+    if (response.status === 404) return 'gone';
+    if (response.type === 'opaqueredirect' || response.status !== 200) return null;
     const read = answer.safeParse(await response.json());
     return read.success ? read.data.others : null;
   } catch {
@@ -31,7 +31,8 @@ async function say(tenantSlug: string, message: Message, keepalive = false): Pro
 /**
  * Who else has this entry open: said and asked as the page is shown and every 30 seconds while it is in view, and
  * once more, that it was left, as it goes. A hidden tab says nothing, so it stops counting within 90 seconds. An
- * answer that fails leaves nobody named, since who was there a while ago is not who is there. `entryId` null: a new
+ * answer that fails leaves nobody named, since who was there a while ago is not who is there; it is asked again, so
+ * that it goes on once an editor whose session was lost has signed in again. `entryId` null: a new
  * entry that isn't made yet, which nobody else can have open.
  */
 export function useOthersHere({ tenantSlug, userId, entryId, version }: { tenantSlug: string; userId: string; entryId: string | null; version: number }): readonly string[] {

@@ -38,16 +38,16 @@ export function presentLine(present: readonly Named[]): string {
 }
 
 /**
- * „Birkir breytti síðast, í gær, 16:20“, or null: the reader saved last, nobody knows who did, or the form holds a
+ * „Birkir breytti síðast, í gær, 16:20“, or null: the reader saved last, nobody knows who did, the names could not be read, or the form holds a
  * later version than the one that was read (the reader's own save, or somebody's taken in a conflict).
  */
 export function lastSavedLine({ people, userId, draft, version, now }: { people: People | null; userId: string; draft: HistoryPage['draft']; version: number; now: Date }): string | null {
-  if (people === null || draft === null || draft.saved_by === null || draft.saved_by === userId || draft.version !== version) return null;
+  if (people === null || !people.ok || draft === null || draft.saved_by === null || draft.saved_by === userId || draft.version !== version) return null;
   return p.lastSaved.replace('{name}', () => namedAs(people, draft.saved_by!).name).replace('{time}', formatOverviewTime(draft.saved_at, now));
 }
 
-/** Whoever wrote a note, by the reader's side; '' until the names have come. The reader is known without them. */
-export const authorOf = (people: People | null, userId: string, id: string): string => (id === userId ? t.home.you : people === null ? '' : namedAs(people, id).name);
+/** Whoever wrote a note, by the reader's side; '' until the names have come, and where they could not be read. The reader is known without them. */
+export const authorOf = (people: People | null, userId: string, id: string): string => (id === userId ? t.home.you : people === null || !people.ok ? '' : namedAs(people, id).name);
 
 /** People working together, as an entry's form shows it (decision 117): the notes, who else has the entry open, and who saved it last. */
 export function useTogether({ tenantSlug, userId, entryId, version, draft, read, onForm }: { tenantSlug: string; userId: string; entryId: string | null; version: number; draft: HistoryPage['draft']; read: TogetherRead; onForm: ReadonlySet<string> }) {

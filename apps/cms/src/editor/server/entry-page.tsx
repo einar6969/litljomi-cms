@@ -300,7 +300,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
         readWorkspace(client, tenant, manifest, type.name),
         readShortcuts(client, tenant, manifest, type),
         // A type with a list has it over the list.
-        singleton ? reviewLine(client, tenant, type.name, listLabel, `${tenantPath}/${encodeURIComponent(type.name)}`) : null,
+        singleton ? reviewLine(client, tenant, userId, type.name, listLabel, `${tenantPath}/${encodeURIComponent(type.name)}`) : null,
       ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);

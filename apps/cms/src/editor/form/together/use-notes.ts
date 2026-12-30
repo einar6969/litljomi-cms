@@ -1,21 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type FocusEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent } from 'react';
 import { addNoteAction, changeNoteAction, removeNoteAction, type NotesResult } from '@/app/(editor)/t/[tenant]/people-actions';
 import { t } from '@/i18n/is';
 import { newestFirst, NOTE_MAX, type Note } from '../../people';
 import type { Read } from '../../overview';
+import { learnNotes, noOpenNotes, openKey, openNotes, setOpenNotes, tellNotes, watchOpenNotes, type Known, type Writing } from './open-notes';
 
 const n = t.people.notes;
-
-/** A note being written, or one of the reader's own being changed (`noteId`). `failed`: why the last „Vista“ did not go through. */
-export type Writing = { field: string | null; noteId: string | null; text: string; remindOn: string; busy: boolean; failed: string | null; gone: boolean };
 
 /** What a note being written is kept under: a new one by the field it is on ('' for the entry), a changed one by its id. */
 export const writingKey = ({ field, noteId }: { field: string | null; noteId: string | null }): string => (noteId === null ? `new:${field ?? ''}` : `change:${noteId}`);
 export const NEW_ON_ENTRY = writingKey({ field: null, noteId: null });
 
-const NOTHING_WRITTEN: ReadonlyMap<string, Writing> = new Map();
 /** The words for a failure (`people-actions.ts`); `other` for one that may pass. */
 const why = (result: Extract<NotesResult, { ok: false }>, notFound: string, other: string): string =>
   result.code === 'auth' ? n.signedOut : result.code === 'too_many' ? n.tooMany : result.code === 'not_found' ? notFound : other;
@@ -41,26 +38,41 @@ function find(places: readonly string[]): HTMLElement | null {
  * What this tab last saw of the notes a page was read with. The browser's Back brings a page as it was when it was
  * read, with the very object it was read with, and a note written on it since would seem lost.
  */
-const seen = new WeakMap<object, readonly Note[]>();
+const seen = new WeakMap<object, Known>();
 
 /**
  * An entry's notes as its form holds them (PP-04, PP-05; decision 117): what the page read, then what each change
- * answers with, and the notes being written. It is kept here, over the form's fields, so that nothing the form does
- * (another version taken, a wider window) loses what was typed. **It never touches the draft:** each change is an
+ * answers with, and the notes being written (`open-notes.ts`). They are kept over the form's fields and over the page,
+ * so that nothing the form does (another version taken, a wider window), nor another page of the CMS, loses what was typed. **It never touches the draft:** each change is an
  * action of its own, and neither the autosave nor the draft's version knows of it.
  *
  * `onForm`: the keys whose field stands in the form with its label; a note on any other shows with the entry's own.
  */
 export function useNotes({ tenantSlug, userId, entryId, read, onForm }: { tenantSlug: string; userId: string; entryId: string | null; read: Read<Note[]> | undefined; onForm: ReadonlySet<string> }) {
-  const [notes, setNotes] = useState<readonly Note[] | null>(() => (read === undefined ? [] : (seen.get(read) ?? (read.ok ? read.value : null))));
-  const [writing, setWriting] = useState(NOTHING_WRITTEN);
+  const here = openKey(userId, entryId);
+  const [known, setKnown] = useState<Known>(() => (read === undefined ? { notes: [], read: true } : (seen.get(read) ?? (read.ok ? { notes: read.value, read: true } : { notes: [], read: false }))));
+  const writing = useSyncExternalStore(watchOpenNotes, () => openNotes(here), noOpenNotes);
+  const setWriting = (change: Parameters<typeof setOpenNotes>[1]) => setOpenNotes(here, change);
   const [removing, setRemoving] = useState<ReadonlyMap<string, 'busy' | string>>(new Map<string, string>());
   // Whether a field's notes are open under it: undefined until the field has had the focus or its mark was pressed.
   const [opened, setOpened] = useState<ReadonlyMap<string, boolean>>(new Map<string, boolean>());
   const [said, setSaid] = useState({ count: 0, text: '' });
-  const answered = (now: readonly Note[] | null) => {
-    if (read !== undefined && now !== null) seen.set(read, now);
-    setNotes(now);
+  // Held besides, for an answer that comes when the form has been left.
+  const knownNow = useRef(known);
+  const learn = useCallback(
+    (change: (was: Known) => Known) => {
+      knownNow.current = change(knownNow.current);
+      if (read !== undefined) seen.set(read, knownNow.current);
+      setKnown(knownNow.current);
+    },
+    [read],
+  );
+  useEffect(() => learnNotes(here, learn), [here, learn]);
+  /** `stored`: the notes after a change, or null when they could not be read after it: then `made` does it to those known. */
+  const answered = (stored: readonly Note[] | null, made: (notes: readonly Note[]) => readonly Note[]) => {
+    const change = (was: Known): Known => (stored !== null ? { notes: stored, read: true } : { notes: made(was.notes), read: false });
+    learn(change);
+    tellNotes(here!, change, learn);
   };
   const say = (text: string) => setSaid((last) => ({ count: last.count + 1, text }));
 
@@ -83,7 +95,9 @@ export function useNotes({ tenantSlug, userId, entryId, read, onForm }: { tenant
     return key === null ? null : find([textOf(key)]);
   };
 
-  const all = newestFirst(notes ?? []);
+  // One being changed is drawn whether it is among the notes or not: somebody may have removed it meanwhile.
+  const changed = [...writing.values()].flatMap(({ note }) => (note !== null && !known.notes.some(({ id }) => id === note.id) ? [note] : []));
+  const all = newestFirst([...known.notes, ...changed]);
   const ofField = (field: string) => all.filter((note) => note.field === field);
   const own = all.filter((note) => note.field === null || !onForm.has(note.field));
   const fields = [...onForm].filter((key) => all.some((note) => note.field === key));
@@ -96,49 +110,49 @@ export function useNotes({ tenantSlug, userId, entryId, read, onForm }: { tenant
     });
   const close = (key: string) => setWriting((now) => without(now, key));
 
-  /** Opens the form for a new note, or for one to be changed; one that is open already keeps what is in it. */
-  const start = (what: { field: string | null; note?: Note }) => {
-    const { field, note } = what;
+  /** Opens the form for a new note, or for one to be changed; one that is open already keeps what is in it. `fromMenu`: a menu's item asks, which gives the focus as the menu closes (`returnFocus`). */
+  const start = ({ field, note = null, fromMenu = false }: { field: string | null; note?: Note | null; fromMenu?: boolean }) => {
     const key = writingKey({ field, noteId: note?.id ?? null });
     if (field !== null && onForm.has(field)) show(field, true);
     next.current = { places: [textOf(key)], asked: true };
-    opening.current = key;
-    setWriting((now) => (now.has(key) ? new Map(now) : put(now, key, { field, noteId: note?.id ?? null, text: note?.text ?? '', remindOn: note?.remind_on ?? '', busy: false, failed: null, gone: false })));
+    if (fromMenu) opening.current = key;
+    setWriting((now) => (now.has(key) ? new Map(now) : put(now, key, { field, note, text: note?.text ?? '', remindOn: note?.remind_on ?? '', busy: false, failed: null, gone: false })));
   };
   const cancel = (key: string) => {
     const held = writing.get(key);
     if (held === undefined || held.busy) return;
-    next.current = { places: held.noteId === null || held.gone ? addOn(held.field) : [menuOf(held.noteId)], asked: false };
+    next.current = { places: held.note === null || held.gone ? addOn(held.field) : [menuOf(held.note.id), ...addOn(held.field)], asked: false };
     // One that somebody removed meanwhile goes with the form that found it out.
-    if (held.gone && held.noteId !== null) setNotes((now) => now?.filter((note) => note.id !== held.noteId) ?? null);
+    if (held.gone) learn((was) => ({ ...was, notes: was.notes.filter(({ id }) => id !== held.note?.id) }));
     close(key);
   };
   const save = async (key: string) => {
     const held = writing.get(key);
     if (entryId === null || held === undefined || held.busy || !canSave(held)) return;
     write(key, { busy: true, failed: null });
-    const { field, noteId, text } = held;
+    const { field, text } = held;
+    const noteId = held.note?.id ?? null;
     const remindOn = held.remindOn === '' ? null : held.remindOn;
     const result = await answerOf(
-      noteId === null ? addNoteAction({ tenant: tenantSlug, entryId, field, text, remindOn }) : changeNoteAction({ tenant: tenantSlug, entryId, noteId, text, remindOn }),
+      noteId === null ? addNoteAction({ tenant: tenantSlug, userId, entryId, field, text, remindOn }) : changeNoteAction({ tenant: tenantSlug, userId, entryId, noteId, text, remindOn }),
     );
     if (!result.ok) return write(key, { busy: false, gone: result.code === 'not_found', failed: why(result, noteId === null ? t.editor.history.entryGone : n.gone, n.failed) });
     next.current = { places: noteId === null ? addOn(field) : [menuOf(noteId)], asked: false };
-    answered(result.notes);
+    answered(result.notes, (notes) => notes.map((note) => (note.id === noteId ? { ...note, text: text.trim(), remind_on: remindOn } : note)));
     close(key);
     say(n.added);
   };
   const remove = async (note: Note) => {
     if (entryId === null || removing.get(note.id) === 'busy') return;
     setRemoving((now) => put(now, note.id, 'busy'));
-    const result = await answerOf(removeNoteAction({ tenant: tenantSlug, entryId, noteId: note.id }));
+    const result = await answerOf(removeNoteAction({ tenant: tenantSlug, userId, entryId, noteId: note.id }));
     if (!result.ok) return setRemoving((now) => put(now, note.id, why(result, n.removeFailed, n.removeFailed)));
     // The next note of the same list, or the one before the last, and then where one is written.
     const list = note.field !== null && onForm.has(note.field) ? ofField(note.field) : own;
     const at = list.findIndex(({ id }) => id === note.id);
-    const beside = [list[at + 1], list[at - 1]].flatMap((other) => (other && result.notes?.some(({ id }) => id === other.id) ? [menuOf(other.id)] : []));
-    next.current = { places: [...beside.slice(0, 1), ...addOn(note.field !== null && onForm.has(note.field) ? note.field : null)], asked: false };
-    answered(result.notes);
+    const beside = [list[at + 1], list[at - 1]].flatMap((other) => (other ? [menuOf(other.id)] : []));
+    next.current = { places: [...beside, ...addOn(note.field !== null && onForm.has(note.field) ? note.field : null)], asked: false };
+    answered(result.notes, (notes) => notes.filter(({ id }) => id !== note.id));
     setRemoving((now) => without(now, note.id));
     say(n.removed);
   };
@@ -147,8 +161,8 @@ export function useNotes({ tenantSlug, userId, entryId, read, onForm }: { tenant
     userId,
     /** The entry is made, so there is something to write a note on. */
     made: entryId !== null,
-    /** False: the page could not read them, and nothing is claimed of how many there are. */
-    read: notes !== null,
+    /** False: they could not be read, and nothing is claimed of how many there are, though those known before still show. */
+    read: known.read,
     /** Any at all, wherever they show. */
     any: all.length > 0,
     own,
