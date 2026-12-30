@@ -77,6 +77,52 @@ export async function withDecoder<T>(decode: () => Promise<T>): Promise<T | null
 }
 
 /**
+ * An image the server may decode, with its header, or null: one it does not read (`readable`,
+ * ./image-header.ts), one over the pixel limit, and one whose decoding would hold more than
+ * MAX_DECODE_BYTES. Called in the decoder's turn (`withDecoder`), and nothing is decoded but its answer.
+ */
+async function decodable(bytes: Uint8Array): Promise<{ image: Uint8Array; meta: Metadata } | null> {
+  const image = readable(bytes);
+  if (image === null) return null;
+  const meta = await sharp(image).metadata();
+  if (!meta.format || !DECODED_FORMATS.has(meta.format)) return null;
+  if (!meta.width || !meta.height || meta.width * meta.height > MAX_THUMBNAIL_PIXELS) return null;
+  const footprint = decodeFootprint(meta);
+  if (footprint === null || footprint > MAX_DECODE_BYTES) return null;
+  return { image, meta };
+}
+
+/** The widest the picture of a shared link is drawn for the editor (ST-01). */
+export const SHARE_IMAGE_WIDTH = 600;
+
+/**
+ * The picture a site names for its shared link, as the editor is shown it (ST-01): its own width and height, upright,
+ * and a JPEG at most `SHARE_IMAGE_WIDTH` wide as a data URL, which the page's policy allows. Under the same limits as a
+ * thumbnail; null for what a thumbnail is not made of, SVG among them.
+ */
+export async function makeShareImage(bytes: Uint8Array): Promise<{ width: number; height: number; src: string } | null> {
+  try {
+    return await withDecoder(async () => {
+      const checked = await decodable(bytes);
+      if (checked === null) return null;
+      const { image, meta } = checked;
+      const small = await sharp(image, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
+        .rotate()
+        .resize({ width: SHARE_IMAGE_WIDTH, withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 80 })
+        .timeout({ seconds: THUMBNAIL_TIMEOUT_SECONDS })
+        .toBuffer();
+      // Orientations 5 to 8 lie on their side.
+      const turned = (meta.orientation ?? 1) >= 5;
+      return { width: turned ? meta.height : meta.width, height: turned ? meta.width : meta.height, src: `data:image/jpeg;base64,${small.toString('base64')}` };
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The one place a file's thumbnail may be: `{tenant_id}/{asset_id}/thumb/480.webp`, four path
  * segments where an original has three, so it can never be another file's original. The form
  * `cms.assets.thumb_path`'s check and `set_asset_thumbnail` accept.
@@ -96,14 +142,9 @@ export const thumbnailPath = (tenantId: string, assetId: string): string => `${t
 export async function makeThumbnail(bytes: Uint8Array): Promise<Uint8Array | null> {
   try {
     return await withDecoder(async () => {
-      const image = readable(bytes);
-      if (image === null) return null;
-      const meta = await sharp(image).metadata();
-      if (!meta.format || !DECODED_FORMATS.has(meta.format)) return null;
-      if (!meta.width || !meta.height || meta.width * meta.height > MAX_THUMBNAIL_PIXELS) return null;
-      const footprint = decodeFootprint(meta);
-      if (footprint === null || footprint > MAX_DECODE_BYTES) return null;
-      const thumbnail = await sharp(image, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
+      const checked = await decodable(bytes);
+      if (checked === null) return null;
+      const thumbnail = await sharp(checked.image, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
         .rotate()
         .resize({ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 80 })

@@ -160,7 +160,7 @@ describe('preview on the built demo site', () => {
     expect(html).toContain(PUBLISHED);
     expect(html).not.toContain(DRAFT);
     // What `CmsPreview` goes by there, in the browser (apps/cms/e2e/click-to-field.spec.ts).
-    expect(browser.cookies.get('cms-preview-open')).toBe('1');
+    expect(browser.cookies.get('cms-preview-open')).toBe('0b1c2d3e-4f50-4617-8899-aabbccddeeff');
   });
 
   it('a visitor sees the published page whatever the CMS answers, with no mark and nothing of the preview in it', async () => {

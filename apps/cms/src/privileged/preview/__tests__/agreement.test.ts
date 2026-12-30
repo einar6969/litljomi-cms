@@ -84,7 +84,7 @@ async function both(tenant: string, type: ContentType, data: unknown, slug: stri
     worker_preview_draft: { entry: { id: ENTRY, type: type.name, slug, archived: false, first_published_at: null, last_published_at: null }, draft: { data, version: 4, schema_version: type.version }, assets: [] },
     worker_previous_release: { id: 'r1', number: 1, bundle_path: `${tenant}/releases/1.json` },
   };
-  const rpc = async (fn: string) => ({ data: answers[fn], error: null });
+  const rpc = async (fn: string) => ({ data: answers[fn] ?? null, error: null });
   const rows: Record<string, unknown> = { entry_list: { tenant_id: TENANT, draft_version: 4 }, my_tenants: { id: TENANT, slug: tenant, status: 'active' } };
   const from = (table: string) => {
     const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: rows[table], error: null }) };

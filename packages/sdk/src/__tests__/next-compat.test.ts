@@ -154,7 +154,7 @@ describe(`the SDK on Next.js (${pkg ?? 'CMS_SDK_NEXT not set'})`, () => {
       const url = `https://site.example/api/cms/preview?token=${encodeURIComponent(token())}&path=%2Fevents%2Fx`;
       const res = await next.workAsyncStorage.run(workStore('/api/cms/preview'), () => next.workUnitAsyncStorage.run(store, () => handler(new Request(url))));
       expect(res.status).toBe(307);
-      expect(res.headers.get('location')).toBe('/events/x');
+      expect(res.headers.get('location')).toBe('/events/x#cms-preview=0b1c2d3e-4f50-4617-8899-aabbccddeeff');
       expect(state.enabled).toBe(true);
     });
 

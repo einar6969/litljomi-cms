@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
-import { CMS_PAGES_SOURCE, STATIC_SECURITY_HEADERS } from './src/lib/security-headers';
+import { CMS_PAGES_SOURCE, SHARED_PREVIEW_HEADERS, STATIC_SECURITY_HEADERS } from './src/lib/security-headers';
+import { SHARED_PREVIEW_PATH } from './src/lib/shared-preview';
 
 const nextConfig: NextConfig = {
   // Workspace packages are TypeScript source; Next.js compiles them with the app.
@@ -9,7 +10,11 @@ const nextConfig: NextConfig = {
   // server requires both from node_modules, so both are in the function's files.
   serverExternalPackages: ['pdfjs-dist', '@cantoo/pdf-lib'],
   // The Content-Security-Policy is per response, so it is sent by the proxy (src/proxy.ts).
-  headers: async () => [{ source: CMS_PAGES_SOURCE, headers: STATIC_SECURITY_HEADERS }],
+  // Of two that name the same header the later one stands.
+  headers: async () => [
+    { source: CMS_PAGES_SOURCE, headers: STATIC_SECURITY_HEADERS },
+    { source: SHARED_PREVIEW_PATH, headers: SHARED_PREVIEW_HEADERS },
+  ],
   // „Tölfræði“'s first address, kept for bookmarks and links: the page itself only, its `?dagar=`
   // passed on as Next.js passes every query. Checked before the proxy, it only changes the address
   // and is the same for any tenant, so it says nothing; the page it leads to checks the session and

@@ -7,6 +7,7 @@ import { failureCodeOf } from '../worker/failure-code';
 import { isMissingFunction } from '../worker/proofs';
 import { callRpc } from '../worker/rpc';
 import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps, type MailOutcome } from './editor-mail';
+import { answerMail } from './answer-mail';
 import { helpReceiptMail } from './help-mail';
 import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from './publish-mail';
 import { publicationMail } from './publication-mail';
@@ -65,6 +66,8 @@ const dueRows = z.object({
 
 /** Withdrawals an editor had set a time for, that did not go through (decision 113.1). */
 const publicationRows = z.array(z.object({ request_id: z.uuid() }));
+/** Answers to a shared preview, for the person who made its link (§7.5). */
+const answerRows = z.array(z.object({ answer_id: z.uuid() }));
 const withdrawalRows = z.array(z.object({ request_id: z.uuid(), outcome: z.enum(['failed', 'unconfirmed']) }));
 
 export type DueMailOptions = Partial<Pick<MailDeps, 'now' | 'send' | 'config' | 'raise'>> & { runDeadline?: number };
@@ -72,6 +75,7 @@ export type DueMailOptions = Partial<Pick<MailDeps, 'now' | 'send' | 'config' | 
 /**
  * The sweep's mail step (decision 113, point 3; architecture §8.4): sends the publish mails that are due
  * (publish-mail.ts), those about a withdrawal set in advance that did not go through (withdrawal-mail.ts),
+ * or a publication (publication-mail.ts), those about an answer to a shared preview (answer-mail.ts),
  * and tries again the mails whose sending failed, the receipts of requests for help
  * among them. **Never throws,** and nothing here is a failed step of the sweep: a failure is logged, and a
  * mail given up on raises its own alert (editor-mail.ts).
@@ -138,6 +142,15 @@ export async function sendDueMails(db: SupabaseClient, options: DueMailOptions =
       if (claim === null) continue;
       tried += 1;
       if (!goOn(await sendEditorMail(deps, claim, () => publicationMail(claim, origin)))) return;
+    }
+    if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+    const answers = answerRows.parse(await callRpc(db, 'editor_mail_answers_due', { p_now: new Date(deps.now()).toISOString(), p_limit: MAILS_LISTED }));
+    for (const { answer_id } of answers) {
+      if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+      const claim = await claimMail(deps, 'preview_answer', answer_id);
+      if (claim === null) continue;
+      tried += 1;
+      if (!goOn(await sendEditorMail(deps, claim, () => answerMail(claim, origin)))) return;
     }
   } catch (error) {
     if (isMissingFunction(error)) console.warn('[editor-mail] skipped, the database lacks a function it reads');

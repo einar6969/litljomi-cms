@@ -47,6 +47,11 @@ export type TenantOverviewData = {
   /** Entries in the trash that are deleted for good within `TRASH_WARNING_DAYS`, and the soonest. */
   trashSoon: Read<TrashSoon>;
   status: Read<StatusSummary>;
+  /**
+   * Whether the reads behind what waits to be published all succeeded, and if so whether the tenant has a site: what
+   * the quiet day (SI-02) may claim. A failed one leaves `waiting` empty, which is not „nothing waits“.
+   */
+  publishing: Read<boolean>;
 };
 
 export type TrashSoon = { count: number; soonest: string | null };
@@ -280,7 +285,11 @@ export async function loadTenantOverview(
   // Pictures are for the types of the module's own lists and pages.
   const thumbs = thumbsOf(types, refs, (type) => (known.includes(type) ? mediaPathOf(type) : null));
 
+  // The first of the reads that failed, else whether there is a site.
+  const failed = [site, changedIds, summary, published, currentlyPublished].find((read) => read !== null && !read.ok);
+
   return {
+    publishing: failed && !failed.ok ? failed : { ok: true, value: site.ok && site.value !== null },
     band: deriveBand({ ...bandReads, published, currentlyPublished }),
     waiting: waitingSorted,
     waitingTotal: waiting.length,

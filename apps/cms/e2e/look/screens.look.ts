@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
 import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
+import type { ShareCard } from '../../src/editor/share-card';
 import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
 import { expect, test } from '../support/test';
 import { LOOK_ALONE_SESSION, LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
@@ -575,6 +576,28 @@ const SCREENS: Record<string, Screen> = {
   },
 };
 
+/**
+ * „Svona birtist færslan“ (ST-01) with a card as the server would answer it: no demo site runs beside the pictures, so
+ * the answer is given here. `of` sets the picture's own size, or that there is none.
+ */
+const openShareCard = async (page: Page, of: { width: number; height: number } | null) => {
+  const src = `data:image/jpeg;base64,${(await picture(2, 'share')).toString('base64')}`;
+  const card: ShareCard = {
+    siteName: 'Kórinn',
+    title: 'Þjóðlagasmiðja í Hörpu',
+    description: 'Þrjú kvöld með kórnum og hljómsveitinni, þar sem gömul lög eru sungin og ný verða til. Allir sem vilja syngja eru velkomnir.',
+    picture: of ? { state: 'ok', ...of, src } : { state: 'none' },
+    search: {
+      title: 'Þjóðlagasmiðja í Hörpu',
+      description: of ? 'Þrjú kvöld með kórnum og hljómsveitinni, þar sem gömul lög eru sungin og ný verða til.' : null,
+      address: 'https://korinn.example/vidburdir/thjodlagasmidja',
+    },
+  };
+  await page.route('**/api/share-card', (route) => route.fulfill({ json: { card: of ? card : { ...card, description: null } } }));
+  await chooseFromMenu(page, t.shareCard.title);
+  await expect(page.getByTestId('share-card').getByRole('heading', { name: t.shareCard.searchHeading })).toBeVisible();
+};
+
 /** Brings a part of the form to the upper part of the window, clear of the bar at the top. */
 const toTop = (part: Locator) =>
   part.evaluate((el: HTMLElement) => {
@@ -598,8 +621,30 @@ const videoTitle = async (page: Page) => {
   await toTop(title);
 };
 
+const openShare = async (page: Page) => {
+  await chooseFromMenu(page, t.sharedPreview.menu);
+  const dialog = page.getByTestId('share-dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
 /** What the form guides by (increment 3a), on the demo tenant, whose module has each of these. */
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
+  // PP-01: „Deila forskoðun“ before a link, once it is made (each width makes one, in place of the last), and with answers; the entry's card.
+  'share-none': { path: ({ gallery }) => `/event/${gallery}`, open: openShare },
+  'share-made': {
+    path: ({ share }) => `/event/${share}`,
+    serial: true,
+    open: async (page) => {
+      const dialog = await openShare(page);
+      const another = dialog.getByRole('button', { name: t.sharedPreview.another });
+      if (await another.isVisible()) await another.click();
+      await dialog.getByRole('button', { name: t.sharedPreview.make }).click();
+      await expect(dialog.getByTestId('shared-address')).toBeVisible();
+    },
+  },
+  'share-answers': { path: ({ shared }) => `/event/${shared}`, open: openShare },
+  'share-answered-card': { path: ({ shared }) => `/event/${shared}`, open: (page) => page.getByTestId('shared-card').filter({ visible: true }).scrollIntoViewIfNeeded() },
   // Increment 8: a great deal of every kind that waits, short and with „Sýna allar“ (also at 1024 px), what a colleague changed, and a list with
   // its dots and „Allt er rétt“. (A source that fails has no picture: it would fail for every screen at once.)
   'people-start': { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
@@ -644,6 +689,10 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
       await expect(page.getByTestId('ask-first')).toContainText(t.publish.askBoth);
     },
   },
+  // ST-01: the card with a picture, without one and with no description, and with a picture too small for a large card.
+  'share-card': { path: ({ help }) => `/event/${help}`, open: (page) => openShareCard(page, { width: 1600, height: 900 }) },
+  'share-card-no-picture': { path: ({ help }) => `/event/${help}`, open: (page) => openShareCard(page, null) },
+  'share-card-small-picture': { path: ({ help }) => `/event/${help}`, open: (page) => openShareCard(page, { width: 800, height: 450 }) },
   // WR-03: a video's title, the demo tenant's one text with a limit (200): near it, and past it.
   'field-limit-near': { path: ({ near }) => `/event/${near}`, open: videoTitle },
   'field-limit-over': { path: ({ over }) => `/event/${over}`, open: videoTitle },
@@ -716,6 +765,12 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   if (screen.serial) test.describe.serial(name, () => take(name, screen));
   else take(name, screen);
 }
+// SI-02: a start page where nothing waits, which says so and what was looked at. The seed's labak, which the content
+// here leaves alone.
+test.describe('quiet', () => {
+  test.use({ storageState: LOOK_ALONE_SESSION });
+  take('start-quiet', { path: '', open: (page) => expect(page.locator('.home-quiet')).toBeVisible() }, 'labak');
+});
 // Increment 8: the one editor of a site, with the word about it.
 test.describe('alone', () => {
   test.use({ storageState: LOOK_ALONE_SESSION });
@@ -728,4 +783,47 @@ test.describe('demo', () => {
     if (screen.serial) test.describe.serial(name, pictures);
     else pictures();
   }
+});
+
+// PP-01: the page of a shared preview, as somebody without an account sees it: open, with what is missing, with the
+// thanks, and ended. The answer is not sent: the pictures only read, so what the server would say is put in its place.
+test.describe('a shared preview', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  const r = t.sharedPreview.reader;
+  const states: Record<string, { at: 'sharedAt' | 'endedAt'; open: (page: Page) => Promise<unknown> }> = {
+    open: { at: 'sharedAt', open: (page) => expect(page.getByRole('button', { name: r.send })).toBeVisible() },
+    missing: {
+      at: 'sharedAt',
+      open: async (page) => {
+        await page.getByRole('radio', { name: r.change }).check();
+        await page.getByRole('button', { name: r.send }).click();
+        await expect(page.getByText(r.needName)).toBeVisible();
+      },
+    },
+    answered: {
+      at: 'sharedAt',
+      open: async (page) => {
+        await page.route('**/api/shared-preview/answer', (route) => route.fulfill({ json: { answered: true } }));
+        // An answer is taken only for a copy that was opened from the page.
+        await page.route('**/api/shared-preview/open', (route) => route.fulfill({ json: { url: new URL('/login', page.url()).href, copy: 1 } }));
+        const preview = page.waitForEvent('popup');
+        await page.getByRole('button', { name: r.open }).click();
+        await (await preview).close();
+        await page.getByRole('radio', { name: r.ok }).check();
+        await page.getByLabel(r.name).fill('Jóna Jónsdóttir');
+        await page.getByRole('button', { name: r.send }).click();
+        await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
+      },
+    },
+    ended: { at: 'endedAt', open: (page) => expect(page.getByRole('heading', { name: r.ended })).toBeVisible() },
+  };
+  for (const [name, { at, open }] of Object.entries(states))
+    for (const [width, height] of [[1440, 900], [375, 812]] as const)
+      test(`shared-page-${name} ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto((JSON.parse(readFileSync(LOOK_DEMO_IDS, 'utf8')) as LookDemoIds)[at]);
+        await open(page);
+        await page.waitForFunction(() => document.fonts.status === 'loaded');
+        await page.screenshot({ path: join(LOOK_SHOTS, `shared-page-${name}-${width}.png`), fullPage: true, animations: 'disabled', style: 'nextjs-portal { display: none }' });
+      });
 });

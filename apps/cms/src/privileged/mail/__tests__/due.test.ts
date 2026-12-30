@@ -46,11 +46,12 @@ const publish = (n: number, mail: 'publish_unconfirmed' | 'publish_resolved', pa
 const UNCONFIRMED = { sites_live_ok: 1, sites_not_confirmed: 1, live_retrying: true };
 const GIVEN_UP = { sites_live_ok: 1, sites_not_confirmed: 1, retries_exhausted: true };
 
-function setup(over: { due?: unknown; withdrawals?: unknown; publications?: unknown; claim?: (kind: string, subject: string) => unknown; send?: () => Promise<void>; config?: unknown; finish?: string } = {}) {
+function setup(over: { due?: unknown; withdrawals?: unknown; publications?: unknown; answers?: unknown; claim?: (kind: string, subject: string) => unknown; send?: () => Promise<void>; config?: unknown; finish?: string } = {}) {
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
     if (fn === 'editor_mail_due') return over.due instanceof Error ? { data: null, error: { code: over.due.message, message: '' } } : { data: over.due ?? { publishes: [], receipts: [] }, error: null };
     if (fn === 'editor_mail_withdrawals_due') return over.withdrawals instanceof Error ? { data: null, error: { code: over.withdrawals.message, message: '' } } : { data: over.withdrawals ?? [], error: null };
     if (fn === 'editor_mail_publications_due') return over.publications instanceof Error ? { data: null, error: { code: over.publications.message, message: '' } } : { data: over.publications ?? [], error: null };
+    if (fn === 'editor_mail_answers_due') return over.answers instanceof Error ? { data: null, error: { code: over.answers.message, message: '' } } : { data: over.answers ?? [], error: null };
     if (fn === 'editor_mail_claim') {
       const answer = over.claim?.(args.p_kind as string, args.p_subject_id as string) ?? {
         result: 'claimed', id: args.p_subject_id, attempt: 1, tenant_id: TENANT, tenant_slug: 'bakari', tenant_name: 'Bakaríið', user_id: USER.id,
@@ -86,6 +87,7 @@ describe('what it sends', () => {
       ['editor_mail_due', { p_now: '2026-12-29T12:00:00.000Z', p_limit: MAILS_LISTED }],
       ['editor_mail_withdrawals_due', { p_now: '2026-12-29T12:00:00.000Z', p_limit: MAILS_LISTED }],
       ['editor_mail_publications_due', { p_now: '2026-12-29T12:00:00.000Z', p_limit: MAILS_LISTED }],
+      ['editor_mail_answers_due', { p_now: '2026-12-29T12:00:00.000Z', p_limit: MAILS_LISTED }],
     ]);
     expect(s.send).not.toHaveBeenCalled();
   });
@@ -154,6 +156,17 @@ describe('what it sends', () => {
     expect(text).toContain(`https://cms.example.is/t/bakari/frettir/${uuid(7)}`);
   });
 
+  // Architecture §7.5: one mail to an answer, with nothing the reader typed.
+  it('a mail about an answer to a shared preview: that it came, and where to read it', async () => {
+    const s = setup({ answers: [{ answer_id: uuid(601) }, { answer_id: uuid(602) }] });
+    await sendDueMails(s.db, s.options);
+    expect(s.calls('editor_mail_claim')).toEqual([601, 602].map((n) => ({ p_kind: 'preview_answer', p_subject_id: uuid(n), p_now: '2026-12-29T12:00:00.000Z' })));
+    expect(subjects(s)).toEqual(['Svar við forskoðun', 'Svar við forskoðun']);
+    const { text } = s.send.mock.calls[0]![1] as { text: string };
+    expect(text).toContain('Þér barst svar við forskoðun á „Jól“ sem þú deildir af vefnum Bakaríið.');
+    expect(text).toContain(`https://cms.example.is/t/bakari/frettir/${uuid(7)}`);
+  });
+
   it('counts those mails with the others: no more in one sweep than its limit', async () => {
     const many = Array.from({ length: MAILS_PER_SWEEP + 2 }, (_, n) => ({ request_id: uuid(400 + n), outcome: 'failed' }));
     const s = setup({ due: { publishes: [publish(1, 'publish_unconfirmed', UNCONFIRMED)], receipts: [] }, withdrawals: many });
@@ -162,7 +175,7 @@ describe('what it sends', () => {
   });
 
   it('a database without the listing loses only those mails', async () => {
-    const s = setup({ due: { publishes: [publish(1, 'publish_unconfirmed', UNCONFIRMED)], receipts: [] }, withdrawals: [], publications: new Error('PGRST202') });
+    const s = setup({ due: { publishes: [publish(1, 'publish_unconfirmed', UNCONFIRMED)], receipts: [] }, withdrawals: [], publications: [], answers: new Error('PGRST202') });
     await sendDueMails(s.db, s.options);
     expect(s.send).toHaveBeenCalledTimes(1);
     expect(errors).not.toHaveBeenCalled();

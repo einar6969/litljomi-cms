@@ -30,7 +30,7 @@ const { default: sharp } = await import('sharp');
 const { MAX_IMAGE_PARTS, MAX_WEBP_PIXELS, readable, readImageHeader } = await import('../server/image-header');
 const { altTextOfImage } = await import('../server/alt-metadata');
 const { inspectImage } = await import('../server/image-metadata');
-const { makeThumbnail } = await import('../server/thumbnail-maker');
+const { makeShareImage, makeThumbnail } = await import('../server/thumbnail-maker');
 
 const solid = (width: number, height: number, channels: 3 | 4 = 3) => sharp({ create: { width, height, channels, background: { r: 200, g: 120, b: 40, alpha: 0.5 } } });
 const bytesOf = async (image: ReturnType<typeof solid>) => new Uint8Array(await image.toBuffer());
@@ -60,6 +60,7 @@ describe('a WebP over the pixel limit', () => {
     await expect(inspectImage(bytes)).resolves.toEqual({ ok: false, reason: 'type' });
     await expect(altTextOfImage(bytes)).resolves.toBeNull();
     await expect(makeThumbnail(bytes)).resolves.toBeNull();
+    await expect(makeShareImage(bytes)).resolves.toBeNull();
     await expect(readImageHeader(bytes)).rejects.toThrow();
     expect(given.calls).toBe(0);
   });
@@ -138,6 +139,7 @@ describe('an image in more parts than any picture has', () => {
     expect(readable(bytes)).toBeNull();
     await expect(inspectImage(bytes)).resolves.toEqual({ ok: false, reason: 'type' });
     await expect(makeThumbnail(bytes)).resolves.toBeNull();
+    await expect(makeShareImage(bytes)).resolves.toBeNull();
     expect(given.calls).toBe(0);
   });
 
@@ -184,6 +186,7 @@ describe('a PNG', () => {
     expect(types(plain)).toContain('iCCP');
     await expect(inspectImage(wordy)).resolves.toMatchObject({ ok: true, bytes: wordy.byteLength, width: 40, height: 30 });
     await expect(makeThumbnail(wordy)).resolves.toEqual(await makeThumbnail(plain));
+    await expect(makeShareImage(wordy)).resolves.toEqual(await makeShareImage(plain));
   });
 
   it('keeps its orientation, and the first XMP, profile and EXIF it has', async () => {

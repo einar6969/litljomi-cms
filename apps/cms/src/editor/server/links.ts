@@ -40,3 +40,13 @@ export async function readLinkCounts(client: SupabaseClient, tenantId: string): 
   const found = links.value.flatMap(({ link }) => (link.state === 'repaired' ? link.repaired_at : link.broken_at) ?? []).sort((a, b) => Date.parse(a) - Date.parse(b));
   return { ok: true, value: { broken: count('broken'), repaired: count('repaired'), newest: found.at(-1) ?? null } };
 }
+
+/**
+ * Since when the link check has asked every one of the tenant's addresses, for the quiet start page (SI-02): null where
+ * it is off, or has any still to ask. As for the counts, a failed read is said only where the check is on.
+ */
+export async function readLinksCheckedAt(client: SupabaseClient, tenantId: string): Promise<Read<string | null>> {
+  const found = await rows<{ last_checked_at: string | null }>(client.from('link_check_days').select('last_checked_at').eq('tenant_id', tenantId).limit(1));
+  if (found.ok) return { ok: true, value: found.value[0]?.last_checked_at ?? null };
+  return (await featureEnabled(client, 'link_check', tenantId)) ? found : { ok: true, value: null };
+}
