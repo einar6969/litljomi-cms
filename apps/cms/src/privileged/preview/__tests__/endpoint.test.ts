@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken, type Bundle, type BundleEntry } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { getModule } from '@/modules/registry';
 import { PREVIEW_MEDIA_TTL_SECONDS, handlePreviewRequest, readPreview, type PreviewBundle, type PreviewDeps } from '../endpoint';
 
 // The preview endpoint's logic with fake clients (spec §7.5, plan M3-11). Tokens, RLS-free reads,
@@ -363,9 +364,20 @@ describe('a shared link', () => {
     const MARK = /[\u200c\u200d]{41}/;
     expect(r.ok && r.bundle.entries.news!.map((e) => MARK.test(String(e.data.title)))).toEqual([true, false]);
     expect(r.ok && MARK.test(String(r.bundle.entries.news![0]!.title))).toBe(false);
+    // Not even where one was pasted out of a preview, and published.
+    (state.bundle as Bundle).entries.news = [record(OTHER, `Önnur${'\u200c\u200d\u200c\u200c\u200d\u200d\u200c\u200d'}${'\u200c'.repeat(33)}`)];
+    const pasted = await read();
+    expect(pasted.ok && pasted.bundle.entries.news!.filter((e) => e.id === OTHER).map((e) => e.title)).toEqual(['Önnur']);
     // An editor's are marked by the site itself.
     const own = await read({});
     expect(own.ok && JSON.stringify(own.bundle)).not.toMatch(MARK);
+  });
+  it('is named by its title, or by its type where it has none', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const named = async () => ((r) => r.ok && r.bundle.preview.name)(await read());
+    expect(await named()).toBe('Eins og henni var deilt');
+    state.link = shared('');
+    expect(await named()).toBe(getModule('labak')!.types.find((type) => type.name === 'news')!.label);
   });
   it('that is not open shows nothing, and never the entry', async () => {
     state.link = { open: false };

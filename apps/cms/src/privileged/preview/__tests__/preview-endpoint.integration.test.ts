@@ -265,7 +265,7 @@ describe('preview endpoint: the overlay (§7.5)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     const body = (await res.json()) as PreviewBundle;
-    expect(body.preview).toEqual({ ...before.preview, draftVersion: version });
+    expect(body.preview).toEqual({ ...before.preview, draftVersion: version, name: 'B drög 2' });
     expect(entriesOf(body).find((e) => e.id === b)!.title).toBe('B drög 2');
     expect(entriesOf(body).filter((e) => e.id !== b)).toEqual(entriesOf(before).filter((e) => e.id !== b));
   });

@@ -36,6 +36,7 @@ const STYLES = `
 .name i { display: block; overflow: hidden; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; text-overflow: ellipsis; white-space: nowrap; }
 .gaps { display: flex; align-items: center; min-width: 0; gap: 4px; }
 .now { min-width: 0; padding: 0 4px 0 8px; color: #d4d4d4; }
+.now:empty { padding: 0; }
 .now b { display: block; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .now i { display: block; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; }
 .now.only { color: #fff; }
@@ -50,7 +51,7 @@ const STYLES = `
 .edit.on:hover { background: #333; }
 .edit.on:focus-visible { outline: 2px solid #171717; outline-offset: 2px; }
 @media (pointer: coarse) { .edit.on { height: 40px; padding: 10px 16px; } .act { min-height: 44px; padding: 12px; } }
-@media (max-width: 479px) { .bar.at .name, .wide { display: none; } }
+@media (max-width: 479px) { :host { height: 104px; } .wide { display: none; } .bar.at { flex-wrap: wrap; } .bar.at .name { display: flex; flex: 1 0 100%; align-items: baseline; gap: 8px; max-width: none; padding-top: 4px; } .bar.at .name i { min-width: 0; } .bar.at .gaps { flex: 1 1 0; } .bar.at .now { flex: 1; } }
 @media print { :host { display: none; } }
 `;
 
@@ -201,10 +202,10 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
   }, [active, texts]);
 
   // The site's own clicks are never touched: this only looks at where the pointer and the focus are. The reader of a
-  // shared link has nothing to change, and no text is outlined for them.
+  // shared link has nothing to change: no text is outlined for them by itself, only a gap they ask for.
   const editable = Boolean(preview.entryUrl);
   useEffect(() => {
-    if (!editable) return;
+    const pointedAt = (event: PointerEvent) => (editable && event.target instanceof Element ? textAt(texts, event.target, event.clientX, event.clientY) : null);
     const own = (event: Event) => (event.target as Element | null)?.shadowRoot != null && (event.target as Element).shadowRoot === shadow;
     const stay = () => {
       window.clearTimeout(leaving.current);
@@ -213,7 +214,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     const move = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       if (own(event)) return stay();
-      const text = event.target instanceof Element ? textAt(texts, event.target, event.clientX, event.clientY) : null;
+      const text = pointedAt(event);
       if (text) {
         stay();
         setActive((was) => (was?.text === text && was.by === 'pointer' ? was : { text, element: text.element, by: 'pointer' }));
@@ -226,13 +227,13 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     };
     const press = (event: PointerEvent) => {
       if (event.pointerType !== 'touch' || own(event)) return;
-      const text = event.target instanceof Element ? textAt(texts, event.target, event.clientX, event.clientY) : null;
+      const text = pointedAt(event);
       setActive(text && { text, element: text.element, by: 'touch' });
     };
     const focus = (event: FocusEvent) => {
       const target = event.target;
       if (own(event) || !(target instanceof Element)) return;
-      const text = target.matches('a, button, summary') ? texts.find((t) => target.contains(t.element) || t.element.contains(target)) : undefined;
+      const text = editable && target.matches('a, button, summary') ? texts.find((t) => target.contains(t.element) || t.element.contains(target)) : undefined;
       setActive(text ? { text, element: text.element, by: 'focus' } : null);
     };
     const key = (event: KeyboardEvent) => {
@@ -327,26 +328,23 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
           {/* A page may show other entries beside this one, and they are as they are published. */}
           {preview.name ? <i title={preview.name}>{preview.name}</i> : null}
         </span>
-        {!draftHere ? (
-          <div className="now only" role="status">
-            <b>{WORDS.onlyPublished}</b>
+        <div className="gaps">
+          {/* Always there, so that a screen reader says what comes into it. */}
+          <div className={draftHere ? 'now' : 'now only'} role="status">
+            {!draftHere ? <b>{WORDS.onlyPublished}</b> : gaps.length > 0 ? <b>{gap && gapAt ? WORDS.at(gapAt.index + 1, gaps.length, gap.label) : WORDS.missing(gaps.length)}</b> : null}
+            {gap && gapAt && !gapAt.here ? <i>{WORDS.elsewhere}</i> : null}
           </div>
-        ) : gaps.length > 0 ? (
-          <div className="gaps">
-            <div className="now" role="status">
-              <b>{gap && gapAt ? WORDS.at(gapAt.index + 1, gaps.length, gap.label) : WORDS.missing(gaps.length)}</b>
-              {gapAt && !gapAt.here ? <i>{WORDS.elsewhere}</i> : null}
-            </div>
+          {draftHere && gaps.length > 0 ? (
             <button type="button" className="act" aria-label={gap && gaps.length > 1 ? WORDS.nextAll : WORDS.showAll} onClick={showGap}>
               {gap && gaps.length > 1 ? WORDS.next : WORDS.show}
             </button>
-            {gap && gapAddress ? (
-              <a className="act" href={gapAddress} target="_blank" rel="noopener noreferrer" aria-label={WORDS.editField(gap.label)}>
-                {WORDS.edit}
-              </a>
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+          {gap && gapAddress ? (
+            <a className="act" href={gapAddress} target="_blank" rel="noopener noreferrer" aria-label={WORDS.editField(gap.label)}>
+              {WORDS.edit}
+            </a>
+          ) : null}
+        </div>
         <a className="act quiet" href={PREVIEW_END_PATH} aria-label={WORDS.leave + WORDS.leaveWhat}>
           {WORDS.leave}
           <span className="wide">{WORDS.leaveWhat}</span>

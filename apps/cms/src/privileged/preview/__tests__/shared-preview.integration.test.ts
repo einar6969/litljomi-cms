@@ -131,7 +131,7 @@ it('the whole path: the copy that was shared is what opens, until an editor show
   const served = await serve(on, token);
   expect(served.status).toBe(200);
   expect(titleOf(served, page.id)).toBe('Önnur gerð');
-  expect(served.body.preview).toEqual({ entryId: page.id, draftVersion: shared, expiresAt: expect.any(Number), gaps: [] });
+  expect(served.body.preview).toEqual({ entryId: page.id, draftVersion: shared, expiresAt: expect.any(Number), name: 'Önnur gerð', gaps: [] });
   // The editor's own preview goes on following the draft.
   expect(titleOf(await serve(on, await editorToken(page)), page.id)).toBe('Þriðja gerð');
 

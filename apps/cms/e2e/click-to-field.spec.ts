@@ -164,6 +164,8 @@ test('from one gap to the next, and the way out', async ({ page, browser }) => {
     await again();
     await preview.goto(`${DEMO_SITE_URL}${path}`);
     await bar(preview).getByRole('button', { name: 'Sýna það sem vantar' }).click();
+    // The entry has no title, and is called by its type. Its name stands there on a phone too.
+    await expect(bar(preview).getByText('Event', { exact: true })).toBeVisible();
     const box = (await bar(preview).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(8);
     expect(box.x + box.width).toBeLessThanOrEqual(367);

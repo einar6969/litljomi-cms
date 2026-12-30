@@ -1,6 +1,6 @@
 import 'server-only';
-import { entryContentHash, isManuallyOrdered } from '@litljomi/cms-schema';
-import { markPreviewTexts, readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
+import { entryContentHash, isManuallyOrdered, isSingleton } from '@litljomi/cms-schema';
+import { markPreviewTexts, readUnverifiedPreviewClaims, verifyPreviewToken, withoutPreviewMarks, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
 import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
@@ -8,6 +8,8 @@ import { callRpc } from '../worker/rpc';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
 import { entryHref } from '@/editor/entry-url';
 import { withPreviewed } from '@/lib/preview-pages';
+import { structureLabel } from '@/editor/structure';
+import { getModule } from '@/modules/registry';
 import { deliveredBundle, judgeDraft, readDraft, type DraftAsset, type DraftRead } from './draft';
 import { sharedPreviewById } from './shared';
 import { textPlaces } from './site-places';
@@ -159,13 +161,22 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
 
   // 6. The overlay: the draft replaces its published record in place, or is added to its type.
   const entries: Record<string, BundleEntry[]> = {};
-  for (const [t, list] of Object.entries(bundle?.entries ?? {})) entries[t] = [...list];
+  // A mark in what is published was pasted out of a preview, and would be taken for the draft's.
+  const published = JSON.parse(withoutPreviewMarks(JSON.stringify(bundle?.entries ?? {}))) as Bundle['entries'];
+  for (const [t, list] of Object.entries(published)) entries[t] = [...list];
   entries[read.entry.type] = withPreviewed(entries[read.entry.type] ?? [], overlaid, isManuallyOrdered(judged.type));
 
   // Which texts of the page are the draft's, for the bar that says when there are none (SDK 0.5.2). An editor's are
   // marked by the site, from `fields`.
   const places = textPlaces(judged.type, judged.data);
   if (link !== null) markPreviewTexts(entries, overlaid.id, places);
+
+  // What the bar calls the entry. A title that is missing is a mark in the page, and no name; that of the only entry
+  // of its type is one of its values, an address say. The CMS calls that one as its list does.
+  const manifest = getModule(slug)!;
+  const only = isSingleton(manifest, judged.type.name);
+  const untitled = only || judged.gaps.some((gap) => gap.path === judged.type.preview.title);
+  const name = (untitled ? null : judged.title?.trim()) || (only && structureLabel(manifest.structure, judged.type.name)) || judged.type.label;
 
   return {
     ok: true,
@@ -179,9 +190,9 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
         entryId: overlaid.id,
         draftVersion: read.draft.version,
         expiresAt: claims.exp,
-        name: judged.title?.trim() || judged.type.label,
+        name,
         // SDK 0.5.0; an older one reads none of these. By the entry's id: that address always leads to it.
-        // The reader of a shared link gets neither the address in the CMS nor the names of the fields.
+        // The reader of a shared link gets neither the address in the CMS nor the fields, but for the gaps.
         ...(link === null && deps.cmsOrigin ? { entryUrl: new URL(entryHref(slug, judged.type.name, { id: overlaid.id }), deps.cmsOrigin).href } : {}),
         gaps: judged.gaps,
         ...(link === null ? { fields: places } : {}),

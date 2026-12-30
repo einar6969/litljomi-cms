@@ -67,7 +67,7 @@ describe('a page that shows nothing of the draft', () => {
     expect(says()).toContain(ONLY_PUBLISHED);
   });
 
-  it('is known as the site draws another page in this one, before it is painted, and again on the way back', async () => {
+  it('is known as the site draws another page in this one, and again on the way back', async () => {
     main.innerHTML = `${marker('e1')}<h1>Uppkastið</h1>`;
     await show();
     // The page's own components are kept, and another entry given to them.
@@ -92,6 +92,18 @@ describe('the reader of a shared link', () => {
     act(() => void main.querySelector('h1')!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true })));
     expect(document.querySelector('[data-cms-preview]')!.shadowRoot!.querySelectorAll('.edge, a.edit')).toHaveLength(0);
     expect(says()).not.toContain(ONLY_PUBLISHED);
+  });
+  it('sees a gap outlined when they ask for it, and puts it away with Escape', async () => {
+    main.innerHTML = `<h1>${markedText('[Vantar: Titill]', 'title')}</h1><p>x</p>`;
+    // jsdom lays out no range.
+    Range.prototype.getBoundingClientRect = () => ({ top: 0, left: 0, width: 10, height: 10 }) as DOMRect;
+    Element.prototype.scrollIntoView ??= () => undefined;
+    await show({ entryId: 'e1', gaps: [{ path: 'title', label: 'Titill', text: '[Vantar: Titill]' }] } as unknown as BundlePreview);
+    const shadow = document.querySelector('[data-cms-preview]')!.shadowRoot!;
+    act(() => shadow.querySelector<HTMLButtonElement>('button')!.click());
+    expect(shadow.querySelectorAll('.edge')).toHaveLength(1);
+    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(shadow.querySelectorAll('.edge')).toHaveLength(0);
   });
 });
 
