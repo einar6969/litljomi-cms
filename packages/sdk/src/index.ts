@@ -1,4 +1,4 @@
-export type { Bundle, BundleEntry, EntrySummary, FocalPoint, Pointer, PublicAsset, PublicVideo } from './bundle.ts';
+export type { Bundle, BundleEntry, BundlePreview, EntrySummary, FocalPoint, Pointer, PreviewField, PublicAsset, PublicFile, PublicVideo } from './bundle.ts';
 export { focalPoint, focalPosition } from './focal.ts';
 export { SIGNATURE_HEADER, TIMESTAMP_HEADER, DEFAULT_TOLERANCE_SECONDS, parseWebhookSecrets, signWebhook, verifyWebhook } from './webhook.ts';
 export { CmsEntryMarker, CmsReleaseMarker } from './markers.tsx';
@@ -19,7 +19,6 @@ export {
 export {
   CmsPreviewError,
   PREVIEW_COOKIE,
-  PREVIEW_ENDED_PATH,
   PREVIEW_PATH_PARAM,
   PREVIEW_TOKEN_PARAM,
   createPreviewHandler,
@@ -27,3 +26,6 @@ export {
   readPreviewToken,
   safePreviewPath,
 } from './preview.ts';
+export { PREVIEW_ENDED_PATH } from './preview-cookie.ts';
+export { withoutPreviewMarks } from './marks.ts';
+export { CmsPreview } from './CmsPreview.tsx';

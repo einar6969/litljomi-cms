@@ -1,13 +1,15 @@
 import 'server-only';
 import { entryContentHash, isManuallyOrdered } from '@litljomi/cms-schema';
-import { readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry } from '@litljomi/cms-sdk';
+import { readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
 import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
 import { callRpc } from '../worker/rpc';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
+import { entryHref } from '@/editor/entry-url';
 import { withPreviewed } from '@/lib/preview-pages';
 import { deliveredBundle, judgeDraft, readDraft, type DraftAsset } from './draft';
+import { textPlaces } from './site-places';
 
 /**
  * The preview endpoint (spec §7.5; plan M3-11): `GET /api/preview/{tenant}` with a preview
@@ -39,7 +41,7 @@ export const PREVIEW_MEDIA_TTL_SECONDS = 600;
 
 /** A bundle (format 1) with one entry overlaid by its draft. `release` is 0 when nothing is delivered yet. */
 export type PreviewBundle = Bundle & {
-  preview: { entryId: string; draftVersion: number; expiresAt: number };
+  preview: BundlePreview;
 };
 
 export type PreviewDeps = {
@@ -61,6 +63,8 @@ export type PreviewDeps = {
    * otherwise, or when absent, only https media are.
    */
   stackUrl?: string;
+  /** The CMS's own configured address (`publicOrigin`), never the request's. Without it the preview names no page of the CMS. */
+  cmsOrigin?: URL | null;
 };
 
 export type PreviewFailure =
@@ -159,7 +163,15 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
       release: bundle?.release ?? 0,
       generatedAt,
       entries,
-      preview: { entryId: overlaid.id, draftVersion: read.draft.version, expiresAt: claims.exp },
+      preview: {
+        entryId: overlaid.id,
+        draftVersion: read.draft.version,
+        expiresAt: claims.exp,
+        // SDK 0.5.0; an older one reads none of these. By the entry's id: that address always leads to it.
+        ...(deps.cmsOrigin ? { entryUrl: new URL(entryHref(slug, judged.type.name, { id: overlaid.id }), deps.cmsOrigin).href } : {}),
+        gaps: judged.gaps,
+        fields: textPlaces(judged.type, judged.data),
+      },
     },
   };
 }
