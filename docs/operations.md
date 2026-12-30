@@ -378,7 +378,7 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 
 **Site 6. The two routes.** Copy `apps/demo-site/src/app/api/cms/revalidate/route.ts` and `apps/demo-site/src/app/api/cms/preview/route.ts`, to the same paths. 11c and 11d register `/api/cms/revalidate` and `/api/cms/preview`. The preview route has to be at that path: the SDK sends an ended preview there (`PREVIEW_ENDED_PATH`).
 
-**Site 7. Markers.** `CmsEntryMarker` goes inside every component that renders an entry, given the same entry object, as in `apps/demo-site/src/app/events/event.tsx`. Never in a layout, and with no raw author-written markup around it (§7.3). `CmsReleaseMarker` goes in the root layout, as in `apps/demo-site/src/app/layout.tsx`.
+**Site 7. Markers.** `CmsEntryMarker` goes inside every component that renders an entry, given the same entry object, as in `apps/demo-site/src/app/events/event.tsx`. Never in a layout, and with no raw author-written markup around it (§7.3). `CmsReleaseMarker` goes in the root layout, and `CmsPreview` last in its `<body>`, as in `apps/demo-site/src/app/layout.tsx`.
 
 **Site 8. A removed entry answers 404.** An entry's own route calls `notFound()` when the release doesn't hold the entry, as in `apps/demo-site/src/app/events/[slug]/page.tsx`. No redirect, and no page that says "not found" with status 200: an unpublish is confirmed only when the entry's own address answers 404 with no marker for it (§7.4). The reference route leaves `dynamicParams` at its default. What that costs, and what the other setting costs, is the first open question below.
 
@@ -433,6 +433,12 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
 3. Generate the types again (Site 4) if the module changed. Then, in the site, run the checks under **Verify** and commit everything together.
 
 **From 0.3.0 to 0.4.0** a site adds two lines, as in `apps/demo-site`, and its build fails without them: `ended: () => redirect(PREVIEW_ENDED_PATH)` in the client's `preview` (`redirect` from `next/navigation`), and `disableDraftMode: async () => (await draftMode()).disable()` in the preview route.
+
+**From 0.4.0 to 0.5.0** a site builds as it is. A site on 0.3.0 makes the two changes above first. Then:
+
+- **`<CmsPreview preview={preview} />` last in `<body>` of the root layout,** with `preview` from the same `getBundle()` as the release marker's `release` (`apps/demo-site/src/app/layout.tsx`). It gives a preview its bar, the way from a text to its field in the CMS and the way from gap to gap, and it alone notices that the site was deployed under an open preview (architecture §7.5). A visitor's page gets a small script from it that looks at one cookie. A site with a content security policy needs nothing new for it: no inline script, no inline style.
+- **Look for text of the CMS that the site computes with.** In a preview the entry's texts end with invisible characters. They show nowhere and survive `trim()`, a split into words and a change of case, but they don't belong in an address or a comparison. Where a text goes into one (a street address in a map's `src`), pass it through `withoutPreviewMarks`, in server code. Fields with a `format`, links, choices, dates and numbers are never marked, nor a text that is only an address or a number.
+- **A link to a PDF** says „(PDF, 2,4 MB, 18 síður)“ after its words with the renderer 0.2.8, in `<span class="cms-file-facts">`. Turn it off with `<RichText fileFacts={false}>`. A site that draws such links itself reads `attrs.file` on the link's mark and says it with `fileFacts`.
 
 **The renderer 0.2.5** needs nothing changed to be taken: links to other sites in rich text open in a new tab at once. The site then passes `siteUrls` and looks at the links it renders itself (Site 8e).
 
