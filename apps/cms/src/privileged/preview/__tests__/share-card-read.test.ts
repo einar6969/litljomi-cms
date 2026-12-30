@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-const { MAX_PAGE_BYTES, MAX_PICTURE_BYTES, readPicture, readShareCard, readSharePage, send } = await import('../share-card-read');
+const { MAX_PAGE_BYTES, MAX_PICTURE_BYTES, USER_AGENT, readPicture, readShareCard, readSharePage, send } = await import('../share-card-read');
 type Send = import('../share-card-read').Send;
 
 const SITE = 'https://site.example';
@@ -207,6 +207,14 @@ describe('the card', () => {
   });
 });
 
+describe('the user agent', () => {
+  it('is our own, and is one Next.js puts the metadata in the head for', async () => {
+    const { HTML_LIMITED_BOT_UA_RE } = (await import('next/dist/shared/lib/router/utils/html-bots')) as { HTML_LIMITED_BOT_UA_RE: RegExp };
+    expect(USER_AGENT).toMatch(/^cms-share-card\//);
+    expect(HTML_LIMITED_BOT_UA_RE.test(USER_AGENT)).toBe(true);
+  });
+});
+
 describe('send, on loopback', () => {
   let server: Server | undefined;
   afterEach(() => new Promise<void>((done) => (server ? server.close(() => done()) : done())));
@@ -218,7 +226,7 @@ describe('send, on loopback', () => {
         return res.end();
       }
       res.writeHead(200, { 'content-type': 'text/html' });
-      res.end(req.headers.cookie === 'one=1; two=2' && req.headers['user-agent']!.includes('facebookexternalhit') ? PAGE : '<head></head>');
+      res.end(req.headers.cookie === 'one=1; two=2' && req.headers['user-agent'] === USER_AGENT ? PAGE : '<head></head>');
     });
     await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
     const port = (server.address() as { port: number }).port;

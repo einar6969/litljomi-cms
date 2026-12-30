@@ -30,10 +30,11 @@ export const PICTURE_TIMEOUT_MS = 10_000;
 export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 
 /**
- * Next.js streams a page's metadata into the body for a browser, and puts it in the head for the programs that read it
- * there (its `htmlLimitedBots`). This reads as one of those, which is also what a link that is shared is read by.
+ * Its own name, which says what it is. Next.js streams a page's metadata into the body for a browser, and puts it in
+ * the head for the programs that read it there: its `htmlLimitedBots`, matched anywhere in the user agent. One of the
+ * names on that list therefore stands in the words after ours, or the head of a Next.js site would have nothing to read.
  */
-const USER_AGENT = 'Mozilla/5.0 (compatible; ShareCard/1.0) facebookexternalhit/1.1';
+export const USER_AGENT = 'cms-share-card/1.0 (reads metadata like facebookexternalhit)';
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 export type Reply = {

@@ -978,7 +978,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 
 - **What the server asks, and nothing else** (`share-card-read.ts`). The site's preview route, which must answer with a redirect that sets cookies; at most four redirects, each on the preview URL's own origin, never to the page that says a preview has ended; 10 s in all, 512 KB, no further than the head, and only `text/html` with 200. The picture only from the site's origin or the storage's, https (or a loopback, for the local stack), 10 MB, 10 s, a redirect on its own origin only, decoded under the thumbnail's limits (JPEG, PNG, WebP; never SVG). Nothing goes to an address that isn't public, loopback aside. Nothing of the token, the cookies or an address is logged.
 - **The cookies** are kept for that one reading, in memory, and sent to the site's origin alone.
-- **A site built with Next.js** puts a page's metadata in the head only for the programs that read it there, so the server reads as one of those (`facebookexternalhit` in its user agent).
+- **A site built with Next.js** puts a page's metadata in the head only for the programs that read it there, so the server's user agent, its own (`cms-share-card`), also holds one of the names on Next's list (`facebookexternalhit`).
 
 **In the preview itself** (SDK 0.5.0; `CmsPreview` in the site's root layout). A small bar says that it is a preview, how many gaps are left, leads from one to the next, and leaves. By a text that is pointed at, tapped or reached with the keyboard stands „Breyta“, which opens the entry in the CMS in a new tab, at that field.
 
