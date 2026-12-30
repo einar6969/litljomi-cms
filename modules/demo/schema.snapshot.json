@@ -156,6 +156,24 @@
         "heading": "text"
       }
     },
+    "notice-band": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "text": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": false
+        },
+        "link": {
+          "kind": "link",
+          "required": false,
+          "entryTypes": null
+        }
+      },
+      "retired": {}
+    },
     "partner": {
       "version": 1,
       "transforms": [],
