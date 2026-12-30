@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116); 8 to 11 each start at his word. Where it resumes is the next section.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** 8 to 11 each start at his word. Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -12,13 +12,13 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 6 are released, and the first of increment 7's two releases (decision 116); the second is on `main`, waiting for Einar's word to release it, and nothing of increment 8 or later is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its first release went out on 2026-12-30 (production `6064133f`).
+**Increments 1 to 7 are released, and nothing of increment 8 or later is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116).
 
-**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), and 5 and 6 with the friction record (finding; copy, safety and history); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
+**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), and 7 (images and files); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
 **Increments 8 to 11 are not authorized:** each starts at his word.
 
-**Left open by increments 0 to 6,** none of it begun:
+**Left open by increments 0 to 7,** none of it begun:
 
 | What | State | Waits on |
 |---|---|---|
@@ -30,6 +30,8 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
 | **A picture's smallest size and a rule between dates** (increment 3) | The notices are built; only `demo`'s fields name any | A client's layout, read per client |
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
+| **Page counts for the PDFs uploaded before increment 7** | Not filled in: a write to production's data. Recorded in [status.md](../status.md), "Prepared and parked" | Einar assesses it by itself |
+| **Two small defects in increment 7's screens** | „Alt-textar“ can end with „allt er vistað“ over an answer that was not saved, and the frames in the „Skipta um skrá“ dialog sit tight on their text. Recorded in [status.md](../status.md), open issues | A fix of their own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
 
 **Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all six increments ([status.md](../status.md), "To verify when the occasion comes").
@@ -99,7 +101,7 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 | 4 | Mail and the studio's desk | Extension | **Released 2026-12-29,** its two switches off. SV-01, SV-02, SV-04. SV-10 was built afterwards, with increments 5 and 6 | M–L | First migrations; two Guarantees | B |
 | 5 | Finding | Extension | **Released 2026-12-29.** NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
 | 6 | Copy, safety and history | Extension | **Released 2026-12-29,** with SV-10. WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
-| 7 | Images and files | Extension | MD-01, MD-02, MD-05, MD-07, MD-09, MD-12 (editor's half), SI-09; MD-03 prepared | XL | Batch publishing | A |
+| 7 | Images and files | Extension | **Released 2026-12-30.** MD-01, MD-02, MD-05, MD-07, MD-09, MD-12 (editor's half), SI-09. MD-03 waits for a client that has such a document | XL | Batch publishing | A |
 | 8 | People and the start page | Extension | PP-04, PP-05, PP-06, PP-07, PP-10, NV-07, TM-03, TM-04 | L | Four tables; a design round | A |
 | 9 | Scheduling | New | TM-01, TM-02, TM-10 | XL | The draft lock; a read-only form | B |
 | 10 | Preview and outside readers | New | PP-03, WR-05 (on the preview), NV-06, ST-01, PP-01, MD-12 (site's half), then MD-10 | XL | SDK 0.5.0; a new kind of actor | B |
@@ -137,14 +139,9 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 7. Images and files
 
-**Two releases (decision 116), each with one migration:**
+**Released and closed, 2026-12-30,** in two releases (decision 116): [history.md](../history.md), "Shipped initiatives". What it left open is in "Where it stands" above and in [status.md](../status.md).
 
-1. **The upload and the library, released 2026-12-30:** alt text read from the file at upload, and nothing else from it; a display name; an identical file recognised by its stored hash; a PDF's page count kept and its text layer checked with the PDF reader already installed; the library grouped by entry. The „skrautmynd“ flag on a use can be read from this release on, so the second can be rolled back.
-2. **Batch publishing (F8), „Skipta um skrá“ and the alt-text session over uses,** with „skrautmynd“ as a flag on the use. On `main` since 2026-12-30, not released.
-
-**The alt-text session publishes nothing by itself (MD-01).** Each answer is saved to the draft of the entry that uses the picture. Publishing stays the editor's explicit act (decision 107.1): the session ends by naming the entries it changed, and the editor publishes them from there, together or one at a time, or leaves them as drafts. An entry that already had other unpublished changes is named apart and is never published along. Batch publishing is the means for "together"; it is never the trigger.
-
-MD-03 is not built until a client has such a document; its file type rides in SDK 0.5.0 so that it needs no site round of its own. Backfilling existing PDFs is a write to production and is approved as that step.
+MD-03 is not built until a client has such a document; its file type rides in SDK 0.5.0 so that it needs no site round of its own.
 
 ### 8. People and the start page
 
