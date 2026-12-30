@@ -357,6 +357,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
         name={`${id}-alt`}
         about={`${id}:${of._ref}`}
         value={of.alt}
+        decorative={of.decorative}
         fromLibrary={preview !== null && of.alt === (preview.defaultAlt ?? '')}
         maxLength={MAX_ALT_LENGTH}
         onChange={(next) => onChange(withAlt(of, next))}

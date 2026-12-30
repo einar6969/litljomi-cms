@@ -70,7 +70,7 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
           {image ? null : <span className="slot-empty">{slot.empty}</span>}
         </AssetCrop>
       </button>
-      {image && !image.alt?.trim() ? <AltMissing /> : null}
+      {image && !image.alt?.trim() && !image.decorative ? <AltMissing /> : null}
       <FieldUnder id={id} help={help} notices={notices} />
       <div className="acts">
         <Button size="sm" aria-haspopup="dialog" aria-describedby={`${id}-label`} onClick={edit}>

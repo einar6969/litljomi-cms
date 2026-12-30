@@ -13,9 +13,10 @@ import type { UploadReason } from './upload-queue';
 import { pasteOf } from '../paste-files';
 import { uploadRefusalOf } from '../friction';
 import { reportUploadRejected } from '../report-friction';
-import { acceptFor, prepareUpload, uploadWithProgress } from '../upload';
-import { hashOf, identicalFile } from './identical';
+import { acceptFor, isPdfMime, prepareUpload, uploadWithProgress } from '../upload';
+import { hashOf, identicalFile, sameNameFile } from './identical';
 import { uploadResult } from './library-format';
+import { ReplaceFile } from './ReplaceFile';
 import { MAX_BATCH, UploadQueue, type IdenticalFile, type QueueSnapshot, type UploadItem } from './upload-queue';
 
 /** The id of the file input, so the empty library's own button can open it (`UploadTrigger`). */
@@ -53,6 +54,8 @@ export function reasonText(reason: UploadReason, documents: boolean): string {
   }
 }
 
+const isDocumentName = (name: string): boolean => /\.pdf$/i.test(name);
+
 function stateText(item: UploadItem, documents: boolean): string {
   switch (item.state) {
     case 'waiting':
@@ -65,6 +68,8 @@ function stateText(item: UploadItem, documents: boolean): string {
       return item.scanned ? t.library.scanned : t.upload.done;
     case 'identical':
       return t.upload.identical.replace('{name}', item.identical?.filename ?? '');
+    case 'sameName':
+      return isDocumentName(item.name) ? t.upload.sameNameDocument : t.upload.sameName;
     case 'failed':
       return reasonText(item.reason ?? 'error', documents);
   }
@@ -87,6 +92,8 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
   const input = useRef<HTMLInputElement>(null);
   const [snapshot, setSnapshot] = useState(EMPTY);
   const [dragging, setDragging] = useState(false);
+  /** The files that have arrived to take another's place, each asked about in turn (MD-02). */
+  const [replacing, setReplacing] = useState<readonly { from: string; to: string }[]>([]);
   const queue = useRef<UploadQueue | null>(null);
   // The same address again: the counts, the tabs and the files as the view in use lists them now.
   const reload = useRef(() => {});
@@ -106,6 +113,8 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
         register: (prepared) => registerAssetAction(tenantSlug, prepared.assetId, prepared.path, prepared.filename, prepared.name),
         hash: hashOf,
         identical: (hash) => identicalFile(client, tenantId, hash),
+        sameName: (prepared, file) => sameNameFile(client, tenantId, prepared.name, isPdfMime(file.type) ? 'document' : 'image'),
+        onReplace: (pair) => setReplacing((all) => [...all, pair]),
         onChange: setSnapshot,
         onBatchEnd: (result) => {
           if (result.done > 0) reload.current();
@@ -207,6 +216,18 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
           />
         </section>
       ) : null}
+      {replacing[0] ? (
+        <ReplaceFile
+          key={replacing[0].to}
+          tenantId={tenantId}
+          tenantSlug={tenantSlug}
+          {...replacing[0]}
+          onClosed={(changed) => {
+            setReplacing((all) => all.slice(1));
+            if (changed) reload.current();
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -237,7 +258,7 @@ export function UploadQueueView({ snapshot, queue, documents = false, note, exis
         {running
           ? t.upload.progress.replace('{done}', String(progress.done)).replace('{total}', String(progress.total))
           : result
-            ? uploadResult(result.done, result.failed, result.identical)
+            ? uploadResult(result.done, result.failed, result.identical, result.asked)
             : ''}
       </p>
       {note}
@@ -281,13 +302,23 @@ export function UploadQueueView({ snapshot, queue, documents = false, note, exis
                   <i style={{ transform: `scaleX(${Math.min(100, Math.max(0, item.progress)) / 100})` }} />
                 </span>
               ) : null}
-              {['failed', 'waiting', 'identical', 'done'].includes(item.state) && (item.state !== 'done' || item.scanned) ? (
+              {['failed', 'waiting', 'identical', 'sameName', 'done'].includes(item.state) && (item.state !== 'done' || item.scanned) ? (
                 <span className="acts">
                   {item.state === 'identical' && item.identical ? (
                     <>
                       {existing?.(item.identical, item.key)}
                       <Button size="sm" onClick={() => queue().uploadAnyway(item.key)} aria-label={`${t.upload.anyway}: ${item.name}`}>
                         {t.upload.anyway}
+                      </Button>
+                    </>
+                  ) : null}
+                  {item.state === 'sameName' ? (
+                    <>
+                      <Button size="sm" onClick={() => queue().replace(item.key)} aria-label={`${isDocumentName(item.name) ? t.upload.replaceDocument : t.upload.replace}: ${item.name}`}>
+                        {isDocumentName(item.name) ? t.upload.replaceDocument : t.upload.replace}
+                      </Button>
+                      <Button size="sm" onClick={() => queue().uploadAnyway(item.key)} aria-label={`${t.upload.keepBoth}: ${item.name}`}>
+                        {t.upload.keepBoth}
                       </Button>
                     </>
                   ) : null}

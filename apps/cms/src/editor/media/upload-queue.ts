@@ -15,12 +15,16 @@
 // go (SI-09: nothing is merged or replaced silently). Two copies in one batch are met the same way: the
 // second waits until the first has settled, then finds it there. A file with something to say once it
 // has arrived (a PDF without text) stays on the list as done, until it is taken off.
+//
+// Another file of the same name, not the same file, is a question of its own (MD-02), asked only once the
+// file is known not to be there already: whether this one takes that one's place in the entries that use it.
+// Either answer uploads it; `replace` then says so to the page (`onReplace`), which asks before any entry is changed.
 import type { PreparedUpload } from '../upload';
 
 export const MAX_BATCH = 50;
 export const PARALLEL_UPLOADS = 3;
 
-export type UploadState = 'waiting' | 'uploading' | 'processing' | 'done' | 'failed' | 'identical';
+export type UploadState = 'waiting' | 'uploading' | 'processing' | 'done' | 'failed' | 'identical' | 'sameName';
 /**
  * Why a file failed: its type or size (from the check before upload, or the server's own), or
  * anything else; for a PDF (LB-32), its size, or the server could not open it (`pdf`: damaged or
@@ -40,9 +44,14 @@ export type UploadItem = {
   readonly reason: UploadReason | null;
   /** 'identical': the file in the library that is the same. */
   readonly identical: IdenticalFile | null;
+  /** 'sameName': the file in use whose name this one has. */
+  readonly sameName: IdenticalFile | null;
   /** 'done': a PDF in which no text was found (MD-12). */
   readonly scanned: boolean;
 };
+
+/** How a batch ended; `asked`: files that wait for an answer about their name. */
+export type BatchResult = { readonly done: number; readonly failed: number; readonly identical: number; readonly asked: number };
 
 export type QueueSnapshot = {
   readonly items: readonly UploadItem[];
@@ -53,7 +62,7 @@ export type QueueSnapshot = {
   /** How many files the current batch has, and how many of them have arrived (the live summary). */
   readonly progress: { readonly done: number; readonly total: number };
   /** The counts of the batch that ended last, until another starts. */
-  readonly result: { readonly done: number; readonly failed: number; readonly identical: number } | null;
+  readonly result: BatchResult | null;
 };
 
 export type UploadAnswer = 'ok' | 'auth' | 'error';
@@ -66,12 +75,16 @@ export type UploadDeps = {
   /** The file's hash, and the file in the library with that hash; null when there is none, or it can't be told (identical.ts). */
   hash?(file: File): Promise<string | null>;
   identical?(hash: string): Promise<IdenticalFile | null>;
+  /** The file in use with this file's name, of its kind; null when there is none, or it can't be told (identical.ts). */
+  sameName?(prepared: Prepared, file: File): Promise<IdenticalFile | null>;
+  /** A file has arrived that is to take another's place. */
+  onReplace?(pair: { from: string; to: string }): void;
   /** Uploads the original; `onProgress` gets the fraction sent. */
   upload(path: string, file: File, onProgress: (fraction: number) => void): Promise<UploadAnswer>;
   /** Registers the uploaded original (`registerAssetAction`). */
   register(prepared: Prepared): Promise<RegisterAnswer>;
   onChange(snapshot: QueueSnapshot): void;
-  onBatchEnd?(result: { done: number; failed: number; identical: number }): void;
+  onBatchEnd?(result: BatchResult): void;
 };
 
 type Entry = {
@@ -82,9 +95,12 @@ type Entry = {
   reason: UploadReason | null;
   prepared: Prepared | null;
   identical: IdenticalFile | null;
+  sameName: IdenticalFile | null;
   scanned: boolean;
-  /** The editor wants another copy: no further question. */
+  /** The editor has answered the question on the row: no further one. */
   anyway: boolean;
+  /** The file this one is to take the place of, once it has arrived. */
+  replaces: string | null;
 };
 
 const isPdfFile = (file: File) => file.type === 'application/pdf';
@@ -123,7 +139,7 @@ export class UploadQueue {
   snapshot(): QueueSnapshot {
     const batch = this.entries.filter((e) => this.batch.has(e.key));
     return {
-      items: this.entries.map(({ key, file, state, progress, reason, identical, scanned }) => ({ key, name: file.name, state, progress, reason, identical, scanned })),
+      items: this.entries.map(({ key, file, state, progress, reason, identical, sameName, scanned }) => ({ key, name: file.name, state, progress, reason, identical, sameName, scanned })),
       signedOut: this.signedOut,
       dropped: this.dropped,
       progress: { done: batch.filter((e) => e.state === 'done').length + this.takenOff, total: this.batch.size },
@@ -138,7 +154,7 @@ export class UploadQueue {
     this.dropped = Math.max(0, all.length - room);
     this.result = null;
     for (const file of all.slice(0, room)) {
-      const entry: Entry = { key: this.nextKey++, file, state: 'waiting', progress: 0, reason: null, prepared: null, identical: null, scanned: false, anyway: false };
+      const entry: Entry = { key: this.nextKey++, file, state: 'waiting', progress: 0, reason: null, prepared: null, identical: null, sameName: null, scanned: false, anyway: false, replaces: null };
       this.check(entry);
       this.entries.push(entry);
       this.batch.add(entry.key);
@@ -153,13 +169,22 @@ export class UploadQueue {
     if (entry?.state === 'failed') this.again(entry);
   }
 
-  /** Uploads a file although the library has the same one: the editor's answer to the question on its row. */
+  /** Uploads a file although the library has the same one, or one of its name: the editor's answer to the question on its row. */
   uploadAnyway(key: number): void {
     const entry = this.entries.find((e) => e.key === key);
-    if (entry?.state !== 'identical') return;
+    if (entry?.state !== 'identical' && entry?.state !== 'sameName') return;
     entry.anyway = true;
     entry.identical = null;
+    entry.sameName = null;
     this.again(entry);
+  }
+
+  /** Uploads a file to take the place of the one that has its name: the other answer. */
+  replace(key: number): void {
+    const entry = this.entries.find((e) => e.key === key);
+    if (entry?.state !== 'sameName' || entry.sameName === null) return;
+    entry.replaces = entry.sameName.id;
+    this.uploadAnyway(key);
   }
 
   private again(entry: Entry): void {
@@ -225,7 +250,7 @@ export class UploadQueue {
     entry.progress = 0;
     this.changed();
     const hash = entry.anyway || !this.deps.hash ? null : await settled(() => this.deps.hash!(entry.file), null);
-    if (hash === null) return this.deliver(entry, prepared);
+    if (hash === null) return this.askOrDeliver(entry, prepared);
     // A copy of a file on its way waits for it, holding its own place: the other holds one too, so it ends.
     for (let twin = this.onTheWay.get(hash); twin !== undefined; twin = this.onTheWay.get(hash)) await twin;
     let arrived = () => {};
@@ -236,11 +261,20 @@ export class UploadQueue {
         entry.state = 'identical';
         entry.identical = identical;
         this.changed();
-      } else await this.deliver(entry, prepared);
+      } else await this.askOrDeliver(entry, prepared);
     } finally {
       this.onTheWay.delete(hash);
       arrived();
     }
+  }
+
+  /** The question about its name, when a file in use has it and it is not answered; else the upload. */
+  private async askOrDeliver(entry: Entry, prepared: Prepared): Promise<void> {
+    const named = entry.anyway || !this.deps.sameName ? null : await settled(() => this.deps.sameName!(prepared, entry.file), null);
+    if (named === null) return this.deliver(entry, prepared);
+    entry.state = 'sameName';
+    entry.sameName = named;
+    this.changed();
   }
 
   private async deliver(entry: Entry, prepared: Prepared): Promise<void> {
@@ -259,6 +293,7 @@ export class UploadQueue {
       entry.scanned = registered.scanned === true;
       entry.progress = 100;
       this.changed();
+      if (entry.replaces !== null) this.deps.onReplace?.({ from: entry.replaces, to: prepared.assetId });
     } else this.settle(entry, registered.code);
   }
 
@@ -279,7 +314,7 @@ export class UploadQueue {
   private endBatchIfIdle(): void {
     if (this.batch.size === 0 || this.running > 0 || this.entries.some((e) => e.state === 'waiting' && this.batch.has(e.key))) return;
     const batch = this.entries.filter((e) => this.batch.has(e.key));
-    const result = { done: batch.filter((e) => e.state === 'done').length + this.takenOff, failed: batch.filter((e) => e.state === 'failed').length, identical: batch.filter((e) => e.state === 'identical').length };
+    const result = { done: batch.filter((e) => e.state === 'done').length + this.takenOff, failed: batch.filter((e) => e.state === 'failed').length, identical: batch.filter((e) => e.state === 'identical').length, asked: batch.filter((e) => e.state === 'sameName').length };
     this.entries = this.entries.filter((e) => e.state !== 'done' || e.scanned);
     this.batch.clear();
     this.takenOff = 0;

@@ -7,7 +7,7 @@ import { HomeView } from '@/editor/home/HomeView';
 import { Activity, Editors, type People } from '@/editor/home/People';
 import { parseChangesParam } from '@/editor/overview';
 import { tenantMetadata } from '@/editor/page-title';
-import { countLibraryFiles } from '@/editor/server/library';
+import { countWaitingAlts } from '@/editor/server/alt-round';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
 import { resolveTopPages } from '@/editor/server/top-pages';
 import { homeEntryTypes, structureLabel } from '@/editor/structure';
@@ -60,11 +60,11 @@ export default async function TenantHome({ params, searchParams }: Props) {
     const found = getType(tenant.slug, type);
     return found ? previewMediaPath(found) : null;
   };
-  // The library's own „Vantar alt-texta“ filter, as a head count; null if unread.
-  const [{ name }, overview, [missingAlt]] = await Promise.all([
+  // The images in drafts that wait for an alt text, as a head count; null if unread.
+  const [{ name }, overview, missingAlt] = await Promise.all([
     currentUser(),
     loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now }),
-    countLibraryFiles(client, tenant.id, '', ['missing-alt']).catch(() => [null]),
+    countWaitingAlts(client, tenant).catch(() => null),
   ]);
   // A waiting entry can be of a type outside the structure, so the module has the last word.
   const typeLabel = (type: string) => structureLabel(structure, type) ?? getType(tenant.slug, type)?.label;
@@ -83,7 +83,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
           typeLabel={typeLabel}
           newTypes={newTypes}
           overview={overview}
-          missingAlt={missingAlt ?? null}
+          missingAlt={missingAlt}
           now={now}
           analytics={
             summary && manifest ? (

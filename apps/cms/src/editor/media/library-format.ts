@@ -40,11 +40,12 @@ export function fileMeta({ width, height, bytes }: { width: number | null; heigh
 export const filesLine = (n: number): string => pick(n, t.library.filesOne, t.library.filesMany).replace('{n}', String(n));
 export const unusedLine = (u: number): string => pick(u, t.library.unusedOne, t.library.unusedMany).replace('{u}', String(u));
 
-/** The sentence at the end of an upload: how many files arrived, how many were there already, and how many failed. */
-export function uploadResult(done: number, failed: number, identical = 0): string {
+/** The sentence at the end of an upload: how many files arrived, how many were there already, how many wait for an answer, and how many failed. */
+export function uploadResult(done: number, failed: number, identical = 0, asked = 0): string {
   const parts = [];
-  if (done > 0 || failed + identical === 0) parts.push(pick(done, t.upload.resultOne, t.upload.resultMany).replace('{n}', String(done)));
+  if (done > 0 || failed + identical + asked === 0) parts.push(pick(done, t.upload.resultOne, t.upload.resultMany).replace('{n}', String(done)));
   if (identical > 0) parts.push(pick(identical, t.upload.identicalOne, t.upload.identicalMany).replace('{n}', String(identical)));
+  if (asked > 0) parts.push(pick(asked, t.upload.askedOne, t.upload.askedMany).replace('{n}', String(asked)));
   if (failed > 0) parts.push(pick(failed, t.upload.failedOne, t.upload.failedMany).replace('{f}', String(failed)));
   return parts.join(' ');
 }

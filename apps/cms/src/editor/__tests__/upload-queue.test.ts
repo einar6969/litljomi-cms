@@ -25,7 +25,7 @@ function harness() {
   const uploads: { path: string; name: string; progress: (f: number) => void; answer: Deferred<UploadAnswer> }[] = [];
   const registrations: { path: string; answer: Deferred<RegisterAnswer> }[] = [];
   const snapshots: QueueSnapshot[] = [];
-  const ends: { done: number; failed: number; identical: number }[] = [];
+  const ends: { done: number; failed: number; identical: number; asked: number }[] = [];
   const queue = new UploadQueue({
     prepare(f): PreparedUpload {
       if (!f.type.startsWith('image/')) return { ok: false, reason: 'type' };
@@ -145,8 +145,8 @@ describe('UploadQueue', () => {
     await h.finish('a.jpg');
     expect(h.ends).toEqual([]);
     await h.finish('c.jpg', 'error');
-    expect(h.ends).toEqual([{ done: 1, failed: 2, identical: 0 }]);
-    expect(h.queue.snapshot().result).toEqual({ done: 1, failed: 2, identical: 0 });
+    expect(h.ends).toEqual([{ done: 1, failed: 2, identical: 0, asked: 0 }]);
+    expect(h.queue.snapshot().result).toEqual({ done: 1, failed: 2, identical: 0, asked: 0 });
     expect(h.states()).toEqual([
       ['b.txt', 'failed', 'type'],
       ['c.jpg', 'failed', 'error'],
@@ -157,7 +157,7 @@ describe('UploadQueue', () => {
     const h = harness();
     h.queue.add([file('a.txt', 'text/plain')]);
     await flush();
-    expect(h.ends).toEqual([{ done: 0, failed: 1, identical: 0 }]);
+    expect(h.ends).toEqual([{ done: 0, failed: 1, identical: 0, asked: 0 }]);
   });
 
   it('retries a failed file with a new id and path, as a new batch, and removes a row on request', async () => {
@@ -166,7 +166,7 @@ describe('UploadQueue', () => {
     await flush();
     await h.finish('a.jpg', 'error');
     await h.finish('b.jpg', 'ok', { ok: false, code: 'error' });
-    expect(h.ends).toEqual([{ done: 0, failed: 2, identical: 0 }]);
+    expect(h.ends).toEqual([{ done: 0, failed: 2, identical: 0, asked: 0 }]);
     const [a, b] = h.queue.snapshot().items;
     const firstPath = h.uploads[0]!.path;
 
@@ -178,7 +178,7 @@ describe('UploadQueue', () => {
     expect(h.uploads.at(-1)!.path).toMatch(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/a\.jpg$/);
     await h.finish('a.jpg');
     // The retry was a batch of one; the file still failed from before is not counted again.
-    expect(h.ends.at(-1)).toEqual({ done: 1, failed: 0, identical: 0 });
+    expect(h.ends.at(-1)).toEqual({ done: 1, failed: 0, identical: 0, asked: 0 });
     expect(h.states()).toEqual([['b.jpg', 'failed', 'error']]);
 
     h.queue.remove(b!.key);
@@ -222,7 +222,7 @@ describe('UploadQueue', () => {
     expect(h.uploads.slice(3).map((u) => u.name)).toEqual(['a.jpg', 'c.jpg', 'd.jpg']);
     expect(h.uploads[3]!.path).not.toBe(h.uploads[0]!.path);
     for (const name of ['a.jpg', 'c.jpg', 'd.jpg', 'e.jpg']) await h.finish(name);
-    expect(h.ends).toEqual([{ done: 5, failed: 0, identical: 0 }]);
+    expect(h.ends).toEqual([{ done: 5, failed: 0, identical: 0, asked: 0 }]);
   });
 
   it(`takes at most ${MAX_BATCH} files per batch and says how many it left out`, async () => {
@@ -295,7 +295,7 @@ describe('a file the library already has (SI-09)', () => {
     l.queue.add([file('a.jpg'), file('b.jpg')]);
     expect(await l.settle()).toEqual([['a.jpg', 'identical', 'id-a']]);
     expect(l.uploads).toEqual(['b.jpg']);
-    expect(l.ends).toEqual([{ done: 1, failed: 0, identical: 1 }]);
+    expect(l.ends).toEqual([{ done: 1, failed: 0, identical: 1, asked: 0 }]);
   });
 
   it('is uploaded when the editor says so, without asking again, or taken off the list', async () => {
@@ -307,7 +307,7 @@ describe('a file the library already has (SI-09)', () => {
     l.queue.remove(b!.key);
     expect(await l.settle()).toEqual([]);
     expect(l.uploads).toEqual(['a.jpg']);
-    expect(l.ends.at(-1)).toEqual({ done: 1, failed: 0, identical: 0 });
+    expect(l.ends.at(-1)).toEqual({ done: 1, failed: 0, identical: 0, asked: 0 });
   });
 
   it('is found among the files of one batch too: every copy waits for the first', async () => {
@@ -351,9 +351,71 @@ it('counts a file that arrived and was taken off the list before the batch ended
   h.queue.remove(h.queue.snapshot().items.find((i) => i.name === 'a.jpg')!.key);
   expect(h.queue.snapshot().progress).toEqual({ done: 1, total: 2 });
   await h.finish('b.jpg', 'error');
-  expect(h.queue.snapshot().result).toEqual({ done: 1, failed: 1, identical: 0 });
+  expect(h.queue.snapshot().result).toEqual({ done: 1, failed: 1, identical: 0, asked: 0 });
   // The next batch starts from nothing.
   h.queue.add([file('c.jpg')]);
   await flush();
   expect(h.queue.snapshot().progress).toEqual({ done: 0, total: 1 });
+});
+
+describe('a file whose name another in use has (MD-02)', () => {
+  /** A library where `Verðskrá.pdf` is in use, and `same.pdf` is there already byte for byte. */
+  function library() {
+    const uploads: string[] = [];
+    const ends: unknown[] = [];
+    const replaced: unknown[] = [];
+    let n = 0;
+    const queue = new UploadQueue({
+      prepare: (f) => ({ ok: true, assetId: `new-${++n}`, filename: f.name, name: f.name, path: `new-${n}` }),
+      hash: async (f) => f.name,
+      identical: async (hash) => (hash === 'same.pdf' ? { id: 'same', filename: 'same' } : null),
+      sameName: async (prepared) => (prepared.name === 'Verðskrá.pdf' || prepared.name === 'same.pdf' ? { id: 'old', filename: prepared.name } : null),
+      onReplace: (pair) => replaced.push(pair),
+      upload: async (path) => (uploads.push(path), 'ok'),
+      register: async () => ({ ok: true }),
+      onChange: () => {},
+      onBatchEnd: (r) => ends.push(r),
+    });
+    const settle = async () => {
+      for (let i = 0; i < 15; i++) await flush();
+      return queue.snapshot().items.map((item) => [item.name, item.state]);
+    };
+    return { queue, uploads, ends, replaced, settle };
+  }
+
+  it('asks before anything is sent, and the others go on', async () => {
+    const l = library();
+    l.queue.add([file('Verðskrá.pdf'), file('b.jpg')]);
+    expect(await l.settle()).toEqual([['Verðskrá.pdf', 'sameName']]);
+    expect(l.uploads).toHaveLength(1);
+    expect(l.replaced).toEqual([]);
+    expect(l.ends).toEqual([{ done: 1, failed: 0, identical: 0, asked: 1 }]);
+  });
+
+  it('is a question of its own: the very same file is said to be that, whatever its name', async () => {
+    const l = library();
+    l.queue.add([file('same.pdf')]);
+    expect(await l.settle()).toEqual([['same.pdf', 'identical']]);
+    expect(l.uploads).toEqual([]);
+  });
+
+  it('uploads it and names the pair when the editor replaces the older one, without asking again', async () => {
+    const l = library();
+    l.queue.add([file('Verðskrá.pdf')]);
+    await l.settle();
+    l.queue.replace(l.queue.snapshot().items[0]!.key);
+    await l.settle();
+    expect(l.uploads).toHaveLength(1);
+    expect(l.replaced).toEqual([{ from: 'old', to: l.uploads[0] }]);
+  });
+
+  it('uploads it beside the older one when both are kept, and replaces nothing', async () => {
+    const l = library();
+    l.queue.add([file('Verðskrá.pdf')]);
+    await l.settle();
+    l.queue.uploadAnyway(l.queue.snapshot().items[0]!.key);
+    await l.settle();
+    expect(l.uploads).toHaveLength(1);
+    expect(l.replaced).toEqual([]);
+  });
 });

@@ -86,9 +86,9 @@ vi.mock('@/editor/server/tenant-overview', () => ({
   }),
 }));
 
-const missingAlt = vi.hoisted(() => ({ calls: [] as unknown[][], answer: [2] as (number | null)[] | Error }));
-vi.mock('@/editor/server/library', () => ({
-  countLibraryFiles: vi.fn(async (...args: unknown[]) => {
+const missingAlt = vi.hoisted(() => ({ calls: [] as unknown[][], answer: 2 as number | null | Error }));
+vi.mock('@/editor/server/alt-round', () => ({
+  countWaitingAlts: vi.fn(async (...args: unknown[]) => {
     missingAlt.calls.push(args);
     if (missingAlt.answer instanceof Error) throw missingAlt.answer;
     return missingAlt.answer;
@@ -112,7 +112,7 @@ beforeEach(() => {
   load.total = null;
   load.showing = false;
   missingAlt.calls = [];
-  missingAlt.answer = [2];
+  missingAlt.answer = 2;
   tenant.current = ACTIVE;
   extra.structure = [];
   website.id = null;
@@ -157,15 +157,15 @@ describe('the tenant home', () => {
     expect(load.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], showWaiting: false, mediaPathOf: expect.any(Function), now: expect.any(Date) }]]);
   });
 
-  it("counts the images without alt text through the library's own filter, for the reminder", async () => {
+  it("counts the images in use that wait for an alt text, for the reminder, which opens the alt-text session", async () => {
     const html = await render();
-    expect(missingAlt.calls).toEqual([[client, ACTIVE.id, '', ['missing-alt']]]);
-    expect(html).toContain('2 myndir vantar alt-texta');
-    expect(html).toContain('href="/t/acme/assets?filter=missing-alt"');
+    expect(missingAlt.calls).toEqual([[client, ACTIVE]]);
+    expect(html).toContain('2 myndir bíða alt-texta');
+    expect(html).toContain('href="/t/acme/assets/alt"');
   });
 
   it('leaves the reminder out when the count cannot be read, and still shows the page', async () => {
-    missingAlt.answer = new Error('asset_list: 42501');
+    missingAlt.answer = new Error('image_use_list: 42501');
     const html = await render();
     expect(html).not.toContain('alt-texta');
     expect(html).toContain('Staðan');

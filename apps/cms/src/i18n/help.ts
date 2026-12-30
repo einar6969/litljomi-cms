@@ -119,7 +119,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       '{editor.image.type} {editor.image.size}',
       'Í reitinn „{editor.alt.label}“ skrifarðu stutta lýsingu á myndinni fyrir þá sem sjá hana ekki, til dæmis þá sem nota skjálesara.',
       'Alt-textinn gildir aðeins þar sem hann er skrifaður. Sama mynd getur haft annan texta annars staðar.',
-      'Ef alt-texta vantar stendur „{editor.alt.missing}“ við reitinn. Það kemur ekki í veg fyrir birtingu: mynd sem er aðeins til skrauts má vera án hans.',
+      // Phase V, increment 7, the second release (approved by Einar 2026-12-30).
+      'Ef alt-texta vantar stendur „{editor.alt.missing}“ við reitinn, en það kemur ekki í veg fyrir birtingu. „{library.alts.write}“ í „{library}“ opnar þær myndir, eina í einu. Þar merkirðu mynd „{library.alts.decorative}“ ef hún er aðeins til skrauts.',
       'Þungamiðjan segir vefnum hvað á að sjást þegar mynd er skorin. Smelltu á myndina þar sem aðalatriðið er. Hún fylgir myndinni hvar sem myndin er notuð.',
     ],
   },
@@ -149,7 +150,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       { when: 'autoReleases', text: '{library.detail.liveSoon}' },
       { when: 'nextPublish', text: '{library.detail.nextPublish}' },
       '„{library.usage.title}“ sýnir í hvaða færslum skráin er. Flipinn „{library.filter.unused}“ sýnir skrár sem eru hvergi í notkun og „{library.filter.missingAlt}“ myndir án alt-texta.',
-      'Skrá sem er í notkun er ekki hægt að eyða. Fjarlægðu hana fyrst úr færslunum sem nota hana.',
+      // Phase V, increment 7, the second release (approved by Einar 2026-12-30).
+      'Skrá sem er í notkun er ekki hægt að eyða. Fjarlægðu hana fyrst úr færslunum sem nota hana, eða settu aðra í staðinn með „{library.replace.title}“.',
     ],
   },
   ordering: {

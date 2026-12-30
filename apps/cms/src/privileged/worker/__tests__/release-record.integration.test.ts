@@ -238,8 +238,9 @@ describe('what a release read (cms.releases.inputs)', () => {
       const was = await details(picture);
       await change();
       const now = await details(picture);
-      // The version rises by one for each field, and the change waits for a release.
-      expect([name, now.version, now.pending]).toEqual([name, was.version + 1, true]);
+      // The version rises by one for each field, and the change waits for a release: but for the file's
+      // own alt text, which is on no site (20261231110000_image_use_alts).
+      expect([name, now.version, now.pending]).toEqual([name, was.version + 1, name !== 'default_alt']);
 
       const after = await build();
       reaches[name] = {

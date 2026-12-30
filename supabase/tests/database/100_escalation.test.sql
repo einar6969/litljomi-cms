@@ -95,11 +95,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- confirm_copied for editors, and the view copy_check_list.
 -- The friction record (20261230120000_friction, 149) added record_friction for editors and admin_friction.
 -- Phase V's increment 7 (20261231100000_asset_names, 150) added register_upload and rename_asset for editors, and the
--- view asset_use_list.
-select is((select count(*)::int from tests.api_functions()), 127, 'api holds 127 functions');
+-- view asset_use_list. Its second release (20261231110000_image_use_alts, 151) added fill_asset_alt for editors, and the
+-- view image_use_list.
+select is((select count(*)::int from tests.api_functions()), 128, 'api holds 128 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 74,
   '74 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 21, 'api holds 21 views');
+select is((select count(*)::int from tests.api_views()), 22, 'api holds 22 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

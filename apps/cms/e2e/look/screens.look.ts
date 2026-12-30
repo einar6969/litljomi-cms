@@ -200,6 +200,39 @@ const SCREENS: Record<string, Screen> = {
   },
   'library-renamed': { path: ({ asset }) => `/assets?file=${asset}`, open: (page) => expect(page.getByTestId('asset-own-name').first()).toBeVisible() },
   'library-scan': { path: ({ scan }) => `/assets?file=${scan}`, open: (page) => expect(page.getByTestId('asset-scanned').first()).toBeVisible() },
+  // Increment 7's second release: the alt-text session, its round's end, one file in another's place, and a file whose name another in use has.
+  'alt-session': { path: '/assets/alt', open: (page) => page.locator('.alts-q textarea').fill('Brekkurnar ofan við bæinn, þar sem nýi stígurinn á að liggja.') },
+  'alt-round': {
+    path: '/assets/alt',
+    serial: true,
+    open: async (page) => {
+      for (const text of ['Brekkurnar ofan við bæinn, þar sem nýi stígurinn á að liggja.', 'Dalurinn séður frá ánni að vori.', 'Hlíðin þar sem trén verða gróðursett.']) {
+        const at = await page.locator('.alts-top .help').textContent();
+        await page.locator('.alts-q textarea').fill(text);
+        await page.getByRole('button', { name: t.library.alts.save, exact: true }).click();
+        await expect(page.locator('.alts-top .help')).not.toHaveText(at!);
+      }
+      await page.getByRole('button', { name: t.library.alts.stop }).click();
+      await expect(page.locator('.sev').first()).toBeVisible();
+    },
+  },
+  'library-replace': {
+    path: ({ asset }) => `/assets?file=${asset}`,
+    open: async (page) => {
+      await page.getByRole('button', { name: t.library.replace.title, exact: true }).click();
+      await picker(page).getByRole('option').nth(3).click();
+      await picker(page).getByRole('button', { name: t.picker.confirmOne, exact: true }).click();
+      await expect(page.locator('.rep-pair')).toBeVisible();
+    },
+  },
+  'library-same-name': {
+    path: '/assets',
+    open: async (page) => {
+      const { run } = JSON.parse(readFileSync(LOOK_IDS, 'utf8')) as LookIds;
+      await page.locator('input[type=file]').first().setInputFiles([{ name: `landslag-${run}-2.jpg`, mimeType: 'image/jpeg', buffer: await picture(5, `${run}-annað`) }]);
+      await expect(page.locator('[data-state="sameName"]')).toBeVisible();
+    },
+  },
   'field-identical': {
     path: '/news/_new',
     open: async (page) => {

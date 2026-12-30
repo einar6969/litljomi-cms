@@ -112,11 +112,11 @@ export const TRASH_WARNING_DAYS = 7;
 /** Icelandic agreement: 1, 21, 31 … take the singular, 11 does not. */
 export const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
+/** `{n}` in the words its number takes. */
+export const counted = (n: number, words: { one: string; many: string }): string => (isSingular(n) ? words.one : words.many).replace('{n}', String(n));
+
 export const waitingHeading = (n: number): string =>
   (isSingular(n) ? t.overview.waitingOne : t.overview.waitingMany).replace('{n}', String(n));
-
-/** The start page's nudge: how many images have no alt text. */
-export const altMissingLine = (n: number): string => (isSingular(n) ? t.overview.altMissingOne : t.overview.altMissingMany).replace('{n}', String(n));
 
 /** The list types and the singleton types of the structure, each in declared order. */
 export function overviewTypes(structure: StructureNode[]): { list: NavItem[]; singletons: NavItem[] } {

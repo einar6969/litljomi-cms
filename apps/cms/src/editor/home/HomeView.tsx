@@ -2,7 +2,8 @@ import type { StructureNode } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EntryThumb } from '@/editor/EntryThumb';
-import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry } from '@/editor/overview';
+import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry } from '@/editor/overview';
+import { waitingLine } from '@/editor/media/alt-round';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref, type NewEntryType } from '@/editor/structure';
 import { t } from '@/i18n/is';
@@ -105,7 +106,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
   const hasWork = waitingRows.length > 0 || draftRows.length > 0 || !waiting.ok;
   const waits = waitingTotal > 0;
   const trash = trashSoon.count > 0 && trashSoon.soonest ? trashLine(trashSoon.count, trashSoon.soonest, now) : null;
-  const alt = missingAlt !== null && missingAlt > 0 ? altMissingLine(missingAlt).replace(/\.$/, '') : null;
+  const alt = missingAlt !== null && missingAlt > 0 ? waitingLine(missingAlt).replace(/\.$/, '') : null;
   const reminders = (
     <>
       {trash ? (
@@ -115,7 +116,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
         </Link>
       ) : null}
       {alt ? (
-        <Link href={`${base}/assets?filter=missing-alt`} className="home-note" prefetch={false}>
+        <Link href={`${base}/assets/alt`} className="home-note" prefetch={false}>
           <Icon name="images" />
           <span>{alt}</span>
         </Link>

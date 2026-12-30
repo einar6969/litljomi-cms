@@ -13,6 +13,8 @@ type Props = {
   value: string;
   /** It stands as the library has it (the file's default), not typed for this use. */
   fromLibrary: boolean;
+  /** The use is marked as decoration: an empty text is then its answer, not a missing one. */
+  decorative?: boolean;
   maxLength: number;
   onChange: (value: string) => void;
   name?: string;
@@ -21,15 +23,17 @@ type Props = {
 
 /**
  * The alt text of one use of an image: the picker's details and the image field. Empty, its label's
- * line says „Vantar“ with the warning's icon, and no more: an image may be decoration. The line under
+ * line says „Vantar“ with the warning's icon, and no more; marked as decoration (`decorative`), it says so
+ * instead. The line under
  * it says what the text reaches: this use alone, never the file's default in the library. Its limit
  * is hard, since the text may become the file's own, in a column with that limit: a paste that does
  * not fit is cut with what was left out shown under it (WR-03).
  */
-export function AltField({ id, about, value, fromLibrary, maxLength, onChange, name, testId }: Props) {
+export function AltField({ id, about, value, fromLibrary, decorative = false, maxLength, onChange, name, testId }: Props) {
   const a = t.editor.alt;
   const paste = useLostPaste(maxLength, true, about);
-  const missing = value.trim() === '';
+  const empty = value.trim() === '';
+  const missing = empty && !decorative;
   return (
     <div className="fld">
       <div className="alt-line">
@@ -41,6 +45,8 @@ export function AltField({ id, about, value, fromLibrary, maxLength, onChange, n
             <Icon name="warning" />
             {a.missing}
           </span>
+        ) : empty ? (
+          <span className="help">{a.decorative}</span>
         ) : null}
       </div>
       <input
@@ -56,7 +62,7 @@ export function AltField({ id, about, value, fromLibrary, maxLength, onChange, n
         onChange={(e) => onChange(e.target.value)}
       />
       <span id={fieldHelpId(id)} className="help">
-        {fromLibrary && !missing ? a.fromLibrary : a.here}
+        {empty && decorative ? a.decorativeHelp : fromLibrary && !empty ? a.fromLibrary : a.here}
       </span>
       <LostText text={paste.lost} onDismiss={paste.forget} testId={testId ? `${testId}-lost` : `${id}-lost`} />
     </div>

@@ -24,6 +24,7 @@ import { SavedLine } from './SavedLine';
 import { afterConflict, afterRestore, afterSave, breaks, canUndo, restoreOf, startChain, type DetailField, type Details, type UndoChain } from './undo-chain';
 import { usePolled } from './use-polled';
 import { TrashAsset } from './TrashAsset';
+import { ReplaceButton } from './ReplaceButton';
 import { formatBytes, kindLabel } from './library-format';
 
 /** The file as the panel shows it, read from `api.asset_list` under the editor's session. */
@@ -52,10 +53,10 @@ export type AssetFile = {
 
 /**
  * One entry that uses the file (`api.asset_usage`): `live` when its published revision does (the
- * publish note), `state` the pill as the page read it, which says "Á vefnum" only for a publish proven
+ * publish note), `draft` when its draft does (what „Skipta um skrá“ changes), `state` the pill as the page read it, which says "Á vefnum" only for a publish proven
  * live (§7.4) and „Á leiðinni“ while a change of the file's is on its way (`usagePill`).
  */
-export type AssetUse = { entryId: string; href: string; title: string | null; typeLabel: string | null; live: boolean; state: { label: string; tone: BadgeTone } };
+export type AssetUse = { entryId: string; href: string; title: string | null; typeLabel: string | null; live: boolean; draft?: boolean; state: { label: string; tone: BadgeTone } };
 
 type Props = {
   file: AssetFile;
@@ -258,7 +259,10 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         const broken = breaks(chainRef.current, result.version);
         commit((c) => afterSave(c, { version: result.version, written }));
         setNotice(null);
-        setLast({ version: result.version, undone: false });
+        // The file's own alt text is on no site, so nothing of it is waited for: the line is the save alone,
+        // or what an earlier save of this panel's still waits for.
+        const shown = Object.keys(written).some((f) => f !== 'alt');
+        setLast((l) => ({ version: shown ? result.version : (l?.version ?? null), undone: false }));
         told();
         // Someone else saved in between (or nothing changed): what the panel holds of the other fields may
         // be older than the file, so it reads the file again before anything can be undone.
@@ -350,7 +354,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         commit((c) => afterRestore(c, field, result.version));
         if (field !== 'focal') setTexts((typed) => ({ ...typed, [field]: restore.values[field] ?? '' }));
         setNotice(null);
-        setLast({ version: result.version, undone: true });
+        setLast((l) => ({ version: field === 'alt' ? (l?.version ?? null) : result.version, undone: true }));
         told();
         // The button goes with its undo: the focus goes to what it put back.
         focus.current?.querySelector<HTMLElement>(field === 'focal' ? `#${ID}-focal` : `#${ID}-${field}`)?.focus();
@@ -577,6 +581,9 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
             })}
           </ul>
         )}
+        {trash && tenantId !== undefined && usage.some((use) => use.draft) ? (
+          <ReplaceButton tenantId={tenantId} tenantSlug={trash.tenantSlug} file={{ id: file.id, filename: name.saved, kind: isDocument ? 'document' : 'image' }} />
+        ) : null}
       </section>
       {facts}
       {trash ? (

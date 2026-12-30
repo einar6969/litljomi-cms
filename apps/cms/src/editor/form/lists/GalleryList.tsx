@@ -49,7 +49,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   const ratio = frame ? frame.width / frame.height : DEFAULT_RATIO;
   const at = list.items.findIndex((item) => item._key === open);
   const shown = list.items[at];
-  const withoutAlt = list.items.filter((item) => item.value !== null && !item.value.alt?.trim()).length;
+  const withoutAlt = list.items.filter((item) => item.value !== null && !item.value.alt?.trim() && !item.value.decorative).length;
   // Asked for only where the item field names a smallest size.
   const sized = of?.minWidth !== undefined || of?.minHeight !== undefined;
   const sizes = usePictureSizes(tenant.slug, sized ? list.items.flatMap((item) => (item.value?._ref ? [item.value._ref] : [])) : []);
@@ -98,7 +98,8 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
       <ol ref={root} className="pics pics-gallery">
         {list.items.map((item, index) => {
           const name = list.nameOf(index);
-          const alt = item.value?.alt?.trim() ?? '';
+          // A decoration has its answer, and is marked no more than one with a text.
+          const alt = item.value?.alt?.trim() || (item.value?.decorative ? t.editor.alt.decorative : '');
           const small = isSmall(item.value?._ref);
           return (
             <li

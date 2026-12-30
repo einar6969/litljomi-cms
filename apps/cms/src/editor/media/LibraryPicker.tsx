@@ -46,6 +46,8 @@ type Props = {
   kind?: 'image' | 'document';
   /** The alt text this use already has (replacing an image): the pane starts from it, else from the file's default. */
   currentAlt?: string;
+  /** The file is chosen to stand in another's place, which this one is: it isn't listed, and no alt text is asked for (each use keeps its own). */
+  inPlaceOf?: string;
   /**
    * The control that opened the picker, which takes the focus back as it closes. Safari does not
    * focus a button that is clicked, so the focused element alone may be the page; it is the fallback.
@@ -82,7 +84,7 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  * uploaded the same way, unless the paste was aimed at its search or alt text (`paste-files.ts`). Focus goes back to the control that opened
  * it as it closes, and `onClose` is called once its exit has run.
  */
-export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image', currentAlt = '', returnFocus }: Props) {
+export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image', currentAlt = '', inPlaceOf, returnFocus }: Props) {
   const documents = kind === 'document';
   const tenant = useEditorTenant();
   const uid = useId();
@@ -130,7 +132,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
           return;
         }
         for (const f of result.files) known.current.set(f.id, f);
-        setFiles(result.files);
+        setFiles(result.files.filter((f) => f.id !== inPlaceOf));
         setHasMore(result.hasMore);
         setCounts(result.counts ?? null);
       })
@@ -311,7 +313,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   detailsOpen.current = inDetails;
   /** This use's alt text for a chosen image: as typed here, else as it starts. */
   const altOf = (id: string) => alts.get(id) ?? startingAlt({ defaultAlt: defaultAltOf(id) }, currentAlt);
-  const withoutAlt = documents ? 0 : selected.filter((id) => altOf(id).trim() === '').length;
+  const withoutAlt = documents || inPlaceOf !== undefined ? 0 : selected.filter((id) => altOf(id).trim() === '').length;
 
   // Back from the details, the bar that opened them takes the focus.
   const wasInDetails = useRef(false);
@@ -501,15 +503,17 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
           </span>
           <span className="lib-meta">{fileMeta(paneFile)}</span>
         </div>
-        <AltField
-          id={`${uid}-alt`}
-          about={paneFile.id}
-          value={value}
-          fromLibrary={!alts.has(paneFile.id) && currentAlt.trim() === ''}
-          maxLength={MAX_ALT_LENGTH}
-          testId="picker-alt"
-          onChange={(next) => setAlts((m) => new Map(m).set(paneFile.id, next))}
-        />
+        {inPlaceOf === undefined ? (
+          <AltField
+            id={`${uid}-alt`}
+            about={paneFile.id}
+            value={value}
+            fromLibrary={!alts.has(paneFile.id) && currentAlt.trim() === ''}
+            maxLength={MAX_ALT_LENGTH}
+            testId="picker-alt"
+            onChange={(next) => setAlts((m) => new Map(m).set(paneFile.id, next))}
+          />
+        ) : null}
       </aside>
     );
   };
@@ -540,9 +544,9 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
               <Icon name="warning" />
               {selected.length > 1 ? t.editor.gallery.altMissing.replace('{n}', String(withoutAlt)) : t.editor.image.altMissing}
             </span>
-          ) : (
+          ) : inPlaceOf === undefined ? (
             <span className="help">{t.editor.alt.label}</span>
-          )}
+          ) : null}
         </span>
         <span className="sr-only">{t.editor.image.detailsShort}</span>
         <Icon name="chevronRight" />
@@ -612,7 +616,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                   queue={getQueue}
                   documents={documents}
                   // The file there is, taken as an uploaded one would have been.
-                  existing={(file, key) => (
+                  // The very file whose place is taken can't take it.
+                  existing={(file, key) => file.id === inPlaceOf ? null : (
                     <Button
                       size="sm"
                       aria-label={`${t.upload.use}: ${file.filename}`}
