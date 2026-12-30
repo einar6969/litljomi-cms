@@ -8,6 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { createNews, NEWS_ENTRY_URL } from './support/editor';
 import { apiRows, editorHeadersOf } from './support/editor-api';
+import { untilHydrated } from './support/entry-bar';
 import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
 import { rugbraud } from './support/pictures';
@@ -259,6 +260,7 @@ test('a file the library already has is found at once, a file is renamed, and th
 
   // An entry's image, uploaded in its form.
   await createNews(page);
+  await untilHydrated(page);
   await page.getByLabel(TITLE).fill(`Bollufrétt ${token}`);
   await page.locator('#field-image').setInputFiles(picture);
   await expect(page.getByTestId('field-image-preview')).toBeVisible(SAVED);
