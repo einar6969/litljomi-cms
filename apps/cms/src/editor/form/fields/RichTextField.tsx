@@ -14,6 +14,7 @@ import { Icon } from '@/ui/Icon';
 import { describedByOf, FieldUnder, RequiredMarker, type FieldNotice } from '@/ui/Field';
 import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice } from '@/ui/Notice';
+import { LabelEnd } from '@/ui/LabelEnd';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
 import { withPlaceholderMarks } from '../placeholder-marks';
@@ -62,6 +63,7 @@ export function RichTextField({ id, label, required, value, onChange, images = f
           {required ? <RequiredMarker /> : null}
         </span>
         <Notice role="note">{t.editor.richText.unreadable}</Notice>
+        <LabelEnd id={id} />
       </div>
     );
   }
@@ -159,6 +161,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
         {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} onImageRemoved={setRemovedImage} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
+      <LabelEnd id={id} />
       <FieldUnder id={id} help={help} notices={notices} />
       {editor && previews ? <RichTextRemoved editor={editor} removed={removedImage} onGone={forgetRemoved} /> : null}
       {/* Not role="status": the form's save status is the page's one status region. */}

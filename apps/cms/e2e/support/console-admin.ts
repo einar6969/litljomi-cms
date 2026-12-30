@@ -62,6 +62,9 @@ export const ageFileChange = (assetId: string) => run<{ aged: true }>('age-file-
 export const lookHistory = (what: { entries: Record<'clean' | 'dirty' | 'refused' | 'waiting', string>; others: string[]; assets: string[]; me: string } | 'off') =>
   run<{ on: boolean }>('look-history', typeof what === 'string' ? what : JSON.stringify(what));
 
+/** The pictures of notes and of who has an entry open: on this project, after `lookHistory`, whose other editor it is about (e2e/look). */
+export const lookNotes = (what: { entry: string; me: string }) => run<{ noted: true }>('look-notes', JSON.stringify(what));
+
 /** Takes SELECT on api.publication_status from editors on the local database, so the read really fails. */
 export const revokeStatusRead = () => run<{ revoked: true }>('revoke-status-read');
 
@@ -105,8 +108,8 @@ export const resetInvitations = () => run<{ reset: true }>('reset-invitations');
 /** Makes an invitation of demo expired, as seven days would. */
 export const expireInvitation = (email: string) => run<{ expired: number }>('expire-invitation', email);
 
-/** A throwaway editor of demo with no name yet, for the account page's „Nafn“ row; it signs in with the personas' password. */
-export const arrangeDemoAccount = () => run<{ id: string; email: string }>('arrange-demo-account');
+/** A throwaway editor of demo, with no name yet unless given one; it signs in with the personas' password. */
+export const arrangeDemoAccount = (name?: string) => run<{ id: string; email: string }>('arrange-demo-account', name);
 
 /**
  * A throwaway platform admin with the personas' fixture password and a verified TOTP factor, whose

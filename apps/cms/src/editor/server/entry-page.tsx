@@ -16,6 +16,7 @@ import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import type { HistoryPage } from '@/editor/history';
+import type { People } from '@/editor/people';
 import { readReplaced } from '@/editor/replaced';
 import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
@@ -32,6 +33,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
+import { readNotes } from './people';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
@@ -105,18 +107,30 @@ type EditorProps = {
   restored: unknown;
   /** The same for a replaced draft that was taken back (`TAKEN_PARAM`): the copy's id. */
   taken?: unknown;
+  /** The names of the tenant's people, on their way (`namesOf`): the form shows without them. */
+  names?: Promise<People>;
 };
+
+/** The names a page has started to read, for its form. A read that fails says so to the form, and to nobody else. */
+export const namesOf = (read: Promise<People>): Promise<People> =>
+  read.then(
+    (people) => (people.ok ? people : { ok: false }),
+    (error: unknown) => {
+      console.error('[editor] the names of the people could not be read:', error instanceof Error ? error.message : 'unknown error');
+      return { ok: false };
+    },
+  );
 
 /**
  * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
  * whether the tenant's automatic releases are on (the switch `shared_releases`, asked once with the
  * form; off when it can't be read), which an image's panel words its focal point by, and whether
  * „Reyna aftur“ may send again (the switch `send_again`, the same way). `askUses`: the entries that
- * refer to this one too (ST-06); an introduction doesn't show them, so it doesn't ask.
+ * refer to this one too (ST-06), and its notes; an introduction shows neither, so it doesn't ask.
  */
-async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps, askUses = true) {
+async function readForm({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses, previewPages] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses, previewPages, notes] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -134,6 +148,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     }),
     askUses ? readEntryUses(client, tenant.slug, entryId) : undefined,
     pagesBeside(client, tenant, type, { id: entryId, slug: entry.slug ?? null, data: entry.data }),
+    // A read that fails is said in the notes' own place (F9).
+    askUses ? readNotes(client, tenant.id, [entryId]) : undefined,
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
@@ -162,6 +178,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     taken: (typeof taken === 'string' && replaced.find((copy) => copy.id === taken)?.saved_at) || null,
     initialStatus,
     uses,
+    together: { notes, names },
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
     previewPages: previewPages ?? undefined,
@@ -215,7 +232,7 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
  * Reading the page makes nothing. Its first save makes the entry with this page's own id as the key.
  * `another`: the address's own query (`anotherNewHref`), which tells one new entry from the next.
  */
-export async function newEntryEditor({ tenant, type, client, userId, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'> & { another: string }): Promise<ReactElement> {
+export async function newEntryEditor({ tenant, type, client, userId, names, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId' | 'names'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
   const pageId = randomUUID();
   const [siteHome, autoReleases, sendAgain, shortcuts, previewPages] = await Promise.all([
@@ -251,6 +268,7 @@ export async function newEntryEditor({ tenant, type, client, userId, another }: 
         sections={formSections(type, inHeading ? type.preview.title : '')}
         columns={type.columns}
         shortcuts={shortcuts}
+        together={{ names }}
       />
     </main>
   );
@@ -262,7 +280,7 @@ const NO_HISTORY: HistoryPage = { items: [], next: null, site: null, draft: null
  * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older
  * version, what is shown instead. Nothing here depends on the address it is shown at.
  */
-export async function entryEditor({ tenant, type, client, userId, loaded, restored, taken }: EditorProps): Promise<ReactElement> {
+export async function entryEditor({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps): Promise<ReactElement> {
   const { id: entryId, entry } = loaded;
   // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
   const trashed = entry.status === 'archived';
@@ -273,7 +291,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const [form, workspace, shortcuts] = outdated || trashed
     ? [null, null, []]
     : await Promise.all([
-        readForm({ tenant, type, client, userId, loaded, restored, taken }),
+        readForm({ tenant, type, client, userId, loaded, restored, taken, names }),
         readWorkspace(client, tenant, manifest, type.name),
         readShortcuts(client, tenant, manifest, type),
       ]);

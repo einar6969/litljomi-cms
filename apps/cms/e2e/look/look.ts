@@ -11,10 +11,11 @@ import { SESSION_DIR } from '../support/session';
  * so not all that publishing needs (the readiness line).
  * `lost`, `unsure`: projects of the two notices about what was left unsaved, which nothing else saves into.
  * `scan`: a PDF of pictures alone. `run`: what the pictures of this content were made with (`picture`).
+ * `noted`: a project with notes that the other editor saved last and has open (look-notes).
  * `clean`, `dirty`, `refused`, `waiting`:
  * projects with a week's history (stage 7; console-admin's look-history).
  */
-export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; scan: string; run: string };
+export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; noted: string; scan: string; run: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 /**

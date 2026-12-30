@@ -9,6 +9,7 @@ import { t } from '@/i18n/is';
 import { AltMissing } from '@/ui/AltMissing';
 import { Button } from '@/ui/Button';
 import { describedByOf, FieldUnder } from '@/ui/Field';
+import { LabelEnd } from '@/ui/LabelEnd';
 import type { FieldProps } from '../field-registry';
 import { tooSmall } from '../guide';
 import { useEditorTenant } from '../tenant-context';
@@ -64,6 +65,7 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
       <div className="slot-head">
         <span className="help">{slot.page}</span>
         <h2 id={`${id}-label`}>{label}</h2>
+        <LabelEnd id={id} />
       </div>
       <button ref={card} id={id} type="button" className="pic" aria-haspopup="dialog" aria-label={`${slot.page}, ${label}: ${image ? t.editor.gallery.edit : t.picker.confirmOne}`} onClick={edit}>
         <AssetCrop tenantSlug={tenant.slug} id={image?._ref ?? null} ratio={ratio} centred={!frame} empty={slot.emptyKind === 'video' ? 'play' : 'images'}>

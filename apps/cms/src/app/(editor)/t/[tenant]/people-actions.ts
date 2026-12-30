@@ -20,8 +20,11 @@ const day = z.iso.date().nullable();
 const field = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).nullable();
 
 export type NoteFailure = TenantFailure | { ok: false; code: 'not_found' | 'too_many' };
-/** The entry's notes as they are after the change, so that the page shows what is stored and not what it hoped. */
-export type NotesResult = { ok: true; notes: Note[] } | NoteFailure;
+/**
+ * The entry's notes as they are after the change, so that the page shows what is stored and not what it hoped. Null when
+ * the change was made and they could not be read after it: never a failure, or a note tried again would be there twice.
+ */
+export type NotesResult = { ok: true; notes: Note[] | null } | NoteFailure;
 
 function refused(error: ApiError, status?: number): NoteFailure {
   if (error.code === 'P0001' && error.message === 'too_many_notes') return { ok: false, code: 'too_many' };
@@ -40,7 +43,7 @@ const changing = (tenant: string, entryId: string, noteId: string | null, fn: st
     const { error, status } = there ? await client.rpc(fn, args) : { error: null, status: 200 };
     if (error) return refused(error, status);
     const notes = await readNotes(client, tenantId, [entryId]);
-    return notes.ok ? { ok: true, notes: notes.value } : { ok: false, code: 'error' };
+    return { ok: true, notes: notes.ok ? notes.value : null };
   });
 
 export async function addNoteAction(input: { tenant: string; entryId: string; field: string | null; text: string; remindOn: string | null }): Promise<NotesResult> {

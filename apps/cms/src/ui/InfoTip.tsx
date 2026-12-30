@@ -27,7 +27,7 @@ let closeOpen: (() => void) | null = null;
  * icon, kept inside the window and inside the nearest `[data-tip-bounds]` (a page's content, say),
  * or below the icon where there is no room above.
  */
-export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+export function InfoTip({ label, children, face }: { label: string; children: ReactNode; /** What is pressed, in place of the (i), where `label` already says all that the tooltip does. */ face?: ReactNode }) {
   const id = useId();
   const [why, setWhy] = useState<Why>(NONE);
   const open = why.hover || why.focus || why.pinned;
@@ -109,7 +109,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
         type="button"
         className="tip-btn"
         aria-label={label}
-        aria-describedby={id}
+        aria-describedby={face ? undefined : id}
         onPointerDown={() => {
           pressing.current = true;
           window.setTimeout(() => (pressing.current = false), 0);
@@ -124,7 +124,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
           else setWhy((w) => ({ ...w, pinned: true }));
         }}
       >
-        <Icon name="info" />
+        {face ?? <Icon name="info" />}
       </button>
       <span ref={tip} id={id} role="tooltip" className="tip tip-info" data-open={open ? '' : undefined}>
         {children}

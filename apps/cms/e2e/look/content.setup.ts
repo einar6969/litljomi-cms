@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookHistory, lookStage6, setSwitch } from '../support/console-admin';
+import { ageFileChange, arrangeWorkspace, lookHistory, lookNotes, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
@@ -124,7 +124,12 @@ test('content', async ({ page }) => {
   const lost = await bare('Göngustígurinn', 4);
   const unsure = await bare('Útsýnispallurinn', 5);
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, lost, unsure, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+  // Decision 117: a project with notes, which the other editor saved last and has open.
+  const noted = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `minnispunktar-${run}`, p_schema_version: 1 })) as string;
+  await save(noted, { title: 'Garður á þaki', lead: 'Skjólgóður garður á þaki fjölbýlishúss við höfnina', images: items([image(1), image(2)]) }, 'Garður á þaki');
+  await lookNotes({ entry: noted, me: mine!.updated_by });
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
 test('content on demo', async ({ page }) => {

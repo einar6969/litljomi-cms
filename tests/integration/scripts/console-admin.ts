@@ -345,6 +345,43 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     });
   },
 
+  // The pictures of notes and of who has an entry open (decision 117): on a project of the workspace tenant, notes by
+  // its editor and by the other editor of look-history, one due today, two on fields and the oldest three months old;
+  // that editor saved the draft last, yesterday, and has it open (for a day, where an open page counts for 90 seconds).
+  // Written past the triggers, which take the wall clock and the session's own account.
+  async 'look-notes'(arg = '') {
+    const { entry, me } = JSON.parse(arg) as { entry: string; me: string };
+    const [row] = await ownerQuery<{ tenant: string; birkir: string }>(
+      `select e.tenant_id as tenant, u.id as birkir from cms.entries e join cms.tenants t on t.id = e.tenant_id and t.slug = 'dld', auth.users u where e.id = $1 and u.email = 'look-birkir@test.local'`,
+      [entry],
+    );
+    if (!row) throw new Error('look-history comes first');
+    const { tenant, birkir } = row;
+    return withTx('owner', async (c) => {
+      await c.query('set local session_replication_role = replica');
+      const note = (by: string, days: number, text: string, over: { field?: string; due?: boolean } = {}) =>
+        c.query(
+          `insert into cms.entry_notes (tenant_id, entry_id, field, text, remind_on, author_id, written_at) values ($1, $2, $3, $4, case when $5 then current_date end, $6, now() - make_interval(days => $7))`,
+          [tenant, entry, over.field ?? null, text, over.due === true, by, days],
+        );
+      await note(birkir, 91, 'Nefna alltaf hverfið í fyrstu setningu.', { field: 'lead' });
+      await note(birkir, 12, 'Félagið heitir öðru nafni frá áramótum.', { field: 'facts' });
+      await note(birkir, 1, 'Bíður eftir myndum frá ljósmyndara.');
+      await note(me, 0, 'Athuga hvort nýju bekkirnir séu komnir.', { due: true });
+      await c.query(`update cms.drafts set updated_by = $2, updated_at = (current_date - 1) + time '16:20' where entry_id = $1`, [entry, birkir]);
+      await c.query('insert into cms.editor_visits (tenant_id, user_id) values ($1, $2) on conflict do nothing', [tenant, birkir]);
+      await c.query(`insert into cms.entry_presence (tenant_id, user_id, entry_id, seen_at) values ($1, $2, $3, now() + interval '1 day') on conflict (tenant_id, user_id, entry_id) do update set seen_at = excluded.seen_at`, [tenant, birkir, entry]);
+      // An editor hears who has an entry open for 10 entries in ten minutes, and the pictures open more: this one is
+      // among them, in a window that outlasts the run.
+      await c.query(
+        `insert into cms.editor_visits (tenant_id, user_id, asked_from, asked) values ($1, $2, now() + interval '1 hour', array[$3::uuid])
+         on conflict (tenant_id, user_id) do update set asked_from = excluded.asked_from, asked = excluded.asked`,
+        [tenant, me, entry],
+      );
+      return { noted: true };
+    });
+  },
+
   // A change to a file's details made six minutes ago: the trigger that owns its time takes the wall
   // clock, so it is passed over for this one statement (the owner's, in its own transaction).
   async 'age-file-change'(assetId) {
@@ -441,9 +478,9 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // Account names: a throwaway editor of demo, with no name yet, which the spec names on the account
   // page (the personas' stored sessions and names stay as they are). It signs in with the personas'
   // fixture password.
-  async 'arrange-demo-account'() {
+  async 'arrange-demo-account'(name) {
     const email = `name-${randomBytes(6).toString('hex')}@test.local`;
-    const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD } });
+    const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD, ...(name ? { user_metadata: { full_name: name } } : {}) } });
     if (created.status !== 200) throw new Error(`creating the account answered ${brief(created)}`);
     const id = created.json.id as string;
     await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.demo, id]);

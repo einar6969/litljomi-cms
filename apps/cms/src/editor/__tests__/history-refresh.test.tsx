@@ -110,18 +110,20 @@ describe('the history after a publish on the page', () => {
     rows.status = ROW;
     const fetched = vi.fn(async (_url: string) => Response.json({ publishers: [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null }));
     vi.stubGlobal('fetch', fetched);
+    // Besides the page's own signal that the entry is open (here.ts).
+    const asked = () => fetched.mock.calls.map(([url]) => url).filter((url) => url !== '/t/acme/here');
     await render(ROW, undefined, historyPage([{ ...READ.items[0]!, actor: 'jona' }]));
-    expect(fetched).not.toHaveBeenCalled();
+    expect(asked()).toEqual([]);
     await open();
     await settle();
-    expect(fetched.mock.calls.map(([url]) => url)).toEqual([`/t/acme/account/publishers?entry=${ENTRY}`]);
+    expect(asked()).toEqual([`/t/acme/account/publishers?entry=${ENTRY}`]);
     const by = () => document.body.querySelector('[data-testid="revision-by"]')?.textContent;
     expect(by()).toBe('Jóna Jónsdóttir birti');
     await act(async () => document.body.querySelector<HTMLButtonElement>(`dialog button[aria-label="${t.app.helpDialog.close}"]`)!.click());
     expect(listed()).toHaveLength(0);
     await open();
     expect(by()).toBe('Jóna Jónsdóttir birti');
-    expect(fetched).toHaveBeenCalledOnce();
+    expect(asked()).toHaveLength(1);
   });
 
   it('is not read again for the request the page loaded with, already settled', async () => {
