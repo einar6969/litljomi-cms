@@ -199,7 +199,7 @@ async function processClaimed(db: SupabaseClient, row: ClaimedRequest, originals
     const result = await commitAs(db, row, read, originals);
     if (result.status !== 'committed' && result.errors === undefined) await addRecordedErrors(db, row.id, result);
     // Nobody is there to see a refusal of what the clock asked for: the editor who set the time has lost
-    // access, or the tenant was suspended just then. The entry is still on the site, so the operator is told.
+    // access, or the tenant was suspended just then. The site is as it was, so the operator is told.
     if (result.status === 'rejected' && row.scheduled_for) {
       await alert('publish_request.schedule_rejected', { tenantId: row.tenant_id, requestId: row.id, entryId: row.entry_id, action: row.action, scheduledFor: row.scheduled_for, errors: result.errors });
     }

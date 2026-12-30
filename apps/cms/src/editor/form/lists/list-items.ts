@@ -1,6 +1,7 @@
 import { newItemKey, type ListItem } from '@litljomi/cms-schema/src/fields/list.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n/is';
+import { useLocked } from '../locked';
 
 const ITEM_KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -60,10 +61,12 @@ export type ListItems<T> = {
 
 /**
  * A stored list for the editors that show it, each its own way: each item's `_key` stays with it, a
- * new item gets a fresh one and an empty list is cleared. Two changes before a render both land.
+ * new item gets a fresh one and an empty list is cleared. Two changes before a render both land. While the
+ * draft is locked nothing changes the list, whatever asks: a dragged item is no control a `fieldset` disables.
  */
 export function useListItems<T>({ value, onChange, max, label }: { value: unknown; onChange: (value: unknown) => void; max?: number; label: string }): ListItems<T> {
   const stored = itemsOf(value) as ListItem<T>[] | null;
+  const locked = useLocked();
   const latest = useRef<ListItem<T>[]>(stored ?? []);
   useEffect(() => {
     latest.current = (itemsOf(value) as ListItem<T>[] | null) ?? [];
@@ -90,21 +93,23 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
     announcement,
     move(from, to) {
       const current = latest.current;
-      if (from === to || to < 0 || to >= current.length) return;
+      if (locked || from === to || to < 0 || to >= current.length) return;
       commit(moveItem(current, from, to));
       setAnnouncement(fill(t.editor.list.moved, { item: nameOf(from), n: to + 1, total: current.length }));
     },
     remove(index) {
       const before = latest.current;
-      if (index < 0 || index >= before.length) return;
+      if (locked || index < 0 || index >= before.length) return;
       commit(before.filter((_, i) => i !== index));
       setLast({ line: fill(t.editor.list.gone, { item: nameOf(index) }), key: before[index]!._key, before });
       setAnnouncement(fill(t.editor.list.removed, { item: nameOf(index) }));
     },
     replace(key, next) {
+      if (locked) return;
       commit(latest.current.map((item) => (item._key === key ? { _key: key, value: next } : item)));
     },
     add(values, at = latest.current.length) {
+      if (locked) return [];
       const room = max === undefined ? values.length : Math.max(0, max - latest.current.length);
       const fresh = values.slice(0, room).map((v) => ({ _key: newItemKey(), value: v }));
       if (fresh.length === 0) return [];
@@ -122,6 +127,7 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
       line: last.line,
       key: last.key,
       undo: () => {
+        if (locked) return;
         commit(last.before);
         setAnnouncement(t.editor.list.undone);
       },

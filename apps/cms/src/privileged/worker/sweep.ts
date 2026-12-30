@@ -5,7 +5,7 @@
 //      one alert each (api.worker_fail_stale_releases), so they no longer block their tenant's
 //      builds; their requests are in no release, so step 2 builds them once the tenant's next build
 //      attempt is due (M3-02).
-//   0b. Withdrawals whose set time has come (decision 113.1; api.worker_fire_schedules) each become an
+//   0b. Publications and withdrawals whose set time has come (decision 113.1; api.worker_fire_schedules) each become an
 //      ordinary request in the name of the editor who set the time, at most SCHEDULES_PER_SWEEP per
 //      sweep, by the database's clock. Just before step 1, which processes them like any other. What is
 //      not made in one sweep still waits for the next: nothing is dropped for being late.

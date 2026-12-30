@@ -54,13 +54,29 @@ test('the start page says how many links don\'t work, and the list says which an
   // Never published, so its address is its id.
   await expect(page).toHaveURL(new RegExp(`/event/${b.entryId}$`));
 
-  // A phone: the line is the link itself, and nothing on the list reaches past the screen.
+  // A phone: nothing on the list reaches past the screen.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/t/demo');
-  await line.click();
+  await line.getByRole('link', { name: t.people.review.look }).click();
   await expect(page).toHaveURL(/\/t\/demo\/links$/);
   await expect(broken).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+  // Put away, it stays away in this browser until something new is found. The list is whole meanwhile.
+  await page.goto('/t/demo');
+  await line.getByRole('button', { name: l.putAway }).click();
+  await expect(line).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(line).toHaveCount(0);
+  await page.goto('/t/demo/links');
+  await expect(broken.getByRole('listitem')).toHaveCount(2);
+  await arrangeLinks('demo', [
+    { address: `https://gone.example/${run}`, state: 'broken', entries: [a.entryId, b.entryId], days: 9 },
+    { address: 'https://new.example/', state: 'broken', entries: [b.entryId], days: 0 },
+  ]);
+  await page.goto('/t/demo');
+  await expect(line).toContainText('2 tenglar virka ekki');
 });
 
 test('without the switch there is no line and no page', async ({ page }) => {

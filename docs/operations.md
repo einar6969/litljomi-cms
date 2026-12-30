@@ -2670,7 +2670,7 @@ insert into cms.feature_switches (feature) values ('scheduled_publishing');
 
 What waits, read-only: the query under "Withdrawal at a chosen time" lists both kinds (add `s.action` to tell them apart), and reactivating a tenant is the same: read it before. A publication more than 24 hours late is refused, not published.
 
-**To stop what waits:** as for a withdrawal, an editor cancels it („Hætta við birtingu“); all of a tenant's at once is Einar's word on the exact statement, `delete from cms.entry_schedules where action = 'publish' and tenant_id = (select id from cms.tenants where slug = '<slug>');`. The drafts can be changed again at once.
+**To stop what waits:** as for a withdrawal, an editor cancels it („Hætta við birtingu“); all of a tenant's at once is Einar's word on the exact statement, `delete from cms.entry_schedules s using cms.entries e where e.tenant_id = s.tenant_id and e.id = s.entry_id and (s.action = 'publish' or e.published_rev_id is null) and s.tenant_id = (select id from cms.tenants where slug = '<slug>');`. It takes along the withdrawals that were to follow, of entries that aren't on the site. The drafts can be changed again at once.
 
 **Rolling the code back past this release while a publication waits:** the time still fires and the draft stays locked, but the older editor shows neither, and says only that it can't save. Read the list first, and have what waits cancelled.
 

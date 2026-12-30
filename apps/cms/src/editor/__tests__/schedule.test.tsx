@@ -70,7 +70,8 @@ beforeEach(() => {
   for (const mock of [readAgain, schedule, unschedule, load, unpublishNow, close, lock]) mock.mockReset();
 });
 
-function Page({ dialog, ...over }: Partial<Options> & { dialog?: boolean }) {
+type PageProps = Partial<Options> & { dialog?: boolean; appears?: { at: string } };
+function Page({ dialog, appears, ...over }: PageProps) {
   const [published, set] = useState(true);
   setPublished = set;
   const publication = { published, readAgain, publishing: false, unpublishNow } as unknown as Publication;
@@ -80,11 +81,11 @@ function Page({ dialog, ...over }: Partial<Options> & { dialog?: boolean }) {
     <>
       <ScheduleLine scheduling={scheduling} blocked={false} onChange={() => undefined} />
       <ScheduleSaid said={scheduling.said} />
-      {dialog ? <UnpublishQuestion publication={publication} scheduling={scheduling} usesOf={null} usesKnown={false} blocked={false} close={close} lock={lock} /> : null}
+      {dialog ? <UnpublishQuestion publication={publication} scheduling={scheduling} appears={appears ?? null} usesOf={null} usesKnown={false} blocked={false} close={close} lock={lock} /> : null}
     </>
   );
 }
-const show = (over: Partial<Options> & { dialog?: boolean } = {}) => act(async () => root.render(<Page {...over} />));
+const show = (over: PageProps = {}) => act(async () => root.render(<Page {...over} />));
 
 describe('the line', () => {
   it('is empty while nothing waits, and says so when it could not be read', async () => {
@@ -162,6 +163,16 @@ describe('as time passes', () => {
     expect(readAgain).not.toHaveBeenCalled();
   });
 
+  it('a publication that is not carried out takes the withdrawal that was to follow it, once none is still to come', async () => {
+    const publication = (status: string) => ({ published: false, readAgain, publishing: false, unpublishNow, answering: { request_id: 'q', status, action: 'publish' } }) as unknown as Publication;
+    await show({ initial: { at: AT }, follows: true, publication: publication('rejected') });
+    expect(state.waiting).toEqual({ at: AT });
+    await show({ initial: { at: AT }, follows: false, publication: publication('validating') });
+    expect(state.waiting).toEqual({ at: AT });
+    await show({ initial: { at: AT }, follows: false, publication: publication('failed_validation') });
+    expect(state.waiting).toBeNull();
+  });
+
   it('an entry that leaves the site in any other way takes the time with it, and it is not back when it is published again', async () => {
     await show({ initial: { at: AT } });
     await act(async () => setPublished(false));
@@ -185,6 +196,16 @@ describe('the dialog', () => {
     expect(container.querySelector('input')).toBeNull();
     await click(button(t.publish.unpublishConfirmButton));
     expect(unpublishNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that a publication that waits is cancelled too, only of taking it down now', async () => {
+    const ends = s.publish.endsToo.replace('{when}', 'á morgun kl. 10:00');
+    await show({ dialog: true });
+    expect(container.textContent).not.toContain(s.publish.endsToo.slice(0, 20));
+    await show({ dialog: true, appears: { at: AT } });
+    expect(container.textContent).toContain(ends);
+    await click(radio(s.later));
+    expect(container.textContent).not.toContain(ends);
   });
 
   it('„Síðar“ sets the time and closes; nothing is taken down', async () => {
@@ -274,6 +295,25 @@ describe('a publication that waits', () => {
     expect(state.fired).toBe(true);
     await act(async () => answer({ request_id: 'q', status: 'committed', action: 'publish' }));
     expect(state.fired).toBe(false);
+  });
+
+  it('also where the page had read the request before it found the time gone, and where cancelling came too late', async () => {
+    load.mockResolvedValue(null);
+    await later({ initial: { at: AT } });
+    await act(async () => answer({ request_id: 'q', status: 'pending', action: 'publish' }));
+    await pass(22 * 60 * 60_000 + 60_000);
+    expect(state.fired).toBe(true);
+    await act(async () => answer({ request_id: 'q', status: 'failed', action: 'publish' }));
+    expect(state.fired).toBe(false);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    unschedule.mockResolvedValue({ cancelled: false });
+    await later({ initial: { at: '2027-02-05T10:00+00:00' } });
+    await click(button(s.publish.cancel));
+    expect(state.fired).toBe(true);
+    await act(async () => answer({ request_id: 'r', status: 'validating', action: 'publish' }));
+    await pass(20_000);
+    expect(state.fired).toBe(true);
   });
 
   it('and is let go when no request comes: somebody cancelled it', async () => {

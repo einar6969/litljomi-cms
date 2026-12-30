@@ -448,6 +448,8 @@ export const is = {
     brokenCount: { one: '{n} tengill virkar ekki', many: '{n} tenglar virka ekki' },
     repairedCount: { one: '{n} tengill er kominn í lag', many: '{n} tenglar eru komnir í lag' },
     notRead: 'Ekki tókst að sækja stöðu tengla.',
+    // Puts the start page's line away until the next weekly check, or until there is something new to say.
+    putAway: 'Fela í viku',
     broken: { title: 'Virka ekki', about: 'Það sem tengillinn vísar á finnst ekki lengur. Leiðréttu hann eða fjarlægðu í færslunni og birtu hana. Þá fer hann af listanum innan fárra mínútna.' },
     repaired: { title: 'Komnir í lag', about: 'Þessir tenglar virka aftur. Þeir standa hér í viku.' },
     uncertain: { title: 'Óvíst', about: 'Ekki fékkst skýrt svar og tengillinn getur vel virkað hjá gestum. Opnaðu hann til að athuga það.' },
@@ -816,6 +818,7 @@ export const is = {
     },
     outdated: {
       locked: 'Búið er að velja tíma til að birta færsluna. Hún getur ekki birst fyrr en uppkastið hefur verið uppfært. Hættu við birtinguna, uppfærðu uppkastið og veldu síðan tíma aftur.',
+      lockedLeaves: 'Ef líka var valinn tími til að taka færsluna af vef er hætt við það um leið.',
       cancelAndUpdate: 'Hætta við birtingu og uppfæra',
       title: 'Uppkastið er á eldri útgáfu efnisflokksins',
       body: 'Efnisflokki þessarar færslu hefur verið breytt síðan uppkastið var vistað. Uppfærðu uppkastið til að geta breytt því og birt það. Efnið er fært á nýja sniðið; það sem er nú birt á vefnum breytist ekki.',
@@ -1150,7 +1153,7 @@ export const is = {
       cancel: 'Hætta við',
       cancelNamed: 'Hætta við að taka færsluna af vef {when}',
       setSaid: 'Færslan fer af vef {when}.',
-      cancelledSaid: 'Hætt var við. Færslan verður áfram á vefnum.',
+      cancelledSaid: 'Hætt var við. Færslan fer ekki af vef af sjálfu sér.',
       empty: 'Veldu dag og tíma.',
       past: 'Þessi tími er liðinn. Veldu tíma sem er fram undan.',
       far: 'Veldu tíma innan fimm ára.',
@@ -1180,6 +1183,8 @@ export const is = {
         lockedHow: 'Hættu við birtinguna ef þú vilt breyta einhverju.',
         cancel: 'Hætta við birtingu',
         cancelBoth: 'Færslan á líka að fara af vef {when}. Ef þú hættir við birtinguna er hætt við það um leið.',
+        // Added to the question of „Taka af vef“ now, while a publication waits.
+        endsToo: 'Breytingar á henni eiga að birtast {when}. Hætt er við það um leið.',
         beforeLeaving: 'Færslan á að fara af vef fyrir þennan tíma. Veldu fyrri tíma eða breyttu því hvenær hún fer.',
         inFlight: 'Verið er að birta færsluna eða taka hana af vef. Reyndu aftur eftir smástund.',
         conflict: 'Færslunni var breytt annars staðar. Hladdu síðunni aftur og reyndu svo aftur.',

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import { fill } from './form/lists/list-items';
+import { useLocked } from './form/locked';
 
 /** How far the pointer moves before a press is a drag, so a click on a card stays a click. */
 const THRESHOLD = 5;
@@ -33,6 +34,7 @@ const itemsIn = (root: HTMLElement | null): HTMLElement[] => [...(root?.querySel
  * Reordering by dragging, with pointer events. The item stays where it is and dims; its picture
  * (`data-drag-picture`) follows the pointer, and a line shows where it will land. Nothing on the page moves until it is dropped, and Escape leaves the order as it
  * was. A mouse may drag the whole card; a finger, which scrolls the page, and a pen only the handle.
+ * Nothing is dragged in a form that is locked.
  * `axis`: how the items stand; `auto` looks, for a grid that is one column where it is narrow.
  */
 export function useDragOrder({ root, axis, onMove }: { root: RefObject<HTMLElement | null>; axis: 'grid' | 'list' | 'auto'; onMove: (from: number, to: number) => void }): DragOrder {
@@ -41,6 +43,7 @@ export function useDragOrder({ root, axis, onMove }: { root: RefObject<HTMLEleme
   const picture = useRef<HTMLDivElement>(null);
   const ended = useRef(false);
   const stop = useRef<(() => void) | null>(null);
+  const locked = useLocked();
   const move = useRef(onMove);
   move.current = onMove;
   useEffect(() => () => stop.current?.(), []);
@@ -72,7 +75,7 @@ export function useDragOrder({ root, axis, onMove }: { root: RefObject<HTMLEleme
 
   const start = useCallback<Start>(
     (e, index, options) => {
-      if (e.button !== 0 || (!options?.handle && e.pointerType !== 'mouse')) return;
+      if (locked || e.button !== 0 || (!options?.handle && e.pointerType !== 'mouse')) return;
       const item = itemsIn(root.current)[index];
       if (!item) return;
       stop.current?.();
@@ -146,7 +149,7 @@ export function useDragOrder({ root, axis, onMove }: { root: RefObject<HTMLEleme
       window.addEventListener('keydown', onKey, true);
       stop.current = () => end(false);
     },
-    [root, landing],
+    [locked, root, landing],
   );
 
   return {

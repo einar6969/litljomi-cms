@@ -122,7 +122,7 @@ export function Confirmations({ children }: { children: ReactNode }) {
 }
 
 /** Where the focus goes when a line leaves: the next line's first control, the one before, else the greeting. */
-function focusBeside(line: HTMLElement) {
+export function focusBeside(line: HTMLElement) {
   const control = (el: Element | null) => el?.querySelector<HTMLElement>('a[href], button') ?? null;
   const target = control(line.nextElementSibling) ?? control(line.previousElementSibling) ?? document.querySelector<HTMLElement>('.home-greet');
   target?.focus();

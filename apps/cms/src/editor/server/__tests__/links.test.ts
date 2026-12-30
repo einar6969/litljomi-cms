@@ -47,14 +47,14 @@ describe('readLinks', () => {
 
 describe('readLinkCounts', () => {
   it('counts addresses, not entries, and never an uncertain one', async () => {
-    const { client, asked } = api({ link_list: [link('https://x/', 'broken', ['a', 'b']), link('https://y/', 'broken', ['b']), link('https://z/', 'repaired', ['a']), link('https://w/', 'uncertain', ['a'])], entry_list: entries });
-    expect(await readLinkCounts(client, T)).toEqual({ ok: true, value: { broken: 2, repaired: 1 } });
+    const { client, asked } = api({ link_list: [{ ...link('https://x/', 'broken', ['a', 'b']), first_failed_at: '2027-01-02T00:00:00Z' }, { ...link('https://y/', 'broken', ['b']), first_failed_at: '2027-01-01T00:00:00Z' }, { ...link('https://z/', 'repaired', ['a']), first_failed_at: '2027-01-09T00:00:00Z', repaired_at: '2027-01-03T00:00:00Z' }, { ...link('https://w/', 'uncertain', ['a']), first_failed_at: '2027-01-08T00:00:00Z' }], entry_list: entries });
+    expect(await readLinkCounts(client, T)).toEqual({ ok: true, value: { broken: 2, repaired: 1, newest: '2027-01-03T00:00:00Z' } });
     // The view has the switch in it: it is asked only when the view can't be read.
     expect(asked.join()).not.toContain('feature_enabled');
   });
 
   it('says „not read“ only where the check is on', async () => {
     expect(await readLinkCounts(api({}, { broken: ['link_list'] }).client, T)).toMatchObject({ ok: false });
-    for (const on of [false, null]) expect(await readLinkCounts(api({}, { broken: ['link_list'], on }).client, T)).toEqual({ ok: true, value: { broken: 0, repaired: 0 } });
+    for (const on of [false, null]) expect(await readLinkCounts(api({}, { broken: ['link_list'], on }).client, T)).toEqual({ ok: true, value: { broken: 0, repaired: 0, newest: null } });
   });
 });

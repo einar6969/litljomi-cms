@@ -6,7 +6,7 @@ import { fromSiteInput, toSiteInput } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { describedByOf, Field, FieldGroup } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
-import { aheadLine, aheadTime, scheduleWords } from '../publish/schedule';
+import { aheadLine, aheadTime, scheduleWords, type Schedule } from '../publish/schedule';
 import type { Scheduling } from '../publish/use-schedule';
 import type { Publication } from '../publish/use-publication';
 import { dayOfDateTime } from './date-distance';
@@ -21,16 +21,18 @@ const s = t.publish.schedule;
  * time, which is how it opens when a time waits already. `usesOf`: the entry whose references it counts
  * (ST-06), or null where the page doesn't show them. `usesKnown`: the page's card has some.
  *
- * An entry that is not on the site yet, but has a time to appear, can be given only a time to leave (`follows`).
+ * `appears`: the publication that waits. An entry that is not on the site yet can then be given only a time to leave;
+ * one that is loses that publication when it is taken off now, and the question says so.
  */
-export function UnpublishQuestion({ publication, scheduling, follows = false, usesOf, usesKnown, blocked, close, lock }: { publication: Publication; scheduling: Scheduling; follows?: boolean; usesOf: string | null; usesKnown: boolean; blocked: boolean; close: () => void; lock: (locked: boolean) => void }) {
+export function UnpublishQuestion({ publication, scheduling, appears = null, usesOf, usesKnown, blocked, close, lock }: { publication: Publication; scheduling: Scheduling; appears?: Schedule | null; usesOf: string | null; usesKnown: boolean; blocked: boolean; close: () => void; lock: (locked: boolean) => void }) {
   const questionId = useId();
   const { offered, waiting, busy } = scheduling;
+  const { published } = publication;
+  const follows = !published && appears !== null;
   const [later, setLater] = useState(offered && (follows || !!waiting));
   const [at, setAt] = useState<string | undefined>(waiting?.at);
   const [error, setError] = useState<string | null>(null);
   // As the inline question did: it closes once the entry is no longer published.
-  const { published } = publication;
   useEffect(() => {
     if (!published && !follows) close();
   }, [published, follows, close]);
@@ -45,7 +47,10 @@ export function UnpublishQuestion({ publication, scheduling, follows = false, us
   };
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
-      <p id={questionId}>{published ? t.publish.unpublishConfirm : s.whenLeaves}</p>
+      <p id={questionId} suppressHydrationWarning>
+        {published ? t.publish.unpublishConfirm : s.whenLeaves}
+        {published && appears && !later ? ` ${s.publish.endsToo.replace('{when}', aheadTime(appears.at, new Date()))}` : null}
+      </p>
       {usesOf === null ? null : <UsesLine entryId={usesOf} known={usesKnown} />}
       {offered ? (
         <>

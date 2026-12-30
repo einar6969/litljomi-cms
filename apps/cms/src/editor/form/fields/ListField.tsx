@@ -219,7 +219,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max, help, n
                   data-handle=""
                   aria-label={say(l.handle)}
                   onKeyDown={(e) => onHandleKey(e, index)}
-                  onPointerDown={() => setArmed(item._key)}
+                  onPointerDown={() => (locked ? undefined : setArmed(item._key))}
                   onPointerUp={() => setArmed(null)}
                   className="icbtn cursor-grab"
                 >

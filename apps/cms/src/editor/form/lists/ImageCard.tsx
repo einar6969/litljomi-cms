@@ -12,6 +12,7 @@ import { describedByOf, FieldUnder } from '@/ui/Field';
 import { LabelEnd } from '@/ui/LabelEnd';
 import type { FieldProps } from '../field-registry';
 import { tooSmall } from '../guide';
+import { LockedAlt } from '../locked';
 import { useEditorTenant } from '../tenant-context';
 import { removedLine, useRemoved } from '../undo';
 import { RemovedLine } from '../UndoLine';
@@ -73,6 +74,7 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
         </AssetCrop>
       </button>
       {image && !image.alt?.trim() && !image.decorative ? <AltMissing /> : null}
+      <LockedAlt alt={image?.alt} />
       <FieldUnder id={id} help={help} notices={notices} />
       <div className="acts">
         <Button size="sm" aria-haspopup="dialog" aria-describedby={`${id}-label`} onClick={edit}>
