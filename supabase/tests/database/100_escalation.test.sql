@@ -105,10 +105,13 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- editor_mail_publications_due (service_role only).
 -- The link check (20270103110000_link_check, 155) added worker_begin_link_check, worker_store_links, worker_claim_link and
 -- worker_record_link, and the view link_list.
-select is((select count(*)::int from tests.api_functions()), 149, 'api holds 149 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 81,
-  '81 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 27, 'api holds 27 views');
+-- „Deila forskoðun“ (20270104100000_shared_preview, 157) added share_preview, update_shared_preview, close_shared_preview and
+-- remove_preview_answer for editors, worker_shared_preview, worker_answer_shared_preview, worker_end_shared_previews and
+-- editor_mail_answers_due (service_role only), and the views shared_preview_list and preview_answer_list.
+select is((select count(*)::int from tests.api_functions()), 157, 'api holds 157 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 84,
+  '84 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 29, 'api holds 29 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values
