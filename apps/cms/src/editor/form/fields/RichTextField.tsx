@@ -12,6 +12,7 @@ import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { describedByOf, FieldUnder, RequiredMarker, type FieldNotice } from '@/ui/Field';
+import { withoutPreviewMarks } from '@litljomi/cms-sdk/src/marks.ts';
 import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice } from '@/ui/Notice';
 import { LabelEnd } from '@/ui/LabelEnd';
@@ -114,10 +115,11 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
       attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, 'aria-label': label, ...(required ? { 'aria-required': 'true' } : {}), ...(describedBy ? { 'aria-describedby': describedBy } : {}) },
       // ProseMirror calls this while it parses a paste, before `handlePaste`.
       transformPastedHTML: (html) => {
-        const result = normalizePastedHtml(html);
+        const result = normalizePastedHtml(withoutPreviewMarks(html));
         dropped.current = result.dropped;
         return result.html;
       },
+      transformPastedText: (words) => withoutPreviewMarks(words),
       handlePaste: (_view, event) => {
         const data = event.clipboardData;
         // An image alone on the clipboard (a screenshot) is left out too. Word and Excel put a

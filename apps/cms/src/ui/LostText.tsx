@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ClipboardEvent } from 'react';
 import { isSingular } from '@/editor/overview';
+import { withoutPreviewMarks } from '@litljomi/cms-sdk/src/marks.ts';
 import { t } from '@/i18n/is';
 import { Icon } from './Icon';
 
@@ -38,18 +39,20 @@ export function useLostPaste(limit: number | undefined, oneLine = true, about = 
   }
   /** The input's `onPaste`, for the input whose text `onChange` sets. */
   const taking = (onChange: (next: string) => void) => (event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (limit === undefined) return;
     const input = event.currentTarget;
-    const pasted = event.clipboardData?.getData('text') ?? '';
+    const text = event.clipboardData?.getData('text') ?? '';
+    // Copied from a preview: the invisible marks of its texts stay behind.
+    const pasted = withoutPreviewMarks(text);
+    if (limit === undefined && pasted === text) return;
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? start;
-    const fit = fitPaste({ value: input.value, start, end, pasted, limit, oneLine });
-    if (fit.lost === '') {
+    const fit = fitPaste({ value: input.value, start, end, pasted, limit: limit ?? Infinity, oneLine });
+    if (fit.lost === '' && pasted === text) {
       setLost(null);
       return;
     }
     event.preventDefault();
-    setLost(fit.lost);
+    setLost(fit.lost === '' ? null : fit.lost);
     onChange(fit.next);
   };
   return { taking, lost, forget: () => setLost(null) };
