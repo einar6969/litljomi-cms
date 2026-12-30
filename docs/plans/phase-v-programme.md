@@ -203,7 +203,7 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **Two cases of a shared preview** in which published text can stand in its place, the only ones not yet put to him (architecture §7.5; decision 119.4): the newer preview's own tab taken to the older entry's page, and a browser that keeps nothing for the tab. Before `shared_preview` goes on for anyone.
+1. **The bar of a preview, SDK 0.5.2:** his word for the deploy. The look, the words and the Guarantee's new text are approved (decision 119.4 and 119.6). It closes the two cases he wanted fixed first (decision 119.4), before `shared_preview` goes on for anyone.
 2. **The switches of releases 2 to 4,** and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
 3. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 4. **SV-11:** arrange the session at DLD.

@@ -1354,7 +1354,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 119
 
-*Active. Cited in the architecture's §7.5, §8.1 and §8.3.*
+*Active. Cited in the architecture's §7.5, §8.1 and §8.3. Point 6 changes a Guarantee in §7.5.*
 
 119. **The security ruling that Release 4 waited for (Einar, 2026-12-30).** The programme's plan asked for it before „Deila forskoðun“ (PP-01), the link check (ST-03) and the photo request (MD-10) were built. The first two were built before it was asked for, and the link check was deployed, switched off, on the same day: an oversight of the session's, which Einar was told of. He was given four points and what follows from approving them. Verbatim: "I approve it".
 
@@ -1362,10 +1362,11 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     1. **Someone without an account can open a shared draft and answer** (§7.5, §8.1).
     2. **Their name and comment are kept as long as the entry exists,** unless an editor removes them (§8.3).
     3. **The server may visit links that editors typed,** for the link check (§8.1, §8.4).
-    4. **In three rare cases a preview tab can still show published text,** an exception to 113.2's "Ensure that expired or revoked previews never silently display published content." The message named the likeliest, an older preview's address typed into a new tab while a newer one is open. All three were in the pull request and are in §7.5: that one; an older tab loaded again, for a moment; and a page fetched ahead with `prefetch={true}`. **Two more in §7.5 were not put to him** and are not accepted by this: the newer preview's own tab taken to the older entry's page, which a link on the site can do, and an older tab loaded again in a browser that keeps nothing in `sessionStorage`.
+    4. **In three rare cases a preview tab can still show published text,** an exception to 113.2's "Ensure that expired or revoked previews never silently display published content." The message named the likeliest, an older preview's address typed into a new tab while a newer one is open. All three were in the pull request and are in §7.5: that one; an older tab loaded again, for a moment; and a page fetched ahead with `prefetch={true}`. **Two more in §7.5 were not put to him** and are not accepted by this: the newer preview's own tab taken to the older entry's page, which a link on the site can do, and an older tab loaded again in a browser that keeps nothing in `sessionStorage`. Asked about them the same day, he answered: "Fix them first". He was shown the bar and its words the same day: "Looks good". (The name on a phone while a gap is shown came after that, from the reviews; he was sent a picture of it, and his word on it wasn't asked for.) Since SDK 0.5.2 the bar says „Hér sést aðeins birt efni“ on a page that shows nothing of the draft, and always names the entry the preview is of. That covers both, and the first of the three as well.
     5. **Release 4 is released,** with `shared_preview` and `share_card` off. The quiet start page has no switch and is every editor's at once.
+    6. **A preview's answer may also hold the entry's name, and a shared link's texts may end with a preview's invisible marks:** a change to the Guarantee "The preview endpoint returns only what its token covers" (§7.5), put to him on its own the same day, for the bar of SDK 0.5.2. He was told that the name is the title the reader already sees or the name of the entry's type, that a mark holds a scrambled form of the field's name, which could be guessed and opens nothing, and that a reader still gets no address in the CMS and no „Breyta“. Asked "Do you approve adding the entry's name and the marks to the preview Guarantee?", he answered: "I approve it".
 
-    What it leaves open: every switch, `link_check` among them, waits for his word, and `shared_preview` for his answer on those two as well; and the photo request (MD-10) isn't covered, since what it asks of him, files from strangers read on the server, was not among the points.
+    What it leaves open: every switch, `link_check` among them, waits for his word, and `shared_preview` also needs SDK 0.5.2 on the tenant's site; and the photo request (MD-10) isn't covered, since what it asks of him, files from strangers read on the server, was not among the points.
 
 ### 118
 

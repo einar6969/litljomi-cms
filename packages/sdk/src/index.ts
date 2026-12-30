@@ -27,5 +27,5 @@ export {
   safePreviewPath,
 } from './preview.ts';
 export { PREVIEW_ENDED_PATH } from './preview-cookie.ts';
-export { withoutPreviewMarks } from './marks.ts';
+export { markPreviewTexts, withoutPreviewMarks } from './marks.ts';
 export { CmsPreview } from './CmsPreview.tsx';

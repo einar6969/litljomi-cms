@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken, type Bundle, type BundleEntry } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { getModule } from '@/modules/registry';
 import { PREVIEW_MEDIA_TTL_SECONDS, handlePreviewRequest, readPreview, type PreviewBundle, type PreviewDeps } from '../endpoint';
 
 // The preview endpoint's logic with fake clients (spec §7.5, plan M3-11). Tokens, RLS-free reads,
@@ -145,6 +146,7 @@ describe('readPreview', () => {
       entryId: ENTRY,
       draftVersion: 4,
       expiresAt: NOW + 600,
+      name: 'Drög',
       entryUrl: `https://cms.example/t/labak/news/${ENTRY}`,
       gaps: expect.any(Array),
       fields: expect.arrayContaining([{ path: 'title', label: expect.any(String) }]),
@@ -353,8 +355,35 @@ describe('a shared link', () => {
   it('gives no address in the CMS and none of the texts to change there', async () => {
     state.link = shared('x');
     const r = await read();
-    expect(r.ok && Object.keys(r.bundle.preview).sort()).toEqual(['draftVersion', 'entryId', 'expiresAt', 'gaps']);
+    expect(r.ok && Object.keys(r.bundle.preview).sort()).toEqual(['draftVersion', 'entryId', 'expiresAt', 'gaps', 'name']);
     expect(JSON.stringify(r)).not.toContain('cms.example');
+  });
+  it('has its texts marked, and no other entry\'s, so that the site can say when a page shows nothing of it', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const r = await read();
+    const MARK = /[\u200c\u200d]{41}/;
+    expect(r.ok && r.bundle.entries.news!.map((e) => MARK.test(String(e.data.title)))).toEqual([true, false]);
+    expect(r.ok && MARK.test(String(r.bundle.entries.news![0]!.title))).toBe(false);
+    // Not even where one was pasted out of a preview, and published.
+    (state.bundle as Bundle).entries.news = [record(OTHER, `Önnur${'\u200c\u200d\u200c\u200c\u200d\u200d\u200c\u200d'}${'\u200c'.repeat(33)}`)];
+    const pasted = await read();
+    expect(pasted.ok && pasted.bundle.entries.news!.filter((e) => e.id === OTHER).map((e) => e.title)).toEqual(['Önnur']);
+    // An editor's are marked by the site itself.
+    const own = await read({});
+    expect(own.ok && JSON.stringify(own.bundle)).not.toMatch(MARK);
+  });
+  it('is named by its title, or by its type where it has none', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const named = async () => ((r) => r.ok && r.bundle.preview.name)(await read());
+    expect(await named()).toBe('Eins og henni var deilt');
+    state.link = shared('');
+    expect(await named()).toBe(getModule('labak')!.types.find((type) => type.name === 'news')!.label);
+  });
+  it('to the only entry of its type is named as the CMS\'s list names it, not by one of its values', async () => {
+    const link = shared('');
+    state.link = { ...link, entry: { ...(state.draft!.entry as object), type: 'contact', slug: null }, draft: { data: { email: 'labak@example.is' }, version: 3, schema_version: 1 } };
+    const r = await read();
+    expect(r.ok && r.bundle.preview.name).toBe('Tengiliðaupplýsingar');
   });
   it('that is not open shows nothing, and never the entry', async () => {
     state.link = { open: false };
