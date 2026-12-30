@@ -1,7 +1,7 @@
 // Decision 113.1: an editor sets when an entry leaves the site. In a browser: the question's „Síðar“, the line
 // that says what waits, the ways to move it and to cancel it, „Á dagskrá“ on the start page, and the phone. The
 // sweep doesn't run under the e2e, so that the time comes and the entry leaves is
-// scheduled-withdrawal.integration.test.ts's. As editor_demo, with the switch on for this file only.
+// schedules.integration.test.ts's. As editor_demo, with the switch on for this file only.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
