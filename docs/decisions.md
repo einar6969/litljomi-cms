@@ -1377,6 +1377,8 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     *Addendum, 2026-12-30 (Einar, in chat), later that day.* The release, verbatim: "I approve the production release of Increment 7, Release B." On what the last review had left open: "Record the misleading „Allt er vistað“ edge case as a focused follow-up, without expanding this release's scope. Preserve the existing safeguards against concurrent edits and deletion." And on page counts for PDFs already uploaded: "Leave DLD's four existing PDF records untouched. We'll assess that separate production-data change independently."
 
+    *Addendum, 2026-12-30 (Einar, in chat), after the release.* On those PDFs, verbatim: "Also complete the PDF metadata backfill for DLD's four existing PDFs. I authorize this production-data update, limited to the missing page counts and text-layer information. Preserve the original files, public URLs and all other metadata. Verify the results without triggering publication." On the follow-ups: "„Allt er vistað“ must accurately reflect whether the editor's changes have been saved, regardless of how the session ends."
+
 ### 115
 
 *Active. Amends 97 (points 2, 4 and 8) in how the work is carried out. Point 7 is a trial.*
