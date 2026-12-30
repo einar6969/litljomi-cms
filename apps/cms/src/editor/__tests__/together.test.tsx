@@ -13,6 +13,8 @@ vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction:
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 const noteActions = vi.hoisted(() => ({ addNoteAction: vi.fn(), changeNoteAction: vi.fn(), removeNoteAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/people-actions', () => noteActions);
+const trashActions = vi.hoisted(() => ({ trashEntryAction: vi.fn(), restoreEntryAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/trash-actions', () => trashActions);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) } }) }));
 
 const { EntryForm } = await import('../form/EntryForm');
@@ -446,6 +448,26 @@ it('signing out drops the notes being written, as it drops a draft\'s unsaved ch
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
+});
+
+it('deleting the entry drops the notes being written on it, as it drops the draft\'s: leaving asks nothing', async () => {
+  const asks = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  await render({ trashable: true });
+  await write('Hálfur minnispunktur');
+  await openMenu($('.bar-menu > button'));
+  await choose(t.trash.entry.menu);
+  // Refused, the note is there still.
+  trashActions.trashEntryAction.mockResolvedValueOnce({ ok: false, code: 'error' });
+  await press(button(t.trash.confirmButton));
+  expect(asks()).toBe(true);
+  trashActions.trashEntryAction.mockResolvedValueOnce({ ok: true, listPath: '#listinn' });
+  await press(button(t.trash.confirmButton));
+  expect(window.location.hash).toBe('#listinn');
+  expect(asks()).toBe(false);
 });
 
 describe('where the focus goes', () => {

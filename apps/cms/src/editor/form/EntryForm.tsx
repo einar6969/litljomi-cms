@@ -61,6 +61,7 @@ import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
 import { TitleInput } from './TitleInput';
 import { EntryNotes, NotedField, NotesProvider, NotesSaid } from './together/Notes';
+import { dropOpenNotes } from './together/open-notes';
 import { present } from './together/Present';
 import { NEW_ON_ENTRY } from './together/use-notes';
 import { useTogether, type TogetherRead } from './together/use-together';
@@ -814,7 +815,7 @@ export function EntryForm({
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} usesKnown={usesKnown} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
+            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} usesKnown={usesKnown} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => (abandon(), dropOpenNotes(userId, entryId))} /> : null
           }
           scope={
             workspace && here

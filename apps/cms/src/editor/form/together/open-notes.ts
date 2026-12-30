@@ -48,6 +48,9 @@ export function setOpenNotes(key: string | null, change: (now: OpenNotes) => Ope
   for (const draw of [...drawing]) draw();
 }
 
+/** The editor moved the entry to the trash: what they had unsaved on it goes with it, as the draft's does, and leaving asks nothing. */
+export const dropOpenNotes = (userId: string, entryId: string): void => setOpenNotes(openKey(userId, entryId), noOpenNotes);
+
 /** Every note being written, gone from the tab: the editor signed out, here or in another tab. */
 export function forgetOpenNotes(): void {
   open.clear();
