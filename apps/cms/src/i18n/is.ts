@@ -1381,6 +1381,8 @@ export const is = {
     alts: {
       title: 'Alt-textar',
       waiting: { one: '{n} mynd bíður alt-texta.', many: '{n} myndir bíða alt-texta.' },
+      // DRAFT: in the library, whose own „Vantar alt-texta“ counts the files with none, not the places they are used.
+      places: { one: 'Alt-texta vantar á {n} stað í færslum.', many: 'Alt-texta vantar á {n} stöðum í færslum.' },
       order: 'Þær sem eru á vefnum koma fyrst.',
       stop: 'Hætta í bili',
       at: 'Mynd {n} af {total}',
@@ -1408,7 +1410,6 @@ export const is = {
       images: { one: '{n} mynd', many: '{n} myndir' }, // DRAFT
       done: 'Allar myndir hafa alt-texta', // DRAFT
       doneBody: 'Myndir án alt-texta birtast hér þegar þær eru notaðar í færslu.', // DRAFT
-      toLibrary: 'Í safnið', // DRAFT
       write: 'Skrifa alt-texta', // DRAFT
       // DRAFT: why an answer was not saved.
       gone: 'Myndin er ekki lengur þar eða komin með alt-texta. Hér er sú næsta.',

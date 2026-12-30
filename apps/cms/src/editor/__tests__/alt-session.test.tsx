@@ -86,6 +86,15 @@ describe('AltSession', () => {
     expect(said()).toEqual([['e1', { alt: 'Ofn' }]]);
   });
 
+  it("offers the text just written at the same file's next use in the round, which another file does not get", async () => {
+    await open({ items: [item(1, { assetId: 'a' }), item(2, { assetId: 'b' }), item(3, { assetId: 'a' })], waiting: 3 });
+    await type('Ofn');
+    await press(s.save);
+    expect(area().value).toBe('');
+    await press(s.skip);
+    expect(area().value).toBe('Ofn');
+  });
+
   it('stays at the image with the words when the save fails', async () => {
     actions.answerAltAction.mockResolvedValue({ ok: false, code: 'error' });
     await open({ items: [item(1), item(2)], waiting: 2 });

@@ -75,6 +75,8 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
         return new Map(before).set(use.entryId, 'alt' in said ? { ...was, texts: was.texts + 1 } : { ...was, decorative: was.decorative + 1 });
       });
       setWaiting((n) => Math.max(0, n - 1));
+      // A file with no text of its own has this one now (decision 116.3), so its next use in the round starts from it.
+      if ('alt' in said) setItems((all) => all.map((one) => (one.assetId === use.assetId && one.defaultAlt === null ? { ...one, defaultAlt: said.alt } : one)));
       return true;
     }
     if (result.code === 'gone') {
@@ -182,7 +184,9 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
           </Button>
         }
       >
-        <p className="lede">{`${waitingLine(waiting)} ${s.order}`}</p>
+        <p className="lede">
+          {waitingLine(waiting)} <span className="alts-order">{s.order}</span>
+        </p>
       </PageHeader>
       <div className="alts">
         <div className="alts-top">

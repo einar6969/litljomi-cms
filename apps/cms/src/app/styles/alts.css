@@ -289,6 +289,21 @@
   }
 
   @media (max-width: 767px) {
+    /* The image and the question come first: „Hætta í bili“ stands beside the title. */
+    .head:has(+ .alts > .alts-card) {
+      flex-wrap: nowrap;
+      gap: 12px;
+    }
+
+    .head:has(+ .alts > .alts-card) > .head-acts {
+      flex: none;
+      margin: 0;
+    }
+
+    .alts-order {
+      display: none;
+    }
+
     .alts-top {
       padding: 0 2px;
     }
@@ -300,7 +315,7 @@
     }
 
     .alts-img {
-      height: 230px;
+      height: min(230px, 28dvh);
     }
 
     .alts-side {

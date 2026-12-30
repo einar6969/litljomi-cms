@@ -40,6 +40,8 @@ const counted = (n: number, words: { one: string; many: string }): string => (is
 
 /** „23 myndir bíða alt-texta.“ */
 export const waitingLine = (n: number): string => counted(n, t.library.alts.waiting);
+/** „Alt-texta vantar á 23 stöðum í færslum.“ */
+export const placesLine = (n: number): string => counted(n, t.library.alts.places);
 /** „13 bíða enn.“ */
 export const stillWaitingLine = (n: number): string => (n === 0 ? t.library.alts.noneWait : counted(n, t.library.alts.stillWaiting));
 /** „10 myndir yfirfarnar“. */

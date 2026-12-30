@@ -12,7 +12,7 @@ import { LibrarySelect } from '@/editor/media/LibrarySelect';
 import { isByEntry, libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, mayHideNewest, MAX_LIBRARY_PAGE, newestHref, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
-import { waitingLine } from '@/editor/media/alt-round';
+import { placesLine } from '@/editor/media/alt-round';
 import { countWaitingAlts } from '@/editor/server/alt-round';
 import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, countLibraryFiles, loadLibraryByEntry, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts, type ListedFile } from '@/editor/server/library';
@@ -161,7 +161,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
           )}
           {waitingAlts ? (
             <p className="lib-alts" data-testid="library-alts">
-              {waitingLine(waitingAlts)}{' '}
+              {placesLine(waitingAlts)}{' '}
               <Link href={`${base}/alt`} className="lnk" prefetch={false}>
                 {t.library.alts.write}
               </Link>

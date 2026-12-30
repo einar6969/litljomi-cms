@@ -78,11 +78,12 @@ export async function loadAltRound(client: SupabaseClient, tenant: MyTenant, ski
   return { items, waiting };
 }
 
-/** The field a use stands in, by its editor label, with the item's number in a list: „Aðalmynd“, „Myndir 3“. */
+/** The field a use stands in, by its editor label without what it adds in brackets, with the item's number in a list: „Aðalmynd“, „Myndir 3“. */
 export function placeOf(tenantSlug: string, typeName: string, path: string): string | null {
   const type = getType(tenantSlug, typeName);
   const [key, at] = stepsOf(path) ?? [];
   const field = type && describeFields(type).find((f) => f.key === key);
   if (!field) return null;
-  return field.kind === 'list' && typeof at === 'number' ? t.editor.list.item.replace('{label}', () => field.label).replace('{n}', String(at + 1)) : field.label;
+  const label = field.label.replace(/\s*\([^()]*\)$/, '');
+  return field.kind === 'list' && typeof at === 'number' ? t.editor.list.item.replace('{label}', () => label).replace('{n}', String(at + 1)) : label;
 }
