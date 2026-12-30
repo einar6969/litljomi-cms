@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { BundlePreview } from './bundle.ts';
 import { boxOf, fieldAddress, gapElement, markedTexts, textAt, type MarkedText } from './marked-page.ts';
 import { fieldId, withoutPreviewMarks } from './marks.ts';
@@ -74,14 +74,23 @@ function useShadow(): [(host: HTMLElement | null) => void, ShadowRoot | null] {
   return [attach, shadow];
 }
 
-/** The marked texts of the page as it is now: a navigation within the site changes them. */
+/**
+ * The marked texts of the page as it is now: a navigation within the site changes them. A part of the page can
+ * be opened or closed without its content changing, in ways too many to watch. Which texts are shown matters to
+ * the keyboard, so it is also looked at as Tab is pressed, before the focus moves; and after a click and a new
+ * width, for a screen reader that moves without Tab.
+ */
 function useMarkedTexts(): MarkedText[] {
   const [texts, setTexts] = useState<MarkedText[]>([]);
   useEffect(() => {
     let timer: number | undefined;
     const read = () => {
+      window.clearTimeout(timer);
       timer = undefined;
       setTexts(markedTexts(document.body));
+    };
+    const tab = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') flushSync(read);
     };
     // Not put off by the next change: a page that is always moving is read too.
     const later = () => {
@@ -89,9 +98,15 @@ function useMarkedTexts(): MarkedText[] {
     };
     const observer = new MutationObserver(later);
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    document.addEventListener('keydown', tab, true);
+    document.addEventListener('click', later, true);
+    window.addEventListener('resize', later);
     read();
     return () => {
       observer.disconnect();
+      document.removeEventListener('keydown', tab, true);
+      document.removeEventListener('click', later, true);
+      window.removeEventListener('resize', later);
       window.clearTimeout(timer);
     };
   }, []);

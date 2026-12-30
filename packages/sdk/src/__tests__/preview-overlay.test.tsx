@@ -58,6 +58,15 @@ describe('CmsPreview in a page', () => {
     main.innerHTML = `<h1>${markedText('Hús', 'title')}</h1><div hidden><p>${markedText('Lokað', 'body')}</p></div><p>x</p>`;
     await show();
     expect(links().map((a) => [a.getAttribute('aria-label'), a.tabIndex, a.getAttribute('aria-hidden')])).toEqual([['Breyta: Titill', 0, null], ['Breyta: Texti', -1, 'true']]);
+    // Opened without a change to what the page holds: known as Tab is pressed, before the focus moves.
+    document.querySelector('[hidden]')!.removeAttribute('hidden');
+    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
+    expect(links().map((a) => a.tabIndex)).toEqual([0, 0]);
+    // Closed again by a click.
+    main.querySelector('div')!.setAttribute('hidden', '');
+    act(() => void main.click());
+    await settle();
+    expect(links().map((a) => a.tabIndex)).toEqual([0, -1]);
   });
 
   it('a page that never stops changing is read again all the same', async () => {
