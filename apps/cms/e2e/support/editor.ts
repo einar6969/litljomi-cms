@@ -1,6 +1,7 @@
 // Steps the editor specs share (Tasks 23–25), as an editor does them in the browser.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
+import { untilHydrated } from './entry-bar';
 import { CMS_URL, requireLoopback, SUPABASE_URL } from './local';
 import { accessToken } from './session-cookies';
 
@@ -46,6 +47,8 @@ export async function createEntry(page: Page, tenant: { slug: string; id: string
   if (!response.ok) throw new Error(`create_entry answered ${response.status}`);
   const id = (await response.json()) as string;
   await page.goto(`${base}/${id}`);
+  // What is typed before React takes over is put back by it and never saved; in WebKit a spec is that fast.
+  await untilHydrated(page);
   return id;
 }
 
