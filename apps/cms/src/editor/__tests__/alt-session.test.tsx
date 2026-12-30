@@ -144,6 +144,64 @@ describe('AltSession', () => {
     expect(shown()).toContain('Ekki vistað: „Borð“');
   });
 
+  const lede = () => container.querySelector('.lede')!.textContent;
+  const gone = { ok: false, code: 'gone', waiting: 1 };
+
+  // The notice of the last answer is gone by then; what was not saved is not (2026-12-30).
+  it.each([
+    ['„Hætta í bili“', () => press(s.stop)],
+    ['„Sleppa“', () => press(s.skip)],
+    ['a later answer that is saved', () => press(s.decorative)],
+  ])('ended by %s after a text that was not saved: says so, and not that all is saved', async (_how, end) => {
+    actions.answerAltAction.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce(gone);
+    await open({ items: [item(1), item(2), item(3)], waiting: 3 });
+    await type('Ofn');
+    await press(s.save);
+    await type('Borð');
+    await press(s.save);
+    await end();
+    expect(container.querySelector('h1')!.textContent).toMatch(/yfirfarnar?|yfirfarin/);
+    expect(lede()).not.toMatch(/vistað/i);
+    expect(shown()).toContain('Ekki vistað: „Borð“');
+    expect(shown()).not.toContain('Ekki vistað: „Ofn“');
+  });
+
+  it('does not say it over what was typed and then let pass, a failed decoration, or in the round after', async () => {
+    actions.answerAltAction.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, code: 'error' });
+    await open({ items: [item(1), item(2), item(3)], waiting: 3 });
+    await press(s.decorative);
+    await press(s.decorative);
+    await press(s.skip);
+    await type('Stóll');
+    await press(s.skip);
+    expect(lede()).toBe('2 bíða enn.');
+    expect(shown()).toContain('Ekki vistað: „Stóll“');
+    // Both are asked about again. Until each is answered, it is still not so; then it is.
+    actions.altRoundAction.mockResolvedValue({ ok: true, round: { items: [item(2), item(3)], waiting: 2 } });
+    await press(s.again);
+    expect(shown()).not.toContain(t.editor.notSaved);
+    await press(s.decorative);
+    await press(s.stop);
+    expect(lede()).toBe('1 bíður enn.');
+    actions.altRoundAction.mockResolvedValue({ ok: true, round: { items: [item(3)], waiting: 1 } });
+    await press(s.nextFew);
+    await type('Stóll');
+    await press(s.saveLast);
+    expect(lede()).toBe(`${s.noneWait} ${s.allSaved}`);
+    expect(shown()).not.toContain(t.editor.notSaved);
+  });
+
+  it('says that all is saved when it is: after a retry, and with an image let pass untouched', async () => {
+    actions.answerAltAction.mockResolvedValueOnce({ ok: false, code: 'error' });
+    await open({ items: [item(1), item(2)], waiting: 2 });
+    await type('Ofn');
+    await press(s.save);
+    await press(s.save);
+    await press(s.skip);
+    expect(lede()).toBe(`1 bíður enn. ${s.rest}`);
+    expect(shown()).not.toContain(t.editor.notSaved);
+  });
+
   it('says as little of a decoration that found no place', async () => {
     actions.answerAltAction.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, code: 'gone', waiting: 0 });
     await open({ items: [item(1), item(2)], waiting: 2 });
