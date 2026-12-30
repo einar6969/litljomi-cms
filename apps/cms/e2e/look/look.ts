@@ -11,10 +11,11 @@ import { SESSION_DIR } from '../support/session';
  * so not all that publishing needs (the readiness line).
  * `lost`, `unsure`: projects of the two notices about what was left unsaved, which nothing else saves into.
  * `scan`: a PDF of pictures alone. `run`: what the pictures of this content were made with (`picture`).
+ * `noted`: a project with notes that the other editor saved last and has open (look-notes).
  * `clean`, `dirty`, `refused`, `waiting`:
  * projects with a week's history (stage 7; console-admin's look-history).
  */
-export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; scan: string; run: string };
+export type LookIds = { clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; noted: string; scan: string; run: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 /**
@@ -24,6 +25,8 @@ export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
  * for its place beside one that is not; `alt`, another such gallery, for a paste into its alt text.
  */
 export type LookDemoIds = { help: string; near: string; over: string; target: string; gallery: string; alt: string };
+/** An editor who is the only one of their site: the seed's labak (the others' looks give their sites a second). */
+export const LOOK_ALONE_SESSION = join(SESSION_DIR, 'look-alone.json');
 export const LOOK_DEMO_SESSION = join(SESSION_DIR, 'look-demo.json');
 export const LOOK_DEMO_IDS = join(SESSION_DIR, 'look-demo-ids.json');
 export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');

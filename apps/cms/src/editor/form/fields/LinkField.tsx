@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, Field } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
+import { LabelEnd } from '@/ui/LabelEnd';
 import { withHelp } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 
@@ -34,6 +35,7 @@ export function LinkField({ id, label, required, value, onChange, help: guide, n
       <div className="fld">
         <span className="lab">{label}</span>
         <Notice role="note">{t.editor.entryLink}</Notice>
+        <LabelEnd id={id} />
       </div>
     );
   }

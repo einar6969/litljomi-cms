@@ -282,13 +282,76 @@ export const is = {
       trash: 'eyða, henda, fjarlægja',
     },
   },
+  // Phase V, release 1 (decision 117): notes, who has an entry open, what changed since a visit, and „Allt er
+  // rétt“. Approved by Einar 2026-12-30 with the built screens.
+  people: {
+    present: { one: '{name} er með þessa færslu opna', two: '{names} eru með þessa færslu opna' },
+    and: '{a} og {b}',
+    // „Birkir breytti síðast í gær kl. 16:20“, only where the reader wasn't the last to save.
+    lastSaved: '{name} breytti síðast {when}',
+    notes: {
+      title: 'Minnispunktar',
+      add: 'Nýr',
+      addNamed: 'Nýr minnispunktur',
+      // The field itself is the button's description, not part of its name.
+      addToField: 'Skrifa minnispunkt við reitinn',
+      hasNote: 'Minnispunktur við reitinn',
+      edit: 'Breyta minnispunkti',
+      menu: 'Fleiri aðgerðir á minnispunkti',
+      change: 'Breyta',
+      remove: 'Fjarlægja',
+      text: 'Minnispunktur',
+      remindOn: 'Minna á þetta',
+      optional: '(má sleppa)',
+      seenBy: 'Ritstjórar og Litljómi sjá minnispunkta. Þeir birtast aldrei á vefnum.',
+      save: 'Vista',
+      cancel: 'Hætta við',
+      onFields: 'Við reiti:',
+      goneField: 'Við reit sem er ekki lengur til',
+      remind: 'Minnir á þetta {when}',
+      added: 'Minnispunktur vistaður.',
+      removed: 'Minnispunktur fjarlægður.',
+      tooMany: 'Ekki er hægt að hafa fleiri en 100 minnispunkta við hverja færslu. Fjarlægðu einhvern sem á ekki lengur við.',
+      gone: 'Þessi minnispunktur er ekki lengur til.',
+      failed: 'Ekki tókst að vista minnispunktinn. Reyndu aftur.',
+      removeFailed: 'Ekki tókst að fjarlægja minnispunktinn. Reyndu aftur.',
+      signedOut: 'Innskráningin er útrunnin. Skráðu þig inn aftur í nýjum flipa og reyndu svo aftur hér.',
+      notRead: 'Ekki tókst að sækja minnispunkta.',
+      // After the last of the 200 due notes the start page lists. Not yet approved: Einar reads it with the release.
+      more: 'Hér komast ekki allir minnispunktar fyrir. Fleiri birtast þegar þú fjarlægir minnispunkt eða færir dagsetningu hans.',
+    },
+    review: {
+      confirmed: 'Síðast yfirfarið {when}',
+      changed: 'Síðast breytt {when}',
+      button: 'Allt er rétt',
+      buttonFor: 'Allt er rétt: {type}',
+      done: 'Skráð. Síðast yfirfarið í dag.',
+      failed: 'Ekki tókst að skrá þetta. Reyndu aftur.',
+      notRead: 'Ekki tókst að sækja hvenær efnið var síðast yfirfarið.',
+      look: 'Skoða',
+    },
+    changes: {
+      title: 'Breytingar frá síðustu heimsókn',
+      notRead: 'Ekki tókst að sækja breytingar annarra.',
+      // The mark in a list, for a pointer and a screen reader: „Birkir breytti í gær kl. 16:20“.
+      mark: '{name} breytti {when}',
+    },
+    altsNotRead: 'Ekki tókst að telja myndir sem bíða alt-texta.',
+    trashNotRead: 'Ekki tókst að lesa hvað eyðist á næstunni.',
+    writeAlts: 'Skrá alt-texta',
+    retry: 'Reyna aftur',
+    alone: {
+      text: 'Enginn annar hefur aðgang að vefstjórninni. Gott er að einhver geti hlaupið í skarðið.',
+      invite: 'Bjóða ritstjóra',
+      close: 'Loka ábendingu',
+    },
+  },
   home: {
     waiting: 'Bíður þín',
     waitingNote: 'Gestir sjá síðustu birtu útgáfuna þar til þú birtir.',
     neverPublished: 'aldrei birt',
     continue: 'Halda áfram',
     open: 'Opna',
-    attention: 'Til athugunar',
     // One entry: its own day. Several: the window, and when the first goes (only the soonest is read).
     trashSoonOne: '{n} færsla eyðist varanlega {when}',
     trashSoonSeveralOne: '{n} færsla eyðist varanlega á næstu {days} dögum, sú fyrsta {when}',
@@ -1255,8 +1318,18 @@ export const is = {
     unsaved: 'Breytingar eru enn að vistast. Reyndu aftur eftir augnablik.',
     unavailable: 'Forskoðun er ekki í boði fyrir þennan vef.',
     failed: 'Ekki tókst að opna forskoðun. Reyndu aftur.',
+    // PP-03 (DRAFT, the four below): the menu beside „Forskoða“ where the entry is shown on more pages than
+    // the first; its button's words while a preview opens, since the row has no room there for `opening`;
+    // and a page the entry has left since the menu was made (the menu then has the right ones).
+    otherPages: 'Forskoða á annarri síðu (opnast í nýjum flipa)',
+    newTab: '(opnast í nýjum flipa)',
+    openingShort: 'Opnar…',
+    pageLeft: 'Færslan er ekki lengur á þessari síðu. Veldu „Forskoða“ eða aðra síðu.',
     // Approved wording; `{reitir}` is the fields at fault by their labels, joined as the publish refusal joins them.
     invalid: 'Ekki hægt að forskoða fyrr en þetta er lagað: {reitir}',
+    // PP-03 (DRAFT; the form is Einar's, decision 117.8): what stands on the site, in the preview only, where
+    // a text or a picture is missing. `{reitur}` is the field's own label, undeclined.
+    gap: '[Vantar: {reitur}]',
   },
   asset: {
     title: 'Mynd',

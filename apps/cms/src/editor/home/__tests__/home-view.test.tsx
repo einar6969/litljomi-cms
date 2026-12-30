@@ -1,0 +1,218 @@
+// @vitest-environment jsdom
+// What waits on the start page (editor/home/HomeView.tsx; decision 117): many things stay short and „Sýna
+// allar“ shows them, a note long due is there, and a source that could not be read is said, never left to
+// read as „nothing waits“.
+import { renderToReadableStream } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { DUE_LISTED, LISTED, SHOWN, type Note, type People } from '@/editor/people';
+import type { HomePeople } from '@/editor/server/home-people';
+import type { ChangedEntry, DueNote, TypeReview } from '@/editor/server/people';
+import { DRAFTS_SHOWN, WAITING_SHOWN, type TenantOverviewData } from '@/editor/server/tenant-overview';
+import { t } from '@/i18n/is';
+
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock('@/app/(editor)/t/[tenant]/people-actions', () => ({ confirmTypeAction: vi.fn() }));
+vi.mock('../NewEntryMenu', () => ({ NewEntryMenu: () => null }));
+vi.mock('../PendingActions', () => ({ PendingActions: () => null }));
+vi.mock('server-only', () => ({}));
+const { HomeView } = await import('../HomeView');
+
+const NOW = new Date('2026-12-30T12:00:00Z');
+const PEOPLE: People = { ok: true, you: 'me', people: [{ id: 'birkir', name: 'Birkir Valsson', litljomi: false }, { id: 'staff', name: null, litljomi: true }], invitations: 0 };
+const entry = (id: string) => ({ id, type: 'news', title: `Færsla ${id}`, status: 'changed' as const, updated_at: '2026-12-29T16:20:00Z', updated_by: 'birkir', slug: null, first_published_at: null, archived_at: null });
+const note = (id: string, over: Partial<Note> = {}): Note => ({ id, entry_id: `e-${id}`, field: null, text: `Athuga ${id}`, remind_on: '2026-12-01', author_id: 'birkir', written_on: '2026-10-03', place: 1, ...over });
+const due = (id: string, over: Partial<Note> = {}): DueNote => ({ item: note(id, over), entry: entry(`e-${id}`) });
+const stale = (type: string): TypeReview => ({ type, reviewed: { on: '2026-03-30', by: 'change' }, confirmedBy: null, stale: true });
+const changed = (id: string, by = 'birkir'): ChangedEntry => ({ item: { entry_id: id, saved_by: by, saved_at: '2026-12-29T16:20:00Z' }, entry: entry(id) });
+const many = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+
+const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData => ({
+  band: { heading: 'Staðan', tag: false, lastPublished: null, viewChanges: false, siteUrl: null },
+  waiting: { ok: true, value: [] },
+  waitingTotal: 0,
+  showingWaiting: false,
+  drafts: { ok: true, value: [] },
+  draftsHeld: false,
+  thumbs: new Map(),
+  activity: { ok: false, code: 'x' },
+  trashSoon: { ok: true, value: { count: 0, soonest: null } },
+  status: { ok: false, code: 'x' },
+  ...over,
+});
+const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map() };
+
+type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People };
+async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE }: Over = {}) {
+  const stream = await renderToReadableStream(
+    <HomeView
+      tenantSlug="acme"
+      tenantId="t1"
+      userId="u1"
+      tenantName="Acme"
+      givenName={null}
+      structure={[]}
+      typeLabel={(type) => ({ news: 'Fréttir', staff: 'Starfsfólk' })[type]}
+      newTypes={[]}
+      overview={overview(o)}
+      missingAlt={missingAlt}
+      now={NOW}
+      analytics={null}
+      activity={null}
+      editors={null}
+      together={{ ...nothing, ...together }}
+      notes={notes}
+      peoplePromise={Promise.resolve(people)}
+      showAll={showAll}
+    />,
+  );
+  await stream.allReady;
+  const page = new DOMParser().parseFromString(await new Response(stream).text(), 'text/html');
+  // What streamed in after its fallback stands hidden at the end of the document; put it where it belongs.
+  for (const script of page.querySelectorAll('script')) script.remove();
+  return page;
+}
+const text = (page: Document) => page.body.textContent ?? '';
+const lines = (page: Document) => [...page.querySelectorAll('.home-line')];
+const link = (page: Document, name: string) => [...page.querySelectorAll('a')].find((a) => a.textContent === name);
+
+describe('„Bíður þín“', () => {
+  it('is not there when nothing waits', async () => {
+    const page = await render();
+    expect(page.querySelector('.home-work')).toBeNull();
+    expect(page.querySelector('.home-changes')).toBeNull();
+  });
+
+  it(`stays short when a great deal waits: ${SHOWN.notes} notes and ${SHOWN.stale} types, the rest behind „Sýna allar“`, async () => {
+    const together = { due: { ok: true as const, value: many(20, (i) => due(`n${i}`)) }, stale: { ok: true as const, value: many(5, (i) => stale(`type${i}`)) } };
+    const short = await render({ together, missingAlt: 400, overview: { trashSoon: { ok: true, value: { count: 90, soonest: '2027-01-02T12:00:00Z' } } } });
+    expect(lines(short)).toHaveLength(SHOWN.notes + SHOWN.stale + 2);
+    expect(link(short, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
+    expect(short.querySelectorAll('.home-work .home-more')).toHaveLength(1);
+
+    const all = await render({ together, showAll: true });
+    expect(lines(all)).toHaveLength(25);
+    expect(link(all, t.overview.showAll)).toBeUndefined();
+    expect(link(all, t.overview.showFewer)?.getAttribute('href')).toBe('/t/acme');
+  });
+
+  it('shows 4 waiting, 2 drafts, 3 notes and 3 types of a great many of every kind, and the rest when open', async () => {
+    const changedRows = many(WAITING_SHOWN, (i) => entry(`w${i}`));
+    const draftRows = many(DRAFTS_SHOWN, (i) => ({ ...entry(`d${i}`), status: 'draft' as const }));
+    const together = { due: { ok: true as const, value: many(12, (i) => due(`n${i}`)) }, stale: { ok: true as const, value: many(6, (i) => stale(`type${i}`)) } };
+    const rest = { missingAlt: 40 };
+    const trashSoon = { ok: true as const, value: { count: 9, soonest: '2027-01-02T12:00:00Z' } };
+    const short = await render({ ...rest, together, overview: { waiting: { ok: true, value: changedRows }, waitingTotal: 30, drafts: { ok: true, value: draftRows }, draftsHeld: true, trashSoon } });
+    expect(short.querySelectorAll('.home-work-row')).toHaveLength(WAITING_SHOWN + DRAFTS_SHOWN);
+    expect(lines(short)).toHaveLength(SHOWN.notes + SHOWN.stale + 2);
+    expect(link(short, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
+
+    const open = await render({ ...rest, together, showAll: true, overview: { waiting: { ok: true, value: many(30, (i) => entry(`w${i}`)) }, waitingTotal: 30, showingWaiting: true, drafts: { ok: true, value: many(9, (i) => ({ ...entry(`d${i}`), status: 'draft' as const })) }, draftsHeld: true, trashSoon } });
+    expect(open.querySelectorAll('.home-work-row')).toHaveLength(39);
+    expect(lines(open)).toHaveLength(12 + 6 + 2);
+    expect(link(open, t.overview.showFewer)).toBeDefined();
+  });
+
+  it('offers „Sýna allar“ for drafts held back and nothing else', async () => {
+    const page = await render({ overview: { drafts: { ok: true, value: [{ ...entry('d1'), status: 'draft' }] }, draftsHeld: true } });
+    expect(link(page, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
+  });
+
+  it(`lists due notes well past ${LISTED}, as far as ${DUE_LISTED}, since none may go missing`, async () => {
+    const page = await render({ together: { due: { ok: true, value: many(LISTED + 5, (i) => due(`n${i}`)) } }, showAll: true });
+    expect(lines(page)).toHaveLength(LISTED + 5);
+    expect(lines(page).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+    const full = { due: { ok: true as const, value: many(DUE_LISTED, (i) => due(`n${i}`)) }, moreDue: true };
+    const all = await render({ together: full, showAll: true });
+    expect(lines(all)).toHaveLength(DUE_LISTED + 1);
+    // Never silently: the last line says that more are waiting (Einar, 2026-12-30).
+    expect(lines(all)[DUE_LISTED]!.textContent).toBe(t.people.notes.more);
+    // The short list has „Sýna allar“ for that.
+    const few = await render({ together: full });
+    expect(lines(few).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+    expect(link(few, t.overview.showAll)).toBeTruthy();
+    // The way there also when the short view holds every note it was given, and more were found.
+    expect(link(await render({ together: { due: { ok: true, value: [due('a')] }, moreDue: true } }), t.overview.showAll)).toBeTruthy();
+    // Notes that could not be read are said to be that, and nothing more.
+    const unread = await render({ together: { due: { ok: false, code: 'x' }, moreDue: true }, showAll: true });
+    expect(lines(unread).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+  });
+
+  it('keeps a note that fell due long ago, with its day and author', async () => {
+    const page = await render({ together: { due: { ok: true, value: [due('old', { remind_on: '2024-02-01', written_on: '2024-01-05' })] } } });
+    const [line] = lines(page);
+    expect(line!.textContent).toContain('Færsla e-old');
+    expect(line!.textContent).toContain('Athuga old');
+    expect(line!.textContent).toContain('5. janúar 2024');
+    expect(line!.querySelector('a')!.getAttribute('href')).toBe('/t/acme/news/e-old');
+  });
+
+  it.each<[string, Over, string]>([
+    ['the dated notes', { together: { due: { ok: false, code: 'x' } } }, t.people.notes.notRead],
+    ['the notes on the rows', { notes: { ok: false, code: 'x' } }, t.people.notes.notRead],
+    ['the reviews', { together: { stale: { ok: false, code: 'x' } } }, t.people.review.notRead],
+    ['the waiting alt texts', { missingAlt: null }, t.people.altsNotRead],
+    ['the trash', { overview: { trashSoon: { ok: false, code: 'x' } } }, t.people.trashNotRead],
+    ['the drafts', { overview: { drafts: { ok: false, code: 'x' } } }, t.editor.reference.loadError],
+  ])('says so when %s could not be read, with „Reyna aftur“, and shows the rest', async (_name, over, message) => {
+    const page = await render({ missingAlt: 3, ...over });
+    const unread = lines(page).filter((line) => line.textContent?.includes(message));
+    expect(unread).toHaveLength(1);
+    expect(unread[0]!.querySelector('a')!.textContent).toBe(t.people.retry);
+    expect(unread[0]!.querySelector('a')!.getAttribute('href')).toBe('/t/acme');
+    if (over.missingAlt !== null) expect(text(page)).toContain('3 myndir bíða alt-texta');
+  });
+
+  it("shows a row's newest note with its author, and not again when it has a line of its own", async () => {
+    const row = { overview: { waiting: { ok: true as const, value: [entry('e-a')] }, waitingTotal: 1 } };
+    const quiet = note('a', { remind_on: null, written_on: '2026-12-29' });
+    const page = await render({ ...row, notes: { ok: true, value: new Map([['e-a', quiet]]) } });
+    expect(page.querySelector('.home-work-note')!.textContent).toContain('Athuga a');
+    expect(text(page)).toContain('Birkir Valsson');
+    const twice = await render({ ...row, notes: { ok: true, value: new Map([['e-a', note('a')]]) }, together: { due: { ok: true, value: [due('a')] } } });
+    expect(twice.querySelector('.home-work-note')).toBeNull();
+    expect(lines(twice)).toHaveLength(1);
+  });
+
+  it('names nobody when the names could not be read: a note has its day alone, and the reader\'s own is theirs all the same', async () => {
+    const page = await render({
+      people: { ok: false },
+      overview: { waiting: { ok: true, value: [entry('e-mine'), entry('e-theirs')] }, waitingTotal: 2 },
+      notes: { ok: true, value: new Map([['e-mine', note('mine', { remind_on: null, author_id: 'u1' })], ['e-theirs', note('theirs', { remind_on: null, written_on: '2026-12-29' })]]) },
+      together: { due: { ok: true, value: [due('due')] }, changes: { ok: true, value: [changed('c')] } },
+    });
+    expect([...page.querySelectorAll('.home-work-note .home-note-by')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^Þú, \S/), 'í gær']);
+    expect(page.querySelector('.home-line .home-note-by')!.textContent).toBe('3. október');
+    expect(page.querySelector('.home-changed')!.textContent).toContain('Færsla c');
+    expect(page.querySelector('.home-changed .home-who')).toBeNull();
+    expect(text(page)).not.toContain(t.home.otherEditor);
+  });
+
+  it('says of a stale type when it was last changed, with the way to look and to confirm it', async () => {
+    const page = await render({ together: { stale: { ok: true, value: [stale('staff')] } } });
+    const [line] = lines(page);
+    expect(line!.textContent).toContain('Starfsfólk');
+    expect(line!.textContent).toContain('Síðast breytt fyrir 9 mánuðum');
+    expect(line!.querySelector('a')!.getAttribute('href')).toBe('/t/acme/staff');
+    expect(line!.querySelector('button')!.getAttribute('aria-label')).toBe('Allt er rétt: Starfsfólk');
+  });
+});
+
+describe('„Breytingar frá síðustu heimsókn“', () => {
+  it(`lists ${SHOWN.changes} of the changes, naming who saved each, and the rest on request`, async () => {
+    const together = { changes: { ok: true as const, value: [changed('a'), changed('b', 'staff'), changed('c', 'gone'), changed('d')] } };
+    const page = await render({ together });
+    const rows = [...page.querySelectorAll('.home-changed')];
+    expect(rows).toHaveLength(SHOWN.changes);
+    expect(rows[0]!.textContent).toContain('Fréttir · ');
+    expect(text(page)).toContain('Birkir Valsson');
+    expect(text(page)).toContain(t.home.litljomi);
+    expect(text(page)).toContain(t.home.otherEditor);
+    expect(link(page, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
+    expect((await render({ together, showAll: true })).querySelectorAll('.home-changed')).toHaveLength(4);
+  });
+
+  it('says so when they could not be read', async () => {
+    const page = await render({ together: { changes: { ok: false, code: 'x' } } });
+    expect(page.querySelector('.home-changes')!.textContent).toContain(t.people.changes.notRead);
+  });
+});

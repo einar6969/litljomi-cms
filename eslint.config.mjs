@@ -56,10 +56,11 @@ const PUBLISHERS_ONLY_MESSAGE = 'The publishers route may import only privileged
 const privilegedExceptPublishersPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/publishers-route(\\.ts)?$))`, message: PUBLISHERS_ONLY_MESSAGE },
 ];
-// The start page's names (Einar, 2026-12-18): the page (app/(editor)/t/[tenant]/page.tsx) and its route for
-// older activity (account/activity/route.ts) import one entry, `privileged/editors/people-route`, which gives
-// names and a count of invitations, never addresses.
-const PEOPLE_ONLY_MESSAGE = 'The start page and its activity route may import only privileged/editors/people-route from privileged/.';
+// The names of the tenant's people (Einar, 2026-12-18; decision 117.1): the start page
+// (app/(editor)/t/[tenant]/page.tsx), its route for older activity (account/activity/route.ts), and the pages of a
+// type and of an entry ([type]/page.tsx, [type]/[entry]/page.tsx) import one entry,
+// `privileged/editors/people-route`, which gives names and a count of invitations, never addresses.
+const PEOPLE_ONLY_MESSAGE = 'The start page, its activity route and the pages of a type and an entry may import only privileged/editors/people-route from privileged/.';
 const privilegedExceptPeoplePaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/people-route(\\.ts)?$))`, message: PEOPLE_ONLY_MESSAGE },
 ];
@@ -142,6 +143,11 @@ const sitePaths = [
   { regex: `^@litljomi${SEP}(?!(cms-sdk|rich-text)$)`, message: SITE_MESSAGE },
   { regex: `^(\\.\\.${SEP})+cms(${SEP}|$)|(^|${SEP})(apps|modules|packages)${SEP}|^cms(${SEP}|$)`, message: SITE_MESSAGE },
 ];
+// Decision 117.8 (§7.5): an unfinished draft's gaps are marked in its preview and nowhere else, so what
+// marks them can't be reached from the code that publishes and delivers, nor from any other zone of
+// privileged/. (Outside privileged/ the two preview routes import only their own entries, above.)
+const PREVIEW_MESSAGE = 'privileged/preview marks the gaps of an unfinished draft: nothing else in privileged/ may import from it (architecture §7.5).';
+const previewPaths = [{ regex: `(^|${SEP})preview(${SEP}|$)`, message: PREVIEW_MESSAGE }];
 const integrationTestPaths = [
   { regex: `(^|${SEP})tests${SEP}integration(${SEP}|$)|^@litljomi/integration-tests(${SEP}|$)`, message: INTEGRATION_MESSAGE },
 ];
@@ -224,6 +230,7 @@ const richText = boundary(richTextPaths);
 const otherModules = boundary(otherModulePaths);
 const supabase = boundary(supabasePaths);
 const integrationTests = boundary(integrationTestPaths);
+const preview = boundary(previewPaths);
 const site = boundary(sitePaths);
 const rulesOf = (...boundaries) => ({
   ...imports(...boundaries.map((b) => b.paths)),
@@ -277,7 +284,8 @@ export default tseslint.config(
   // The editor clients (publishable key): Supabase libraries are allowed, the secret key is not.
   ...appZone('apps/cms/src/lib/supabase', secret, privileged, modules),
   // The secret key, the admin client and Supabase libraries are allowed here; module imports are not.
-  ...appZone('apps/cms/src/privileged', modules),
+  ...appZone('apps/cms/src/privileged', modules, preview),
+  ...appZone('apps/cms/src/privileged/preview', modules),
   // The registry is the one app file that imports modules.
   {
     files: ['apps/cms/src/modules/registry.ts'],
@@ -320,10 +328,16 @@ export default tseslint.config(
     ],
     rules: rulesOf(secret, privilegedExceptEditors, modules, supabase, integrationTests),
   },
-  // The start page, which names the tenant's editors through its own entry (Einar, 2026-12-18), and the
-  // route that reads older activity for it (decision 111.5).
+  // The start page, which names the tenant's editors through its own entry (Einar, 2026-12-18), the route
+  // that reads older activity for it (decision 111.5), and the pages of a type and of an entry, which name
+  // who wrote a note, changed an entry last or has it open (decision 117.1).
   {
-    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/page.tsx', 'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/activity/route.ts'],
+    files: [
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/page.tsx',
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/activity/route.ts',
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/\\[type\\]/page.tsx',
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/\\[type\\]/\\[entry\\]/page.tsx',
+    ],
     rules: rulesOf(secret, privilegedExceptPeople, modules, supabase, integrationTests),
   },
   // SV-01: the „Hjálp“ dialog's server action may import its entry from privileged/ (the request's mail).

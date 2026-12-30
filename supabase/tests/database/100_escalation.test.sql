@@ -97,10 +97,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Phase V's increment 7 (20261231100000_asset_names, 150) added register_upload and rename_asset for editors, and the
 -- view asset_use_list. Its second release (20261231110000_image_use_alts, 151) added fill_asset_alt for editors, and the
 -- view image_use_list.
-select is((select count(*)::int from tests.api_functions()), 128, 'api holds 128 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 74,
-  '74 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 22, 'api holds 22 views');
+-- People working together (20270101100000_people, 152) added eight functions for editors, worker_delete_stale_presence, worker_delete_ended_presence_windows, and the
+-- views entry_note_list and type_confirmation_list.
+select is((select count(*)::int from tests.api_functions()), 138, 'api holds 138 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 76,
+  '76 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 24, 'api holds 24 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

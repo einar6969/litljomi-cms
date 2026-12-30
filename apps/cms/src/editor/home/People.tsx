@@ -3,14 +3,15 @@ import Link from 'next/link';
 import { ACTIVITY_DAYS, ACTIVITY_LIMIT } from '@/editor/activity';
 import { initialsOf } from '@/editor/initials';
 import { isSingular, type Read } from '@/editor/overview';
+import type { People } from '@/editor/people';
 import type { ActivityFacts } from '@/editor/server/activity';
 import { activityLines } from '@/editor/server/activity-lines';
 import { t } from '@/i18n/is';
 import { ActivityLog } from './ActivityLog';
+import { AloneEditors } from './AloneEditors';
 import { Avatar } from './Avatar';
 
-/** The tenant's people as the start page names them (privileged/editors/people-route, without addresses). */
-export type People = { ok: true; you: string; people: { id: string; name: string | null; litljomi: boolean }[]; invitations: number } | { ok: false };
+export type { People };
 
 /**
  * „Virkni“: the first page of the diary (editor/activity.ts) with its people named. It waits for the
@@ -25,7 +26,8 @@ export async function Activity({ activity, peoplePromise, tenantSlug, structure,
 }
 
 /**
- * „Ritstjórar“: only where more than one person edits the site, or an invitation waits. Names, the
+ * „Ritstjórar“: where more than one person edits the site or an invitation waits, and, to an editor who is
+ * alone, with a word about it that can be closed (PP-10; decision 117.6). Names, the
  * reader marked „(þú)“, and how many invitations wait; inviting is on the account page (decision 94).
  * Accounts marked as Litljómi's are not listed, as on the account page.
  */
@@ -33,7 +35,11 @@ export async function Editors({ peoplePromise, tenantSlug }: { peoplePromise: Pr
   const people = await peoplePromise;
   if (!people.ok) return null;
   const editors = people.people.filter((p) => !p.litljomi);
-  if (editors.length < 2 && people.invitations === 0) return null;
+  if (editors.length < 2 && people.invitations === 0) {
+    // Alone is said to the one editor there is, never to Litljómi, whose accounts are not counted.
+    const [only] = editors;
+    return only && only.id === people.you ? <AloneEditors tenantSlug={tenantSlug} name={only.name} /> : null;
+  }
   const sorted = [...editors].sort((a, b) => Number(b.id === people.you) - Number(a.id === people.you));
   const invites = (isSingular(people.invitations) ? t.home.invitesOne : t.home.invitesMany).replace('{n}', String(people.invitations));
   return (
@@ -49,8 +55,8 @@ export async function Editors({ peoplePromise, tenantSlug }: { peoplePromise: Pr
           <li key={p.id} className="home-person">
             <Avatar who={{ initials: initialsOf(p.name), tone: p.id === people.you ? 'you' : 'other' }} />
             <span>
-              {p.name ?? t.home.otherEditor}
-              {p.id === people.you ? <span className="home-muted"> {t.home.youSuffix}</span> : null}
+              {p.name ?? (p.id === people.you ? t.home.you : t.home.otherEditor)}
+              {p.name && p.id === people.you ? <span className="home-muted"> {t.home.youSuffix}</span> : null}
             </span>
           </li>
         ))}

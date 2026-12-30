@@ -6,11 +6,12 @@ import { tenantMetadata } from '@/editor/page-title';
 import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { createLabel, structureLabel } from '@/editor/structure';
-import { entryEditor, loadEntry, newEntryEditor, previewTitle, storedData } from '@/editor/server/entry-page';
+import { entryEditor, loadEntry, namesOf, newEntryEditor, previewTitle, storedData } from '@/editor/server/entry-page';
 import { requireUserId } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
+import { tenantPeopleAsEditor } from '@/privileged/editors/people-route';
 
 type Props = {
   /** `entry`: the entry's slug or id (editor/entry-url.ts), or `_new` (editor/new-entry.ts). */
@@ -70,15 +71,17 @@ export default async function EntryPage({ params, searchParams }: Props) {
   if (!type) notFound();
   // A new entry's form, for a type entries are made of: a single page has its one entry, at the type's address.
   if (fresh && isSingleton(getModule(tenant.slug)!, type.name)) notFound();
+  // The names on notes and on the last change, and of who has the entry open. Nothing waits for them.
+  const names = namesOf(tenantPeopleAsEditor(tenant.slug));
   const userId = await userRead;
   if (fresh) {
     const another = (await searchParams)?.[ANOTHER_PARAM];
     // Every new form has an address of its own, whichever way led here.
     if (!isAnother(another)) redirect(anotherNewHref(tenant.slug, type.name));
-    return newEntryEditor({ tenant, type, client, userId, another });
+    return newEntryEditor({ tenant, type, client, userId, names, another });
   }
   const loaded = await entryRead;
   if (!loaded) notFound();
   const query = await searchParams;
-  return entryEditor({ tenant, type, client, userId, loaded, restored: query?.[RESTORED_PARAM], taken: query?.[TAKEN_PARAM] });
+  return entryEditor({ tenant, type, client, userId, loaded, restored: query?.[RESTORED_PARAM], taken: query?.[TAKEN_PARAM], names });
 }

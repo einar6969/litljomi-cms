@@ -10,6 +10,8 @@ import { t } from '@/i18n/is';
 
 const moveEntryAction = vi.hoisted(() => vi.fn());
 vi.mock('@/app/(editor)/t/[tenant]/order-actions', () => ({ moveEntryAction }));
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 // Each link's `prefetch`, by its address, so the tests see which links are not prefetched.
 const prefetched = vi.hoisted(() => new Map<string, boolean | undefined>());
 vi.mock('next/link', () => ({
@@ -63,6 +65,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
+  router.refresh.mockReset();
   moveEntryAction.mockReset();
   moveEntryAction.mockResolvedValue({ ok: true });
   loadAssetPreview.mockReset();
@@ -181,6 +184,27 @@ describe('the manually ordered list as a table', () => {
     await click(button(label(o.moveUp, 'Beta'))!);
     expect(titles()).toEqual(['Beta', 'Alfa', t.entries.untitled]);
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps a move over a list that was read before it, and reads the list once more when it is saved', async () => {
+    let answer = (_: unknown) => {};
+    moveEntryAction.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await render();
+    await click(button(label(o.moveDown, 'Alfa'))!);
+    // A kept page, being read again, answers with the order as it was, and with a title changed since.
+    await render([row(1, 'Alfa'), row(2, 'Beta ný'), row(3, null)]);
+    expect(titles()).toEqual(['Beta ný', 'Alfa', t.entries.untitled]);
+    // So does a second one that comes while the move is being saved.
+    await render([row(1, 'Alfa'), row(2, 'Beta ný'), row(3, null)]);
+    expect(titles()).toEqual(['Beta ný', 'Alfa', t.entries.untitled]);
+    expect(router.refresh).not.toHaveBeenCalled();
+    await act(async () => answer({ ok: true }));
+    expect(titles()).toEqual(['Beta ný', 'Alfa', t.entries.untitled]);
+    expect(router.refresh).toHaveBeenCalledOnce();
+    // What was read after the move is shown as it is.
+    await render([row(3, null), row(2, 'Beta ný'), row(1, 'Alfa')]);
+    expect(titles()).toEqual([t.entries.untitled, 'Beta ný', 'Alfa']);
+    expect(router.refresh).toHaveBeenCalledOnce();
   });
 
   it('takes a new list from the server in place of the one shown', async () => {

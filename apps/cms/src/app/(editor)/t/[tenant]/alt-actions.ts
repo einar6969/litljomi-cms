@@ -27,7 +27,7 @@ const roundArgs = z.strictObject({ slug: slugShape, skipped: z.array(useShape).m
 export async function altRoundAction(tenantSlug: string, skipped: { entryId: string; path: string }[]): Promise<{ ok: true; round: AltRound } | TenantFailure> {
   const args = roundArgs.safeParse({ slug: tenantSlug, skipped });
   if (!args.success) return { ok: false, code: 'invalid' };
-  return inTenant(args.data.slug, async (client, tenant) => ({ ok: true as const, round: await loadAltRound(client, tenant, args.data.skipped) }));
+  return inTenant(args.data.slug, null, async (client, tenant) => ({ ok: true as const, round: await loadAltRound(client, tenant, args.data.skipped) }));
 }
 
 const answerArgs = z.strictObject({
@@ -46,7 +46,7 @@ export async function answerAltAction(tenantSlug: string, use: { entryId: string
   const args = answerArgs.safeParse({ slug: tenantSlug, use, answer });
   if (!args.success) return { ok: false, code: 'invalid' };
   const { slug, use: at, answer: said } = args.data;
-  return inTenant(slug, async (client, tenant): Promise<{ ok: true } | Failure | Gone> => {
+  return inTenant(slug, null, async (client, tenant): Promise<{ ok: true } | Failure | Gone> => {
     const edited = await editDraft(client, at.entryId, tenant.id, (data) => answerUse(data, at.path, at.assetId, said));
     if (!edited.ok) {
       if (edited.code === 'gone') return { ok: false, code: 'gone', waiting: await countWaitingAlts(client, tenant).catch(() => null) };
@@ -63,5 +63,5 @@ const entriesArgs = z.strictObject({ slug: slugShape, ids: z.array(assetIdShape)
 export async function altEntriesAction(tenantSlug: string, entryIds: string[]): Promise<{ ok: true; entries: SeveralEntry[] } | TenantFailure> {
   const args = entriesArgs.safeParse({ slug: tenantSlug, ids: entryIds });
   if (!args.success) return { ok: false, code: 'invalid' };
-  return inTenant(args.data.slug, async (client, tenant) => ({ ok: true as const, entries: await altEntries(client, tenant.id, [...new Set(args.data.ids)]) }));
+  return inTenant(args.data.slug, null, async (client, tenant) => ({ ok: true as const, entries: await altEntries(client, tenant.id, [...new Set(args.data.ids)]) }));
 }

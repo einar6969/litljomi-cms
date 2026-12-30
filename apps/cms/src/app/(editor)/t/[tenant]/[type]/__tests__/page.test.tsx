@@ -30,6 +30,8 @@ vi.mock('@/editor/form/EntryForm', () => ({
 vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 vi.mock('@/editor/NewEntryButton', () => ({ NewEntryButton: () => <button data-new-entry="" /> }));
 vi.mock('@/editor/OpenSingleton', () => ({ OpenSingleton: ({ type }: { type: string }) => <div data-open-singleton={type} /> }));
+vi.mock('@/editor/here', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/editor/here')>()), NoteVisit: ({ userId }: { userId: string }) => <i data-note-visit={userId} /> }));
+vi.mock('@/editor/KeptPage', () => ({ KeptPage: ({ stamp }: { stamp: string }) => <i data-kept={stamp} /> }));
 const HISTORY = { items: [{ id: 'q1', action: 'publish', revision_id: 'rev-1', at: '2026-12-21T16:31:00Z' }], next: null, site: null, draft: null };
 const rows = vi.hoisted(() => ({
   data: [] as unknown[],
@@ -48,7 +50,10 @@ const rows = vi.hoisted(() => ({
   /** api.draft_asset_refs: its rows, and the filters asked. */
   media: [] as { entry_id: string; asset_id: string }[],
   mediaCalls: [] as unknown[][],
+  /** api.changes_since_visit, for the dots; null: the read fails. */
+  changes: [] as { entry_id: string; saved_by: string; saved_at: string }[] | null,
 }));
+vi.mock('@/privileged/editors/people-route', () => ({ tenantPeopleAsEditor: vi.fn(async () => ({ ok: true, you: 'u1', people: [], invitations: 0 })) }));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => {
     // Records every filter call, so the tests see what the page asked api.entry_list for.
@@ -88,7 +93,7 @@ vi.mock('@/lib/supabase/server', () => ({
     // The site's address (tenant_sites), for a row's "Afrita slóð": none here, and not recorded.
     const sites = { select: () => sites, eq: () => sites, order: () => sites, limit: async () => ({ data: [], error: null }) };
     // An entry's history and publishing state, read for its form: none here, and not recorded.
-    const none = { select: () => none, eq: () => none, order: () => none, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
+    const none = { select: () => none, eq: () => none, in: () => none, order: () => none, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
     return {
       auth: {
         getUser: async () => {
@@ -98,6 +103,7 @@ vi.mock('@/lib/supabase/server', () => ({
       },
       rpc: async (name: string, args: unknown) => {
         rows.rpcs.push({ name, args });
+        if (name === 'changes_since_visit') return rows.changes === null ? { data: null, error: { code: 'x' }, status: 500 } : { data: rows.changes, error: null, status: 200 };
         return { data: name === 'entry_detail_by_id' ? rows.detail : name === 'entry_history' ? HISTORY : null, error: null, status: 200 };
       },
       from: (table: string) => {
@@ -148,6 +154,7 @@ beforeEach(() => {
   rows.countCalls = [];
   rows.media = [];
   rows.mediaCalls = [];
+  rows.changes = [];
   tenancy.tenant = { ...TENANT };
   Object.assign(rows, { error: null, tables: [], rpcs: [], detail: detail(), user: { id: 'u1' }, getUser: 0 });
   rows.calls = [];
@@ -155,6 +162,13 @@ beforeEach(() => {
 });
 
 describe('the entry list', () => {
+  // Decision 117.13: a list is a visit, or nothing would ever stop being new; and „back“ reads it again.
+  it('notes the reader’s visit, and has a stamp of its own at each drawing', async () => {
+    const [first, second] = [await render(), await render()];
+    expect(first).toContain('data-note-visit="u1"');
+    expect(/data-kept="([^"]+)"/.exec(first)![1]).not.toBe(/data-kept="([^"]+)"/.exec(second)![1]);
+  });
+
   // Task 31 spec-quality r1: below 768 px the table is restyled as stacked blocks (app/styles),
   // which makes some screen readers (Safari/VoiceOver) drop the table semantics. Explicit roles
   // keep them at every width.
@@ -166,6 +180,26 @@ describe('the entry list', () => {
     expect(html.match(/<tr[^>]*role="row"/g)).toHaveLength(2);
     expect(html.match(/<th[^>]*role="columnheader"/g)).toHaveLength(3);
     expect(html.match(/<td[^>]*role="cell"/g)).toHaveLength(3);
+  });
+});
+
+describe('the mark on an entry somebody else has changed (decision 117.13)', () => {
+  const change = { entry_id: '00000000-0000-4000-8000-0000000000e1', saved_by: 'b', saved_at: '2026-11-03T12:00:00Z' };
+
+  it('stands on that row alone, and says when, and names nobody, before the names are read', async () => {
+    rows.data = [...rows.data, { id: '00000000-0000-4000-8000-0000000000e2', slug: null, title: 'Önnur', status: 'draft', updated_at: '2026-11-03T12:00:00Z' }];
+    rows.changes = [change];
+    const html = await render();
+    expect(html.match(/class="changed-dot"/g)).toHaveLength(1);
+    expect(html).toContain('Síðast breytt 3. nóv. kl. 12:00');
+    expect(html).not.toContain(t.home.otherEditor);
+  });
+
+  it('is not there when the read fails, and the list is as it was', async () => {
+    rows.changes = null;
+    const html = await render();
+    expect(html).not.toContain('changed-dot');
+    expect(html).toContain('Frétt');
   });
 });
 
@@ -306,7 +340,8 @@ describe('an ordinary type', () => {
     expect(html).toContain('data-new-entry');
     expect(html).not.toContain('data-open-singleton');
     expect(html).not.toContain('data-form');
-    expect(rows.rpcs).toEqual([]);
+    // The one call is a read: what others changed since the visit, for the dots.
+    expect(rows.rpcs.map((r) => r.name)).toEqual(['changes_since_visit']);
   });
 });
 

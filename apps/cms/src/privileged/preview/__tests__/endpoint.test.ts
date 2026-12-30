@@ -200,22 +200,57 @@ describe('readPreview', () => {
     expect(await readPreview(deps({ nowSeconds: () => NOW + 90 }), { tenant: 'labak', token: t })).toEqual({ ok: false, failure: 'invalid_token' });
   });
 
-  it('refuses a later save that cannot be published, and follows again once it can', async () => {
+  it('refuses a later save that cannot be shown, and follows again once it can', async () => {
     const t = token({ draft_version: 4 });
-    state.draft!.draft = { data: { ...news('Drög'), title: '' }, version: 5, schema_version: 1 };
+    state.draft!.draft = { data: { ...news('Drög'), date: null }, version: 5, schema_version: 1 };
     expect(await readPreview(deps(), { tenant: 'labak', token: t })).toMatchObject({ ok: false, failure: 'draft_invalid' });
     state.draft!.draft = { data: news('Lagað'), version: 6, schema_version: 1 };
     expect(await readPreview(deps(), { tenant: 'labak', token: t })).toMatchObject({ ok: true, bundle: { preview: { draftVersion: 6 } } });
   });
 
   it('draft_invalid when the draft cannot be projected, with issue codes and paths only', async () => {
-    (state.draft!.draft as Record<string, unknown>).data = { ...news('Drög'), title: '' };
+    (state.draft!.draft as Record<string, unknown>).data = { ...news('Drög'), date: null };
     const r = await readPreview(deps(), { tenant: 'labak', token: token() });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.failure).toBe('draft_invalid');
     expect(r.details?.code).toBe('projection_failed');
     for (const issue of r.details?.issues as Record<string, unknown>[]) expect(Object.keys(issue).sort()).toEqual(['code', 'path']);
+  });
+
+  // Decision 117.8: what is missing is marked where it belongs, and only in the preview's own answer.
+  describe('an unfinished draft', () => {
+    const dataOf = (data: unknown) => ((state.draft!.draft as Record<string, unknown>).data = data);
+    const shown = async () => {
+      const r = await readPreview(deps(), { tenant: 'labak', token: token() });
+      if (!r.ok) throw new Error(r.failure);
+      return r.bundle.entries.news!.find((e) => e.id === ENTRY)!;
+    };
+
+    it('shows a missing title, everywhere the title is given', async () => {
+      dataOf({ ...news('x'), title: '' });
+      const e = await shown();
+      expect([e.title, e.data.title]).toEqual(['[Vantar: Titill]', '[Vantar: Titill]']);
+    });
+
+    it('is at a temporary address while it has none, which no other entry can have', async () => {
+      Object.assign(state.draft!.entry as object, { slug: null, first_published_at: null, last_published_at: null });
+      dataOf({ date: '2026-10-15' });
+      (state.bundle as Bundle).entries.news = [record(OTHER, 'Önnur')];
+      const e = await shown();
+      expect(e.slug).toBe(`forskodun--${ENTRY}`);
+      expect(e.slug).not.toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/); // the database's own rule for a stored slug
+    });
+
+    it('keeps the address it has', async () => {
+      dataOf({ ...news('x'), title: null });
+      expect((await shown()).slug).toBe('frett');
+    });
+
+    it('refuses what no mark can stand for, by its place', async () => {
+      dataOf({ title: '' });
+      expect(await readPreview(deps(), { tenant: 'labak', token: token() })).toMatchObject({ failure: 'draft_invalid', details: { code: 'projection_failed', issues: [{ path: ['date'] }] } });
+    });
   });
 
   it('draft_invalid for a draft written by a newer schema than the deployed type', async () => {
@@ -316,6 +351,14 @@ describe('handlePreviewRequest', () => {
     await check(404, 'not_found', token({ entry_id: OTHER }));
     (state.draft!.draft as Record<string, unknown>).data = {};
     await check(422, 'draft_invalid', token());
+  });
+
+  it("500, and nothing of the content, when the stored bundle names another tenant", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.bundle = { ...(state.bundle as Bundle), tenant: 'demo' };
+    const res = await get(`Bearer ${token()}`);
+    expect([res.status, await res.json()]).toEqual([500, { error: 'error' }]);
+    error.mockRestore();
   });
 
   it('500 with no detail when a read fails; the log names no secret or token', async () => {

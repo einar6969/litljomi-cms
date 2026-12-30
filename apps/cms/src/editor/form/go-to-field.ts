@@ -18,12 +18,12 @@ const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, [contenteditabl
 
 /**
  * The control in `within` that holds the value: the first that takes the focus and is neither an
- * item's handle nor in a text's toolbar, both of which stand before the value they are for. The first
+ * item's handle nor in a text's toolbar nor a note's at the label, which stand before the value they are for. The first
  * of any kind where there is no other.
  */
 const controlIn = (within: Element | null | undefined): HTMLElement | undefined => {
   const all = [...(within?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-  return all.find((el) => el.closest('[data-handle], [role="toolbar"]') === null) ?? all[0];
+  return all.find((el) => el.closest('[data-handle], [role="toolbar"], .lab-end') === null) ?? all[0];
 };
 
 /**

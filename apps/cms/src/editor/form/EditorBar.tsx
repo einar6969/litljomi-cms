@@ -11,10 +11,10 @@ import { LinkPending } from '@/ui/LinkPending';
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
-import { useMedia } from '@/ui/use-media';
+import { COLUMN, useMedia } from '@/ui/use-media';
 import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
-import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import type { HistoryFrame } from './RevisionHistory';
 import { SiteShare } from './SiteShare';
@@ -160,7 +160,7 @@ function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
  * once the site has confirmed, the entry's address to copy and share (`share`, ST-02). In the column
  * from 1280 px and in the „Birting“ panel.
  */
-export function PublishLines({ controls, saveWord, retry, share = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode }) {
+export function PublishLines({ controls, saveWord, retry, share = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
   const { site, draft } = controls;
   return (
     <div className="pub-lines">
@@ -191,6 +191,11 @@ export function PublishLines({ controls, saveWord, retry, share = null }: { cont
           {draft.dot ? <span className="pub-dot" aria-hidden="true" /> : null}
           {draft.value}
         </span>
+        {lastSaved ? (
+          <p className="pub-last" data-testid="last-saved" suppressHydrationWarning>
+            {lastSaved}
+          </p>
+        ) : null}
         {/* A failed publish, a refusal: beside the value, so the save word stays in view. */}
         {draft.mark ? <LineMark mark={draft.mark} flag /> : null}
         {draft.detail ? (
@@ -238,6 +243,14 @@ type BarProps = {
   scope?: { workspace: string; name: string; publish: string; others: ReactNode };
   /** The way around the form's sections, under the publishing controls where they have a column. */
   sections?: ReactNode;
+  /** Who else has the entry open (`present`): the sentence for the way back's row, and the face for the bar. */
+  here?: { line: ReactNode; face: ReactNode };
+  /** „Birkir breytti síðast …“, for the draft's line. */
+  lastSaved?: string | null;
+  /** The card of the entry's notes, in the column. */
+  memos?: ReactNode;
+  /** „Nýr minnispunktur“ in Meira: `offered` where no card with that button is in view. Its form takes the focus as Meira closes (`returnFocus`), by when it may no longer be offered. */
+  note?: { offered: boolean; write: () => void; made: boolean; returnFocus: () => HTMLElement | null };
   /** The two lines, the one action and the pill (`publishControls`). */
   controls: Controls;
   /** The save line's word, seen a second time in the draft line (SaveWord); the page's status stays `save`. */
@@ -255,9 +268,6 @@ type BarProps = {
   untouched?: boolean;
 };
 
-/** From here an entry's controls have their column (docs/design-system.md, "Breakpoints"). */
-const COLUMN = '(min-width: 1280px)';
-
 type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
 
 /**
@@ -270,7 +280,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -353,7 +363,8 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // where the tenant has no help page to lead to.
   const helpHref = useHelpHref('publishing');
   const acts = copy !== null || canCopy || published || trashQuestion !== null;
-  const hasMenu = acts || helpHref !== null;
+  const noteItem = writing?.offered ? writing : null;
+  const hasMenu = acts || helpHref !== null || noteItem !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
   // dialog then takes it; closing the dialog gives it back to the trigger.
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
@@ -390,13 +401,6 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
 
   // A new entry until its first save: no preview and no history, which are of an entry.
   const unmade = preview.entryId === null;
-  const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
-  const previewButton = (
-    <Button variant="secondary" disabled={blocked || unmade || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
-      {preview_.busy ? t.preview.opening : t.preview.open}
-      <Icon name="arrowUpRight" />
-    </Button>
-  );
   const openSite = (className: string) =>
     siteLink ? (
       <a href={siteLink} target="_blank" rel="noopener noreferrer" className={`${buttonClasses('secondary')} ${className}`.trim()}>
@@ -405,13 +409,25 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       </a>
     ) : null;
   /** The one action: „Birta“, „Birtir…“ until its commit, a green „Reyna aftur“ after a publish that failed before its commit, or „Opna á vef“. */
-  const action = (className = '') => {
+  const action = (className = '', docked = false) => {
+    const previewButton = <PreviewOpen preview={preview_} disabled={blocked || unmade} tight={docked && controls.site.retry} buttonRef={docked ? preview_.first : undefined} />;
+    // Only in the bar: „Birting“ is a modal dialog, which a menu would open behind.
+    const previewPages = docked ? <PreviewPages preview={preview_} disabled={blocked || unmade} /> : null;
     // Nothing to open without a site: the preview stays the way to see it.
-    if (controls.action === 'open') return openSite(className) ?? previewButton;
+    if (controls.action === 'open')
+      return (
+        openSite(className) ?? (
+          <>
+            {previewButton}
+            {previewPages}
+          </>
+        )
+      );
     const words = controls.action === 'retry' ? c.retry : controls.action === 'publishing' ? t.publish.publishing : (scope?.publish ?? t.publish.publish);
     return (
       <>
         {previewButton}
+        {previewPages}
         <Button variant="primary" disabled={blocked || untouched || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
@@ -469,10 +485,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     if (!held.current || (open !== null && open !== 'publication')) return;
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (!lost) return;
-    // The new primary action, the last in its row (after „Forskoða“); on a phone with nothing to do,
-    // the row's „Opna á vef“ icon. Never the line that opens „Birting“.
+    // The new primary action, the last in its row (after „Forskoða“); on a phone with nothing to do, the
+    // row's „Opna á vef“ icon. Never the menu of other pages, nor the line that opens „Birting“.
     const within = open === 'publication' ? sheetActs.current : dock.current;
-    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button:not(.bar-sum)') ?? [])];
+    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button:not(.bar-sum, .btn-pages)') ?? [])];
     const seen = candidates.filter((el) => el.getClientRects().length > 0);
     (seen.at(-1) ?? candidates.at(-1))?.focus();
   }, [actionKey, open]);
@@ -495,13 +511,16 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
           {scope && scrolled ? <span className="bar-of">{scope.workspace}</span> : null}
           <span className="bar-title">{scope ? scope.name : scrolled || back.home ? title : back.label}</span>
         </span>
+        {/* Not between the way back and the name: the styles go by the two being side by side. */}
+        {here?.line}
         <div className="bar-side">
           <div className="bar-pub">
             <span className="bar-status">
               <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
               {save}
             </span>
-            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} />
+            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} lastSaved={lastSaved} />
+            {here?.face}
             <button
               ref={historyButton}
               type="button"
@@ -518,12 +537,17 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
             </button>
             {hasMenu ? (
               <span ref={menuWrap} className="bar-menu">
-                <Menu label={t.entries.bar.more} open={menuOpen} onOpenChange={(next) => (copied ? undefined : setMenuOpen(next))} triggerClassName="icbtn bar-icon" trigger={
+                <Menu label={t.entries.bar.more} open={menuOpen} onOpenChange={(next) => (copied ? undefined : setMenuOpen(next))} triggerClassName="icbtn bar-icon" returnFocus={writing?.returnFocus} trigger={
                   <>
                     <Icon name="more" size={20} />
                     <span className="bar-word">{t.entries.bar.more}</span>
                   </>
                 }>
+                  {noteItem ? (
+                    <MenuItem icon="noteAdd" disabled={!noteItem.made} onSelect={noteItem.write}>
+                      {t.people.notes.addNamed}
+                    </MenuItem>
+                  ) : null}
                   {copy ? (
                     <MenuItem icon="layers" disabled={blocked || copy.state === 'busy'} onSelect={copy.run}>
                       {t.entries.copy}
@@ -534,7 +558,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                       <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
                     </MenuItem>
                   ) : null}
-                  {(copy || canCopy) && (published || trashQuestion) ? <MenuSeparator /> : null}
+                  {(noteItem || copy || canCopy) && (published || trashQuestion) ? <MenuSeparator /> : null}
                   {published ? (
                     <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
                       {t.publish.unpublishMenu}
@@ -545,7 +569,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                       {t.trash.entry.menu}
                     </MenuItem>
                   ) : null}
-                  {acts && helpHref ? <MenuSeparator /> : null}
+                  {(noteItem || acts) && helpHref ? <MenuSeparator /> : null}
                   {helpHref ? (
                     <MenuLink href={helpHref} icon="help" label={t.help.linkNewTab}>
                       {t.help.link}
@@ -586,7 +610,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               ) : null}
               <span className="bar-acts">
                 {site.retry ? <span className="bar-retry">{retry}</span> : null}
-                {action('bar-open-btn')}
+                {action('bar-open-btn', true)}
               </span>
             </div>
           </div>
@@ -615,6 +639,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               {notes}
             </div>
           ) : null}
+          {memos}
           {sections}
         </div>
       </div>
@@ -623,7 +648,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
           {(close) => (
             <div className="pub-sheet" ref={sheet}>
-              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} />
+              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} lastSaved={lastSaved} />
               {readiness?.line(close)}
               <div ref={sheetActs} className="pub-sheet-acts">
                 {action()}

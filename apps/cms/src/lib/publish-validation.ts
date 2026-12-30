@@ -1,14 +1,14 @@
 // Neutral code: no secret, no client, no I/O, and only a type from the schema package. It was
-// `privileged/worker/validate.ts`, which now re-exports it; the worker (publish), the preview token
-// route and the editor's routes (what a saved draft still lacks, WR-05: `editor/publish/gaps.ts`) all
-// run these same functions, so they cannot disagree about a draft. What the worker does with the
+// `privileged/worker/validate.ts`, which now re-exports it; the worker (publish) and the editor's routes
+// (what a saved draft still lacks, WR-05: `editor/publish/gaps.ts`) run these same functions, so they
+// cannot disagree about a draft. A preview runs the same schema through `projectEntry`, over the draft
+// with its gaps stood in for (`privileged/preview/fill.ts`). What the worker does with the
 // verdict (refuse the request, record the issues) stays in `privileged/`.
 import type { ContentType } from '@litljomi/cms-schema';
 
 /**
- * The publish validator's verdict on a draft's data, shared by the worker (publish) and the
- * preview token route (and, through `projectEntry`, the preview endpoint), so they cannot
- * disagree about whether a draft is valid (spec §6.1, §7.5).
+ * The publish validator's verdict on a draft's data, shared by the worker (publish) and the editor's
+ * routes, so they cannot disagree about whether a draft can be published (spec §6.1).
  */
 export type Failure = Record<string, unknown> | null;
 

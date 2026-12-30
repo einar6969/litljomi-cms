@@ -576,10 +576,12 @@ test.describe('the tenant overview', () => {
   const status = (page: Page) => page.locator('.home-status');
   const tag = (page: Page) => page.locator('.home-dot-live');
   const lastPublished = (page: Page) => status(page).getByText(t.overview.lastPublished);
-  const showAll = (page: Page) => page.getByRole('link', { name: t.overview.showAll });
+  // Scoped to „Bíður þín“: „Breytingar frá síðustu heimsókn“ has its own link of the same name.
+  const showAll = (page: Page) => page.locator('.home-work').getByRole('link', { name: t.overview.showAll });
+  const draftRows = (page: Page) => page.locator('.home-work-row').filter({ has: page.locator('.home-tag-draft') });
   const viewSite = (page: Page) => page.getByRole('link', { name: new RegExp(`^${t.overview.viewSite}: `) });
   const waitingRows = (page: Page) => page.locator('.home-work-row').filter({ hasNot: page.locator('.home-tag-draft') });
-  const clear = (page: Page) => page.getByRole('link', { name: t.overview.showFewer });
+  const clear = (page: Page) => page.locator('.home-work').getByRole('link', { name: t.overview.showFewer });
   /** The lines of „Virkni“ (decision 111.5): each a link, or a button that opens to its entries. */
   const activity = (page: Page) => page.locator('.home-activity');
   const activityLines = (page: Page) => activity(page).locator('[data-line] > :is(a, button, div)');
@@ -597,9 +599,20 @@ test.describe('the tenant overview', () => {
   /** Every link and button of the start page at phone width: 44 px or taller. */
   async function expectTapTargets(page: Page): Promise<void> {
     await page.setViewportSize({ width: 375, height: 900 });
-    // The layout height (offsetHeight), not a transformed box.
+    // The layout height (offsetHeight), not a transformed box. A start-page line with one action is itself
+    // the link on a phone (its ::before covers the line), so there what a finger hits is measured: the
+    // link's own words are not its target.
     const short = await page.locator('main a, main button').evaluateAll((els) =>
-      els.filter((el) => (el as HTMLElement).offsetHeight < 44).map((el) => el.textContent),
+      els
+        .filter((el) => {
+          if ((el as HTMLElement).offsetHeight >= 44) return false;
+          if (!el.matches('.home-line-one .home-go')) return true;
+          el.scrollIntoView({ block: 'center' });
+          const line = el.closest('li')!.getBoundingClientRect();
+          const middle = line.top + line.height / 2;
+          return ![line.left + 1, line.left + line.width / 2, line.right - 1].every((x) => [middle - 21.5, middle, middle + 21.5].every((y) => el.contains(document.elementFromPoint(x, y))));
+        })
+        .map((el) => el.textContent),
     );
     expect(short, 'tap targets under 44 px').toEqual([]);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -639,16 +652,18 @@ test.describe('the tenant overview', () => {
     await expect(tag(page)).toHaveCount(0);
     await expect(page.locator('.home-dot-wait')).toHaveCount(1);
     await expect(viewSite(page)).toHaveAttribute('href', DEMO_SITE_URL);
-    // The waiting entries are listed right there, up to eight; „Sýna allar" only when more wait.
+    // The waiting entries are listed right there, up to four; „Sýna allar" when more wait, or more drafts
+    // than the two shown (what else it may be for, notes and stale types, home-view.test.tsx holds).
     const n = Number(expected.heading.match(/^\d+/)?.[0]);
     expect(n, 'n in the band heading').toBeGreaterThan(0);
-    await expect(waitingRows(page)).toHaveCount(Math.min(n, 8));
-    await expect(showAll(page)).toHaveCount(n > 8 ? 1 : 0);
+    await expect(waitingRows(page)).toHaveCount(Math.min(n, 4));
+    if (n > 4) await expect(showAll(page)).toHaveCount(1);
+    else if ((await draftRows(page).count()) < 2) await expect(showAll(page)).toHaveCount(0);
     // The edited event is published and its change saved, so it waits. „Virkni“ leaves out the save of what
     // the page lists above it, and only that: the publication is there, the newest of its line, and proven.
-    // With more than eight waiting the event may be among those not listed, and then its save is there too.
+    // With more than four waiting the event may be among those not listed, and then its save is there too.
     const listed = waitingRows(page).filter({ hasText: title });
-    if (n <= 8) await expect(listed).toHaveCount(1);
+    if (n <= 4) await expect(listed).toHaveCount(1);
     const published = activityLines(page).filter({ hasText: `${t.home.you} ${t.home.verbs.published.you}` }).filter({ hasText: title });
     await expect(published).toHaveCount(1);
     await expect(activityLines(page).filter({ hasText: `${t.home.you} ${t.home.verbs.saved.you}` }).filter({ hasText: title })).toHaveCount((await listed.count()) > 0 ? 0 : 1);
@@ -686,9 +701,9 @@ test.describe('the tenant overview', () => {
     }
     await expectTapTargets(page);
 
-    // With more than eight waiting, „Sýna allar" lists every one, up to the bound of the read.
-    // The demo tenant keeps every run's entries, so more than eight normally wait.
-    if (n > 8) {
+    // With more than four waiting, „Sýna allar" lists every one, up to the bound of the read.
+    // The demo tenant keeps every run's entries, so more than four normally wait.
+    if (n > 4) {
       await showAll(page).click();
       await page.waitForURL(/\/t\/demo\?breytingar=1$/);
       await expect(status(page)).toHaveText(expected.heading);
@@ -718,7 +733,7 @@ test.describe('the tenant overview', () => {
       await expect(status(page)).toHaveText(t.publish.statusUnavailable);
       await expect(tag(page)).toHaveCount(0);
       await expect(lastPublished(page)).toHaveCount(0);
-      await expect(showAll(page)).toHaveCount(0);
+      if ((await draftRows(page).count()) < 2) await expect(showAll(page)).toHaveCount(0);
       await expect(waitingRows(page)).toHaveCount(0);
       await expect(viewSite(page)).toBeVisible();
       await expectTapTargets(page);
@@ -753,7 +768,7 @@ test.describe('the tenant overview, with a picture', () => {
     await page.getByLabel(TITLE).fill(title);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     await supersedePublish(entryId);
-    // Every entry that waits, since a used database may hold more than the eight the page shows first.
+    // Every entry that waits, since a used database may hold more than the four the page shows first.
     await page.goto('/t/labak?breytingar=1');
     const row = page.locator('.home-work-row').filter({ hasText: title });
     await expect(row.locator('.home-tag')).toHaveText(t.publish.superseded);

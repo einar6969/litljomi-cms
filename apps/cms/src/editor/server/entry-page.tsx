@@ -16,6 +16,7 @@ import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import type { HistoryPage } from '@/editor/history';
+import type { Names, People } from '@/editor/people';
 import { readReplaced } from '@/editor/replaced';
 import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
@@ -30,11 +31,14 @@ import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
+import { reviewLine } from './review-line';
 import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
+import { readNotes } from './people';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
+import { pagesBeside, placedBy } from './preview-pages';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 
 // An entry's editor, for the two addresses that show it: the entry's own
@@ -104,18 +108,31 @@ type EditorProps = {
   restored: unknown;
   /** The same for a replaced draft that was taken back (`TAKEN_PARAM`): the copy's id. */
   taken?: unknown;
+  /** The names of the tenant's people, on their way (`namesOf`): the form shows without them. */
+  names?: Promise<Names>;
 };
+
+/** The names a page has started to read, for its form. A read that fails says so to the form, and to nobody else. */
+export const namesOf = (read: Promise<People>): Promise<Names> =>
+  read.then(
+    // It goes to the browser, so nothing goes along that the form doesn't show.
+    (people) => (people.ok ? { ok: true, you: people.you, people: people.people } : { ok: false }),
+    (error: unknown) => {
+      console.error('[editor] the names of the people could not be read:', error instanceof Error ? error.message : 'unknown error');
+      return { ok: false };
+    },
+  );
 
 /**
  * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
  * whether the tenant's automatic releases are on (the switch `shared_releases`, asked once with the
  * form; off when it can't be read), which an image's panel words its focal point by, and whether
  * „Reyna aftur“ may send again (the switch `send_again`, the same way). `askUses`: the entries that
- * refer to this one too (ST-06); an introduction doesn't show them, so it doesn't ask.
+ * refer to this one too (ST-06), and its notes; an introduction shows neither, so it doesn't ask.
  */
-async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps, askUses = true) {
+async function readForm({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses, previewPages, notes] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -132,6 +149,9 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
       return [];
     }),
     askUses ? readEntryUses(client, tenant.slug, entryId) : undefined,
+    pagesBeside(client, tenant, type, { id: entryId, slug: entry.slug ?? null, data: entry.data }),
+    // A read that fails is said in the notes' own place (F9).
+    askUses ? readNotes(client, tenant.id, [entryId]) : undefined,
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
@@ -160,8 +180,11 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     taken: (typeof taken === 'string' && replaced.find((copy) => copy.id === taken)?.saved_at) || null,
     initialStatus,
     uses,
+    together: { notes, names },
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
+    previewPages: previewPages ?? undefined,
+    placedBy: placedBy(tenant.slug, type),
     // The entry's own address on the site, by its slug now, whatever its status: „Afrita slóð“ offers
     // it while the entry is published and „Opna á vef“ when nothing waits; the form reads it again
     // after its first publish, which locks the slug.
@@ -211,17 +234,18 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
  * Reading the page makes nothing. Its first save makes the entry with this page's own id as the key.
  * `another`: the address's own query (`anotherNewHref`), which tells one new entry from the next.
  */
-export async function newEntryEditor({ tenant, type, client, userId, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'> & { another: string }): Promise<ReactElement> {
+export async function newEntryEditor({ tenant, type, client, userId, names, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId' | 'names'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
-  const [siteHome, autoReleases, sendAgain, shortcuts] = await Promise.all([
+  const pageId = randomUUID();
+  const [siteHome, autoReleases, sendAgain, shortcuts, previewPages] = await Promise.all([
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
     readShortcuts(client, tenant, manifest, type),
+    pagesBeside(client, tenant, type, { id: pageId, slug: null, data: {} }),
   ]);
   const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug));
   const inHeading = titleInHeading(fields, type.preview.title, false);
-  const pageId = randomUUID();
   return (
     <main className="page page-ed page-entry">
       <NewEntryForm
@@ -239,11 +263,14 @@ export async function newEntryEditor({ tenant, type, client, userId, another }: 
         history={NO_HISTORY}
         trashable
         siteHome={siteHome}
+        previewPages={previewPages ?? undefined}
+        placedBy={placedBy(tenant.slug, type)}
         back={{ href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`, label: structureLabel(manifest.structure, type.name) ?? type.label, name: t.entries.back }}
         fixedHeading={inHeading ? undefined : type.label}
         sections={formSections(type, inHeading ? type.preview.title : '')}
         columns={type.columns}
         shortcuts={shortcuts}
+        together={{ names }}
       />
     </main>
   );
@@ -255,7 +282,7 @@ const NO_HISTORY: HistoryPage = { items: [], next: null, site: null, draft: null
  * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older
  * version, what is shown instead. Nothing here depends on the address it is shown at.
  */
-export async function entryEditor({ tenant, type, client, userId, loaded, restored, taken }: EditorProps): Promise<ReactElement> {
+export async function entryEditor({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps): Promise<ReactElement> {
   const { id: entryId, entry } = loaded;
   // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
   const trashed = entry.status === 'archived';
@@ -263,20 +290,22 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
   const manifest = getModule(tenant.slug)!;
-  const [form, workspace, shortcuts] = outdated || trashed
-    ? [null, null, []]
-    : await Promise.all([
-        readForm({ tenant, type, client, userId, loaded, restored, taken }),
-        readWorkspace(client, tenant, manifest, type.name),
-        readShortcuts(client, tenant, manifest, type),
-      ]);
-  const published = entry.status === 'published' || entry.status === 'changed';
-  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);
-  const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   // A singleton has no list to go back to: its type's page shows this entry.
   const singleton = isSingleton(manifest, type.name);
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const listLabel = structureLabel(manifest.structure, type.name) ?? type.label;
+  const [form, workspace, shortcuts, review] = outdated || trashed
+    ? [null, null, [], null]
+    : await Promise.all([
+        readForm({ tenant, type, client, userId, loaded, restored, taken, names }),
+        readWorkspace(client, tenant, manifest, type.name),
+        readShortcuts(client, tenant, manifest, type),
+        // A type with a list has it over the list.
+        singleton ? reviewLine(client, tenant, userId, type.name, listLabel, `${tenantPath}/${encodeURIComponent(type.name)}`) : null,
+      ]);
+  const published = entry.status === 'published' || entry.status === 'changed';
+  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);
+  const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   const stored = storedData(entry);
   const title = previewTitle(type, stored);
   // Back to the list at this entry's row (#e-<id>, ReturnMark); a singleton goes home.
@@ -306,6 +335,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
             back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName, home: singleton && !list }}
             frame={singleton ? 'page' : 'entry'}
             fixedHeading={inHeading ? undefined : singleton ? listLabel : type.label}
+            review={review}
             sections={formSections(type, inHeading ? type.preview.title : '')}
             columns={type.columns}
             workspace={workspace && { ...workspace, current: type.name }}

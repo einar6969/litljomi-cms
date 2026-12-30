@@ -174,7 +174,8 @@ select set_eq($$ select conname::text from pg_catalog.pg_constraint
             ('drafts_title_length'), ('entries_slug_length'), ('entries_type_length'), ('revisions_title_length'),
             ('drafts_preview_detail_length'), -- the list's contextual column (125_preview_detail)
             ('type_orders_type_length'), ('activity_entry_type_length'), ('site_order_proofs_type_length'),
-            ('copy_checks_place_length') $$, -- (146) -- entries.type's limit, where a type is copied (128, 129, 130)
+            ('copy_checks_place_length'), -- (146)
+            ('entry_notes_text_length'), ('type_confirmations_type_length') $$, -- (152) -- entries.type's limit, where a type is copied (128, 129, 130)
   'the length limits');
 
 -- ---------------------------------------------------------------------------

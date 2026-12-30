@@ -88,6 +88,12 @@ export interface ModuleManifest {
    * to this client's site and editing. `checkHelp` says what a note may hold.
    */
   help?: ModuleHelp;
+  /**
+   * The types whose content goes stale, each with the whole months it may stand before the editor asks
+   * whether it is still right (TM-03, decision 117.14): from the later of its last change and the last
+   * „Allt er rétt“. A type not named here is never asked about and has no such button.
+   */
+  review?: Readonly<Record<string, number>>;
 }
 
 /** A module's analytics (§3.2): its website's id in Umami, a canonical lowercase UUID. */
@@ -395,7 +401,7 @@ function checkShortcuts(m: ModuleManifest): void {
  * folders there. `tolfraedi` was „Tölfræði“'s first address and is now a redirect to `analytics`
  * (apps/cms/next.config.ts), so it stays reserved too.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'analytics', 'tolfraedi', 'search', 'help', 'save-draft']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'analytics', 'tolfraedi', 'search', 'help', 'save-draft', 'here']);
 
 /**
  * The shape of a type name: lower-case kebab. Type names become delivered interface names
@@ -403,6 +409,14 @@ export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', '
  * instead of leaving `gen-types` to fail later.
  */
 export const TYPE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+/** Each type to review is one of the module's, after 1 to 60 whole months. */
+function checkReview(m: ModuleManifest): void {
+  for (const [name, months] of Object.entries(m.review ?? {})) {
+    if (!m.types.some((type) => type.name === name)) throw new Error(`review: "${name}" is not one of the module's types`);
+    if (!Number.isInteger(months) || months < 1 || months > 60) throw new Error(`review: "${name}" is reviewed after 1 to 60 whole months`);
+  }
+}
 
 /** Only a type the editors order has an order to prove: `ordered` on any other is a mistake. */
 function checkOrdered(m: ModuleManifest): void {
@@ -511,6 +525,7 @@ export function defineModule(m: ModuleManifest): ModuleManifest {
   checkStructure(m);
   checkShortcuts(m);
   checkOrdered(m);
+  checkReview(m);
   checkHelp(m);
   return m;
 }

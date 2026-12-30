@@ -1,0 +1,564 @@
+@layer components {
+  /* ---- people working together (decision 117): who has the entry open, who saved it last, and notes ---- */
+
+  /* A person beside a sentence: the start page's circle, smaller, with a small dot for "here now". */
+  .here-av {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .here-av .home-av {
+    width: 24px;
+    height: 24px;
+    font-size: 9px;
+  }
+
+  .here-av::after {
+    content: '';
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    border: 2px solid var(--backdrop);
+    border-radius: 50%;
+    background: var(--ink);
+    box-sizing: content-box;
+    width: 6px;
+    height: 6px;
+  }
+
+  .here-av + .here-av {
+    margin-left: -12px;
+  }
+
+  .here-line {
+    display: none;
+  }
+
+  /* In the bar: the face alone, a button whose tooltip is the sentence. */
+  .here-face {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .here-face .tip-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .here-face .tip-btn::before {
+    inset: -8px;
+  }
+
+  .here-face .home-av {
+    width: 28px;
+    height: 28px;
+    font-size: 10px;
+  }
+
+  .here-face .here-av::after {
+    border-color: var(--surface);
+  }
+
+  .page-single .bar-pub > .here-face + .bar-icon {
+    margin-left: 0;
+  }
+
+  @media (max-width: 1279px) {
+    .bar-pub > .here-face + .bar-icon {
+      margin-left: 0;
+    }
+  }
+
+  /* The bar cuts what leaves it only for the line of a publish along its lower edge. */
+  .bar:has(.here-face .tip[data-open]) {
+    overflow: visible;
+  }
+
+  @media (max-width: 1023px) {
+    /* Over the end of the name's and the status's room, so that neither row grows for it. */
+    .here-face {
+      grid-area: 1 / 2 / 3 / 3;
+      place-self: center end;
+      margin: 0 4px 0 0;
+    }
+
+    .bar-row:has(.here-face) :is(.bar-name, .bar-status) {
+      margin-right: 38px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .page-entry .here-face {
+      display: none;
+    }
+
+    /* The way back's row, over the form's edge: as tall as the way back, whoever comes and goes. */
+    .page-entry .here-line {
+      grid-area: 1 / 1;
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 70%;
+      height: 32px;
+      padding-right: 6px;
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .here-words {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* „Birkir breytti síðast …“: under the draft's value. */
+  .pub-last {
+    grid-column: 1 / -1;
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- notes on the entry ---- */
+  .memos {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px 14px;
+    border-radius: var(--r-surface);
+    background: var(--surface);
+  }
+
+  .memos[data-place='column'] {
+    display: none;
+  }
+
+  @media (min-width: 1280px) {
+    .page-entry .memos[data-place='column'] {
+      display: flex;
+      flex: none;
+    }
+
+    .page-entry .memos[data-place='under'] {
+      display: none;
+    }
+  }
+
+  .memos-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+  }
+
+  .memos h2 {
+    color: var(--ink-muted);
+    font: 400 12px/16px var(--body);
+    letter-spacing: 0;
+  }
+
+  .memo-new {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: 500 13px/18px var(--body);
+    cursor: pointer;
+  }
+
+  .memo-new:disabled {
+    color: var(--ink-subtle);
+    cursor: not-allowed;
+  }
+
+  .memo-new::before {
+    content: '';
+    position: absolute;
+    inset: -6px -8px;
+  }
+
+  .memo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+
+  .memos-h + ul > .memo:first-child,
+  .memo-unread + ul > .memo:first-child {
+    margin-top: 8px;
+  }
+
+  .memos > ul:last-child > .memo:last-child {
+    padding-bottom: 0;
+  }
+
+  /* Plain text, its lines as they were typed. */
+  .memo-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .memo-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .memo-by {
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .memo-day {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--subtle);
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  .memo-day .ic {
+    width: 13px;
+    height: 13px;
+    color: var(--ink-muted);
+  }
+
+  .memo-day[data-due] {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+
+  .memo-day[data-due] .ic {
+    color: inherit;
+  }
+
+  .memo-menu {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .memo-menu .icbtn {
+    width: 28px;
+    height: 24px;
+    margin-right: -6px;
+  }
+
+  .memo-menu .ic {
+    width: 16px;
+    height: 16px;
+  }
+
+  .memo-unread {
+    display: flex;
+    gap: 6px;
+    padding-top: 6px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .memo-unread .ic {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+  }
+
+  .memo-fields {
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .memos-h + .memo-fields {
+    margin-top: 8px;
+  }
+
+  .memo-fields a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+
+  .memo-fields a:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  /* ---- writing one ---- */
+  .memo-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 6px;
+  }
+
+  .memo-form textarea {
+    min-height: 92px;
+    resize: vertical;
+  }
+
+  .memo-form :is(textarea, input) {
+    width: 100%;
+    max-width: none;
+  }
+
+  .memo-form .lab {
+    font-size: 13.5px;
+  }
+
+  .memo-opt {
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    font-weight: 400;
+  }
+
+  .memo-acts {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* ---- a field with notes ---- */
+  /* What stands at a field's label (ui/LabelEnd): the label's own line, the field under the two of them. */
+  .fld:has(> .lab-end),
+  .switch-text:has(> .lab-end) {
+    display: grid;
+    grid-template-columns: fit-content(calc(100% - 60px)) minmax(0, 1fr);
+  }
+
+  .fld:has(> .lab-end) > label.fld {
+    display: contents;
+  }
+
+  .switch-text:has(> .lab-end) {
+    flex: 1;
+  }
+
+  :is(.fld, .switch-text):has(> .lab-end) > *,
+  .fld:has(> .lab-end) > label.fld > * {
+    grid-column: 1 / -1;
+  }
+
+  :is(.fld, .switch-text):has(> .lab-end) > .lab,
+  .fld:has(> .lab-end) > label.fld > .lab,
+  .fld:has(> .lab-end) > legend {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* A legend stands on the edge of its box, out of the grid; one that floats is a part of it like any other. */
+  .fld:has(> .lab-end) > legend {
+    float: left;
+    margin: 0;
+  }
+
+  .fld:has(> .lab-end) :is(.self-start, .seg) {
+    justify-self: start;
+  }
+
+  .lab-end {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+  }
+
+  :is(.fld, .switch-text):has(> .lab-end) > .lab-end {
+    grid-area: 1 / 2;
+    justify-self: start;
+    margin-left: -2px;
+  }
+
+  /* In a list's heading, after its count and what stands beside it: an unseen button leaves no gap among them. */
+  .lv-head > .lab-end {
+    order: 1;
+    margin-left: -6px;
+  }
+
+  .lv-head > .lv-acts {
+    order: 2;
+  }
+
+  .lab-end .icbtn {
+    position: relative;
+    width: 26px;
+    height: 22px;
+  }
+
+  .lab-end .ic {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* Quiet: there for a pointer over the field, and for the keyboard when it comes to it. */
+  .memo-add {
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  :is([data-field]:hover .memo-add, .memo-add:focus-visible) {
+    opacity: 1;
+  }
+
+  .memo-add:disabled {
+    display: none;
+  }
+
+  /* Where nothing hovers, what a pointer finds is in view. */
+  @media (hover: none) {
+    .memo-add {
+      opacity: 1;
+      color: var(--ink-subtle);
+    }
+  }
+
+  /* The name of a field alone in its section is the section's heading: the mark stands at the section's corner. */
+  [data-named] {
+    position: relative;
+  }
+
+  [data-named] > .fld:has(> .lab-end) > .lab-end,
+  [data-named] > .fld > fieldset > .lab-end {
+    position: absolute;
+    top: -46px;
+    right: 0;
+  }
+
+  /* With a line of help the section has its name beside its field, and the mark stands after the field. */
+  .ed-sec-aside [data-named] > .fld:has(> .lab-end) > .lab-end,
+  .ed-sec-aside [data-named] > .fld > fieldset > .lab-end {
+    position: static;
+    grid-area: auto / 1 / auto / -1;
+    justify-self: end;
+  }
+
+  .memos-on {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--subtle);
+    font-size: 13.5px;
+    line-height: 19px;
+    scroll-margin-block: 80px 150px;
+  }
+
+  .memo-on {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .memo-on > .ic {
+    flex: none;
+    margin-top: 2px;
+    color: var(--ink-muted);
+  }
+
+  .memo-on-t {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .memo-on .memo-foot {
+    margin-top: 4px;
+  }
+
+  .memo-on .memo-menu {
+    margin: -2px 0;
+  }
+
+  .memos-on .memo-form {
+    padding: 2px 0 4px;
+  }
+
+  @media (max-width: 767px) {
+    .memo-on .memo-by {
+      display: block;
+    }
+
+    /* What a finger presses is 44 px, whatever its look takes. */
+    .memos-h,
+    .memo-new {
+      min-height: 44px;
+    }
+
+    .memos {
+      padding-top: 6px;
+    }
+
+    .memos:has(.memo-form) {
+      padding-top: 10px;
+    }
+
+    .memo-menu .icbtn {
+      width: 44px;
+      height: 44px;
+      margin: -10px -14px -10px 0;
+    }
+
+    .memo-fields a {
+      display: inline-block;
+      padding-block: 13px;
+      margin-block: -13px;
+    }
+
+    .memo-acts .btn {
+      min-height: 44px;
+      padding-inline: 16px;
+    }
+
+    .fld:has(> .lab-end),
+    .switch-text:has(> .lab-end) {
+      grid-template-columns: fit-content(calc(100% - 76px)) minmax(0, 1fr);
+    }
+
+    /* Each has its 44 px to itself, reaching over the label's end, which its ground must not hide. */
+    .lab-end .icbtn {
+      width: 44px;
+      background: none;
+    }
+
+    .lab-end > :first-child {
+      margin-left: -8px;
+    }
+
+    .lab-end > :last-child {
+      margin-right: -8px;
+    }
+
+    .lab-end .icbtn::before {
+      content: '';
+      position: absolute;
+      inset: -17px 0 -5px;
+    }
+  }
+}

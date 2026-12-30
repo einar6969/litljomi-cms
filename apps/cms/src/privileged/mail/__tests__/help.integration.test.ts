@@ -220,7 +220,8 @@ describe('the limits', () => {
 describe('when the mail server is away', () => {
   it('the form is told, nothing arrives, and a later receipt is sent by the sweep', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await ownerQuery(`delete from cms.editor_mails where tenant_id = $1`, [A.id]);
+    // Both: the editor's hour counts every tenant, and the test above leaves up to five claims in the second.
+    await ownerQuery('delete from cms.editor_mails where tenant_id = any($1::uuid[])', [[A.id, B.id]]);
     const { alertEmailConfig } = await import('../../worker/alert-email');
     const dead = () => ({ ...alertEmailConfig()!, port: 9 });
     const words = `Kemst þetta ${randomUUID()}`;

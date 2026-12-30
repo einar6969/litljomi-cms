@@ -464,6 +464,30 @@ describe('worker and cron route exception', () => {
   });
 });
 
+// Decision 117.8 (§7.5): what marks the gaps of an unfinished draft is the preview's alone.
+describe('the marks of an unfinished draft', () => {
+  it.each([
+    [`import { fillDraft } from '../preview/fill'`, IMPORT],
+    [`import { judgeDraft } from '@/privileged/preview/draft'`, IMPORT],
+    [`export * from '../preview/fill.ts'`, IMPORT],
+    [`import('../preview/fill')`, RESTRICTED_SYNTAX],
+    [`require('@/privileged/preview/fill')`, RESTRICTED_SYNTAX],
+  ])('forbids %s in the worker and the rest of privileged/', async (code, ruleId) => {
+    for (const path of ['worker/build-release.ts', 'worker/process-request.ts', 'worker/__tests__/x.test.ts', 'trash/purge.ts', 'x.ts']) {
+      expect(await ruleIds(`apps/cms/src/privileged/${path}`, code), path).toEqual([ruleId]);
+    }
+  });
+  it('forbids it in the rest of the app, as all of privileged/', async () => {
+    for (const path of ['apps/cms/src/lib/x.ts', 'apps/cms/src/editor/x.ts', 'packages/schema/src/x.ts']) {
+      expect(await ruleIds(path, `import { fillDraft } from '@/privileged/preview/fill'`), path).toEqual([IMPORT]);
+    }
+  });
+  it('lets the preview use it, and the worker use what only sounds like it', async () => {
+    expect(await ruleIds('apps/cms/src/privileged/preview/draft.ts', `import { fillDraft } from './fill'; import { callRpc } from '../worker/rpc'`)).toEqual([]);
+    expect(await ruleIds('apps/cms/src/privileged/worker/x.ts', `import { previewPages } from '@/lib/preview-pages'`)).toEqual([]);
+  });
+});
+
 // M3-10 (spec §7.5): the preview token route handler may import its entry,
 // privileged/preview/token-route, and nothing else from privileged/; the other rules still apply.
 describe('preview token route exception', () => {

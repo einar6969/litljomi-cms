@@ -1,10 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { entryViews, isManuallyOrdered, isSingleton, listWorkspaceOf, previewMediaPath, structureItems } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import Form from 'next/form';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { ChangedDot, ChangedMark } from '@/editor/ChangedMark';
+import { NoteVisit } from '@/editor/here';
+import { KeptPage } from '@/editor/KeptPage';
 import { NewEntryButton } from '@/editor/NewEntryButton';
+import { readChanges } from '@/editor/server/people';
+import { reviewLine } from '@/editor/server/review-line';
+import { tenantPeopleAsEditor } from '@/privileged/editors/people-route';
 import { OpenSingleton } from '@/editor/OpenSingleton';
 import { entryHref, entrySiteUrl } from '@/editor/entry-url';
 import { entrySummary, WaitingSummary, type ListRow } from '@/editor/EntryCells';
@@ -16,8 +24,9 @@ import { ReturnMark } from '@/editor/ReturnMark';
 import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
+import { siteTime } from '@/editor/publish/controls';
 import { ListWorkspaceTabs } from '@/editor/ListWorkspaceTabs';
-import { entryEditor, introEditor, liveSingletonId, loadEntry } from '@/editor/server/entry-page';
+import { entryEditor, introEditor, liveSingletonId, loadEntry, namesOf } from '@/editor/server/entry-page';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
@@ -49,7 +58,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { SearchField } from '@/ui/SearchField';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
-import { requireUserId } from '@/lib/auth/session';
+import { currentUser, requireUserId } from '@/lib/auth/session';
 import { formatDate, formatDateTime } from '@/lib/icelandic-date';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
@@ -135,12 +144,14 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     userRead.catch(() => undefined);
     const entryId = await liveSingletonId(client, tenant.id, type.name);
     if (entryId !== null) {
+      // The names, for its notes and who has it open. Nothing waits for them.
+      const names = namesOf(tenantPeopleAsEditor(tenant.slug));
       const userId = await userRead;
       const loaded = await loadEntry(slug, type.name, entryId);
       // Gone, or in the trash, between the two reads: as when there is none. And only an entry marked
       // a singleton is the type's page: for a lone ordinary entry the action answers, as it always has.
       if (loaded && loaded.entry.status !== 'archived' && loaded.entry.singleton === true) {
-        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] });
+        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM], names });
       }
     }
     return (
@@ -158,8 +169,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const item = structureItems(manifest).find((i) => i.type === type.name);
   const intro = item?.intro;
   const introType = intro && getType(tenant.slug, intro.type);
+  // Auth's check of the editor, once: for the introduction's form and for noting the visit.
+  const userRead = currentUser().then((user) => user.id);
+  userRead.catch(() => undefined);
   const introRead =
-    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] })) : null;
+    intro && introType ? userRead.then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] })) : null;
   introRead?.catch(() => undefined);
   const list = client
     .from('entry_list')
@@ -212,13 +226,19 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   // A move's new order is followed to the site (stage 6) where the releases are automatic and the module
   // declares a page that proves the type's order; the switch fails closed (off).
   const declaresOrder = manual && Object.hasOwn(manifest.site, type.name) && typeof manifest.site[type.name]?.ordered === 'function';
-  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }, autoReleases] = await Promise.all([
+  const base = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
+  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }, autoReleases, userId, changes, review] = await Promise.all([
     ordered.range(0, state.page * LIST_PAGE_SIZE - 1),
     loadPublishProof(client, tenant.id),
     site,
     Promise.all(STATUS_FILTERS.map(countOf)),
     media,
     declaresOrder ? featureEnabled(client, 'shared_releases', tenant.id) : false,
+    userRead,
+    // What others changed since the reader's visit, for the dots: read before `<NoteVisit>` says they came.
+    // Across the tenant, so as many as the API gives; a read that fails shows no dots.
+    readChanges(client, tenant.id, 1000),
+    userRead.then((id) => reviewLine(client, tenant, id, type.name, heading, entryListHref(base, state, {}))),
   ]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const introduction = await introRead;
@@ -235,14 +255,32 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const siteUrlOf = (row: Row) => entrySiteUrl(siteBase, sitePath, { ...row, type: type.name });
   const fieldLabels = Object.fromEntries(Object.entries(type.fields).map(([key, field]) => [key, (field as { label: string }).label]));
   const now = new Date();
-  const base = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   const filtered = isFiltered(state);
   const dateOf = (row: Row): ListRow['date'] => {
     if (dateField === null || !dated || !row.sort_at) return null;
     const at = new Date(row.sort_at);
     return { iso: row.sort_at, text: dateField.kind === 'datetime' ? formatDateTime(at) : formatDate(at) };
   };
+  const changed = new Map((changes.ok ? changes.value : []).map((change) => [change.entry_id, change]));
+  // The names are looked up only where a row carries a dot, and stream in after it.
+  const people = rows.some((row) => changed.has(row.id))
+    ? tenantPeopleAsEditor(tenant.slug).then(
+        (answer) => (answer.ok ? answer : { ok: false as const }),
+        () => ({ ok: false as const }),
+      )
+    : null;
+  const markOf = (id: string): ListRow['mark'] => {
+    const change = changed.get(id);
+    if (!change || !people) return undefined;
+    const time = siteTime(change.saved_at, now);
+    return (
+      <Suspense fallback={<ChangedDot name={null} time={time} />}>
+        <ChangedMark peoplePromise={people} id={change.saved_by} time={time} />
+      </Suspense>
+    );
+  };
   const listRows: ListRow[] = rows.map((row) => ({
+    mark: markOf(row.id),
     id: row.id,
     href: entryHref(tenant.slug, type.name, row),
     siteUrl: siteUrlOf(row),
@@ -272,6 +310,9 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     <>
       {bar}
       <main className="page">
+        <NoteVisit tenantSlug={tenant.slug} userId={userId} />
+        {/* A stamp for this drawing: after „back“ a page Next kept is read again. */}
+        <KeptPage stamp={randomUUID()} />
         <SearchShortcut inputId="entry-search" />
         <ReturnMark />
         {placeTabs}
@@ -286,6 +327,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
               {filtered ? null : <WaitingSummary changed={counts.get('changed') ?? 0} drafts={counts.get('draft') ?? 0} />}
             </p>
           ) : null}
+          {review}
         </PageHeader>
         {introduction}
         {rows.length === 0 && !filtered ? (

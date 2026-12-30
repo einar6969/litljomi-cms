@@ -1,20 +1,24 @@
 import type { StructureNode } from '@litljomi/cms-schema';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { Confirmations, HeldBack, StaleLines } from '@/editor/ConfirmType';
 import { EntryThumb } from '@/editor/EntryThumb';
-import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry } from '@/editor/overview';
+import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
 import { waitingLine } from '@/editor/media/alt-round';
+import { dayDistance, DUE_LISTED, LISTED, shownOf, SHOWN, type Note, type People } from '@/editor/people';
+import type { HomePeople } from '@/editor/server/home-people';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref, type NewEntryType } from '@/editor/structure';
 import { t } from '@/i18n/is';
-import { reykjavikParts } from '@/lib/icelandic-date';
+import { formatDayHeading, reykjavikParts } from '@/lib/icelandic-date';
 import { HelpDialog } from '@/ui/HelpDialog';
 import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
-import { Notice } from '@/ui/Notice';
 import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
-
+import { Changes } from './Changes';
+import { UnreadLine, WaitingLine } from './WaitingLine';
+import { WhoAndWhen } from './Who';
 
 /**
  * The greeting by the clock in Reykjavík: „Góðan daginn, Anna.“ from 05:00, „Gott kvöld, Anna.“ from
@@ -42,6 +46,7 @@ export function trashLine(count: number, soonest: string, now: Date): string {
 type Props = {
   tenantSlug: string;
   tenantId: string;
+  userId: string;
   tenantName: string;
   givenName: string | null;
   structure: StructureNode[];
@@ -49,15 +54,40 @@ type Props = {
   /** The types „Ný færsla“ offers (`homeEntryTypes`). */
   newTypes: readonly NewEntryType[];
   overview: TenantOverviewData;
+  /** The images that wait for an alt text; null when they could not be counted. */
   missingAlt: number | null;
   now: Date;
+  /** What waits besides entries, and what others have changed (editor/server/home-people.ts). */
+  together: HomePeople;
+  /** The newest note on each entry row. */
+  notes: Read<ReadonlyMap<string, Note>>;
+  /** The names, for who wrote a note and who changed an entry; each waits in its own boundary. */
+  peoplePromise: Promise<People>;
+  /** „Sýna allar“ (`?breytingar=1`): everything of each kind, up to `LISTED`. */
+  showAll: boolean;
   /** The streamed parts, each in its own boundary: the figures, the timeline, the editors. */
   analytics: ReactNode | null;
   activity: ReactNode;
   editors: ReactNode;
 };
 
-function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, overview, now, draft }: { row: OverviewEntry; tenantSlug: string; tenantId: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; thumbs: ReadonlyMap<string, string | null>; overview: TenantOverviewData; now: Date; draft: boolean }) {
+/** „Birkir, í gær“: who wrote a note, and `when`. */
+function NoteBy({ peoplePromise, userId, note, when }: { peoplePromise: Promise<People>; userId: string; note: Note; when: string }) {
+  return (
+    <span className="home-note-by">
+      {/* The reader is known without the names. */}
+      {note.author_id === userId ? (
+        `${t.home.you}, ${when}`
+      ) : (
+        <Suspense fallback={when}>
+          <WhoAndWhen peoplePromise={peoplePromise} id={note.author_id} when={when} />
+        </Suspense>
+      )}
+    </span>
+  );
+}
+
+function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, overview, now, draft, note, peoplePromise, userId }: { userId: string; note: Note | undefined; peoplePromise: Promise<People>; row: OverviewEntry; tenantSlug: string; tenantId: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; thumbs: ReadonlyMap<string, string | null>; overview: TenantOverviewData; now: Date; draft: boolean }) {
   const href = editingHref(structure, tenantSlug, row.type, row);
   const thumb = thumbs.get(row.id);
   const label = typeLabel(row.type);
@@ -78,6 +108,15 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
           {label ? ` · ${label}` : ''}
           {draft ? ` · ${t.home.neverPublished}` : ''} · <time dateTime={row.updated_at}>{formatOverviewTime(row.updated_at, now)}</time>
         </span>
+        {note ? (
+          <span className="home-work-note">
+            <Icon name="note" />
+            <span className="home-work-note-w">
+              <span className="home-note-text">{note.text}</span>
+              <NoteBy peoplePromise={peoplePromise} userId={userId} note={note} when={dayDistance(note.written_on, now)} />
+            </span>
+          </span>
+        ) : null}
       </span>
       {canPublish ? (
         <PendingActions tenantId={tenantId} entryId={row.id} href={href} version={row.draft_version!} publishedVersion={row.published_draft_version ?? null} />
@@ -94,42 +133,47 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
 
 /**
  * The start page of I.2 (Einar, 2026-12-18): the greeting and the site's state in one sentence, „Ný
- * færsla“; then what waits for the editor, when anything does; then the figures and the most visited
- * pages (where the module has analytics), the timeline, the editors (where more than one edits), and
- * what needs a look. The parts that wait on others (Umami, the names) stream in their own boundaries.
+ * færsla“; then everything that waits for the editor, when anything does, and what others have changed
+ * since their last visit (decision 117); then the figures and the most visited pages (where the module
+ * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
-export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors }: Props) {
-  const { band, waiting, waitingTotal, showingWaiting, drafts, thumbs, trashSoon } = overview;
+export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll }: Props) {
+  const { band, waiting, waitingTotal, showingWaiting, drafts, draftsHeld, thumbs, trashSoon } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
+  const again = showAll ? `${base}?breytingar=1` : base;
+  const p = t.people;
   const waitingRows = waiting.ok ? waiting.value : [];
   const draftRows = drafts.ok ? drafts.value : [];
-  const hasWork = waitingRows.length > 0 || draftRows.length > 0 || !waiting.ok;
-  const waits = waitingTotal > 0;
-  const trash = trashSoon.count > 0 && trashSoon.soonest ? trashLine(trashSoon.count, trashSoon.soonest, now) : null;
+  const entriesUnread = !waiting.ok || !drafts.ok;
+  const due = shownOf(together.due.ok ? together.due.value : [], SHOWN.notes, showAll, DUE_LISTED);
+  // Said only beside the notes themselves: where they could not be read, that is what the page says.
+  const moreDue = together.due.ok && together.moreDue;
+  const stale = shownOf(together.stale.ok ? together.stale.value : [], SHOWN.stale, showAll);
+  const notesUnread = !together.due.ok || !notes.ok;
+  const soon = trashSoon.ok && trashSoon.value.count > 0 && trashSoon.value.soonest ? trashLine(trashSoon.value.count, trashSoon.value.soonest, now) : null;
   const alt = missingAlt !== null && missingAlt > 0 ? waitingLine(missingAlt).replace(/\.$/, '') : null;
-  const reminders = (
-    <>
-      {trash ? (
-        <Link href={`${base}/trash`} className="home-note" prefetch={false}>
-          <Icon name="trash" />
-          <span>{trash}</span>
-        </Link>
-      ) : null}
-      {alt ? (
-        <Link href={`${base}/assets/alt`} className="home-note" prefetch={false}>
-          <Icon name="images" />
-          <span>{alt}</span>
-        </Link>
-      ) : null}
-    </>
+  const hasWork =
+    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null;
+  const waits = waitingTotal > 0;
+  // A note that has its own line below is not said twice.
+  const dueShown = new Set(due.shown.map(({ item }) => item.id));
+  const noteOf = (id: string) => {
+    const note = notes.ok ? notes.value.get(id) : undefined;
+    return note && !dueShown.has(note.id) ? note : undefined;
+  };
+  const row = (entry: OverviewEntry, draft: boolean) => (
+    <WorkRow key={entry.id} row={entry} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={draft} note={noteOf(entry.id)} peoplePromise={peoplePromise} userId={userId} />
   );
+  const moreBesideStale = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0 || moreDue);
+  const staleTypes = together.stale.ok ? together.stale.value : [];
+  const fewer = showAll && (showingWaiting || draftsHeld || due.shown.length > SHOWN.notes || stale.shown.length > SHOWN.stale);
   return (
-    <>
+    <Confirmations>
       <header className="home-head">
         <div className="home-hello">
           {/* The page's h1 names the tenant, as every page's names itself; the greeting is the large line. */}
           <h1 className="kicker home-kicker">{tenantName}</h1>
-          <p className="greet home-greet">{greeting(givenName, now)}</p>
+          <p className="greet home-greet" tabIndex={-1}>{greeting(givenName, now)}</p>
           <p className="home-status">
             <span className={`home-dot home-dot-${waits ? 'wait' : band.tag ? 'live' : 'none'}`} aria-hidden="true" />
             <span>
@@ -161,47 +205,84 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
             <h2 id="home-work-h">{t.home.waiting}</h2>
             {waits ? <span className="home-muted">{t.home.waitingNote}</span> : null}
           </div>
-          {!waiting.ok ? <Notice tone="error">{t.editor.reference.loadError}</Notice> : null}
           <ul className="home-work-list">
-            {waitingRows.map((row) => (
-              <WorkRow key={row.id} row={row} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={false} />
+            {waitingRows.map((entry) => row(entry, false))}
+            {draftRows.map((entry) => row(entry, true))}
+            {entriesUnread ? <UnreadLine id="home-entries-unread" message={t.editor.reference.loadError} href={again} /> : null}
+            {notesUnread ? <UnreadLine id="home-notes-unread" message={p.notes.notRead} href={again} /> : null}
+            {due.shown.map(({ item, entry }) => (
+              <WaitingLine key={item.id} id={`home-due-${item.id}`} icon="calendar" href={editingHref(structure, tenantSlug, entry.type, entry)} action={t.home.open}>
+                <span className="home-line-title">{entry.title || t.entries.untitled}</span>
+                <span className="home-line-note">
+                  <span className="home-note-text">{item.text}</span>
+                  <NoteBy peoplePromise={peoplePromise} userId={userId} note={item} when={formatDayHeading(`${item.written_on}T00:00:00Z`, now)} />
+                </span>
+              </WaitingLine>
             ))}
-            {draftRows.map((row) => (
-              <WorkRow key={row.id} row={row} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft />
-            ))}
+            {showAll && moreDue ? (
+              <li className="home-line">
+                <span className="home-line-i">
+                  <Icon name="calendar" />
+                </span>
+                <span className="home-line-t">
+                  <span className="home-line-title">{p.notes.more}</span>
+                </span>
+              </li>
+            ) : null}
+            {together.stale.ok ? null : <UnreadLine id="home-stale-unread" message={p.review.notRead} href={again} />}
+            <StaleLines
+              tenantSlug={tenantSlug}
+              userId={userId}
+              limit={showAll ? LISTED : SHOWN.stale}
+              types={staleTypes.map(({ type, reviewed }) => ({
+                type,
+                label: typeLabel(type) ?? type,
+                text: (reviewed.by === 'confirmation' ? p.review.confirmed : p.review.changed).replace('{when}', dayDistance(reviewed.on, now)),
+                href: `${base}/${encodeURIComponent(type)}`,
+              }))}
+            />
+            {missingAlt === null ? <UnreadLine id="home-alts-unread" message={p.altsNotRead} href={again} /> : null}
+            {alt ? (
+              <WaitingLine id="home-alts" icon="images" href={`${base}/assets/alt`} action={p.writeAlts}>
+                <span className="home-line-title">{alt}</span>
+              </WaitingLine>
+            ) : null}
+            {trashSoon.ok ? null : <UnreadLine id="home-trash-unread" message={p.trashNotRead} href={again} />}
+            {soon ? (
+              <WaitingLine id="home-trash" icon="trash" href={`${base}/trash`} action={p.review.look}>
+                <span className="home-line-title">{soon}</span>
+              </WaitingLine>
+            ) : null}
           </ul>
-          {showingWaiting ? (
-            <Link href={base} className="home-more">
-              {t.overview.showFewer}
-            </Link>
-          ) : waitingTotal > waitingRows.length ? (
-            <Link href={`${base}?breytingar=1`} className="home-more">
-              {t.overview.showAll}
-            </Link>
-          ) : null}
-          {trash || alt ? <div className="home-notes">{reminders}</div> : null}
+          {showAll ? (
+            fewer ? (
+              <Link href={base} className="home-more">
+                {t.overview.showFewer}
+              </Link>
+            ) : null
+          ) : (
+            <HeldBack other={moreBesideStale} types={staleTypes.map(({ type }) => type)} limit={SHOWN.stale}>
+              <Link href={`${base}?breytingar=1`} className="home-more">
+                {t.overview.showAll}
+              </Link>
+            </HeldBack>
+          )}
         </section>
       ) : null}
+
+      <Changes changes={together.changes} thumbs={together.changeThumbs} status={overview.status} peoplePromise={peoplePromise} tenantSlug={tenantSlug} structure={structure} typeLabel={typeLabel} showAll={showAll} now={now} />
 
       <div className={analytics ? 'home-grid' : 'home-grid home-grid-quiet'}>
         {analytics ? <div className="home-grid-an">{analytics}</div> : null}
         <div className="home-grid-main">{activity}</div>
         <div className="home-grid-side">
           {editors}
-          {!hasWork && (trash || alt) ? (
-            <section className="home-aside" aria-labelledby="home-notes-h">
-              <h2 id="home-notes-h" className="home-aside-h">
-                {t.home.attention}
-              </h2>
-              <div className="home-notes home-notes-col">{reminders}</div>
-            </section>
-          ) : null}
         </div>
       </div>
 
       <p className="home-help">
         {t.home.helpLine} <HelpDialog label={t.home.helpLink} className="home-help-link" />
       </p>
-    </>
+    </Confirmations>
   );
 }

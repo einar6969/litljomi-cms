@@ -32,8 +32,10 @@ export type TenantOverviewData = {
   waitingTotal: number;
   /** `waiting` holds every waiting entry it can (`?breytingar=1` and more than `WAITING_SHOWN` wait). */
   showingWaiting: boolean;
-  /** Entries never published, not in the trash, newest first: at most `DRAFTS_SHOWN`. */
+  /** Entries never published, not in the trash, newest first: at most `DRAFTS_SHOWN`, or up to `WAITING_LIMIT` with `showWaiting`. */
   drafts: Read<OverviewEntry[]>;
+  /** There are drafts that `DRAFTS_SHOWN` holds back, listed or not: the page's „Sýna allar“ is for them too. */
+  draftsHeld: boolean;
   /**
    * The list picture of each entry the page shows with one (waiting, drafts, „Virkni“'s), by
    * entry id: the file's id, or null when the entry has none. An entry of a type without a picture is
@@ -43,10 +45,11 @@ export type TenantOverviewData = {
   /** The first page of „Virkni“ (editor/activity.ts). */
   activity: Read<ActivityFacts>;
   /** Entries in the trash that are deleted for good within `TRASH_WARNING_DAYS`, and the soonest. */
-  trashSoon: { count: number; soonest: string | null };
+  trashSoon: Read<TrashSoon>;
   status: Read<StatusSummary>;
 };
 
+export type TrashSoon = { count: number; soonest: string | null };
 type MediaRef = { entry_id: string; asset_id: string; type: string; path: string };
 
 type Answer<T> = { data: T | null; error: { code?: string } | null; count?: number | null };
@@ -55,12 +58,12 @@ type Query = PromiseLike<Answer<unknown>>;
 const ENTRY_COLUMNS = 'id, type, title, status, updated_at, updated_by, slug, first_published_at, archived_at, draft_version, published_draft_version';
 export const OVERVIEW_STATUS_COLUMNS = OVERVIEW_STATUS_FIELDS.join(', ');
 /** Unfinished drafts the start page lists. */
-export const DRAFTS_SHOWN = 3;
+export const DRAFTS_SHOWN = 2;
 // The trash warning's window lives beside the start page's wording (editor/overview.ts), which a
 // view may read; this server-only loader uses it for its read.
 export { TRASH_WARNING_DAYS };
 /** The waiting entries the start page lists before „Sýna allar“. */
-export const WAITING_SHOWN = 8;
+export const WAITING_SHOWN = 4;
 /** The `.in('id', ...)` list goes in the URL, so it stays short: what waits, and the entries whose picture is read. */
 const WAITING_LIMIT = 50;
 const PICTURES_LIMIT = 100;
@@ -68,7 +71,7 @@ const PICTURES_LIMIT = 100;
 const MAX_ROWS = 1000;
 
 /** Runs a read. A failure of any kind is a result with its code, never a throw to the error page. */
-async function settle<T>(query: Query, take: (answer: Answer<unknown>) => Read<T>): Promise<Read<T>> {
+export async function settle<T>(query: Query, take: (answer: Answer<unknown>) => Read<T>): Promise<Read<T>> {
   try {
     const answer = await query;
     return answer.error ? { ok: false, code: answer.error.code ?? 'unknown' } : take(answer);
@@ -77,7 +80,7 @@ async function settle<T>(query: Query, take: (answer: Answer<unknown>) => Read<T
   }
 }
 
-const rows = <T>(query: Query): Promise<Read<T[]>> => settle(query, ({ data }) => ({ ok: true, value: (data ?? []) as T[] }));
+export const rows = <T>(query: Query): Promise<Read<T[]>> => settle(query, ({ data }) => ({ ok: true, value: (data ?? []) as T[] }));
 
 /** Rows whose count must prove they are all of them: fewer rows than the count is capped, a failed read. */
 const allRows = <T>(query: Query): Promise<Read<T[]>> =>
@@ -121,8 +124,10 @@ export async function loadPublishProof(client: SupabaseClient, tenantId: string)
   return summarizeReads(status, abandoned);
 }
 
+const draftsRead = (showWaiting: boolean) => (showWaiting ? WAITING_LIMIT : DRAFTS_SHOWN + 1);
+
 /** What the page lists above „Virkni“, as read: the changed entries, the requests, and the unfinished drafts of the known types. */
-const readListed = (client: SupabaseClient, tenantId: string, known: readonly string[]) =>
+const readListed = (client: SupabaseClient, tenantId: string, known: readonly string[], showWaiting: boolean) =>
   Promise.all([
     allRows<{ id: string }>(
       client.from('entry_list').select('id', { count: 'exact' }).eq('tenant_id', tenantId).eq('status', 'changed').order('updated_at', { ascending: false }).limit(MAX_ROWS),
@@ -141,7 +146,8 @@ const readListed = (client: SupabaseClient, tenantId: string, known: readonly st
             .is('archived_at', null)
             .in('type', [...known])
             .order('updated_at', { ascending: false })
-            .limit(DRAFTS_SHOWN),
+            // One more than is shown, which tells whether any is held back.
+            .limit(draftsRead(showWaiting)),
         ),
   ]);
 
@@ -154,8 +160,11 @@ function listedBy([changed, status, abandoned, found]: Awaited<ReturnType<typeof
   const listed = waiting.slice(0, showingWaiting ? WAITING_LIMIT : WAITING_SHOWN);
   // A draft that already waits (a refused or unconfirmed first publish) is listed once, as waiting.
   const waitingSet = new Set(waiting);
-  const drafts = mapRead(found, (rows) => rows.filter((row) => !waitingSet.has(row.id)));
-  return { summary, changedIds, waiting, showingWaiting, listed, drafts, ids: new Set([...listed, ...(drafts.ok ? drafts.value.map((row) => row.id) : [])]) };
+  const unlisted = mapRead(found, (rows) => rows.filter((row) => !waitingSet.has(row.id)));
+  const drafts = mapRead(unlisted, (rows) => (showWaiting ? rows : rows.slice(0, DRAFTS_SHOWN)));
+  // Held back: more than are shown, or a read that was full and lost some of it to what waits.
+  const draftsHeld = unlisted.ok && found.ok && (unlisted.value.length > DRAFTS_SHOWN || (found.value.length === draftsRead(showWaiting) && unlisted.value.length < found.value.length));
+  return { summary, changedIds, waiting, showingWaiting, listed, drafts, draftsHeld, ids: new Set([...listed, ...(drafts.ok ? drafts.value.map((row) => row.id) : [])]) };
 }
 
 /** The types of the module's own lists and single pages. */
@@ -165,14 +174,14 @@ const knownTypes = (structure: StructureNode[]): string[] => {
 };
 
 /** The files these entries' drafts refer to, for their pictures. */
-const readRefs = (client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<MediaRef[]>> =>
+export const readRefs = (client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<MediaRef[]>> =>
   rows<MediaRef>(client.from('draft_asset_refs').select('entry_id, asset_id, type, path').eq('tenant_id', tenantId).in('entry_id', ids.slice(0, PICTURES_LIMIT)).order('asset_id'));
 
 /**
  * Each entry's picture, from its type: the first file at the type's path, by id, so a gallery shows the
  * same one each time. A picture is decoration: a failed read leaves the rows without one.
  */
-function thumbsOf(types: ReadonlyMap<string, string>, refs: Read<MediaRef[]>, mediaPathOf: (type: string) => string | null): ReadonlyMap<string, string | null> {
+export function thumbsOf(types: ReadonlyMap<string, string>, refs: Read<MediaRef[]>, mediaPathOf: (type: string) => string | null): ReadonlyMap<string, string | null> {
   const thumbs = new Map<string, string | null>();
   for (const [id, type] of types) if (mediaPathOf(type) !== null) thumbs.set(id, null);
   for (const ref of refs.ok ? refs.value : []) {
@@ -201,7 +210,16 @@ export async function loadTenantOverview(
     showWaiting,
     mediaPathOf = () => null,
     now = new Date(),
-  }: { tenantId: string; structure: StructureNode[]; showWaiting: boolean; mediaPathOf?: (type: string) => string | null; now?: Date },
+    onListed,
+  }: {
+    tenantId: string;
+    structure: StructureNode[];
+    showWaiting: boolean;
+    mediaPathOf?: (type: string) => string | null;
+    now?: Date;
+    /** Told the entries the page's rows are of as soon as they are known, so that what else is read of them waits for nothing more. */
+    onListed?: (entryIds: string[]) => void;
+  },
 ): Promise<TenantOverviewData> {
   const known = knownTypes(structure);
   const entries = () => client.from('entry_list');
@@ -217,19 +235,19 @@ export async function loadTenantOverview(
         return { ok: true, value: row ? { url: usableSiteUrl(row.base_url) } : null };
       },
     ),
-    readListed(client, tenantId, known),
+    readListed(client, tenantId, known, showWaiting),
     readActivity(client, source, null),
     // The warning: how many entries are deleted for good within TRASH_WARNING_DAYS, and the soonest.
-    settle<{ count: number; soonest: string | null }>(
+    settle<TrashSoon>(
       client.from('trash_list').select('purge_after', { count: 'exact' }).eq('tenant_id', tenantId).eq('kind', 'entry').lte('purge_after', horizon).order('purge_after').limit(1),
       ({ data, count }) => {
         const [first] = (data ?? []) as { purge_after: string }[];
-        return { ok: true, value: { count: typeof count === 'number' ? count : 0, soonest: first?.purge_after ?? null } };
+        return typeof count === 'number' ? { ok: true, value: { count, soonest: first?.purge_after ?? null } } : { ok: false, code: 'no_count' };
       },
     ),
   ]);
 
-  const { summary, changedIds, waiting, showingWaiting, listed, drafts, ids } = listedBy(reads, showWaiting);
+  const { summary, changedIds, waiting, showingWaiting, listed, drafts, draftsHeld, ids } = listedBy(reads, showWaiting);
   const page = await pageOf(client, source, newest, ids);
   const groups = page.ok ? page.value.groups : [];
   const bandReads = { site, changed: changedIds, status: summary };
@@ -238,7 +256,11 @@ export async function loadTenantOverview(
   const types = new Map<string, string>(entriesPictured(groups));
   for (const row of drafts.ok ? drafts.value : []) types.set(row.id, row.type);
   const withMedia = known.some((type) => mediaPathOf(type) !== null);
-  const pictured = [...new Set([...listed, ...[...types].flatMap(([id, type]) => (mediaPathOf(type) === null ? [] : [id]))])];
+  // The rows first: the read of pictures is bounded.
+  const rowsDrafted = drafts.ok ? drafts.value.map((row) => row.id) : [];
+  const pictured = [...new Set([...listed, ...rowsDrafted, ...types.keys()])].filter((id) => !types.has(id) || mediaPathOf(types.get(id)!) !== null);
+
+  onListed?.([...listed, ...rowsDrafted]);
 
   const needsCounts = needsPublishedCount(bandReads);
   const [waitingRows, refs, files, published, currentlyPublished] = await Promise.all([
@@ -264,9 +286,10 @@ export async function loadTenantOverview(
     waitingTotal: waiting.length,
     showingWaiting,
     drafts,
+    draftsHeld,
     thumbs,
     activity: mapRead(page, (found) => ({ ...found, states: statesOf(found.groups, reads[1]), thumbs, files })),
-    trashSoon: trashSoon.ok ? trashSoon.value : { count: 0, soonest: null },
+    trashSoon,
     status: summary,
   };
 }
@@ -281,7 +304,7 @@ export async function loadOlderActivity(
 ): Promise<Read<ActivityFacts>> {
   const known = knownTypes(structure);
   const source = { tenantId, types: known };
-  const [reads, first] = await Promise.all([readListed(client, tenantId, known), readActivity(client, source, before)]);
+  const [reads, first] = await Promise.all([readListed(client, tenantId, known, showWaiting), readActivity(client, source, before)]);
   const page = await pageOf(client, source, first, listedBy(reads, showWaiting).ids);
   if (!page.ok) return page;
   const { groups } = page.value;

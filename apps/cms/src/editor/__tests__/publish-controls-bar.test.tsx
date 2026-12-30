@@ -92,6 +92,8 @@ type Setup = {
   loadSite?: () => Promise<PublicationStatusRow | null>;
   /** The entry's own address on the site (EditorBar's `siteUrl`); null for a type with no page of its own. */
   siteUrl?: string | null;
+  /** The other pages „Forskoða“ can open. */
+  pages?: string[];
   /** EditorBar's `addressSure`: false while the address may still be the slug from before a first publish. */
   addressSure?: boolean;
   /** An entry of a list, whose controls have a column of their own from 1280 px (EditorBar's `column`). */
@@ -154,7 +156,7 @@ function Harness(setup: Setup) {
         save={<p role="status" className="save" />}
         saveWord={<span className="save" data-word={t.editor.saved} aria-hidden="true" />}
         blocked={false}
-        preview={{ entryId: ENTRY, version: 4, unsaved: () => false }}
+        preview={{ entryId: ENTRY, version: 4, unsaved: () => false, pages: setup.pages }}
         history={() => null}
         siteUrl={setup.siteUrl === undefined ? SITE : setup.siteUrl}
         addressSure={setup.addressSure}
@@ -629,6 +631,17 @@ describe('the focus when the action changes', () => {
     await act(async () => root.render(<Harness status={() => row()} changed />));
     await settle();
     expect(document.activeElement?.textContent).toBe(t.publish.publish);
+  });
+
+  it('with no address to open and nothing left to publish, it goes to „Forskoða“, never to the menu beside it', async () => {
+    let status = row({ release_status: 'building', release_number: null, sites_notified: 0, sites_live_ok: 0 });
+    await renderBar({ status: () => status, changed: true, siteLink: null, pages: ['/'] });
+    const birta = buttons(t.publish.publish)[0]!;
+    birta.focus();
+    status = row();
+    await renderBar({ status: () => status, changed: false, siteLink: null, pages: ['/'] });
+    expect(buttons(t.publish.publish)).toHaveLength(0);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(t.preview.openLabel);
   });
 
   it('a press elsewhere first: a later change pulls the focus nowhere', async () => {

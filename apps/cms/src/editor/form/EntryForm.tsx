@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { copyEntryAction, createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
+import { previewPagesAction } from '@/app/(editor)/t/[tenant]/preview-actions';
 import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -14,6 +15,8 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
+import { COLUMN, useMedia } from '@/ui/use-media';
+import { useHydrated } from '@/ui/useHydrated';
 import { useAutosave, type AutosaveState, type CreateDraft, type SaveDraft, type TheirVersion } from '../autosave';
 import { entryHref } from '../entry-url';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
@@ -23,10 +26,12 @@ import type { Gap } from '../publish/gaps';
 import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
 import { AskFirst } from '../publish/AskFirst';
+import { usePreviewPages } from '../publish/use-preview-pages';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
 import { historyPlace, moveAddress, noteMade } from '../new-entry';
+import { UntilSaved } from '../ConfirmType';
 import { leftStore, type LeftSaid } from '../left-unsaved';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
@@ -56,10 +61,16 @@ import { useFieldSets } from './undo';
 import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
 import { TitleInput } from './TitleInput';
+import { EntryNotes, NotedField, NotesProvider, NotesSaid } from './together/Notes';
+import { dropOpenNotes } from './together/open-notes';
+import { present } from './together/Present';
+import { NEW_ON_ENTRY } from './together/use-notes';
+import { useTogether, type TogetherRead } from './together/use-together';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
+const NO_READ: TogetherRead = {};
 
 /** A new entry's page (new-entry.ts): its own id, the type, where the tab keeps the copy, its address, and what is done when the entry is made after the form was left. */
 type Fresh = { pageId: string; type: string; slot: string; href: string; madeAway: () => void };
@@ -106,12 +117,20 @@ type Props = {
    * edited in place (`titleKey`).
    */
   fixedHeading?: string;
+  /** Under a single page's heading: when its content was last known right (`reviewLine`). */
+  review?: ReactNode;
   /** The form's parts under their headings (`formSections`), the title field left out unless `fixedHeading`. */
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
   siteUrl?: string | null;
   /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
   siteHome?: string | null;
+  /** The site's pages the entry's preview shows it on, after the one „Forskoða“ opens (`pagesBeside`). */
+  previewPages?: readonly string[];
+  /** The field that places the entry among its type's; absent for a single page, whose pages never change. */
+  placedBy?: string;
+  /** Reads those pages again once the entry may have moved to others. */
+  loadPreviewPages?: typeof previewPagesAction;
   /** The type's fields side by side in so many columns, where there is room (`TypeDefinition.columns`). */
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
@@ -130,6 +149,8 @@ type Props = {
   outOfDate?: () => boolean;
   /** The entries that refer to this one, as the page read them (ST-06). Null: the read failed. Absent: not asked. */
   uses?: readonly EntryUse[] | null;
+  /** The entry's notes, and the names of the tenant's people (decision 117). Absent: an introduction, which shows neither. */
+  together?: TogetherRead;
   /** Reads the history again after a request this page saw committed, and each „Sýna eldri“. */
   loadHistory?: typeof loadHistoryPage;
   /** Reads the last committed request again after one that ended before its commit. */
@@ -191,9 +212,13 @@ export function EntryForm({
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
+  review,
   sections: givenSections,
   siteUrl = null,
   siteHome = null,
+  previewPages,
+  placedBy,
+  loadPreviewPages = previewPagesAction,
   columns,
   workspace = null,
   frame = 'entry',
@@ -203,6 +228,7 @@ export function EntryForm({
   openPage = (href) => window.location.assign(href),
   outOfDate,
   uses,
+  together: togetherRead = NO_READ,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const latest = useRef(data);
@@ -218,10 +244,10 @@ export function EntryForm({
   }, []);
   const [store] = useState(() => unsavedStore(userId));
   // The entry's name as this form last saved it, or took it from a newer version: what the browser
-  // title says from then on (`browserTitle`), and how many times that has happened. Null until then:
-  // the page's own title is right.
-  const [saved, setSaved] = useState<{ title: string; count: number } | null>(null);
-  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), count: (last?.count ?? 0) + 1 })), [titleKey]);
+  // title says from then on (`browserTitle`), what places it among the others (`placedBy`), and how many
+  // times that has happened. Null until then: the page's own title is right.
+  const [saved, setSaved] = useState<{ title: string; place: unknown; count: number } | null>(null);
+  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), place: placedBy === undefined ? null : values[placedBy], count: (last?.count ?? 0) + 1 })), [titleKey, placedBy]);
   // WR-05: what the last save said the draft still lacks. It is of the saved draft, a beat behind what
   // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
   const savedGaps = useSavedGaps(fresh ? 0 : initialVersion, initialGaps, initialData);
@@ -432,6 +458,14 @@ export function EntryForm({
     initialSite: initialHistory?.site,
     loadSite,
   });
+  // The pages „Forskoða“ offers beside the first: of the saved draft, whose date may have moved it.
+  const beside = usePreviewPages({
+    entryId,
+    initial: previewPages,
+    place: placedBy === undefined ? undefined : saved ? saved.place : initialData[placedBy],
+    publishedVersion: publication.publishedVersion,
+    load: placedBy === undefined ? undefined : loadPreviewPages,
+  });
   const { pages, afterLive } = useWorkspacePages({ workspace, tenantId: tenant.id, live: publication.check === 'draw' });
   const here = workspace?.pages.find((page) => page.type === workspace.current);
   // Whether this form holds what the site does not: typed and not yet saved, changed since it was
@@ -442,6 +476,9 @@ export function EntryForm({
   const toPublish = !publication.published || publication.publishing || publication.changed || publication.state?.tone === 'error' || pendingData() !== null;
   const stuck = blocked || autosave.state === 'error';
   const leaving = useMemo(() => ({ settle, stuck }), [settle, stuck]);
+  // Which side the notes' card is on; null until the page knows its width, when the stylesheet decides.
+  const wide = useMedia(COLUMN);
+  const side = !useHydrated() ? null : wide && frame === 'entry' ? 'column' : 'under';
   const heading = useRef<HTMLDivElement>(null);
   // The history as the page read it, and again each time this page sees a publish or a withdrawal
   // committed (the new version is then in it, on its way) and settled: it shows without a reload. The
@@ -474,6 +511,10 @@ export function EntryForm({
   }, [settled, loadHistory, tenant.id, entryId]);
   // R16: the fields a refused publish names, in the form's order, until another request answers.
   const order = useMemo(() => [...(titleField ? [titleField.key] : []), ...sections.flatMap((p) => p.keys)], [titleField, sections]);
+  // Decision 117: the notes, who else has the entry open, and who saved it last. The title typed as the heading
+  // has no label for a note to stand at, so a note on it shows with the entry's own.
+  const labelled = useMemo(() => new Set(order.filter((key) => key !== titleField?.key && fieldsByKey.has(key))), [order, titleField, fieldsByKey]);
+  const together = useTogether({ tenantSlug: tenant.slug, userId, entryId: inline ? null : entryId, version: autosave.version, draft: history.draft, read: togetherRead, onForm: labelled });
   // The fields as the form has them, for the history and what a version is compared by.
   const inOrder = useMemo(() => [...order.flatMap((key) => fieldsByKey.get(key) ?? []), ...fields.filter((f) => !order.includes(f.key))], [order, fieldsByKey, fields]);
   const { answering, titles } = publication;
@@ -529,7 +570,9 @@ export function EntryForm({
         key={`${f.key}:${generation}:${outside.mark(f.key)}`}
         // A card with a fixed place takes its share of the row by its picture's shape.
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
+        onFocus={(e) => together.notes.focused(f.key, e)}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
+        <NotedField field={f.key} label={f.label}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
           <Refused.Provider value={refusedAtControl(f.key, problems)}>
             <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
@@ -545,6 +588,7 @@ export function EntryForm({
         {shortcuts.filter((s) => s.after === f.key).map((s) => (
           <ImageShortcut key={s.href} shortcut={s} />
         ))}
+        </NotedField>
       </div>
     );
   };
@@ -608,7 +652,7 @@ export function EntryForm({
     save: <SaveLine state={autosave.state} pending={pending} asked={saveAsked} nothing={untouched} />,
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
-    preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
+    preview: { entryId, fieldLabels, version: autosave.version, pages: beside.pages, onPages: beside.set, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
     history: (panel: HistoryFrame) => entryId === null ? null : (
       <RevisionHistory
         {...panel}
@@ -715,7 +759,12 @@ export function EntryForm({
       </EditorTenantProvider>
     );
 
+  // One card, in the column where the window has it, else under the title, where it stands only with something in it.
+  const memos = (place: 'column' | 'under') => (place === side || side === null ? <EntryNotes notes={together.notes} place={place} labels={fieldLabels} /> : null);
+  const under = together.notes.any || !together.notes.read || together.notes.writing.has(NEW_ON_ENTRY) ? memos('under') : null;
   const refusedTitle = titleField && refusedByKey.get(titleField.key);
+  // „Síðast yfirfarið“ stands only until the draft is saved anew.
+  const reviewed = review ? <UntilSaved saved={saved !== null}>{review}</UntilSaved> : null;
   const header = workspace ? (
     <>
       <div ref={heading}>
@@ -725,10 +774,11 @@ export function EntryForm({
         </PageHeader>
       </div>
       <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />
+      {reviewed}
     </>
   ) : frame === 'page' ? (
     <div ref={heading}>
-      <PageHeader title={fixedHeading ?? title} />
+      <PageHeader title={fixedHeading ?? title}>{reviewed}</PageHeader>
     </div>
   ) : null;
 
@@ -736,6 +786,7 @@ export function EntryForm({
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
         <CopiedProvider value={copied}>
+        <NotesProvider value={together.notes}>
         {browserTitle}
         <FormKeys onSave={askSave} />
         {/* WR-17, WR-10: what a publish asks first, whichever of this entry's controls it was pressed in. */}
@@ -767,7 +818,7 @@ export function EntryForm({
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} usesKnown={usesKnown} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
+            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} usesKnown={usesKnown} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => (abandon(), dropOpenNotes(userId, entryId))} /> : null
           }
           scope={
             workspace && here
@@ -779,10 +830,16 @@ export function EntryForm({
                 }
               : undefined
           }
+          here={present(together.present)}
+          lastSaved={together.lastSaved}
+          memos={frame === 'entry' ? memos('column') : null}
+          // The column has the card's own button, and so has the card under the title.
+          note={{ offered: side !== 'column' && under === null, write: () => together.notes.start({ field: null, fromMenu: true }), made: together.notes.made, returnFocus: together.notes.returnFocus }}
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
         {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
         {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
+        <NotesSaid notes={together.notes} />
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />
@@ -814,6 +871,7 @@ export function EntryForm({
                 ) : null}
               </div>
             )}
+            {under}
             {sections.map((part, i) => (
               <FormPart key={i} part={part} index={i} columns={columns} lists={part.keys.length === 1 && isListNamed(fieldsByKey.get(part.keys[0]!), part.label)}>
                 {part.keys.map((key) => field(key, part))}
@@ -822,6 +880,7 @@ export function EntryForm({
           </form>
           {uses === undefined ? null : <EntryUses uses={uses} />}
         </div>
+        </NotesProvider>
         </CopiedProvider>
       </LeavingProvider>
     </EditorTenantProvider>

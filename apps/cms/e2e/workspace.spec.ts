@@ -274,7 +274,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     await page.getByRole('link', { name: /^Mynd við kynningu/ }).click();
     // The first open of a single page makes its entry and goes on to the entry's own address.
     await page.waitForURL(/\/t\/dld\/site-images\/[0-9a-f-]{36}$/);
-    await expect(list(page, 'Mynd við kynningu').getByRole('button').first()).toBeFocused();
+    await expect(list(page, 'Mynd við kynningu').getByRole('button', { name: t.picker.confirmOne }).first()).toBeFocused();
     await expect(list(page, 'Mynd efst')).toContainText('Myndbandið birtist hér.');
     await list(page, 'Mynd efst').getByRole('button', { name: t.picker.confirmOne }).last().click();
     const picker = page.getByTestId('library-picker');
