@@ -579,7 +579,7 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
   // its dots and „Allt er rétt“. (A source that fails has no picture: it would fail for every screen at once.)
   'people-start': { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
   'people-start-all': { path: '?breytingar=1', widths: [[1440, 900], [1024, 900], [375, 812]] },
-  'people-list': { path: '/partner' },
+  'people-list': { path: '/partner', widths: [[1440, 900], [1024, 900], [375, 812]] },
   // WR-04, WR-06: help under „Location“, help under „End date“ for a workshop, and the rule that it is not before the start.
   'field-help': {
     path: ({ help }) => `/event/${help}`,
@@ -693,7 +693,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 // Increment 8: the one editor of a site, with the word about it.
 test.describe('alone', () => {
   test.use({ storageState: LOOK_ALONE_SESSION });
-  take('start-alone', { path: '', open: async (page) => expect(page.getByText(t.people.alone.text)).toBeVisible() }, 'labak');
+  take('start-alone', { path: '', widths: [[1440, 900], [1024, 900], [375, 812]], open: async (page) => expect(page.getByText(t.people.alone.text)).toBeVisible() }, 'labak');
 });
 test.describe('demo', () => {
   test.use({ storageState: LOOK_DEMO_SESSION });
