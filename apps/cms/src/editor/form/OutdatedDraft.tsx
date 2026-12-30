@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { updateDraftSchemaAction, type UpdateDraftSchemaResult } from '@/app/(editor)/t/[tenant]/actions';
+import { unschedulePublishAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
@@ -19,7 +20,7 @@ type Props = {
   loadStatus?: Parameters<typeof PublishPanel>[0]['loadStatus'];
 };
 
-type State = 'idle' | 'updating' | 'done' | 'conflict' | 'signed_out' | 'failed' | 'cannot';
+type State = 'idle' | 'updating' | 'done' | 'conflict' | 'signed_out' | 'failed' | 'cannot' | 'locked';
 
 
 /**
@@ -52,6 +53,8 @@ export function OutdatedDraft({ entryId, version, published, fieldLabels, update
         return setState('conflict');
       case 'auth':
         return setState('signed_out');
+      case 'draft_locked':
+        return setState('locked');
       case 'upcast_failed':
       case 'invalid':
         return setState('cannot');
@@ -60,8 +63,16 @@ export function OutdatedDraft({ entryId, version, published, fieldLabels, update
     }
   };
 
+  // A time is set for this draft to be published, which it can't be as it is: cancelled first, then updated.
+  const cancelAndRun = async () => {
+    setState('updating');
+    const cancelled = await unschedulePublishAction(entryId).catch(() => null);
+    if (cancelled === null || 'error' in cancelled) return setState('failed');
+    await run();
+  };
+
   const busy = state === 'updating' || state === 'done';
-  const canRetry = state !== 'conflict' && state !== 'cannot';
+  const canRetry = state !== 'conflict' && state !== 'cannot' && state !== 'locked';
 
   return (
     <div className="ed">
@@ -77,6 +88,20 @@ export function OutdatedDraft({ entryId, version, published, fieldLabels, update
             </div>
           ) : null}
         </Notice>
+        {state === 'locked' ? (
+          <Notice as="div" tone="warning" role="alert">
+            <strong>{t.editor.lockedForm.title}</strong>
+            <p>
+              {t.editor.outdated.locked}
+              {published ? null : ` ${t.editor.outdated.lockedLeaves}`}
+            </p>
+            <div className="note-acts">
+              <Button size="sm" onClick={() => void cancelAndRun()}>
+                {t.editor.outdated.cancelAndUpdate}
+              </Button>
+            </div>
+          </Notice>
+        ) : null}
         <Outcome state={state} />
       </div>
       <PublishPanel

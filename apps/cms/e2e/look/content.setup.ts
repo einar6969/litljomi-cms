@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
+import { ageFileChange, arrangeLinks, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
@@ -121,6 +121,24 @@ test('content', async ({ page }) => {
     await rpc('schedule_unpublish', { p_entry_id: others[i], p_due_at: at.toISOString() });
   }
 
+  // And one that waits to be published, with a list, texts and a time to leave the site to follow.
+  await setSwitch('dld', 'scheduled_publishing', true);
+  const locked = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `birtist-${run}`, p_schema_version: 1 })) as string;
+  await save(locked, { title: 'Vetrargarðurinn', lead: 'Upplýstur garður sem er opinn allan veturinn', images: items([image(0), image(1)]) }, 'Vetrargarðurinn');
+  const soon = new Date(Date.now() + 86_400_000);
+  soon.setUTCHours(9, 0, 0, 0);
+  await rpc('schedule_publish', { p_entry_id: locked, p_expected_version: 2, p_due_at: soon.toISOString() });
+  await rpc('schedule_unpublish', { p_entry_id: locked, p_due_at: new Date(soon.getTime() + 14 * 86_400_000).toISOString() });
+
+  // ST-03: what the weekly link check would have found, one of each kind and an address in several projects.
+  await setSwitch('dld', 'link_check', true);
+  await arrangeLinks('dld', [
+    { address: 'https://www.example.is/verkefni/2019/skipulagstillaga-vid-hofnina.pdf', state: 'broken', entries: [projects[0]!, projects[1]!, others[0]!], days: 9 },
+    { address: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', state: 'broken', entries: [others[1]!], days: 3 },
+    { address: 'https://is.example.org/wiki/G%C3%B6ngust%C3%ADgar', state: 'repaired', entries: [projects[1]!], days: 2 },
+    { address: 'https://www.example.com/keppnir/urslit', state: 'uncertain', entries: [others[2]!, others[3]!], days: 1 },
+  ]);
+
   // Increment 6: a draft that „Halda minni útgáfu“ replaced, and the one that replaced it, taken over in its turn.
   const replaced = await bare('Bryggjusvæðið', 2);
   const over = (version: number, data: object, title: string) =>
@@ -137,7 +155,7 @@ test('content', async ({ page }) => {
   await save(noted, { title: 'Garður á þaki', lead: 'Skjólgóður garður á þaki fjölbýlishúss við höfnina', images: items([image(1), image(2)]) }, 'Garður á þaki');
   await lookNotes({ entry: noted, me: mine!.updated_by });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, leaving: others[0]!, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, leaving: others[0]!, locked, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
 test('the one editor of a site', async ({ page }) => {

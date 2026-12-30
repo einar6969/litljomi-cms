@@ -26,7 +26,7 @@ import { callRpc } from '../worker/rpc';
  * `sendEditorMail` never throws: a mail that fails must never fail what it reports. The record holds
  * no address, subject or text, and nothing here logs one.
  */
-export type MailKind = 'publish_unconfirmed' | 'publish_resolved' | 'withdrawal_failed' | 'help_request' | 'help_receipt';
+export type MailKind = 'publish_unconfirmed' | 'publish_resolved' | 'withdrawal_failed' | 'publication_failed' | 'help_request' | 'help_receipt';
 
 /** A mail the database has given out, and the attempt this is. */
 export type MailClaim = { id: string; attempt: number; kind: MailKind; tenantId: string; userId: string };

@@ -11,6 +11,7 @@ import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { isSingular } from '@/editor/overview';
 import { tooSmall } from '../guide';
+import { LockedAlt } from '../locked';
 import { useRefusedItems } from '../refused-items';
 import { useEditorTenant } from '../tenant-context';
 import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
@@ -140,6 +141,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
                 </AssetCrop>
               </button>
               <Grip name={name} index={index} drag={drag} move={list.move} className="pic-grip" />
+              <LockedAlt alt={item.value?.alt} />
             </li>
           );
         })}

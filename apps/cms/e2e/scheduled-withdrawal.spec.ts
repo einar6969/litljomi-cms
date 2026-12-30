@@ -1,14 +1,14 @@
 // Decision 113.1: an editor sets when an entry leaves the site. In a browser: the question's „Síðar“, the line
 // that says what waits, the ways to move it and to cancel it, „Á dagskrá“ on the start page, and the phone. The
 // sweep doesn't run under the e2e, so that the time comes and the entry leaves is
-// scheduled-withdrawal.integration.test.ts's. As editor_demo, with the switch on for this file only.
+// schedules.integration.test.ts's. As editor_demo, with the switch on for this file only.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { toSiteInput } from '../src/lib/icelandic-date';
 import { setSwitch } from './support/console-admin';
 import { newDemoEvent } from './support/demo-release';
-import { chooseFromMenu } from './support/entry-bar';
+import { chooseFromMenu, untilHydrated } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -18,7 +18,7 @@ test.beforeAll(() => setSwitch('demo', 'scheduled_withdrawal', true));
 test.afterAll(() => setSwitch('demo', 'scheduled_withdrawal', false));
 
 const s = t.publish.schedule;
-/** Committed: the entry is published, and a time can be set, whatever the demo site has shown by then. */
+/** The demo site has shown it. */
 const PUBLISHED = { timeout: 60_000 };
 const question = (page: Page) => page.getByTestId('unpublish-dialog');
 const line = (page: Page) => page.getByTestId('schedule-line').filter({ visible: true });
@@ -29,12 +29,12 @@ async function publishedEvent(page: Page): Promise<{ title: string; slug: string
   const title = `Tímasett ${randomBytes(3).toString('hex')}`;
   const { slug } = await newDemoEvent(page, title);
   await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
-  await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toHaveCount(0, PUBLISHED);
-  await expect(async () => {
-    await page.reload();
-    await chooseFromMenu(page, t.publish.unpublishMenu);
-    await expect(question(page)).toBeVisible({ timeout: 2_000 });
-  }).toPass(PUBLISHED);
+  // Not „Birta“ gone, which the press itself does: a page reloaded then may take the request with it.
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, PUBLISHED);
+  await page.reload();
+  await untilHydrated(page, t.entries.bar.more);
+  await chooseFromMenu(page, t.publish.unpublishMenu);
+  await expect(question(page)).toBeVisible();
   return { title, slug };
 }
 

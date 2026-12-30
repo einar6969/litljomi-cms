@@ -22,7 +22,7 @@ type Props = { tenantId: string; tenantSlug: string; libraryHref: string; initia
 
 /** What was answered in one entry: how many texts, how many decorations, and a picture to know it by. */
 type Answered = { texts: number; decorative: number; thumb: string | null };
-type Problem = 'gone' | 'outdated' | 'failed' | 'auth' | 'loadFailed';
+type Problem = 'gone' | 'outdated' | 'locked' | 'failed' | 'auth' | 'loadFailed';
 
 /** The entries of a session are read this many at a time (`altEntriesAction`'s limit). */
 const ENTRIES_AT_ONCE = ROUND_SIZE * 2;
@@ -97,7 +97,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
       setUnsaved('alt' in said ? said.alt : null);
       return true;
     }
-    setProblem(result.code === 'auth' || result.code === 'outdated' ? result.code : 'failed');
+    setProblem(result.code === 'auth' || result.code === 'outdated' || result.code === 'locked' ? result.code : 'failed');
     return false;
   };
 

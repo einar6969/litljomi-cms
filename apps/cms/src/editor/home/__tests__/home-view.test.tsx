@@ -16,6 +16,7 @@ vi.mock('../NewEntryMenu', () => ({ NewEntryMenu: () => null }));
 vi.mock('../PendingActions', () => ({ PendingActions: () => null }));
 vi.mock('server-only', () => ({}));
 const { HomeView } = await import('../HomeView');
+const { linksCookie } = await import('../links-line');
 
 const NOW = new Date('2026-12-30T12:00:00Z');
 const PEOPLE: People = { ok: true, you: 'me', people: [{ id: 'birkir', name: 'Birkir Valsson', litljomi: false }, { id: 'staff', name: null, litljomi: true }], invitations: 0 };
@@ -39,15 +40,16 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
   status: { ok: false, code: 'x' },
   ...over,
 });
-const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] } };
+const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] }, links: { ok: true, value: { broken: 0, repaired: 0, newest: null } } };
 
-type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People };
-async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE }: Over = {}) {
+type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; linksSeen?: string; showAll?: boolean; people?: People };
+async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, linksSeen, showAll = false, people = PEOPLE }: Over = {}) {
   const stream = await renderToReadableStream(
     <HomeView
       tenantSlug="acme"
       tenantId="t1"
       userId="u1"
+      linksSeen={linksSeen}
       tenantName="Acme"
       givenName={null}
       structure={[]}
@@ -135,6 +137,34 @@ describe('„Bíður þín“', () => {
     // Notes that could not be read are said to be that, and nothing more.
     const unread = await render({ together: { due: { ok: false, code: 'x' }, moreDue: true }, showAll: true });
     expect(lines(unread).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+  });
+
+  it('says how many links don\'t work and how many work again, and leads to the list', async () => {
+    const said = async (broken: number, repaired: number) => lines(await render({ together: { links: { ok: true, value: { broken, repaired, newest: '2026-12-20T09:00:00Z' } } } })).map((line) => line.querySelector('.home-line-t')!.textContent);
+    expect(await said(2, 0)).toEqual(['2 tenglar virka ekki']);
+    expect(await said(21, 1)).toEqual(['21 tengill virkar ekki1 tengill er kominn í lag']);
+    expect(await said(0, 3)).toEqual(['3 tenglar eru komnir í lag']);
+    const page = await render({ together: { links: { ok: true, value: { broken: 1, repaired: 0, newest: '2026-12-20T09:00:00Z' } } } });
+    expect(link(page, t.people.review.look)?.getAttribute('href')).toBe('/t/acme/links');
+  });
+
+  it('leaves the links out once they were put away, until one is found or repaired after that', async () => {
+    const newest = '2026-12-20T09:00:00Z';
+    const seen = linksCookie('/t/acme', newest, true);
+    expect(seen).toMatch(/^links_seen=\d+; Path=\/t\/acme; Max-Age=604800; SameSite=Lax; Secure$/);
+    const linksSeen = seen.slice('links_seen='.length, seen.indexOf(';'));
+    const at = async (found: string, cookie: string | undefined) => lines(await render({ linksSeen: cookie, together: { links: { ok: true, value: { broken: 1, repaired: 0, newest: found } } } })).length;
+    expect(await at(newest, linksSeen)).toBe(0);
+    expect(await at('2026-12-21T09:00:00Z', linksSeen)).toBe(1);
+    expect(await at(newest, undefined)).toBe(1);
+    expect(await at(newest, 'x')).toBe(1);
+    // What couldn't be read is said all the same.
+    expect(lines(await render({ linksSeen, together: { links: { ok: false, code: 'x' } } }))).toHaveLength(1);
+  });
+
+  it('says that the links could not be read, never that none is broken', async () => {
+    const page = await render({ together: { links: { ok: false, code: 'x' } } });
+    expect(lines(page).map((line) => line.textContent)).toEqual([expect.stringContaining(t.links.notRead)]);
   });
 
   it('keeps a note that fell due long ago, with its day and author', async () => {

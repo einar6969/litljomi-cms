@@ -52,7 +52,7 @@
   }
 
   /* Whole lists under one another are parts of the page: a hairline between them, as between sections. */
-  .ed-sec:not(.ed-cols) > [data-field]:has(> .lv) + [data-field]:has(> .lv) {
+  .ed-sec:not(.ed-cols) > [data-field]:has(> .as-one > .lv) + [data-field]:has(> .as-one > .lv) {
     margin-top: 12px;
     padding-top: 28px;
     border-top: 1px solid var(--border);
@@ -219,6 +219,14 @@
     border-color: var(--ink);
     background: var(--subtle);
     color: var(--ink);
+  }
+
+  /* While the entry is locked (locked.tsx), as a disabled button. */
+  .pic-new:disabled {
+    border-color: var(--border);
+    background: var(--muted);
+    color: var(--ink-subtle);
+    cursor: not-allowed;
   }
 
   /* What a picture's corner offers: on hover and focus with a pointer, always on a touch screen. */
@@ -497,7 +505,7 @@
     font: 500 13px/18px var(--body);
   }
 
-  [data-refused] > .fld .refc {
+  [data-refused] > .as-one > .fld .refc {
     border-color: var(--danger);
     background: var(--danger-bg);
   }

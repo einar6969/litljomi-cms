@@ -190,8 +190,8 @@ select table_privs_are('cms', 'site_deliveries', 'service_role', array['SELECT',
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.publish_requests') $$,
   $$ values ('status', 'UPDATE'), ('claimed_at', 'UPDATE'), ('attempts', 'UPDATE'), ('error', 'UPDATE'),
             ('revision_id', 'UPDATE'), ('release_id', 'UPDATE'),
-            -- What a schedule asks for, and nothing else: private.check_scheduled_request (153_timed_withdrawal).
-            ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('requested_by', 'INSERT'), ('scheduled_for', 'INSERT') $$,
+            -- What a schedule asks for, and nothing else: private.check_scheduled_request (153_timed_withdrawal, 156_timed_publication).
+            ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('draft_version', 'INSERT'), ('requested_by', 'INSERT'), ('scheduled_for', 'INSERT') $$,
   'service_role: update the worker-owned columns of publish_requests, and insert what a schedule asks for, only');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.releases') where priv <> 'INSERT' $$,
   $$ values ('status', 'UPDATE'), ('bundle_path', 'UPDATE'), ('delivered_at', 'UPDATE'), ('error', 'UPDATE'),
@@ -268,8 +268,8 @@ select is_empty($$ select tablename, policyname from pg_catalog.pg_policies
 
 select triggers_are('cms', 'publish_requests', array['publish_requests_force_actor', 'publish_requests_check_actor',
     'publish_requests_audit_insert', 'publish_requests_audit_update', 'publish_requests_bound_error',
-    'publish_requests_redeliver', 'publish_requests_check_scheduled'],
-  'publish_requests triggers: force_actor and check_actor on requested_by (decision 11), the audit triggers (Task 10), the error bound (M5-02) and a send again''s refusals and date (133_send_again), and that a schedule asked (153_timed_withdrawal)');
+    'publish_requests_redeliver', 'publish_requests_check_scheduled', 'publish_requests_end_following_schedule'],
+  'publish_requests triggers: force_actor and check_actor on requested_by (decision 11), the audit triggers (Task 10), the error bound (M5-02) and a send again''s refusals and date (133_send_again), that a schedule asked (153_timed_withdrawal), and what ends the times that wait (156_timed_publication)');
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (owner context: auth.uid() is null, so requested_by keeps the given value).
@@ -530,7 +530,7 @@ select throws_ok($$ update cms.publish_requests set draft_version = 7 where id =
   '42501', null, 'service_role cannot change the requested draft version');
 select throws_ok($$ insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by)
   values (tests.tenant('labak'), tests.entry('c301'), 'publish', 1, tests.persona('editor_labak')) $$,
-  '42501', null, 'service_role cannot insert requests (editors create them)');
+  '23514', 'publish_requests: no schedule asks for this', 'service_role cannot insert requests no schedule asks for (editors create them)');
 select throws_ok($$ delete from cms.publish_requests $$, '42501', null, 'service_role cannot delete requests');
 
 -- Releases: one building release per tenant (§7.1).

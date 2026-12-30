@@ -9,6 +9,7 @@ import { callRpc } from '../worker/rpc';
 import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps, type MailOutcome } from './editor-mail';
 import { helpReceiptMail } from './help-mail';
 import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from './publish-mail';
+import { publicationMail } from './publication-mail';
 import { withdrawalMail } from './withdrawal-mail';
 
 /** Mails the step sends in one sweep at most; it also stops at the first the mail service does not take. */
@@ -63,6 +64,7 @@ const dueRows = z.object({
 });
 
 /** Withdrawals an editor had set a time for, that did not go through (decision 113.1). */
+const publicationRows = z.array(z.object({ request_id: z.uuid() }));
 const withdrawalRows = z.array(z.object({ request_id: z.uuid(), outcome: z.enum(['failed', 'unconfirmed']) }));
 
 export type DueMailOptions = Partial<Pick<MailDeps, 'now' | 'send' | 'config' | 'raise'>> & { runDeadline?: number };
@@ -127,6 +129,15 @@ export async function sendDueMails(db: SupabaseClient, options: DueMailOptions =
       if (claim === null) continue;
       tried += 1;
       if (!goOn(await sendEditorMail(deps, claim, () => withdrawalMail(outcome, claim, origin)))) return;
+    }
+    if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+    const publications = publicationRows.parse(await callRpc(db, 'editor_mail_publications_due', { p_now: new Date(deps.now()).toISOString(), p_limit: MAILS_LISTED }));
+    for (const { request_id } of publications) {
+      if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+      const claim = await claimMail(deps, 'publication_failed', request_id);
+      if (claim === null) continue;
+      tried += 1;
+      if (!goOn(await sendEditorMail(deps, claim, () => publicationMail(claim, origin)))) return;
     }
   } catch (error) {
     if (isMissingFunction(error)) console.warn('[editor-mail] skipped, the database lacks a function it reads');

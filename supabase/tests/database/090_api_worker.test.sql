@@ -112,6 +112,11 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_record_alert', 'void'),
             -- Timed withdrawal (153_timed_withdrawal).
             ('worker_fire_schedules', 'TABLE(request_id uuid, tenant_id uuid, entry_id uuid, action text, scheduled_for timestamp with time zone, rejected boolean)'),
+            -- The weekly link check (155_link_check).
+            ('worker_begin_link_check', 'TABLE(release_id uuid, tenant_slug text, release_number integer, bundle_path text)'),
+            ('worker_store_links', 'boolean'),
+            ('worker_claim_link', 'TABLE(tenant_id uuid, address text, claimed_at timestamp with time zone)'),
+            ('worker_record_link', 'text'),
             -- M3-10 (103_preview_secrets).
             ('worker_preview_sites', 'TABLE(id uuid, preview_url text, preview_secret text)'),
             ('admin_set_preview_secret', 'void'),

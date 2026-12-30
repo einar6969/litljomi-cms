@@ -245,7 +245,7 @@ test('an upload keeps the view in use and offers the newest files; a pasted pict
     await pastePicture(page, 'image.jpg', true);
     await expect(page.getByTestId('field-image-preview')).toHaveCount(0);
     // The focus on the field's own button: the picture is uploaded into the field.
-    const image = page.locator('fieldset').filter({ has: page.locator('#field-image') });
+    const image = page.locator('fieldset.fld').filter({ has: page.locator('#field-image') });
     await image.getByRole('button', { name: t.editor.image.fromLibrary }).focus();
     expect(await pastePicture(page, 'image.jpg')).toBe(true);
     await expect(page.getByTestId('field-image-preview')).toBeVisible(SAVED);

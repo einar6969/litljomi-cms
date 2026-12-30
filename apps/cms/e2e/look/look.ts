@@ -13,10 +13,11 @@ import { SESSION_DIR } from '../support/session';
  * `scan`: a PDF of pictures alone. `run`: what the pictures of this content were made with (`picture`).
  * `noted`: a project with notes that the other editor saved last and has open (look-notes).
  * `leaving`: a published project with a time set to leave the site (decision 113.1).
+ * `locked`: a project with a time set to be published, and one to leave the site after it.
  * `clean`, `dirty`, `refused`, `waiting`:
  * projects with a week's history (stage 7; console-admin's look-history).
  */
-export type LookIds = { leaving: string; clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; noted: string; scan: string; run: string };
+export type LookIds = { leaving: string; locked: string; clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; noted: string; scan: string; run: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 /**

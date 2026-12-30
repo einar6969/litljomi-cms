@@ -55,6 +55,12 @@
     line-height: 26px;
   }
 
+  /* A locked form's: read, not written in. */
+  .rt-box[data-locked] {
+    background: var(--muted);
+    color: var(--ink-muted);
+  }
+
   .rt-content .tiptap > * + * {
     margin-top: 12px;
   }

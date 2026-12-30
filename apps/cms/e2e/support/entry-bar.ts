@@ -57,9 +57,10 @@ export async function hasUnpublish(page: Page): Promise<boolean> {
  * Waits until React has taken over the entry's page after a full load. Before that „Birta“ is there,
  * enabled, and does nothing, and a `click()` does not wait for it: on a busy machine the press is lost
  * and the state never changes. Nothing on the page says it, so React's own mark on the button is read.
+ * Another button is named where „Birta“ isn't there: an entry with nothing to publish.
  */
-export async function untilHydrated(page: Page): Promise<void> {
+export async function untilHydrated(page: Page, name: string = t.publish.publish): Promise<void> {
   // Exactly „Birta“: the line that says what is missing ends in the same word (WR-05).
-  const button = page.getByRole('button', { name: t.publish.publish, exact: true });
+  const button = page.getByRole('button', { name, exact: true });
   await expect.poll(() => button.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
 }

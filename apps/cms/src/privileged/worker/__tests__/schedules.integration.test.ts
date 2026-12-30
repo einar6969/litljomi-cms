@@ -1,7 +1,7 @@
-// A withdrawal an editor set a time for (decision 113.1; migration 20270102100000_timed_withdrawal), against the
-// local stack: the real sweep takes the entry off a site that renders whatever the tenant's pointer names, with
+// A withdrawal and a publication an editor set a time for (decision 113.1; migrations 20270102100000_timed_withdrawal
+// and 20270103100000_timed_publication), against the local stack: the real sweep takes the entry off, or puts it on, a site that renders whatever the tenant's pointer names, with
 // nobody signed in, and the mails are read back from the stack's Mailpit. What the database itself refuses, and
-// random orders of everything that can happen to one, are in tests/database/153_timed_withdrawal. The switches
+// random orders of everything that can happen to one, are in tests/database/153_timed_withdrawal and 156_timed_publication. The switches
 // get rows for these tenants alone.
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ import { startBundleSite, type BundleSite } from './bundle-site';
 
 const fast = { pollMs: 50, timeoutMs: 1_500 };
 const miss = { pollMs: 50, timeoutMs: 300 };
-const SECRET = 'scheduled-withdrawal-secret';
+const SECRET = 'schedules-secret';
 const MINUTE = 60_000;
 const ME = PERSONAS.editor_demo;
 
@@ -78,7 +78,7 @@ function moduleFor(slug: string): ModuleManifest {
 type Tenant = { id: string; slug: string; site: BundleSite };
 type Entry = { id: string; slug: string; title: string };
 async function start(): Promise<Tenant> {
-  const slug = `sw-${randomUUID().slice(0, 8)}`;
+  const slug = `sch-${randomUUID().slice(0, 8)}`;
   const module = moduleFor(slug);
   modules.push(module);
   registered.push(module);
@@ -88,20 +88,28 @@ async function start(): Promise<Tenant> {
   const site = await startBundleSite(module, SECRET);
   sites.push(site);
   await admin('admin_create_site', { p_tenant_id: id, p_base_url: site.origin, p_revalidate_url: `${site.origin}/api/cms/revalidate`, p_preview_url: null, p_webhook_secret: SECRET });
-  await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('scheduled_withdrawal', $1), ('publish_mail', $1)`, [id]);
+  await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('scheduled_withdrawal', $1), ('scheduled_publishing', $1), ('publish_mail', $1)`, [id]);
   const tenant = { id, slug, site };
   // One entry stays published, so that the list page always answers.
   await publish(tenant);
   return tenant;
 }
-async function publish(tenant: Tenant): Promise<Entry> {
+async function draftOf(tenant: Tenant): Promise<Entry & { version: number }> {
   const slug = `v-${randomUUID().slice(0, 8)}`;
   const title = `Opnun ${slug}`;
   const id = await rpc<string>('create_entry', { p_tenant_id: tenant.id, p_type: 'event', p_slug: slug });
   const version = await rpc<number>('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: { title }, p_schema_version: 1, p_title: title, p_sort_at: null });
-  await processAndDeliver(await rpc<string>('request_publish', { p_entry_id: id, p_expected_draft_version: version }), fast);
-  return { id, slug, title };
+  return { id, slug, title, version };
 }
+async function publish(tenant: Tenant): Promise<Entry> {
+  const { version, ...e } = await draftOf(tenant);
+  await processAndDeliver(await rpc<string>('request_publish', { p_entry_id: e.id, p_expected_draft_version: version }), fast);
+  return e;
+}
+/** Set to be published in half an hour, as it is. */
+const setPublish = (e: { id: string; version: number }) => rpc<string>('schedule_publish', { p_entry_id: e.id, p_expected_version: e.version, p_due_at: inMinutes(30) });
+const save = (e: Entry, version: number, title = `${e.title} (2)`) => rpc<number>('save_draft', { p_entry_id: e.id, p_expected_version: version, p_data: { title }, p_schema_version: 1, p_title: title, p_sort_at: null });
+const publishes = (e: Entry) => ownerQuery<{ status: string; code: string | null }>(`select status, error ->> 'code' as code from cms.publish_requests where entry_id = $1 and action = 'publish' order by requested_at`, [e.id]);
 const inMinutes = (n: number) => new Date(Date.now() + n * MINUTE).toISOString();
 const setTime = (e: Entry) => rpc<string>('schedule_unpublish', { p_entry_id: e.id, p_due_at: inMinutes(30) });
 /** Half an hour passes for what waits: the database goes by its own clock, which no test can move. */
@@ -255,6 +263,98 @@ describe('two at once', () => {
     expect(await waiting(e)).toBe(1);
     await sweep(fast);
     expect(await onSite(tenant, e)).toBe(false);
+    expect(await waiting(e)).toBe(0);
+  });
+});
+
+describe('a publication that waits', () => {
+  it('nothing is published and nothing changes the draft before its time; then one sweep publishes that very draft, and it can be changed again', async () => {
+    const tenant = await start();
+    const e = await draftOf(tenant);
+    await setPublish(e);
+    await expect(save(e, e.version)).rejects.toThrow('draft_locked');
+    await sweep(fast);
+    expect(await publishes(e)).toEqual([]);
+    expect(await onSite(tenant, e)).toBe(false);
+
+    await comeDue(e);
+    await sweep(fast);
+    expect(await publishes(e)).toEqual([{ status: 'committed', code: null }]);
+    expect(await waiting(e)).toBe(0);
+    expect(await onSite(tenant, e)).toBe(true);
+    await expect(save(e, e.version)).resolves.toBe(e.version + 1);
+    expect(await mailsAbout(e)).toEqual([]);
+  });
+
+  it('cancelled, the draft is open at once and nothing is published', async () => {
+    const tenant = await start();
+    const e = await draftOf(tenant);
+    await setPublish(e);
+    await comeDue(e);
+    await expect(rpc('unschedule_publish', { p_entry_id: e.id })).resolves.toBe(true);
+    await expect(save(e, e.version)).resolves.toBe(e.version + 1);
+    await sweep(fast);
+    expect(await publishes(e)).toEqual([]);
+  });
+
+  it('with a withdrawal after it, both due at once: published first, and gone after the next sweep', async () => {
+    const tenant = await start();
+    const e = await draftOf(tenant);
+    await setPublish(e);
+    await rpc('schedule_unpublish', { p_entry_id: e.id, p_due_at: inMinutes(31) });
+    await ownerQuery(`update cms.entry_schedules set due_at = due_at - interval '40 minutes', set_at = set_at - interval '40 minutes' where entry_id = $1`, [e.id]);
+    await sweep(fast);
+    expect(await publishes(e)).toEqual([{ status: 'committed', code: null }]);
+    await sweep(fast);
+    expect(await waiting(e)).toBe(0);
+    expect((await requests(e)).map((r) => r.status)).toEqual(['committed']);
+    expect(await onSite(tenant, e)).toBe(false);
+  });
+
+  it('more than a day late it is not published: the editor is told why on the entry and by mail, and can change it again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const tenant = await start();
+    const e = await draftOf(tenant);
+    await setPublish(e);
+    await ownerQuery(`update cms.entry_schedules set due_at = due_at - interval '26 hours', set_at = set_at - interval '26 hours' where entry_id = $1`, [e.id]);
+    await sweep(fast);
+    expect(await publishes(e)).toEqual([{ status: 'failed_validation', code: 'schedule_late' }]);
+    expect(await onSite(tenant, e)).toBe(false);
+    expect(await label(e)).toBe(t.publish.schedule.publish.late);
+    await expect(save(e, e.version)).resolves.toBe(e.version + 1);
+    await sweep(fast);
+    for (let i = 0; i < 40 && (await mailsAbout(e)).length === 0; i++) await sleep(250);
+    expect((await mailsAbout(e)).map((m) => m.Subject)).toEqual(['Færslan birtist ekki']);
+  });
+
+  it('a save on its way as the time is set waits for it, and is refused', async () => {
+    const e = await draftOf(await start());
+    const [setter, saver] = [await pgAs('editor_demo'), await pgAs('editor_demo')];
+    try {
+      await setter.query(`select api.schedule_publish($1, $2, now() + interval '1 hour')`, [e.id, e.version]);
+      const late = saver.query('select api.save_draft($1, $2, $3, 1, $4, null)', [e.id, e.version, { title: 'Annað' }, 'Annað']).then(() => 'saved', (error: Error) => error.message);
+      await expectBlocked(saver);
+      await setter.query('commit');
+      expect(await late).toBe('draft_locked');
+    } finally {
+      await closeClient(setter);
+      await closeClient(saver);
+    }
+  });
+
+  it('and a time set as a save is being made is refused: the version it named is not the draft any more', async () => {
+    const e = await draftOf(await start());
+    const [setter, saver] = [await pgAs('editor_demo'), await pgAs('editor_demo')];
+    try {
+      await saver.query('select api.save_draft($1, $2, $3, 1, $4, null)', [e.id, e.version, { title: 'Annað' }, 'Annað']);
+      const late = setter.query(`select api.schedule_publish($1, $2, now() + interval '1 hour')`, [e.id, e.version]).then(() => 'set', (error: Error) => error.message);
+      await expectBlocked(setter);
+      await saver.query('commit');
+      expect(await late).toBe('version_conflict');
+    } finally {
+      await closeClient(setter);
+      await closeClient(saver);
+    }
     expect(await waiting(e)).toBe(0);
   });
 });

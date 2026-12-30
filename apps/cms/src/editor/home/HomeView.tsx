@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { Confirmations, HeldBack, StaleLines } from '@/editor/ConfirmType';
 import { EntryThumb } from '@/editor/EntryThumb';
-import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
+import { compactPillLabel, counted, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
 import { waitingLine } from '@/editor/media/alt-round';
 import { dayDistance, DUE_LISTED, LISTED, shownOf, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
@@ -18,6 +18,8 @@ import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
 import { Agenda } from './Agenda';
 import { Changes } from './Changes';
+import { LinksLine } from './LinksLine';
+import { linksPutAway } from './links-line';
 import { UnreadLine, WaitingLine } from './WaitingLine';
 import { WhoAndWhen } from './Who';
 
@@ -66,6 +68,8 @@ type Props = {
   peoplePromise: Promise<People>;
   /** „Sýna allar“ (`?breytingar=1`): everything of each kind, up to `LISTED`. */
   showAll: boolean;
+  /** The cookie of a broken-link line that was put away (home/links-line.ts). */
+  linksSeen?: string | undefined;
   /** The streamed parts, each in its own boundary: the figures, the timeline, the editors. */
   analytics: ReactNode | null;
   activity: ReactNode;
@@ -139,7 +143,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
  * since their last visit (decision 117); then the figures and the most visited pages (where the module
  * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
-export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll }: Props) {
+export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll, linksSeen }: Props) {
   const { band, waiting, waitingTotal, showingWaiting, drafts, draftsHeld, thumbs, trashSoon } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const again = showAll ? `${base}?breytingar=1` : base;
@@ -154,8 +158,12 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const notesUnread = !together.due.ok || !notes.ok;
   const soon = trashSoon.ok && trashSoon.value.count > 0 && trashSoon.value.soonest ? trashLine(trashSoon.value.count, trashSoon.value.soonest, now) : null;
   const alt = missingAlt !== null && missingAlt > 0 ? waitingLine(missingAlt).replace(/\.$/, '') : null;
+  const linksUnread = !together.links.ok;
+  const { broken, repaired, newest } = together.links.ok && !linksPutAway(linksSeen, together.links.value.newest) ? together.links.value : { broken: 0, repaired: 0, newest: null };
+  const brokenLinks = broken > 0 ? counted(broken, t.links.brokenCount) : null;
+  const repairedLinks = repaired > 0 ? counted(repaired, t.links.repairedCount) : null;
   const hasWork =
-    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null;
+    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
   const waits = waitingTotal > 0;
   // A note that has its own line below is not said twice.
   const dueShown = new Set(due.shown.map(({ item }) => item.id));
@@ -248,6 +256,13 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
               <WaitingLine id="home-alts" icon="images" href={`${base}/assets/alt`} action={p.writeAlts}>
                 <span className="home-line-title">{alt}</span>
               </WaitingLine>
+            ) : null}
+            {linksUnread ? <UnreadLine id="home-links-unread" message={t.links.notRead} href={again} /> : null}
+            {brokenLinks || repairedLinks ? (
+              <LinksLine tenantSlug={tenantSlug} newest={newest}>
+                <span className="home-line-title">{brokenLinks ?? repairedLinks}</span>
+                {brokenLinks && repairedLinks ? <span className="home-line-meta">{repairedLinks}</span> : null}
+              </LinksLine>
             ) : null}
             {trashSoon.ok ? null : <UnreadLine id="home-trash-unread" message={p.trashNotRead} href={again} />}
             {soon ? (

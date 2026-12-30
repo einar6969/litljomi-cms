@@ -28,7 +28,7 @@ type Props = {
 /** `unknown`: no answer came for these, so they may have the new file and may not. */
 type Said = Replaced & { unknown: string[] };
 
-const REASONS: Record<ReplaceFailure['reason'], string> = { outdated: t.library.replace.outdated, conflict: t.library.replace.conflict, auth: t.editor.signedOut, error: t.library.replace.failed };
+const REASONS: Record<ReplaceFailure['reason'], string> = { outdated: t.library.replace.outdated, locked: t.library.replace.locked, conflict: t.library.replace.conflict, auth: t.editor.signedOut, error: t.library.replace.failed };
 /** Said of an entry whose answer was lost, as where several are published. */
 const LOST = t.publish.several.unknown;
 

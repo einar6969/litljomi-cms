@@ -46,8 +46,11 @@ export const retireSingleton = (type: string) => run<{ retired: number }>('retir
 /** Makes the tenant of a module with workspaces (`dld` unless named) and an editor of it alone, and retires what an earlier run left there; answers the editor's address. */
 export const arrangeWorkspace = (slug = 'dld') => run<{ email: string }>('arrange-workspace', slug);
 
-/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`) of the „Hjálp“ dialog's form (`help_request`), or of a set time to leave the site (`scheduled_withdrawal`), on or off. */
-export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
+/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`) of the „Hjálp“ dialog's form (`help_request`), of a set time to leave the site (`scheduled_withdrawal`) or to be published at (`scheduled_publishing`), or of the weekly link check (`link_check`), on or off. */
+export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal' | 'scheduled_publishing' | 'link_check', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
+
+/** What the weekly link check has found in a tenant, in place of what it had: nothing is fetched, and the sweep doesn't run under the e2e. */
+export const arrangeLinks = (slug: string, links: { address: string; state: 'broken' | 'uncertain' | 'repaired'; entries: string[]; days: number }[]) => run<{ arranged: number }>('arrange-links', JSON.stringify({ slug, links }));
 
 /** Removes a tenant's record of requests for help, so that a spec starts within the limits (five an hour for an editor). */
 export const clearHelpRequests = (slug: string) => run<{ cleared: number }>('clear-help-requests', slug);

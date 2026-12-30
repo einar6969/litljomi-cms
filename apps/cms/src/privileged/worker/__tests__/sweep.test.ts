@@ -61,6 +61,9 @@ vi.mock('../deliver', async (importOriginal) => ({
 /** Step 7, the mail to editors: its own behaviour is in mail/__tests__/due.test.ts. */
 const sendDueMailsMock = vi.fn(async () => {});
 vi.mock('../../mail/due', () => ({ sendDueMails: () => sendDueMailsMock() }));
+/** Step 8, the link check: its own behaviour is in links/__tests__/link-check.test.ts. */
+const checkLinksMock = vi.fn(async (_db: unknown, _options: Record<string, unknown>) => {});
+vi.mock('../../links/link-check', () => ({ checkLinks: (db: unknown, options: Record<string, unknown>) => checkLinksMock(db, options) }));
 
 const {
   failStaleReleases,
@@ -84,6 +87,7 @@ beforeEach(() => {
   args.length = 0;
   alertMock.mockClear();
   sendDueMailsMock.mockClear();
+  checkLinksMock.mockClear();
   processPendingMock.mockClear();
   deliverTenantMock.mockClear();
   followOnMock.mockClear();
@@ -260,6 +264,20 @@ describe('runSweep', () => {
 
     expect(order).toContain('sendDueMails');
     expect(sendDueMailsMock).toHaveBeenCalledTimes(1);
+  });
+
+  // It waits for strangers' servers, so everything else is done by then, alerts included.
+  it('checks links last of all, also when a step failed, with the run\'s deadline', async () => {
+    handlers.worker_fail_stale_releases = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    checkLinksMock.mockImplementationOnce(async () => {
+      expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toHaveLength(1);
+      expect(sendDueMailsMock).toHaveBeenCalledTimes(1);
+    });
+
+    await expect(runSweep({ ...clock, runDeadline: 123 })).rejects.toThrow(AggregateError);
+
+    expect(checkLinksMock).toHaveBeenCalledTimes(1);
+    expect(checkLinksMock.mock.calls[0]![1]).toMatchObject({ runDeadline: 123 });
   });
 
   it('alerts no step failure when every step succeeds', async () => {

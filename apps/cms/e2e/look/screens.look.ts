@@ -106,6 +106,9 @@ const leftNotice = (page: Page) => page.getByTestId('left-unsaved');
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // ST-03: the start page's line about links that don't work, and the list it opens.
+  'start-links': { path: '', open: (page) => page.locator('#home-links').scrollIntoViewIfNeeded() },
+  links: { path: '/links' },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
   // stand-in on 127.0.0.1) it is the page's own "not set up" state.
   analytics: { path: '/analytics' },
@@ -349,6 +352,16 @@ const SCREENS: Record<string, Screen> = {
     open: async (page) => {
       await chooseFromMenu(page, t.publish.unpublishMenu);
       await expect(page.getByTestId('unpublish-dialog').getByLabel(t.publish.schedule.at)).toBeVisible();
+    },
+  },
+  // A time set to be published: the locked form with its notice, its foot and „Birting“, and the question.
+  locked: { path: ({ locked }) => `/project/${locked}`, widths: [[1440, 900], [1100, 900], [375, 812]] },
+  'locked-publication': { path: ({ locked }) => `/project/${locked}`, widths: [[1100, 900], [375, 812]], open: openPublication },
+  'publish-later': {
+    path: ({ draft }) => `/project/${draft}`,
+    open: async (page) => {
+      await chooseFromMenu(page, t.publish.schedule.publish.menu);
+      await expect(page.getByTestId('publish-later-dialog').getByLabel(t.publish.schedule.at)).toBeVisible();
     },
   },
   agenda: { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },

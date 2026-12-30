@@ -84,13 +84,13 @@ end $$;
 
 -- ---------------------------------------------------------------------------
 -- 1. The catalog.
-select columns_are('cms', 'entry_schedules', array['tenant_id', 'entry_id', 'action', 'due_at', 'set_by', 'set_at'], 'no state is stored: a row waits');
+select columns_are('cms', 'entry_schedules', array['tenant_id', 'entry_id', 'action', 'due_at', 'set_by', 'set_at', 'draft_version'], 'no state is stored: a row waits');
 select table_privs_are('cms', 'entry_schedules', 'authenticated', array['SELECT', 'DELETE'], 'authenticated: read and cancel');
 select table_privs_are('cms', 'entry_schedules', 'service_role', array['SELECT', 'DELETE'], 'service_role: read and delete, never set or change');
 select table_privs_are('cms', 'entry_schedules', 'anon', array[]::text[], 'anon: nothing');
 select set_eq($$ select * from tests.column_privs('authenticated', 'cms.entry_schedules') $$,
-  $$ values ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('due_at', 'INSERT'),
-            ('due_at', 'UPDATE'), ('set_by', 'UPDATE'), ('set_at', 'UPDATE') $$, 'authenticated: the column grants, no account inserted');
+  $$ values ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('due_at', 'INSERT'), ('draft_version', 'INSERT'),
+            ('due_at', 'UPDATE'), ('set_by', 'UPDATE'), ('set_at', 'UPDATE'), ('draft_version', 'UPDATE') $$, 'authenticated: the column grants, no account inserted');
 select is_empty($$ select * from tests.column_privs('service_role', 'cms.entry_schedules') $$, 'service_role: no column grant');
 select set_eq($$ select policyname::text, cmd, roles::text from pg_catalog.pg_policies where schemaname = 'cms' and tablename = 'entry_schedules' $$,
   $$ values ('entry_schedules_select_member', 'SELECT', '{authenticated}'), ('entry_schedules_insert_member', 'INSERT', '{authenticated}'),
