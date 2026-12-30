@@ -60,7 +60,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
     const found = getType(tenant.slug, type);
     return found ? previewMediaPath(found) : null;
   };
-  // The library's own „Vantar alt-texta“ filter, as a head count; null if unread.
+  // The images in drafts that wait for an alt text, as a head count; null if unread.
   const [{ name }, overview, missingAlt] = await Promise.all([
     currentUser(),
     loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now }),

@@ -892,7 +892,7 @@ export const is = {
       missing: 'Vantar',
       placeholder: 'Lýstu myndinni',
       here: 'Gildir aðeins hér.',
-      // Phase V, increment 7's second release (DRAFT): this use is marked as decoration („Skrautmynd“ in the alt-text session).
+      // Phase V, increment 7's second release (approved by Einar 2026-12-30): this use is marked as decoration („Skrautmynd“ in the alt-text session).
       decorative: 'Skrautmynd',
       decorativeHelp: 'Skjálesari fer fram hjá myndinni. Skrifaðu texta ef hún segir lesandanum eitthvað.',
       fromLibrary: 'Úr safninu. Breyting gildir aðeins hér.',
@@ -1095,15 +1095,15 @@ export const is = {
     // M5-01 (draft): a publish that a newer unpublish cancelled. It says nothing about what the site shows.
     cancelled: 'Hætt var við birtinguna vegna beiðni um að taka færsluna af vef.',
     statusUnavailable: 'Ekki tókst að sækja stöðu birtingar.',
-    // Phase V, increment 7's second release (DRAFT but for what is marked): several entries published at once.
+    // Phase V, increment 7's second release, approved by Einar on 2026-12-30: several entries published at once.
     // {n} is a count; `one` when it ends in 1 but not in 11. „Á leiðinni“ is never counted as published (Einar, 2026-12-29).
     several: {
-      ready: 'Tilbúnar til birtingar', // approved with the design, 2026-12-29
-      more: 'Með fleiri óbirtar breytingar', // approved with the design, 2026-12-29
-      moreBody: 'Þessum færslum hafði verið breytt áður. Opnaðu þær og lestu yfir áður en þú birtir.', // approved with the design, 2026-12-29
+      ready: 'Tilbúnar til birtingar',
+      more: 'Með fleiri óbirtar breytingar',
+      moreBody: 'Þessum færslum hafði verið breytt áður. Opnaðu þær og lestu yfir áður en þú birtir.',
       unpublished: 'Ekki á vefnum',
       unpublishedBody: 'Breytingin er í uppkastinu og fer á vefinn þegar færslan er birt.',
-      open: 'Opna', // approved with the design, 2026-12-29
+      open: 'Opna',
       publish: { one: 'Birta {n} færslu', many: 'Birta {n} færslur' },
       pick: 'Birta {title}',
       asking: 'Sendi beiðnir um birtingu…',
@@ -1111,9 +1111,10 @@ export const is = {
       allPending: { one: '{n} færsla er á leiðinni', many: '{n} færslur eru á leiðinni' },
       live: '{n} á vefnum',
       pending: '{n} á leiðinni',
-      unproven: { one: '{n} óstaðfest', many: '{n} óstaðfestar' },
+      // Einar's, 2026-12-30: a sentence, in a line of its own under the other counts.
+      unproven: { one: 'Ekki tókst að staðfesta birtingu {n} færslu.', many: 'Ekki tókst að staðfesta birtingu {n} færslna.' },
       refused: { one: '{n} birtist ekki', many: '{n} birtust ekki' },
-      unchanged: 'Færslan er óbreytt á vefnum.', // approved with the design, 2026-12-29
+      unchanged: 'Færslan er óbreytt á vefnum.',
       // Why nothing was asked for: the entry holds a placeholder, or values that came with a copy.
       asks: 'Færslan þarf yfirlestur fyrst.',
       changed: 'Færslunni var breytt á meðan.',
@@ -1377,48 +1378,50 @@ export const is = {
       conflict: 'Ekki hægt að afturkalla. Myndinni hefur verið breytt síðan.',
     },
     // Phase V, increment 7's second release: the alt-text session (MD-01). Approved with the design on 2026-12-29, with
-    // Einar's „yfirfarnar“ and „Lýsing fyrir skjálesara“; the lines marked DRAFT came with the building.
+    // Einar's „yfirfarnar“ and „Lýsing fyrir skjálesara“, and the lines that came with the building on 2026-12-30.
     alts: {
       title: 'Alt-textar',
       waiting: { one: '{n} mynd bíður alt-texta.', many: '{n} myndir bíða alt-texta.' },
-      // DRAFT: in the library, whose own „Vantar alt-texta“ counts the files with none, not the places they are used.
+      // In the library, whose own „Vantar alt-texta“ counts the files with none, not the places they are used.
       places: { one: 'Alt-texta vantar á {n} stað í færslum.', many: 'Alt-texta vantar á {n} stöðum í færslum.' },
       order: 'Þær sem eru á vefnum koma fyrst.',
       stop: 'Hætta í bili',
       at: 'Mynd {n} af {total}',
       question: 'Af hverju er þessi mynd hér?',
       help: 'Segðu það sem lesandi missir af ef hann sér ekki myndina. Ein setning nægir oftast.',
-      fromLibrary: 'Textinn kemur úr safninu. Lagaðu hann að þessum stað ef þarf.', // DRAFT
+      fromLibrary: 'Þessi lýsing kemur úr safninu. Breyttu henni ef hún á ekki við hér.', // Einar's, 2026-12-30
       readAloud: 'Lýsing fyrir skjálesara',
       reads: '„Mynd: {alt}“',
-      readsNothing: 'Birtist hér um leið og þú skrifar.', // DRAFT
+      readsNothing: 'Birtist hér um leið og þú skrifar.',
       save: 'Vista og næsta',
-      saveLast: 'Vista og ljúka', // DRAFT
+      saveLast: 'Vista og ljúka',
       decorative: 'Skrautmynd',
       skip: 'Sleppa',
       decorativeHelp: 'Skrautmynd bætir engu við textann. Skjálesari fer þá fram hjá henni.',
       reviewed: { one: '{n} mynd yfirfarin', many: '{n} myndir yfirfarnar' },
       stillWaiting: { one: '{n} bíður enn.', many: '{n} bíða enn.' },
-      noneWait: 'Engin mynd bíður.', // DRAFT
+      noneWait: 'Engin mynd bíður.',
       rest: 'Haltu áfram núna eða síðar, allt er vistað.',
-      allSaved: 'Allt er vistað.', // DRAFT
+      allSaved: 'Allt er vistað.',
       next: 'Næstu tíu',
-      nextFew: 'Halda áfram', // DRAFT
-      again: 'Fara yfir þær sem var sleppt', // DRAFT
+      nextFew: 'Halda áfram',
+      again: 'Fara yfir þær sem var sleppt',
       readyBody: 'Alt-textarnir eru í uppköstum og fara á vefinn þegar þú birtir færslurnar.',
       texts: { one: '{n} alt-texti', many: '{n} alt-textar' },
-      images: { one: '{n} mynd', many: '{n} myndir' }, // DRAFT
-      done: 'Allar myndir hafa alt-texta', // DRAFT
-      doneBody: 'Myndir án alt-texta birtast hér þegar þær eru notaðar í færslu.', // DRAFT
-      write: 'Skrifa alt-texta', // DRAFT
-      // DRAFT: why an answer was not saved.
-      gone: 'Myndin er ekki lengur þar eða komin með alt-texta. Hér er sú næsta.',
+      images: { one: '{n} mynd', many: '{n} myndir' },
+      done: 'Engar myndir bíða alt-texta', // Einar's, 2026-12-30
+      doneBody: 'Myndir án alt-texta birtast hér þegar þær eru notaðar í færslu.',
+      write: 'Skrifa alt-texta',
+      // Why an answer was not saved.
+      gone: 'Myndin er ekki lengur þar eða komin með alt-texta.',
+      goneNext: 'Hér er sú næsta.',
+      unsaved: 'Þessi texti var ekki vistaður: „{alt}“', // DRAFT: the review's finding, 2026-12-30
       outdated: 'Uppfæra þarf uppkast færslunnar áður en hægt er að vista. Opnaðu færsluna eða slepptu myndinni.',
       failed: 'Ekki tókst að vista. Reyndu aftur.',
       loadFailed: 'Ekki tókst að sækja myndirnar. Reyndu aftur.',
       entriesFailed: 'Ekki tókst að sækja færslurnar. Alt-textarnir eru vistaðir í uppköstum.',
     },
-    // The same release: one file in another's place (MD-02), approved with the design on 2026-12-29 but for DRAFT.
+    // The same release: one file in another's place (MD-02), approved with the design on 2026-12-29 and the rest on 2026-12-30.
     replace: {
       title: 'Skipta um skrá',
       now: 'Núna',
@@ -1428,17 +1431,18 @@ export const is = {
       siteLater: 'Vefurinn breytist þegar þú birtir færslurnar. Eldri skráin verður áfram í safninu.',
       cancel: 'Hætta við',
       confirm: 'Skipta um skrá',
-      busy: 'Skipti um skrá…', // DRAFT
-      done: { one: 'Skipt var um skrá í {n} færslu', many: 'Skipt var um skrá í {n} færslum' }, // DRAFT
-      none: 'Ekki tókst að skipta um skrá. Reyndu aftur.', // DRAFT
-      readyBody: 'Nýja skráin er í uppköstum og fer á vefinn þegar þú birtir færslurnar.', // DRAFT
-      kept: 'Hér er eldri skráin enn', // DRAFT
-      outdated: 'Uppfæra þarf uppkastið fyrst.', // DRAFT
-      conflict: 'Verið var að breyta færslunni.', // DRAFT
-      failed: 'Það tókst ekki.', // DRAFT
-      close: 'Loka', // DRAFT
-      loadFailed: 'Ekki tókst að sækja færslurnar. Reyndu aftur.', // DRAFT
-      unused: 'Engin færsla notar skrána.', // DRAFT
+      busy: 'Skipti um skrá…',
+      done: { one: 'Skipt var um skrá í {n} færslu', many: 'Skipt var um skrá í {n} færslum' },
+      none: 'Ekki tókst að skipta um skrá. Reyndu aftur.',
+      readyBody: 'Nýja skráin er í uppköstum og fer á vefinn þegar þú birtir færslurnar.',
+      unknown: 'Óvíst er hvort skipt var um skrá', // DRAFT: the review's finding, 2026-12-30; over the entries whose answer was lost
+      kept: 'Hér er eldri skráin enn',
+      outdated: 'Uppfæra þarf uppkastið fyrst.',
+      conflict: 'Verið var að breyta færslunni.',
+      failed: 'Ekki tókst að vista. Reyndu aftur.',
+      close: 'Loka',
+      loadFailed: 'Ekki tókst að sækja færslurnar. Reyndu aftur.',
+      unused: 'Engin færsla notar skrána.',
     },
   },
   // H2 (DRAFT): „Eyða" and the trash (docs-1.0:docs/plans/2026-12-03-trash.md section 7). `{n}` and `{name}`
@@ -1539,7 +1543,7 @@ export const is = {
     use: 'Nota skrá',
     anyway: 'Hlaða samt upp',
     // Phase V, increment 7's second release, approved with the design on 2026-12-29: another file in the library has
-    // this name. Not the same file, which is `identical` above. The PDF's lines are DRAFT.
+    // this name. Not the same file, which is `identical` above. The PDF's lines: 2026-12-30.
     sameName: 'Önnur mynd í safninu heitir þetta. Á þessi að koma í hennar stað?',
     sameNameDocument: 'Annað skjal í safninu heitir þetta. Á þetta að koma í þess stað?',
     replace: 'Skipta um mynd',

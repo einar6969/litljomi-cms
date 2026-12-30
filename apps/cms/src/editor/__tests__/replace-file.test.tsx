@@ -63,9 +63,25 @@ describe('ReplaceFile', () => {
     await act(async () => button(r.confirm).click());
     expect(actions.replaceFileAction.mock.calls.map((c) => c[3].length)).toEqual([10, 2]);
     expect(document.querySelector('[data-testid="replace-result"]')!.textContent).toBe('Skipt var um skrá í 2 færslum');
-    expect([...document.querySelectorAll('[data-testid="replace-failed"] li b')].map((b) => b.textContent)).toEqual(['Frétt 2', 'Frétt 10', 'Frétt 11']);
+    expect([...document.querySelectorAll('[data-testid="replace-failed"] li b')].map((b) => b.textContent)).toEqual(['Frétt 2']);
+    // No answer came for the last two: they may have the new file, so neither is claimed.
+    const unknown = document.querySelector('[data-testid="replace-unknown"]')!;
+    expect(unknown.querySelector('h2')!.textContent).toBe(r.unknown);
+    expect([...unknown.querySelectorAll('li b')].map((b) => b.textContent)).toEqual(['Frétt 10', 'Frétt 11']);
     expect(document.querySelectorAll('[data-testid="several-ready"] li')).toHaveLength(1);
     expect(publish.requestPublishSeveralAction).not.toHaveBeenCalled();
+  });
+
+  it('claims neither when the only answer was lost, and the page behind is read again', async () => {
+    actions.replacePlanAction.mockResolvedValue({ ok: true, plan: plan(1) });
+    actions.replaceFileAction.mockRejectedValue(new Error('offline'));
+    await open();
+    await act(async () => button(r.confirm).click());
+    expect(document.querySelector('[data-testid="replace-result"]')!.textContent).toBe(r.unknown);
+    expect(text()).not.toContain(r.kept);
+    expect(text()).not.toContain(r.none);
+    await act(async () => button(r.close).click());
+    expect(closed).toHaveBeenCalledWith(true);
   });
 
   it('says so when no draft uses the file, and offers no replacement', async () => {

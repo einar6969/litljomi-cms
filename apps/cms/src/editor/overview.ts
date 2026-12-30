@@ -112,6 +112,9 @@ export const TRASH_WARNING_DAYS = 7;
 /** Icelandic agreement: 1, 21, 31 … take the singular, 11 does not. */
 export const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
+/** `{n}` in the words its number takes. */
+export const counted = (n: number, words: { one: string; many: string }): string => (isSingular(n) ? words.one : words.many).replace('{n}', String(n));
+
 export const waitingHeading = (n: number): string =>
   (isSingular(n) ? t.overview.waitingOne : t.overview.waitingMany).replace('{n}', String(n));
 

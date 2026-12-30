@@ -40,6 +40,10 @@ describe('answerUse', () => {
     ['it has a text already', '$."gallery"[0]."value"', 'b'],
     ['the path climbs to what every object has', '$."__proto__"', 'a'],
   ])('is gone when %s', (_why, path, id) => expect(answerUse(doc(), path, id, { alt: 'x' })).toBe('gone'));
+  it('is the same when it has that very answer already', () => {
+    expect(answerUse({ image: use('a', { alt: 'x' }) }, '$."image"', 'a', { alt: 'x' })).toBe('same');
+    expect(answerUse({ image: use('a', { alt: '', decorative: true }) }, '$."image"', 'a', { decorative: true })).toBe('same');
+  });
   it('is gone when it was marked as decoration since', () => {
     expect(answerUse({ image: use('a', { alt: '', decorative: true }) }, '$."image"', 'a', { alt: 'x' })).toBe('gone');
   });

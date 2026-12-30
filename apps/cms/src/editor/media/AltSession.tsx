@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { altEntriesAction, altRoundAction, answerAltAction } from '@/app/(editor)/t/[tenant]/alt-actions';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
@@ -28,7 +28,7 @@ type Problem = 'gone' | 'outdated' | 'failed' | 'auth' | 'loadFailed';
 const ENTRIES_AT_ONCE = ROUND_SIZE * 2;
 
 /**
- * The alt-text session (MD-01; decision 116.5): one image at a time, large, in the place it is used, with
+ * The alt-text session (MD-01; decision 116.4): one image at a time, large, in the place it is used, with
  * one question. Ten make a round, so a large backlog is never faced whole; the round's end says how many
  * are done and how many wait, and offers the entries for publishing.
  *
@@ -47,6 +47,8 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  /** The words of a text that found no place: the image is gone from there, or somebody else has answered. */
+  const [unsaved, setUnsaved] = useState<string | null>(null);
   const heading = useRef<HTMLDivElement>(null);
   const router = useRouter();
   /** What is typed at the image shown and not saved yet, for „Hætta í bili“. */
@@ -57,16 +59,14 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   // Every one that waits counts the skipped ones too; these have not been shown yet.
   const unseen = Math.max(0, waiting - skipped.length);
 
-  const end = () => {
-    setEnded(true);
-    setProblem(null);
-  };
-  const advance = () => (at + 1 < items.length ? setAt(at + 1) : end());
+  /** What was told of the last answer stays: at the round's end too, it is all that says that a text was not saved. */
+  const advance = () => (at + 1 < items.length ? setAt(at + 1) : setEnded(true));
 
-  /** Saves the answer; true once it is saved, or once there is nothing to answer there any more. */
+  /** Saves the answer; true once it is saved, or once it can't be answered there any more, which is told. */
   const answer = async (use: AltItem, said: AltAnswer): Promise<boolean> => {
     setBusy(true);
     setProblem(null);
+    setUnsaved(null);
     const result = await answerAltAction(tenantSlug, { entryId: use.entryId, path: use.path, assetId: use.assetId }, said).catch(() => ({ ok: false, code: 'error' }) as const);
     setBusy(false);
     if (result.ok) {
@@ -75,13 +75,15 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
         return new Map(before).set(use.entryId, 'alt' in said ? { ...was, texts: was.texts + 1 } : { ...was, decorative: was.decorative + 1 });
       });
       setWaiting((n) => Math.max(0, n - 1));
-      // A file with no text of its own has this one now (decision 116.3), so its next use in the round starts from it.
+      // A file with no text of its own has this one now (decision 116.4), so its next use in the round starts from it.
       if ('alt' in said) setItems((all) => all.map((one) => (one.assetId === use.assetId && one.defaultAlt === null ? { ...one, defaultAlt: said.alt } : one)));
       return true;
     }
     if (result.code === 'gone') {
-      setWaiting((n) => Math.max(0, n - 1));
+      // Somebody has answered it, or it has only moved in its list and still waits: the server has counted.
+      if (result.waiting !== null) setWaiting(result.waiting);
       setProblem('gone');
+      setUnsaved('alt' in said ? said.alt : null);
       return true;
     }
     setProblem(result.code === 'auth' || result.code === 'outdated' ? result.code : 'failed');
@@ -90,6 +92,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
 
   const skip = (use: AltItem) => {
     setProblem(null);
+    setUnsaved(null);
     setSkipped((before) => [...before, { entryId: use.entryId, path: use.path }].slice(-MAX_SKIPPED));
     advance();
   };
@@ -98,6 +101,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   const next = async (again: boolean) => {
     setBusy(true);
     setProblem(null);
+    setUnsaved(null);
     const passed = again ? [] : skipped;
     const result = await altRoundAction(tenantSlug, passed.map(({ entryId, path }) => ({ entryId, path }))).catch(() => ({ ok: false, code: 'error' }) as const);
     setBusy(false);
@@ -115,16 +119,19 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
     const text = typed.current;
     if (text !== null && !(await answer(use, { alt: text }))) return;
     if (text === null && answered.size === 0) router.push(libraryHref);
-    else end();
+    else {
+      if (text === null) setProblem(null);
+      setEnded(true);
+    }
   };
 
   // The round's end takes the focus, which the last answer's button had.
   useEffect(() => {
     const title = heading.current?.querySelector('h1');
-    if (!ended || !title || round + reviewed === 0) return;
+    if (!ended || !title || (round === 0 && initial.items.length === 0)) return;
     title.tabIndex = -1;
     title.focus();
-  }, [ended]);
+  }, [ended, round]);
 
   const back = (
     <Link href={libraryHref} className="back">
@@ -135,7 +142,8 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   const told =
     problem === null ? null : (
       <Notice as="div" tone={problem === 'gone' ? 'info' : 'error'} role={problem === 'gone' ? 'status' : 'alert'}>
-        {problem === 'auth' ? t.editor.signedOut : s[problem]}
+        {problem === 'auth' ? t.editor.signedOut : problem === 'gone' && !ended ? `${s.gone} ${s.goneNext}` : s[problem]}
+        {problem === 'gone' && unsaved !== null ? <p>{s.unsaved.replace('{alt}', () => unsaved)}</p> : null}
         {problem === 'auth' ? (
           <div className="note-acts">
             <a href="/login" target="_blank" rel="noreferrer">
@@ -250,6 +258,9 @@ type QuestionProps = {
   typed: RefObject<string | null>;
 };
 
+/** The second click of a double click: it was meant for the image before, and would answer the next one unseen. */
+const doubled = (e: MouseEvent): boolean => e.detail > 1;
+
 function AltQuestion({ item, busy, last, onAnswer, onSkip, typed }: QuestionProps) {
   const s = t.library.alts;
   const id = useId();
@@ -300,7 +311,8 @@ function AltQuestion({ item, busy, last, onAnswer, onSkip, typed }: QuestionProp
             // An alt text is one line: Enter saves it.
             if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            save();
+            // Held down, it would go on to save the next image's text unseen.
+            if (!e.repeat) save();
           }}
         />
         <span id={fieldHelpId(id)} className="help">
@@ -313,13 +325,13 @@ function AltQuestion({ item, busy, last, onAnswer, onSkip, typed }: QuestionProp
         {alt === '' ? <span className="text-muted">{s.readsNothing}</span> : s.reads.replace('{alt}', () => alt)}
       </div>
       <div className="alts-acts">
-        <Button type="submit" variant="ink" disabled={busy || alt === ''}>
+        <Button type="submit" variant="ink" disabled={busy || alt === ''} onClick={(e) => doubled(e) && e.preventDefault()}>
           {last ? s.saveLast : s.save}
         </Button>
-        <Button disabled={busy} onClick={() => void onAnswer({ decorative: true })}>
+        <Button disabled={busy} onClick={(e) => doubled(e) || void onAnswer({ decorative: true })}>
           {s.decorative}
         </Button>
-        <Button variant="quiet" disabled={busy} onClick={onSkip}>
+        <Button variant="quiet" disabled={busy} onClick={(e) => doubled(e) || onSkip()}>
           {s.skip}
         </Button>
       </div>

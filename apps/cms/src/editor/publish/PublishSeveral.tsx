@@ -10,7 +10,7 @@ import { StatusBadge } from '@/ui/StatusBadge';
 import { publishRefusalOf } from '../friction';
 import { usePolled } from '../media/use-polled';
 import { reportPublishRefused } from '../report-friction';
-import { countOutcomes, MAX_AT_ONCE, outcomeOf, publishLabel, rankOf, severalHeading, type Asked, type Outcome, type SeveralEntry } from './several';
+import { countOutcomes, MAX_AT_ONCE, outcomeOf, publishLabel, rankOf, severalHeading, unprovenLine, type Asked, type Outcome, type SeveralEntry } from './several';
 import { PUBLICATION_STATUS_COLUMNS, type PublicationStatusRow } from './status';
 
 type Rows = Readonly<Record<string, PublicationStatusRow>>;
@@ -54,7 +54,7 @@ function askedOf(answer: SeveralAnswer['answer']): Asked {
 }
 
 /**
- * Entries to publish together, and what became of each (decision 116.4). Those with nothing waiting but
+ * Entries to publish together, and what became of each (decision 116.5 to 116.7). Those with nothing waiting but
  * what the editor has just done stand under „Tilbúnar til birtingar“, chosen; those with other
  * unpublished changes, and those not on the site, stand apart and are opened, never published from here.
  *
@@ -82,6 +82,10 @@ export function PublishSeveral({ tenantId, entries, readyBody, note, thumbs = {}
   });
   const results = outcomesOf(rows).sort((a, b) => rankOf(a.outcome) - rankOf(b.outcome));
 
+  const counts = countOutcomes(results.map((r) => r.outcome));
+  const said = severalHeading(counts);
+  const unproven = unprovenLine(counts);
+
   // A publish the worker refused is counted once (SV-10), as the entry's own page counts it.
   const counted = useRef(new Set<string>());
   useEffect(() => {
@@ -95,11 +99,11 @@ export function PublishSeveral({ tenantId, entries, readyBody, note, thumbs = {}
     }
   }, [rows, asked]);
 
-  // The button that sent them may be gone: the results' heading takes the focus.
+  // The button that sent them may be gone, after each send: the results' heading takes the focus.
   const any = sent.length > 0;
   useEffect(() => {
     if (any) heading.current?.focus();
-  }, [any]);
+  }, [sent.length]);
 
   const send = async () => {
     if (busy.current || chosen.length === 0) return;
@@ -152,9 +156,12 @@ export function PublishSeveral({ tenantId, entries, readyBody, note, thumbs = {}
     <>
       {any ? (
         <section className="card sev" data-testid="several-results">
-          <h2 ref={heading} tabIndex={-1} aria-live="polite">
-            {severalHeading(countOutcomes(results.map((r) => r.outcome)))}
-          </h2>
+          <div aria-live="polite">
+            <h2 ref={heading} tabIndex={-1}>
+              {said}
+            </h2>
+            {unproven !== null && unproven !== said && counts.asking === 0 ? <p className="sev-warn">{unproven}</p> : null}
+          </div>
           {failed ? <p className="help">{t.publish.statusUnavailable}</p> : null}
           <ul className="sev-list">
             {results.map(({ entry, outcome }) =>

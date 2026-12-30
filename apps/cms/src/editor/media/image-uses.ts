@@ -66,11 +66,16 @@ const answered = (holder: Data): boolean => (typeof own(holder, 'alt') === 'stri
 
 /**
  * The document with the answer at the use the path leads to. `gone`: no such image stands there now, or it
- * has been answered since, by somebody else or in another tab, whose words are kept.
+ * has been answered since, by somebody else or in another tab, whose words are kept. `same`: it has this very
+ * answer, as when the save went through and only its reply was lost.
  */
-export function answerUse(data: Data, path: string, assetId: string, answer: AltAnswer): Data | 'gone' {
+export function answerUse(data: Data, path: string, assetId: string, answer: AltAnswer): Data | 'gone' | 'same' {
   const found = holderAt(data, path, assetId);
-  if (found === null || answered(found.holder)) return 'gone';
+  if (found === null) return 'gone';
+  if (answered(found.holder)) {
+    const { alt, decorative } = found.holder;
+    return ('alt' in answer ? alt === answer.alt : alt === '' && decorative === true) ? 'same' : 'gone';
+  }
   return replaceAt(data, found.steps, ({ decorative: _was, ...holder }) => ('alt' in answer ? { ...holder, alt: answer.alt } : { ...holder, alt: '', decorative: true })) as Data;
 }
 

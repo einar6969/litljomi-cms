@@ -13,7 +13,7 @@ const edits = vi.hoisted(() => ({ editDraft: vi.fn(), altEntries: vi.fn(async ()
 vi.mock('@/editor/server/draft-edits', async (original) => ({ ...(await original<object>()), ...edits }));
 const files = vi.hoisted(() => ({ mayReplace: vi.fn(async () => true), replaceFile: vi.fn(async () => ({ done: [], failed: [] })), loadReplacePlan: vi.fn(async () => null) }));
 vi.mock('@/editor/server/replace-file', () => files);
-vi.mock('@/editor/server/alt-round', () => ({ loadAltRound: vi.fn(async () => ({ items: [], waiting: 0 })) }));
+vi.mock('@/editor/server/alt-round', () => ({ loadAltRound: vi.fn(async () => ({ items: [], waiting: 0 })), countWaitingAlts: vi.fn(async () => 3) }));
 
 const { altEntriesAction, altRoundAction, answerAltAction } = await import('../alt-actions');
 const { replaceFileAction, replacePlanAction } = await import('../replace-actions');
@@ -47,6 +47,7 @@ describe('what the endpoints refuse unread', () => {
   });
   it('more entries than are published at once, one named twice included', async () => {
     await expect(requestPublishSeveralAction(Array.from({ length: 21 }, (_, n) => ({ id: id(n), version: 1 })))).resolves.toEqual({ error: 'invalid' });
+    await expect(requestPublishSeveralAction([{ id: id(1), version: 1 }, { id: id(1), version: 2 }])).resolves.toEqual({ error: 'invalid' });
     await expect(requestPublishSeveralAction([])).resolves.toEqual({ error: 'invalid' });
     expect(state.clients).toBe(0);
   });
@@ -76,8 +77,17 @@ describe('answerAltAction', () => {
   it('gives the file nothing for a decoration, or for an answer that was not saved', async () => {
     await answerAltAction('mine', use, { decorative: true });
     edits.editDraft.mockResolvedValue({ ok: false, code: 'gone' });
-    await expect(answerAltAction('mine', use, { alt: 'x' })).resolves.toEqual({ ok: false, code: 'gone' });
+    await expect(answerAltAction('mine', use, { alt: 'x' })).resolves.toEqual({ ok: false, code: 'gone', waiting: 3 });
     expect(state.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('an answer whose reply was lost', () => {
+  it('is saved when it is given again, and not gone', async () => {
+    const data = { image: { _ref: id(2), _kind: 'asset', alt: 'Ofn' } };
+    edits.editDraft.mockImplementation(async (_c: unknown, _e: string, _t: string, change: (d: object) => unknown) => (typeof change(data) === 'string' ? { ok: false, code: change(data) } : { ok: true }));
+    await expect(answerAltAction('mine', use, { alt: 'Ofn' })).resolves.toEqual({ ok: true });
+    await expect(answerAltAction('mine', use, { alt: 'Borð' })).resolves.toEqual({ ok: false, code: 'gone', waiting: 3 });
   });
 });
 

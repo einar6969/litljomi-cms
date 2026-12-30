@@ -19,7 +19,7 @@ const typesOf = (tenant: MyTenant): string[] => (getModule(tenant.slug)?.types ?
 
 /**
  * How many images in use wait for an alt text (`api.image_use_list`): those with none that are not marked
- * as decoration (decision 116.2), in the drafts of entries outside the trash. Null when it can't be read.
+ * as decoration (decision 116.3), in the drafts of entries outside the trash. Null when it can't be read.
  */
 export async function countWaitingAlts(client: SupabaseClient, tenant: MyTenant): Promise<number | null> {
   const types = typesOf(tenant);

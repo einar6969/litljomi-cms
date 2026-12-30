@@ -19,8 +19,8 @@
 -- rare cases follow, each one release more than needed: a file's own alt text changed while a caption
 -- waits to be built, or after a release left the file out.
 --
--- **Locks.** drafts before draft_refs, the order of a save. Both wait for writers under way, and no
--- save falls between the filling in and the new trigger.
+-- **Locks.** drafts first, as a save takes them, then assets, then draft_refs, the order in which files are
+-- trashed. Each waits for writers under way, and no save falls between the filling in and the new trigger.
 --
 -- Additive: two columns, one check, one view, two functions; three functions replaced under the same
 -- signature. Code deployed before this neither reads nor writes any of it; its saves keep alt_state right
@@ -29,7 +29,10 @@
 set local lock_timeout = '5s';
 
 -- In a block: the CLI sends a migration as one implicit transaction, where a bare LOCK is refused.
-do $$ begin lock table cms.drafts in share row exclusive mode; end $$;
+do $$ begin
+  lock table cms.drafts in share row exclusive mode;
+  lock table cms.assets in access exclusive mode;
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- 1. The state of each use.

@@ -21,9 +21,10 @@ type Data = Record<string, unknown>;
 
 /**
  * `outdated`: the draft is of an older version of its type, which the editor brings up to date in the entry
- * itself (§5.3). `gone`: the change has nothing to change there. `conflict`: somebody was saving, twice.
+ * itself (§5.3). `gone`: the change has nothing to change there. `same`: the draft is already as the change
+ * would make it. `conflict`: somebody was saving, twice.
  */
-export type EditFailure = 'gone' | 'outdated' | 'conflict' | 'auth' | 'error';
+export type EditFailure = 'gone' | 'same' | 'outdated' | 'conflict' | 'auth' | 'error';
 export type EditResult = { ok: true; context: EntryContext; before: EntryDetail; data: Data; version: number } | { ok: false; code: EditFailure };
 
 const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -34,9 +35,9 @@ const TRIES = 2;
 /**
  * One change to an entry's draft: read as it is stored, changed, and saved at the very version it was
  * read at. A save that landed in between is `version_conflict`, and the change is made again on what
- * is there now, so nobody's words are put back or lost. `change` answers `gone` when it finds nothing to do.
+ * is there now, so nobody's words are put back or lost. `change` answers `gone` or `same` when it finds nothing to do.
  */
-export async function editDraft(client: SupabaseClient, entryId: string, tenantId: string, change: (data: Data) => Data | 'gone'): Promise<EditResult> {
+export async function editDraft(client: SupabaseClient, entryId: string, tenantId: string, change: (data: Data) => Data | 'gone' | 'same'): Promise<EditResult> {
   const context = await loadEntryContext(client, entryId);
   if (!context || context.tenantId !== tenantId) return { ok: false, code: 'gone' };
   for (let i = 0; i < TRIES; i += 1) {
@@ -46,7 +47,7 @@ export async function editDraft(client: SupabaseClient, entryId: string, tenantI
     if (!before || before.status === 'archived' || !isObject(before.data)) return { ok: false, code: 'gone' };
     if (before.schema_version !== context.type.version) return { ok: false, code: 'outdated' };
     const data = change(before.data);
-    if (data === 'gone') return { ok: false, code: 'gone' };
+    if (data === 'gone' || data === 'same') return { ok: false, code: data };
     const saved = await saveDraftIn(client, context, { entry: { expectedVersion: before.draft_version }, data, schemaVersion: context.type.version });
     if (saved.ok) return { ok: true, context, before, data, version: saved.version };
     if (saved.code !== 'version_conflict') return { ok: false, code: saved.code === 'auth' ? 'auth' : 'error' };

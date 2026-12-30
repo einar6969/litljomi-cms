@@ -105,16 +105,48 @@ describe('AltSession', () => {
     expect(container.querySelector('[role="alert"]')!.textContent).toContain(s.failed);
   });
 
-  it('goes on when somebody else has answered, says so, and does not count it as reviewed', async () => {
-    actions.answerAltAction.mockResolvedValueOnce({ ok: false, code: 'gone' });
+  it('goes on when somebody else has answered, says so with the words that were not saved, and does not count it as reviewed', async () => {
+    actions.answerAltAction.mockResolvedValueOnce({ ok: false, code: 'gone', waiting: 1 });
     await open({ items: [item(1), item(2)], waiting: 2 });
     await type('Ofn');
     await press(s.save);
     expect(shown()).toContain('Frétt 2');
-    expect(shown()).toContain(s.gone);
+    expect(shown()).toContain(`${s.gone} ${s.goneNext}`);
+    expect(shown()).toContain('Þessi texti var ekki vistaður: „Ofn“');
     await type('Borð');
     await press(s.saveLast);
     expect(container.querySelector('h1')!.textContent).toBe('1 mynd yfirfarin');
+  });
+
+  it.each([['the last image', s.saveLast], ['„Hætta í bili“', s.stop]])('at %s too: the end says the text was not saved, and an image that only moved still waits', async (_at, name) => {
+    actions.answerAltAction.mockResolvedValue({ ok: false, code: 'gone', waiting: 1 });
+    await open({ items: [item(1)], waiting: 1 });
+    await type('Ofn');
+    await press(name);
+    expect(container.querySelector('h1')!.textContent).toBe(s.title);
+    expect(shown()).toContain('1 mynd bíður alt-texta.');
+    expect(shown()).toContain(s.gone);
+    expect(shown()).not.toContain(s.goneNext);
+    expect(shown()).toContain('Þessi texti var ekki vistaður: „Ofn“');
+    expect(shown()).not.toContain(s.done);
+    expect(button(s.nextFew)).toBeDefined();
+  });
+
+  it('does not answer the next image for a key held down or a double click', async () => {
+    await open({ items: [item(1, { defaultAlt: 'Ofn' }), item(2, { defaultAlt: 'Borð' }), item(3)], waiting: 3 });
+    const enter = (repeat: boolean) => act(async () => void area().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })));
+    await enter(false);
+    await enter(true);
+    expect(said()).toEqual([['e1', { alt: 'Ofn' }]]);
+    for (const name of [s.save, s.decorative, s.skip]) await act(async () => void button(name).dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true, cancelable: true })));
+    expect(said()).toHaveLength(1);
+    expect(shown()).toContain('Frétt 2');
+  });
+
+  it('gives the end the focus when every image was let pass', async () => {
+    await open({ items: [item(1)], waiting: 1 });
+    await press(s.skip);
+    expect(document.activeElement).toBe(container.querySelector('h1'));
   });
 
   it('„Hætta í bili“ saves what was typed; with nothing answered it goes back to the library', async () => {
@@ -190,11 +222,21 @@ describe('the entries at the round’s end', () => {
     expect(heading()).toBe('2 á vefnum, 1 birtist ekki');
   });
 
+  it('takes the focus to the results after each send', async () => {
+    publish.requestPublishSeveralAction.mockResolvedValue([]);
+    await finish([entry(1), entry(2)]);
+    await act(async () => part('ready')!.querySelector('input')!.click());
+    await press('Birta 1 færslu');
+    await act(async () => part('ready')!.querySelector('input')!.click());
+    await press('Birta 1 færslu');
+    expect(document.activeElement).toBe(part('results')!.querySelector('h2'));
+  });
+
   it('claims neither a publish nor an unchanged site when no answer came', async () => {
     publish.requestPublishSeveralAction.mockRejectedValue(new Error('offline'));
     await finish([entry(1)]);
     await press('Birta 1 færslu');
-    expect(part('results')!.querySelector('h2')!.textContent).toBe('1 óstaðfest');
+    expect(part('results')!.querySelector('h2')!.textContent).toBe('Ekki tókst að staðfesta birtingu 1 færslu.');
     expect(part('results')!.textContent).toContain(t.publish.several.unknown);
     expect(part('results')!.textContent).not.toContain(t.publish.several.unchanged);
   });

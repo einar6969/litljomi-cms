@@ -1,7 +1,7 @@
-// What became of entries published together (editor/publish/several.ts; decision 116.4): asked for, on its way and proven are never one count.
+// What became of entries published together (editor/publish/several.ts; decision 116.5 and 116.6): asked for, on its way and proven are never one count.
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
-import { countOutcomes, outcomeOf, rankOf, severalHeading, type Outcome } from '../publish/several';
+import { countOutcomes, outcomeOf, rankOf, severalHeading, unprovenLine, type Outcome } from '../publish/several';
 import type { PublicationStatusRow } from '../publish/status';
 
 const row = (patch: Partial<PublicationStatusRow> = {}): PublicationStatusRow => ({
@@ -34,6 +34,8 @@ describe('outcomeOf', () => {
     expect(outcomeOf(ours, row({ request_id: 'r2', status: 'rejected', error: { code: 'version_conflict' } }), {})).toEqual({ kind: 'unproven', reason: t.publish.several.changed });
     expect(kind(ours, row({ request_id: 'r2' }))).toBe('pending');
     expect(kind(ours, live({ request_id: 'r2' }))).toBe('live');
+    // What was published before, sent again, proves nothing of ours.
+    expect(kind(ours, live({ request_id: 'r2', action: 'redeliver' }))).toBe('unproven');
   });
 });
 
@@ -41,7 +43,13 @@ describe('severalHeading', () => {
   const heading = (...kinds: Outcome['kind'][]) => severalHeading(countOutcomes(kinds.map((k) => ({ kind: k, reason: '' }) as Outcome)));
   it('counts each kind by itself, in Icelandic number', () => {
     expect(heading('live', 'live', 'pending', 'refused')).toBe('2 á vefnum, 1 á leiðinni, 1 birtist ekki');
-    expect(heading('live', 'unproven', 'unproven', 'refused', 'refused')).toBe('1 á vefnum, 2 óstaðfestar, 2 birtust ekki');
+    expect(heading('live', 'unproven', 'unproven', 'refused', 'refused')).toBe('1 á vefnum, 2 birtust ekki');
+  });
+  it('says in a sentence of its own what could not be confirmed, which is the heading when there is nothing else', () => {
+    const line = (...kinds: Outcome['kind'][]) => unprovenLine(countOutcomes(kinds.map((k) => ({ kind: k, reason: '' }) as Outcome)));
+    expect(line('live', 'unproven', 'unproven')).toBe('Ekki tókst að staðfesta birtingu 2 færslna.');
+    expect(line('live', 'refused')).toBeNull();
+    expect(heading('unproven')).toBe('Ekki tókst að staðfesta birtingu 1 færslu.');
   });
   it('says that all are on the site only when all are proven', () => {
     expect(heading('pending', 'pending')).toBe('2 færslur eru á leiðinni');

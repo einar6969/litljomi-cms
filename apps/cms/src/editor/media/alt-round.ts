@@ -1,8 +1,8 @@
-// The alt-text session's rounds (MD-01; decision 116.2 and 116.5), with no I/O: what an image waiting for its
+// The alt-text session's rounds (MD-01; decision 116.3 and 116.4), with no I/O: what an image waiting for its
 // alt text is, and the words that count them.
 import { t } from '@/i18n/is';
 import type { BadgeTone } from '@/ui/StatusBadge';
-import { isSingular } from '../overview';
+import { counted } from '../overview';
 
 /** The images one round goes through: few enough to finish. */
 export const ROUND_SIZE = 10;
@@ -35,8 +35,6 @@ export type AltRound = {
   /** Every image that waits, the ones skipped included. */
   waiting: number;
 };
-
-const counted = (n: number, words: { one: string; many: string }): string => (isSingular(n) ? words.one : words.many).replace('{n}', String(n));
 
 /** „23 myndir bíða alt-texta.“ */
 export const waitingLine = (n: number): string => counted(n, t.library.alts.waiting);

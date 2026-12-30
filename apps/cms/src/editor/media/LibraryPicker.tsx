@@ -616,7 +616,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                   queue={getQueue}
                   documents={documents}
                   // The file there is, taken as an uploaded one would have been.
-                  existing={(file, key) => (
+                  // The very file whose place is taken can't take it.
+                  existing={(file, key) => file.id === inPlaceOf ? null : (
                     <Button
                       size="sm"
                       aria-label={`${t.upload.use}: ${file.filename}`}

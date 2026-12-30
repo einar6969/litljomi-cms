@@ -10,7 +10,7 @@ import { previewUrl } from '../upload';
 import { eachOf, editDraft, severalEntry, standingOf } from './draft-edits';
 import { loadPublishProof } from './tenant-overview';
 
-// One file in another's place, in every entry whose draft uses it (MD-02; decision 116.4). Each entry's
+// One file in another's place, in every entry whose draft uses it (MD-02; decision 116.1). Each entry's
 // draft is changed and saved on its own, with the editor's session; no file is changed or taken away, and
 // nothing is published.
 
@@ -73,7 +73,7 @@ export async function replaceFile(client: SupabaseClient, tenant: MyTenant, from
   }));
   for (const { id, edited } of results) {
     if (!edited.ok) {
-      if (edited.code !== 'gone') failed.push({ entryId: id, reason: edited.code === 'auth' ? 'error' : edited.code });
+      if (edited.code !== 'gone' && edited.code !== 'same') failed.push({ entryId: id, reason: edited.code === 'auth' ? 'error' : edited.code });
       continue;
     }
     const { context, before, data, version } = edited;

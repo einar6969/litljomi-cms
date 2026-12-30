@@ -35,6 +35,7 @@ async function upload(page: Page, name: string): Promise<{ id: string; editor: E
     expect(row).toBeDefined();
     id = row!.id;
   }).toPass(SAVED);
+  await expect(page.locator(`a[data-file-id="${id}"]`)).toBeVisible(SAVED);
   return { id, editor };
 }
 
@@ -125,6 +126,8 @@ test('a decoration is marked as one, reads as answered in the entry, and is aske
   const id = await eventWith(editor, `Skraut ${token}`, asset);
   await page.goto('/t/demo/assets/alt');
   const card = page.getByTestId('alt-card');
+  // The focus comes with the page's own code: a click before it does nothing.
+  await expect(page.getByLabel(s.question)).toBeFocused();
   // What is on the site comes first, so on a used database this one may stand further back.
   for (let i = 0; i < 9 && !(await card.textContent())!.includes(`Skraut ${token}`); i += 1) {
     const at = await card.textContent();
@@ -138,8 +141,11 @@ test('a decoration is marked as one, reads as answered in the entry, and is aske
   expect(uses).toEqual([{ alt_state: 'decorative' }]);
   await page.goto(`/t/demo/event/${id}`);
   const image = page.getByRole('button', { name: new RegExp(`: ${s.decorative}$`) });
-  await image.click();
-  await expect(page.getByTestId('image-panel')).toContainText(t.editor.alt.decorativeHelp);
+  // Again until the page's own code is there: a click before it does nothing.
+  await expect(async () => {
+    await image.click();
+    await expect(page.getByTestId('image-panel')).toContainText(t.editor.alt.decorativeHelp, { timeout: 1000 });
+  }).toPass(SAVED);
 });
 
 test("a new file takes an older one's place in the drafts that use it, asked at its upload and from its panel", async ({ page }) => {
@@ -169,14 +175,16 @@ test("a new file takes an older one's place in the drafts that use it, asked at 
   await dialog.getByRole('button', { name: r.close, exact: true }).last().click();
   await expect(dialog).toHaveCount(0);
 
-  // The older file is still in the library, unused, so there is nothing to change it in.
-  await page.goto(`/t/demo/assets/${old}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.asset.title);
-  await expect(page.getByRole('button', { name: r.title })).toHaveCount(0);
+  // The older file is still in the library, unused, so there is nothing to change it in. By the cards, not by
+  // `goto`: the library is loading again, which in WebKit is a navigation that would interrupt it (stage6.spec.ts).
+  const panel = page.getByTestId('asset-panel');
+  await page.locator(`a[data-file-id="${old}"]`).click();
+  await expect(panel).toContainText(t.library.usage.none, SAVED);
+  await expect(panel.getByRole('button', { name: r.title })).toHaveCount(0);
 
-  // From the new one's own page, back to the older: chosen in the library, which leaves out the file itself.
-  await page.goto(`/t/demo/assets/${now._ref}`);
-  await page.getByRole('button', { name: r.title }).click();
+  // From the new one's panel, back to the older: chosen in the library, which leaves out the file itself.
+  await page.locator(`a[data-file-id="${now._ref}"]`).click();
+  await panel.getByRole('button', { name: r.title }).click(SAVED);
   const picker = page.getByTestId('library-picker');
   await picker.getByRole('searchbox').fill(token);
   await picker.getByRole('searchbox').press('Enter');

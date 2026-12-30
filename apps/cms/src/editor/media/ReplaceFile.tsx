@@ -9,7 +9,7 @@ import { Dialog } from '@/ui/Dialog';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
-import { isSingular } from '../overview';
+import { counted } from '../overview';
 import { PublishSeveral } from '../publish/PublishSeveral';
 import { fileMeta } from './library-format';
 import { REPLACE_AT_ONCE, type Replaced, type ReplaceFailure, type ReplaceFileCard, type ReplacePlan } from './replace';
@@ -20,13 +20,15 @@ type Props = {
   /** The file whose place is taken, and the one that takes it. */
   from: string;
   to: string;
-  /** Called once the dialog has closed; `changed`: an entry has the new file. */
+  /** Called once the dialog has closed; `changed`: an entry has the new file, or may have. */
   onClosed: (changed: boolean) => void;
   returnFocus?: RefObject<HTMLElement | null>;
 };
 
+/** `unknown`: no answer came for these, so they may have the new file and may not. */
+type Said = Replaced & { unknown: string[] };
+
 const REASONS: Record<ReplaceFailure['reason'], string> = { outdated: t.library.replace.outdated, conflict: t.library.replace.conflict, error: t.library.replace.failed };
-const counted = (n: number, words: { one: string; many: string }) => (isSingular(n) ? words.one : words.many).replace('{n}', String(n));
 
 /**
  * „Skipta um skrá“ (MD-02): one file in another's place, in every entry whose draft uses it. It shows the
@@ -39,7 +41,7 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
   const [plan, setPlan] = useState<ReplacePlan | 'auth' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [replaced, setReplaced] = useState<Replaced | null>(null);
+  const [replaced, setReplaced] = useState<Said | null>(null);
   const result = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -61,14 +63,15 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
   const run = async (uses: ReplacePlan['uses'], lock: (locked: boolean) => void) => {
     setBusy(true);
     lock(true);
-    const all: Replaced = { done: [], failed: [] };
+    const all: Said = { done: [], failed: [], unknown: [] };
     for (let i = 0; i < uses.length; i += REPLACE_AT_ONCE) {
       const ids = uses.slice(i, i + REPLACE_AT_ONCE).map((u) => u.entryId);
       const answer = await replaceFileAction(tenantSlug, from, to, ids).catch(() => null);
       if (answer?.ok) {
         all.done.push(...answer.replaced.done);
         all.failed.push(...answer.replaced.failed);
-      } else all.failed.push(...ids.map((entryId) => ({ entryId, reason: 'error' as const })));
+      } else if (answer === null || answer.code === 'error') all.unknown.push(...ids);
+      else all.failed.push(...ids.map((entryId) => ({ entryId, reason: 'error' as const })));
     }
     lock(false);
     setBusy(false);
@@ -94,36 +97,42 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
         </Notice>
       );
     if (replaced !== null) {
-      const nameOf = (id: string) => plan.uses.find((u) => u.entryId === id);
+      const { done, failed, unknown } = replaced;
+      const listed = (id: string, why?: string) => {
+        const use = plan.uses.find((u) => u.entryId === id);
+        return use ? (
+          <li key={id}>
+            <span className="sev-t">
+              <b>{use.title ?? t.entries.untitled}</b>
+              {why ? <span className="err">{why}</span> : null}
+            </span>
+            <Link href={use.href} className={linkButtonClasses('secondary', 'sm')} aria-label={`${t.publish.several.open}: ${use.title ?? t.entries.untitled}`}>
+              {t.publish.several.open}
+            </Link>
+          </li>
+        ) : null;
+      };
+      const said = done.length > 0 ? counted(done.length, r.done) : unknown.length > 0 ? r.unknown : failed.length > 0 ? r.none : r.unused;
       const thumb = plan.to.thumbUrl;
       return (
         <>
           <h3 ref={result} tabIndex={-1} data-testid="replace-result">
-            {replaced.done.length > 0 ? counted(replaced.done.length, r.done) : replaced.failed.length > 0 ? r.none : r.unused}
+            {said}
           </h3>
-          {replaced.failed.length > 0 ? (
-            <section className="card sev" data-testid="replace-failed">
-              <h2>{r.kept}</h2>
-              <ul className="sev-list">
-                {replaced.failed.map(({ entryId, reason }) => {
-                  const use = nameOf(entryId);
-                  return use ? (
-                    <li key={entryId}>
-                      <span className="sev-t">
-                        <b>{use.title ?? t.entries.untitled}</b>
-                        <span className="err">{REASONS[reason]}</span>
-                      </span>
-                      <Link href={use.href} className={linkButtonClasses('secondary', 'sm')} aria-label={`${t.publish.several.open}: ${use.title ?? t.entries.untitled}`}>
-                        {t.publish.several.open}
-                      </Link>
-                    </li>
-                  ) : null;
-                })}
-              </ul>
+          {unknown.length > 0 ? (
+            <section className="card sev" data-testid="replace-unknown">
+              {said === r.unknown ? null : <h2>{r.unknown}</h2>}
+              <ul className="sev-list">{unknown.map((id) => listed(id))}</ul>
             </section>
           ) : null}
-          {replaced.done.length > 0 ? (
-            <PublishSeveral tenantId={tenantId} entries={replaced.done} readyBody={r.readyBody} thumbs={thumb ? Object.fromEntries(replaced.done.map((e) => [e.id, thumb])) : {}} />
+          {failed.length > 0 ? (
+            <section className="card sev" data-testid="replace-failed">
+              <h2>{r.kept}</h2>
+              <ul className="sev-list">{failed.map(({ entryId, reason }) => listed(entryId, REASONS[reason]))}</ul>
+            </section>
+          ) : null}
+          {done.length > 0 ? (
+            <PublishSeveral tenantId={tenantId} entries={done} readyBody={r.readyBody} thumbs={thumb ? Object.fromEntries(done.map((e) => [e.id, thumb])) : {}} />
           ) : null}
           <div className="dlg-acts">
             <Button onClick={close}>{r.close}</Button>
@@ -176,7 +185,7 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
   };
 
   return (
-    <Dialog title={r.title} className="dlg-replace" onClosed={() => onClosed(replaced !== null && replaced.done.length > 0)} returnFocus={returnFocus} testId="replace-file">
+    <Dialog title={r.title} className="dlg-replace" onClosed={() => onClosed(replaced !== null && replaced.done.length + replaced.unknown.length > 0)} returnFocus={returnFocus} testId="replace-file">
       {(close, lock) => <div className="rep">{body(close, lock)}</div>}
     </Dialog>
   );

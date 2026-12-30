@@ -197,7 +197,7 @@ const severalArgs = z
   .refine((items) => new Set(items.map((item) => item.id)).size === items.length);
 
 /**
- * Asks to publish several entries (decision 116.4), each on its own terms and at the version it was looked
+ * Asks to publish several entries (decision 116.5), each on its own terms and at the version it was looked
  * at: every one goes through `requestPublishAction`, the single publish, with its question, its refusals
  * and its request of its own. One that is refused holds back none of the others, and is named in the
  * answer. That an entry was asked for says nothing of the site: the page reads each one's own proof.

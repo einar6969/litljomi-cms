@@ -5,7 +5,7 @@ import { altLine, MAX_SKIPPED, ROUND_SIZE, type AltRound } from '@/editor/media/
 import { assetIdShape, MAX_ALT_LENGTH } from '@/editor/media/asset-metadata';
 import { answerUse, type AltAnswer } from '@/editor/media/image-uses';
 import type { SeveralEntry } from '@/editor/publish/several';
-import { loadAltRound } from '@/editor/server/alt-round';
+import { countWaitingAlts, loadAltRound } from '@/editor/server/alt-round';
 import { altEntries, editDraft, type EditFailure } from '@/editor/server/draft-edits';
 import { inTenant, type TenantFailure } from '@/editor/server/in-tenant';
 
@@ -13,7 +13,9 @@ import { inTenant, type TenantFailure } from '@/editor/server/in-tenant';
 // with any arguments: each validates them, uses only the editor's own session and lets RLS and the `api`
 // functions decide. An answer goes into the entry's draft and nowhere near the site: nothing here publishes.
 
-type Failure = TenantFailure | { ok: false; code: EditFailure };
+type Failure = TenantFailure | { ok: false; code: Exclude<EditFailure, 'gone' | 'same'> };
+/** The image can't be answered there; `waiting`: how many wait now, this one too if it has only moved, or null if unread. */
+type Gone = { ok: false; code: 'gone'; waiting: number | null };
 
 const slugShape = z.string().max(100);
 const pathShape = z.string().min(3).max(2000).startsWith('$');
@@ -37,16 +39,19 @@ const answerArgs = z.strictObject({
 /**
  * Writes what the editor says of one use into the entry's draft: a text, or that the image is decoration
  * there. Only where that image still stands unanswered (`answerUse`), so nobody's words are written over.
- * A text becomes the file's own alt text too, when the file has none (`api.fill_asset_alt`, decision 116.3);
+ * A text becomes the file's own alt text too, when the file has none (`api.fill_asset_alt`, decision 116.4);
  * that it could not be is no failure of the answer, which is saved.
  */
-export async function answerAltAction(tenantSlug: string, use: { entryId: string; path: string; assetId: string }, answer: AltAnswer): Promise<{ ok: true } | Failure> {
+export async function answerAltAction(tenantSlug: string, use: { entryId: string; path: string; assetId: string }, answer: AltAnswer): Promise<{ ok: true } | Failure | Gone> {
   const args = answerArgs.safeParse({ slug: tenantSlug, use, answer });
   if (!args.success) return { ok: false, code: 'invalid' };
   const { slug, use: at, answer: said } = args.data;
-  return inTenant(slug, async (client, tenant) => {
+  return inTenant(slug, async (client, tenant): Promise<{ ok: true } | Failure | Gone> => {
     const edited = await editDraft(client, at.entryId, tenant.id, (data) => answerUse(data, at.path, at.assetId, said));
-    if (!edited.ok) return edited;
+    if (!edited.ok) {
+      if (edited.code === 'gone') return { ok: false, code: 'gone', waiting: await countWaitingAlts(client, tenant).catch(() => null) };
+      if (edited.code !== 'same') return { ok: false, code: edited.code };
+    }
     if ('alt' in said) await client.rpc('fill_asset_alt', { p_asset_id: at.assetId, p_alt: said.alt }).then(undefined, () => undefined);
     return { ok: true } as const;
   });
