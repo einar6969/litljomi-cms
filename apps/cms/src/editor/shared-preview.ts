@@ -4,7 +4,18 @@ import type { SupabaseClient } from '@/lib/supabase/types';
 // A shared preview as the editor sees it (architecture §7.5; 20270104100000_shared_preview.sql): the link that is
 // open, and what has been answered. Neither says who made the link, and the link's key is nowhere to be read.
 
-export type SharedLink = { id: string; question: string; copy: number; draft_version: number; ends_at: string };
+export type SharedLink = {
+  id: string;
+  question: string;
+  copy: number;
+  draft_version: number;
+  ends_at: string;
+  /** A caption, a credit, an alt text or a focal point of the draft's files is another in the library than the link shows. */
+  files_changed: boolean;
+};
+
+/** The link shows something else than the draft on the screen: an older version of it, or its files as they were described then. */
+export const isBehind = (link: SharedLink, version: number): boolean => link.draft_version !== version || link.files_changed;
 
 export type PreviewAnswer = {
   id: string;
@@ -21,7 +32,7 @@ export type PreviewAnswer = {
 
 export type Shared = { link: SharedLink | null; answers: PreviewAnswer[] };
 
-const LINK_COLUMNS = 'id, question, copy, draft_version, ends_at';
+const LINK_COLUMNS = 'id, question, copy, draft_version, ends_at, files_changed';
 const ANSWER_COLUMNS = 'id, question, name, verdict, comment, draft_version, answered_on, place';
 /** Twenty to a link; the newest are read. */
 const ANSWERS_READ = 100;

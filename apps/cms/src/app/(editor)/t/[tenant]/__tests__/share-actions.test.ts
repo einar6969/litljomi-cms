@@ -8,7 +8,7 @@ const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const ANSWER = '00000000-0000-4000-8000-0000000000a1';
 const USER = '00000000-0000-4000-8000-0000000000b1';
 const OTHER = '00000000-0000-4000-8000-0000000000b2';
-const LINK = { id: '1', question: 'x', copy: 1, draft_version: 3, ends_at: '2027-01-11T12:00:00Z' };
+const LINK = { id: '1', question: 'x', copy: 1, draft_version: 3, ends_at: '2027-01-11T12:00:00Z', files_changed: false };
 
 const state = vi.hoisted(() => ({ user: null as string | null, tenant: null as Record<string, unknown> | null, calls: [] as [string, Record<string, unknown>][], answer: {} as Record<string, unknown>, rows: {} as Record<string, unknown[]>, down: '', previews: { ok: true } as Record<string, unknown>, asked: 0 }));
 const client = {

@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { defineModule, defineType, text, type ModuleManifest } from '@litljomi/cms-schema';
+import { defineModule, defineType, image, text, type ModuleManifest } from '@litljomi/cms-schema';
 import { editorClient, secretClient } from '../../../../../../tests/integration/src/clients.ts';
 import { env } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS } from '../../../../../../tests/integration/src/fixtures.ts';
@@ -16,6 +16,7 @@ import type { SupabaseClient as AppClient } from '@/lib/supabase/types';
 import { modules } from '@/modules/registry';
 import { createAdminClient } from '../../admin-client';
 import { processAndDeliver } from '../../worker/pipeline';
+import { TEST_JPEG, TEST_JPEG_METADATA } from '../../worker/__tests__/test-image';
 import { handlePreviewRequest, type PreviewBundle } from '../endpoint';
 import { handleSharedAnswer, handleSharedOpen, handleSharedRead, type SharedDeps } from '../shared';
 import { mintPreviewToken } from '../token';
@@ -45,7 +46,7 @@ async function tenant(): Promise<Tenant> {
     tenant: slug,
     locale: 'is',
     branding: { name: slug },
-    types: [defineType({ name: 'page', version: 1, label: 'Síða', fields: { title: text({ label: 'Titill', required: true }), lead: text({ label: 'Inngangur' }) }, preview: { title: 'title' }, orderBy: 'title' })],
+    types: [defineType({ name: 'page', version: 1, label: 'Síða', fields: { title: text({ label: 'Titill', required: true }), lead: text({ label: 'Inngangur' }), photo: image({ label: 'Mynd' }) }, preview: { title: 'title' }, orderBy: 'title' })],
     structure: [{ type: 'page', label: 'Síður' }],
     site: { page: { path: (e) => `/${e.slug}`, checks: () => [] } },
   });
@@ -83,8 +84,8 @@ const answer = (key: string, copy: number, over: object = {}) => post(handleShar
 const ENDED = { status: 404, body: { error: 'ended' } };
 
 const tokenOf = (opened: { body: Record<string, unknown> }) => new URL(opened.body.url as string).searchParams.get('token')!;
-const serve = async (of: Tenant, token: string) => {
-  const res = await handlePreviewRequest(new Request(`${ORIGIN}/api/preview/${of.slug}`, { headers: { authorization: `Bearer ${token}` } }), of.slug, async () => ({ admin: createAdminClient(), nowSeconds: now, stackUrl: env.apiUrl, signMedia: async () => new Map() }));
+const serve = async (of: Tenant, token: string, over: { signMedia?: undefined } = {}) => {
+  const res = await handlePreviewRequest(new Request(`${ORIGIN}/api/preview/${of.slug}`, { headers: { authorization: `Bearer ${token}` } }), of.slug, async () => ({ admin: createAdminClient(), nowSeconds: now, stackUrl: env.apiUrl, signMedia: async () => new Map(), ...over }));
   return { status: res.status, body: (await res.json()) as PreviewBundle & { error?: string } };
 };
 const titleOf = (served: { body: PreviewBundle }, id: string) => Object.values(served.body.entries).flat().find((e) => e.id === id)?.title;
@@ -149,7 +150,40 @@ it('the whole path: the copy that was shared is what opens, until an editor show
   for (const ended of [await read(key), await open(key), await answer(key, 2)]) expect(ended).toEqual(ENDED);
   // The answer stays with the entry, and the frozen copy is gone.
   expect((await seen(on, page)).answers).toHaveLength(1);
-  expect(await ownerQuery('select data, closed_at is null as open from cms.shared_previews where id = $1', [id])).toEqual([{ data: null, open: false }]);
+  expect(await ownerQuery('select data, files, closed_at is null as open from cms.shared_previews where id = $1', [id])).toEqual([{ data: null, files: null, open: false }]);
+});
+
+it("a file's caption is frozen with the draft it stands in, and another entry is read as published, never as its draft", async () => {
+  const photo = randomUUID();
+  const path = `${on.id}/${photo}/mynd.jpg`;
+  const { error } = await editor.storage.from('media-private').upload(path, TEST_JPEG, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  await rpc('register_asset', { p_asset_id: photo, p_tenant_id: on.id, p_original_path: path, p_filename: 'mynd.jpg', ...TEST_JPEG_METADATA });
+  const describe = (p_caption: string, p_credit: string | null) => rpc('update_asset_text', { p_asset_id: photo, p_default_alt: 'Hús', p_caption, p_credit });
+  await describe('Myndin sem deilt var', 'Jóna');
+  page.version = await rpc<number>('save_draft', { p_entry_id: page.id, p_expected_version: page.version, p_data: { title: 'Með mynd', photo: { _ref: photo, _kind: 'asset', alt: 'Hús' } }, p_schema_version: 1, p_title: 'Með mynd', p_sort_at: null });
+  const other = await entry(on, 'Birt við hliðina');
+  await publish(other);
+  await save(other, 'Uppkast við hliðina');
+
+  const { key } = await share(page);
+  const token = tokenOf(await open(key));
+  // The files' addresses are signed by the storage itself here: without one a file isn't shown at all.
+  const shown = async () => {
+    const served = await serve(on, token, { signMedia: undefined });
+    expect(served.status).toBe(200);
+    expect(titleOf(served, other.id)).toBe('Birt við hliðina');
+    return (Object.values(served.body.entries).flat().find((e) => e.id === page.id)!.data as { photo: { url: string } }).photo;
+  };
+  expect(await shown()).toMatchObject({ url: expect.stringContaining(photo), caption: 'Myndin sem deilt var', credit: 'Jóna' });
+
+  await describe('Texti sem ekki átti að sjást', null);
+  expect(await shown()).toMatchObject({ caption: 'Myndin sem deilt var', credit: 'Jóna' });
+  expect((await seen(on, page)).link).toMatchObject({ copy: 1, draft_version: page.version, files_changed: true });
+
+  expect(await rpc('update_shared_preview', { p_entry_id: page.id, p_expected_version: page.version })).toBe(2);
+  expect(await shown()).toMatchObject({ caption: 'Texti sem ekki átti að sjást', credit: null });
+  expect((await seen(on, page)).link).toMatchObject({ copy: 2, files_changed: false });
 });
 
 describe('a token opens what it was made for, and nothing else', () => {

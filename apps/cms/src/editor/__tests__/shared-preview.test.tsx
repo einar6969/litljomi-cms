@@ -19,7 +19,7 @@ const s = t.sharedPreview;
 const NOW = Date.parse('2027-01-04T12:00:00Z');
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const KEY = 'k'.repeat(43);
-const LINK = { id: '1', question: 'Er þetta rétt?', copy: 1, draft_version: 4, ends_at: '2027-01-11T10:00:00Z' };
+const LINK = { id: '1', question: 'Er þetta rétt?', copy: 1, draft_version: 4, ends_at: '2027-01-11T10:00:00Z', files_changed: false };
 const answer = (o: Partial<PreviewAnswer> = {}): PreviewAnswer => ({ id: 'a1', question: LINK.question, name: 'Jóna', verdict: 'change', comment: 'Röng <b>dagsetning</b>', draft_version: 4, answered_on: '2027-01-04', place: 1, ...o });
 const NOTHING: Shared = { link: null, answers: [] };
 
@@ -116,6 +116,15 @@ describe('the dialog, with a link open', () => {
     expect(actions.updateSharedPreviewAction).toHaveBeenCalledExactlyOnceWith({ ...at, version: 5 });
     expect(button(s.update)).toBeUndefined();
     expect(container.textContent).toContain(s.updated);
+  });
+  it('offers the newest too when only a caption, or another detail of a file, has changed', async () => {
+    await show({ link: { ...LINK, files_changed: true }, answers: [] });
+    expect(container.textContent).toContain(s.older);
+    actions.updateSharedPreviewAction.mockResolvedValue({ ok: true, shared: null });
+    await click(s.update);
+    expect(actions.updateSharedPreviewAction).toHaveBeenCalledExactlyOnceWith({ ...at, version: 4 });
+    // It could not be read again, and what was just done is known all the same.
+    expect(button(s.update)).toBeUndefined();
   });
   it('closes it', async () => {
     await show({ link: LINK, answers: [] });

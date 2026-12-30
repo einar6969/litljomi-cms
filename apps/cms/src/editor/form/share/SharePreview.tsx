@@ -8,7 +8,7 @@ import { Field } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { aheadTime } from '../../publish/schedule';
-import type { PreviewAnswer } from '../../shared-preview';
+import { isBehind, type PreviewAnswer } from '../../shared-preview';
 import { dayWords } from '../together/Notes';
 import type { SharedPreview } from './use-shared-preview';
 
@@ -81,7 +81,7 @@ export function SharedCard({ sharing, place, onOpen }: { sharing: SharedPreview;
           {s.notRead}
         </p>
       )}
-      {link && link.draft_version !== sharing.version ? <p className="shp-line">{s.older}</p> : null}
+      {link && isBehind(link, sharing.version) ? <p className="shp-line">{s.older}</p> : null}
       {answers.length > 0 ? <Answers sharing={sharing} answers={answers} removed={() => show.current?.focus()} /> : null}
       <Problem sharing={sharing} />
     </section>
@@ -186,7 +186,7 @@ export function SharePreviewQuestion({ sharing, blocked, close, lock }: { sharin
   const { shared, busy, made } = sharing;
   const { link, answers } = shared;
   // What was pressed goes with the view it was in: the focus stays in the dialog. (A link just made takes it to „Afrita hlekk“.)
-  const view = made ? 'made' : !link || another ? 'ask' : link.draft_version === sharing.version ? 'newest' : 'older';
+  const view = made ? 'made' : !link || another ? 'ask' : isBehind(link, sharing.version) ? 'older' : 'newest';
   const shown = useRef(view);
   useEffect(() => {
     if (shown.current === view) return;
@@ -218,7 +218,7 @@ export function SharePreviewQuestion({ sharing, blocked, close, lock }: { sharin
     <>
       <p suppressHydrationWarning>{s.open.replace('{when}', aheadTime(link.ends_at, new Date()))}</p>
       <p>{s.asked.replace('{question}', () => link.question)}</p>
-      {link.draft_version === sharing.version ? null : (
+      {!isBehind(link, sharing.version) ? null : (
         <Notice as="div" tone="info" data-testid="shared-older">
           <p>{s.older}</p>
           <div className="note-acts">

@@ -19,6 +19,10 @@
 -- the commits, and refuse another version than the one the editor had on the screen. A later save changes nothing
 -- in it. A row is open exactly as long as it has its copy.
 --
+-- **The files' details are frozen with it**, in `files`: the caption, the credit, the library's alt text and the focal
+-- point of each file the draft names, which are kept with the file and not in the draft, and change without a save of
+-- it. Of a file only whether it is in the trash, and where it is stored, is asked for as a link is read.
+--
 -- **A link works while all of this holds:** it is not closed, its seven days are not over, the entry is not in the
 -- trash, the tenant is active, the switch is on, and the person who made it is a member. api.worker_shared_preview asks it,
 -- and everything that serves a reader goes through that function, on every request.
@@ -70,11 +74,14 @@ create table cms.shared_previews (
   draft_version int not null,
   schema_version int not null,
   data jsonb,
+  -- { <a file's id>: { default_alt, caption, credit, focal_x, focal_y } }, of the files `data` names (section 4).
+  files jsonb,
   ends_at timestamptz not null default (now() + interval '7 days'),
   closed_at timestamptz,
   unique (tenant_id, id),
   foreign key (tenant_id, entry_id) references cms.entries (tenant_id, id) on delete cascade,
-  constraint shared_previews_open_has_copy check ((closed_at is null) = (data is not null))
+  constraint shared_previews_open_has_copy check (
+    (closed_at is null and data is not null and files is not null) or (closed_at is not null and data is null and files is null))
 );
 create unique index shared_previews_key on cms.shared_previews (key_hash);
 create unique index shared_previews_one_open on cms.shared_previews (tenant_id, entry_id) where closed_at is null;
@@ -114,10 +121,11 @@ create policy shared_previews_delete_member on cms.shared_previews
     where m.tenant_id = shared_previews.tenant_id and m.user_id = (select auth.uid())
   ));
 
--- authenticated: neither the hash, the copy nor who made it can be read, and neither the copy nor a time can be
--- written. service_role reads all of it, closes and deletes, and never makes one.
+-- authenticated: neither the hash, the draft's copy nor who made it can be read, and neither the copy nor a time can be
+-- written. `files` can be read: api.shared_preview_list compares it with the library as it is now.
+-- service_role reads all of it, closes and deletes, and never makes one.
 revoke all on cms.shared_previews from public, anon, authenticated, service_role;
-grant select (id, tenant_id, entry_id, question, copy, draft_version, ends_at, closed_at), delete on cms.shared_previews to authenticated;
+grant select (id, tenant_id, entry_id, question, copy, draft_version, files, ends_at, closed_at), delete on cms.shared_previews to authenticated;
 grant insert (tenant_id, entry_id, question, key_hash) on cms.shared_previews to authenticated;
 grant update (copy, closed_at) on cms.shared_previews to authenticated;
 grant select, delete on cms.shared_previews to service_role;
@@ -176,8 +184,10 @@ grant select on cms.shared_preview_answers to service_role;
 grant insert (tenant_id, entry_id, preview_id, copy, draft_version, name, verdict, comment) on cms.shared_preview_answers to service_role;
 
 -- ---------------------------------------------------------------------------
--- 4. The copy, taken from the draft as a link is made and each time `copy` is written, whatever it is given. Closed, it
--- is gone, and a closed link stays closed.
+-- 4. The copy, taken from the draft and the library as a link is made and each time `copy` is given another number,
+-- whatever else it is given. Any other write leaves the copy as it was. Closed, it is gone, and a closed link stays closed.
+-- draft_refs holds exactly the draft's references (20261102000400_refs.sql), so the draft is not walked again. What is
+-- taken of a file is what api.shared_preview_list compares (section 7): the two are changed together.
 create function private.copy_shared_draft()
 returns trigger
 language plpgsql
@@ -192,6 +202,14 @@ begin
     if new.closed_at is not null then
       new.copy := old.copy;
       new.data := null;
+      new.files := null;
+      return new;
+    end if;
+    if new.copy is not distinct from old.copy then
+      new.draft_version := old.draft_version;
+      new.schema_version := old.schema_version;
+      new.data := old.data;
+      new.files := old.files;
       return new;
     end if;
     new.copy := old.copy + 1;
@@ -201,6 +219,12 @@ begin
   select d.version, d.schema_version, d.data into new.draft_version, new.schema_version, new.data
   from cms.drafts d
   where d.tenant_id = new.tenant_id and d.entry_id = new.entry_id;
+  select coalesce(pg_catalog.jsonb_object_agg(a.id, pg_catalog.jsonb_build_object(
+           'default_alt', a.default_alt, 'caption', a.caption, 'credit', a.credit, 'focal_x', a.focal_x, 'focal_y', a.focal_y)), '{}'::jsonb)
+  into new.files
+  from cms.assets a
+  where a.tenant_id = new.tenant_id
+    and a.id in (select r.target_asset_id from cms.draft_refs r where r.tenant_id = new.tenant_id and r.entry_id = new.entry_id);
   return new;
 end;
 $$;
@@ -328,7 +352,7 @@ $$;
 
 -- What the open link shows is the draft as it is now. Answers the copy's number. The seven days are as they were.
 --   not_open           there is no open link
--- The draft is at the version the link shows already: nothing is replaced, so nobody is asked to look again.
+-- The link shows the draft's version and its files' details already: nothing is replaced, so nobody is asked to look again.
 create function api.update_shared_preview(p_entry_id uuid, p_expected_version int)
 returns int
 language plpgsql
@@ -381,7 +405,7 @@ begin
   if not found then
     raise exception 'not_open' using errcode = 'P0001';
   end if;
-  if v_shown <> v_version then
+  if v_shown <> v_version or (select s.files_changed from api.shared_preview_list s where s.id = v_id) then
     update cms.shared_previews l set copy = l.copy + 1
     where l.tenant_id = v_tenant_id and l.id = v_id
     returning l.copy into v_copy;
@@ -428,7 +452,8 @@ $$;
 -- hash (the page a reader has open), one of the two. Null: there is no such link. Otherwise
 --   { open: false }, for any of the reasons in the head of this file, and nothing says which; or
 --   { open: true, id, tenant_id, tenant_slug, tenant_name, question, copy,
---     entry, draft, assets }, the last three in the shape of api.worker_preview_draft, with the copy as the draft.
+--     entry, draft, assets }, the last three in the shape of api.worker_preview_draft, with the copy as the draft and
+--     the files' details as they were frozen with it. A file deleted for good since is left out.
 create function api.worker_shared_preview(p_id uuid, p_key_hash text)
 returns jsonb
 language plpgsql
@@ -477,15 +502,14 @@ begin
       select pg_catalog.jsonb_agg(
                pg_catalog.jsonb_build_object(
                  'id', a.id, 'filename', a.filename, 'mime', a.mime, 'width', a.width,
-                 'height', a.height, 'focal_x', a.focal_x, 'focal_y', a.focal_y,
-                 'default_alt', a.default_alt, 'original_path', a.original_path,
+                 'height', a.height, 'focal_x', f.value -> 'focal_x', 'focal_y', f.value -> 'focal_y',
+                 'default_alt', f.value -> 'default_alt', 'original_path', a.original_path,
                  'archived', a.archived_at is not null,
-                 'caption', a.caption, 'credit', a.credit,
+                 'caption', f.value -> 'caption', 'credit', f.value -> 'credit',
                  'bytes', a.bytes, 'pages', a.pages)
              order by a.id)
-      from cms.assets a
-      where a.tenant_id = v_link.tenant_id
-        and a.id in (select x.ref from private.extract_refs(v_link.data) as x where x.kind = 'asset')
+      from pg_catalog.jsonb_each(v_link.files) f
+      join cms.assets a on a.tenant_id = v_link.tenant_id and a.id = f.key::uuid
     ), '[]'::jsonb));
 end;
 $$;
@@ -551,9 +575,17 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 7. What the editor reads: the link that is open, and the answers of all of the entry's links, by the day and not the
--- time, as a note. Neither says who made the link, and neither can hold the key's hash or the copy.
+-- time, as a note. Neither says who made the link, and neither can hold the key's hash or the copy. `files_changed`: the
+-- library has other details of the draft's files than the link shows; of a draft at another version it says nothing.
 create view api.shared_preview_list with (security_invoker = true) as
-select l.id, l.tenant_id, l.entry_id, l.question, l.copy, l.draft_version, l.ends_at
+select l.id, l.tenant_id, l.entry_id, l.question, l.copy, l.draft_version, l.ends_at,
+  l.files is distinct from (
+    select coalesce(pg_catalog.jsonb_object_agg(a.id, pg_catalog.jsonb_build_object(
+             'default_alt', a.default_alt, 'caption', a.caption, 'credit', a.credit, 'focal_x', a.focal_x, 'focal_y', a.focal_y)), '{}'::jsonb)
+    from cms.assets a
+    where a.tenant_id = l.tenant_id
+      and a.id in (select r.target_asset_id from cms.draft_refs r where r.tenant_id = l.tenant_id and r.entry_id = l.entry_id)
+  ) as files_changed
 from cms.shared_previews l
 where l.closed_at is null and l.ends_at > pg_catalog.now() and exists (
   select 1 from cms.memberships m

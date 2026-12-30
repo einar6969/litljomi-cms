@@ -46,13 +46,16 @@ begin
   alter table cms.shared_previews enable trigger user;
   update cms.shared_preview_answers set answered_at = answered_at - p_time;
 end $$;
--- A makes a link to an entry with a key: 'ok', or the refusal.
+-- A makes a link to an entry with a key: 'shared', or the refusal. (Not 'ok', which a line of its own would be read as a test's.)
 create function tests.share(p_entry text, p_key text, p_by text default 'editor_labak') returns text language plpgsql set search_path = '' as $$
-declare v text;
+declare
+  v text;
+  -- Read as the owner: somebody who can't see the entry names its true version all the same.
+  v_version int := tests.version(p_entry);
 begin
   perform tests.act_as(tests.persona(p_by));
-  v := tests.outcome(pg_catalog.format($s$ select 'ok' from api.share_preview(%L, tests.version(%L), 'Er þetta rétt?', %L) $s$,
-    tests.entry(p_entry), p_entry, tests.hash(p_key)));
+  v := tests.outcome(pg_catalog.format($s$ select 'shared' from api.share_preview(%L, %L, 'Er þetta rétt?', %L) $s$,
+    tests.entry(p_entry), v_version, tests.hash(p_key)));
   perform tests.act_as_owner();
   return v;
 end $$;
@@ -94,8 +97,8 @@ select set_eq($$ select r, t, priv from shared, unnest(array['anon', 'authentica
             ('service_role', 'shared_preview_answers', 'SELECT') $$, 'the table-level grants');
 select set_eq($$ select a.attname::text from pg_catalog.pg_attribute a
      where a.attrelid = 'cms.shared_previews'::regclass and a.attnum > 0 and has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT') $$,
-  array['id', 'tenant_id', 'entry_id', 'question', 'copy', 'draft_version', 'ends_at', 'closed_at'],
-  'an editor reads neither the key''s hash, the copy nor who made it');
+  array['id', 'tenant_id', 'entry_id', 'question', 'copy', 'draft_version', 'files', 'ends_at', 'closed_at'],
+  'an editor reads neither the key''s hash, the draft''s copy nor who made it');
 select set_eq($$ select t, col, priv from shared, tests.column_privs('authenticated', ('cms.' || t)::regclass) where priv <> 'SELECT' $$,
   $$ values ('shared_previews', 'tenant_id', 'INSERT'), ('shared_previews', 'entry_id', 'INSERT'), ('shared_previews', 'question', 'INSERT'),
             ('shared_previews', 'key_hash', 'INSERT'), ('shared_previews', 'copy', 'UPDATE'), ('shared_previews', 'closed_at', 'UPDATE') $$,
@@ -125,7 +128,7 @@ select is_empty($$ select p.proname from pg_catalog.pg_proc p
        and (p.prosecdef or p.proconfig is distinct from array['search_path=""']) $$, 'all SECURITY INVOKER with an empty search_path');
 select set_eq($$ select v, a.attname::text from unnest(array['shared_preview_list', 'preview_answer_list']) v, pg_catalog.pg_attribute a
      where a.attrelid = ('api.' || v)::regclass and a.attnum > 0 $$,
-  $$ select 'shared_preview_list', c from unnest(array['id', 'tenant_id', 'entry_id', 'question', 'copy', 'draft_version', 'ends_at']) c union all
+  $$ select 'shared_preview_list', c from unnest(array['id', 'tenant_id', 'entry_id', 'question', 'copy', 'draft_version', 'ends_at', 'files_changed']) c union all
      select 'preview_answer_list', c from unnest(array['id', 'tenant_id', 'entry_id', 'question', 'name', 'verdict', 'comment', 'draft_version', 'answered_on', 'place']) c $$,
   'the views say neither who made a link nor the time of an answer');
 select is_empty($$ select 1 from cms.feature_switches where feature = 'shared_preview' $$, 'the migration leaves it off');
@@ -155,7 +158,7 @@ rollback to made;
 update cms.entries set archived_at = now() where id = tests.entry('c571');
 select is(tests.share('c571', 'a'), 'P0001 trashed', 'an entry in the trash');
 rollback to made;
-select is(tests.share('c571', 'a'), 'ok', 'a link');
+select is(tests.share('c571', 'a'), 'shared', 'a link');
 select results_eq($$ select made_by, copy, draft_version, schema_version, data, ends_at - now() from cms.shared_previews $$,
   $$ values (tests.persona('editor_labak'), 1, tests.version('c571'), 1, '{"title": "first"}'::jsonb, interval '7 days') $$, 'its maker, the draft''s copy, and seven days');
 select is(tests.share('c572', 'a') ~ '^23505', true, 'a key belongs to one link');
@@ -203,14 +206,14 @@ select tests.act_as(tests.persona('editor_labak'));
 update cms.shared_previews set copy = 77 where entry_id = tests.entry('c571');
 select results_eq($$ select copy from api.shared_preview_list $$, $$ values (3) $$, 'written straight, the number still goes up by one');
 select tests.act_as_owner();
-select is(tests.share('c571', 'b'), 'ok', 'a new link');
+select is(tests.share('c571', 'b'), 'shared', 'a new link');
 select is(tests.read('a'), null, 'ends the old one, which had no answer and is gone');
 select is(tests.read('b') ->> 'open', 'true', 'and is open');
 select is(tests.answer('b', 1), 'answered', 'it is answered');
-select is(tests.share('c571', 'c'), 'ok', 'and another is made');
+select is(tests.share('c571', 'c'), 'shared', 'and another is made');
 select is(tests.read('b'), '{"open": false}'::jsonb, 'the answered one is there and shut');
-select results_eq($$ select question, data, closed_at is not null from cms.shared_previews where key_hash = tests.hash('b') $$,
-  $$ values ('Er þetta rétt?', null::jsonb, true) $$, 'with its question and without the copy');
+select results_eq($$ select question, data, files, closed_at is not null from cms.shared_previews where key_hash = tests.hash('b') $$,
+  $$ values ('Er þetta rétt?', null::jsonb, null::jsonb, true) $$, 'with its question and without the copy');
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.outcome($$ update cms.shared_previews set closed_at = null where closed_at is not null returning 'opened' $$) ~ '^23514', true, 'nobody opens it again');
 select is(api.close_shared_preview(tests.entry('c571')), true, 'closed by hand');
@@ -219,6 +222,64 @@ select is_empty('select 1 from api.shared_preview_list', 'none is open');
 select results_eq('select name, question, place from api.preview_answer_list', $$ values ('Jóna', 'Er þetta rétt?', 1) $$, 'the answer stays, with its question');
 select tests.act_as_owner();
 select is(tests.read('c'), null, 'and the link is gone');
+rollback to made;
+
+-- ---------------------------------------------------------------------------
+-- 4b. A write that gives the copy no other number leaves it, whoever writes; and what a file says of itself is frozen
+-- with the copy, while its place and the trash are not.
+select tests.share('c571', 'a');
+select tests.save('c571', 'later');
+create temporary table before_it on commit drop as select copy, draft_version, schema_version, data, files from cms.shared_previews;
+select tests.act_as_service();
+update cms.shared_previews set closed_at = null where closed_at is null;
+select tests.act_as_owner();
+select results_eq('select copy, draft_version, schema_version, data, files from cms.shared_previews', 'select * from before_it', 'service_role, which closes, changes nothing in an open one');
+select tests.act_as(tests.persona('editor_labak'));
+update cms.shared_previews set closed_at = null, copy = copy where entry_id = tests.entry('c571');
+select tests.act_as_owner();
+select results_eq('select copy, draft_version, schema_version, data, files from cms.shared_previews', 'select * from before_it', 'nor does an editor who gives it the number it has');
+rollback to made;
+
+create temporary table file on commit drop as select '00000000-0000-4000-8000-0000000157a1'::uuid as id;
+grant select on file to authenticated, service_role;
+insert into cms.assets (id, tenant_id, original_path, filename, mime, bytes, width, height, sha256, default_alt, caption, credit, focal_x, focal_y)
+select id, tests.tenant('labak'), tests.tenant('labak') || '/' || id || '/brauð.jpg', 'brauð.jpg', 'image/jpeg', 1000, 100, 50, repeat('0', 64), 'Brauð', 'Fyrsti texti', 'Jóna', 0.25, 0.5 from file;
+create function tests.save_file(p_title text, p_times int default 1) returns void language plpgsql set search_path = '' as $$
+begin
+  perform tests.act_as(tests.persona('editor_labak'));
+  perform api.save_draft(tests.entry('c571'), tests.version('c571'), pg_catalog.jsonb_build_object('title', p_title, 'photos',
+    (select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('_kind', 'asset', '_ref', f.id)) from pg_temp.file f, generate_series(1, p_times))), 1, p_title, null);
+  perform tests.act_as_owner();
+end $$;
+create function tests.told(p_key text) returns jsonb language sql set search_path = '' as $$
+  select a - 'id' - 'filename' - 'mime' - 'width' - 'height' - 'bytes' - 'pages' - 'original_path' from pg_catalog.jsonb_array_elements(tests.read(p_key) -> 'assets') a $$;
+select tests.save_file('with a file', 2);
+select is(tests.share('c571', 'a'), 'shared', 'a link to a draft that names a file twice');
+select is(tests.told('a'), '{"default_alt": "Brauð", "caption": "Fyrsti texti", "credit": "Jóna", "focal_x": 0.25, "focal_y": 0.5, "archived": false}'::jsonb, 'the file, once, with its details');
+select is(tests.read('a') -> 'assets' -> 0 ->> 'original_path', (select original_path from cms.assets where id = (select id from file)), 'and where it is stored');
+select tests.act_as(tests.persona('outsider'));
+select results_eq('select files_changed from api.shared_preview_list', $$ values (false) $$, 'nothing has changed');
+select api.update_asset_text((select id from file), 'Annað', 'Leyndur texti', null);
+select results_eq('select files_changed from api.shared_preview_list', $$ values (true) $$, 'the editor is told that a caption has');
+select tests.act_as_owner();
+select is(tests.told('a'), '{"default_alt": "Brauð", "caption": "Fyrsti texti", "credit": "Jóna", "focal_x": 0.25, "focal_y": 0.5, "archived": false}'::jsonb, 'the reader sees what was shared');
+select tests.act_as(tests.persona('outsider'));
+select is(api.update_shared_preview(tests.entry('c571'), tests.version('c571')), 2, 'the link is updated, though the draft is the same');
+select is(api.update_shared_preview(tests.entry('c571'), tests.version('c571')), 2, 'and once is enough');
+select results_eq('select files_changed from api.shared_preview_list', $$ values (false) $$, 'it is told no more');
+select tests.act_as_owner();
+select is(tests.told('a'), '{"default_alt": "Annað", "caption": "Leyndur texti", "credit": null, "focal_x": 0.25, "focal_y": 0.5, "archived": false}'::jsonb, 'and the reader sees the new ones');
+select tests.act_as(tests.persona('editor_labak'));
+update cms.assets set focal_x = 0.75 where id = (select id from file);
+select results_eq('select files_changed from api.shared_preview_list', $$ values (true) $$, 'a focal point counts');
+update cms.assets set focal_x = 0.25 where id = (select id from file);
+select results_eq('select files_changed from api.shared_preview_list', $$ values (false) $$, 'and not once it is as it was');
+select tests.act_as_owner();
+update cms.assets set archived_at = now() where id = (select id from file);
+select is(tests.told('a') -> 'archived', 'true'::jsonb, 'a file in the trash is, for the reader too');
+update cms.assets set archived_at = null where id = (select id from file);
+select tests.save('c571', 'without it');
+select is(jsonb_array_length(tests.read('a') -> 'assets'), 1, 'the copy has its file when the draft has it no longer');
 rollback to made;
 
 -- ---------------------------------------------------------------------------
@@ -254,7 +315,7 @@ select is(tests.outcome($$ select api.update_shared_preview(tests.entry('c571'),
 select tests.act_as_owner();
 rollback to shared;
 select tests.act_as(tests.persona('outsider'));
-select api.archive_entry(tests.entry('c571'));
+select api.trash_entry(tests.entry('c571'));
 select tests.act_as_owner();
 select tests.shut('the entry is in the trash');
 update cms.entries set archived_at = null where id = tests.entry('c571');
@@ -305,7 +366,7 @@ select results_eq($$ select copy, draft_version = tests.version('c571') from cms
 select is(array_agg(tests.answer('a', 2)), array_fill('answered'::text, array[18]), 'up to the twentieth') from generate_series(1, 18);
 select is(tests.answer('a', 2), 'full', 'and no further');
 select is((select count(*)::int from cms.shared_preview_answers), 20, 'twenty');
-select is(tests.share('c572', 'b'), 'ok', 'another link');
+select is(tests.share('c572', 'b'), 'shared', 'another link');
 select is(tests.answer('b', 1), 'answered', 'has its own twenty');
 
 select tests.act_as(tests.persona('editor_demo'));
@@ -350,7 +411,7 @@ select is(api.worker_end_shared_previews(1), 1, 'no more at once than it is told
 select is(api.worker_end_shared_previews(), 1, 'and the other, a suspended tenant''s too');
 select is(api.worker_end_shared_previews(), 0, 'and no more');
 select tests.act_as_owner();
-select results_eq($$ select entry_id, data is null from cms.shared_previews order by entry_id $$,
+select results_eq($$ select entry_id, data is null and files is null from cms.shared_previews order by entry_id $$,
   $$ values (tests.entry('c572'), true), (tests.entry('c573'), false) $$, 'the one with no answer is gone, the answered has no copy, and the third is open');
 rollback to made;
 

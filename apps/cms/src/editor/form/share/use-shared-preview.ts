@@ -168,7 +168,7 @@ export function useSharedPreview({
     said,
     made,
     make,
-    update: async () => (await act((entry) => updateSharedPreviewAction({ ...entry, version: savedVersion() }), s.updated, (before) => ({ ...before, link: before.link && { ...before.link, draft_version: savedVersion() } }), true)) !== null,
+    update: async () => (await act((entry) => updateSharedPreviewAction({ ...entry, version: savedVersion() }), s.updated, (before) => ({ ...before, link: before.link && { ...before.link, draft_version: savedVersion(), files_changed: false } }), true)) !== null,
     close: async () => (await act(closeSharedPreviewAction, s.closed, (before) => ({ ...before, link: null }))) !== null,
     remove: async (answer) => (await act((entry) => removePreviewAnswerAction({ ...entry, answerId: answer.id }), s.removed, (before) => ({ ...before, answers: before.answers.filter((a) => a.id !== answer.id) }))) !== null,
     opened,
