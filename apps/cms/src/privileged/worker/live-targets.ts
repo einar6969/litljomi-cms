@@ -1,9 +1,12 @@
 // What a delivered release must confirm on the sites, entry by entry (spec §7.1, §7.4; plan Task 21,
 // decision 35; A7). Pure: the release build records the entries that have nothing to check
 // (build-release.ts), and the delivery checks the rest (deliver.ts), from the same targets.
-import { isManuallyOrdered, type LiveCheck, type ModuleManifest, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
+import type { LiveCheck, ModuleManifest, ReleaseView, SiteEntry } from '@litljomi/cms-schema';
 import type { Bundle, BundleEntry } from '@litljomi/cms-sdk';
+import { manualTypes, releaseView, siteEntry, type ReleaseEntries } from '../../lib/release-view';
 import type { LinkedRequest } from './build-release';
+
+export { manualTypes, releaseView, type ReleaseEntries };
 
 /** One entry to confirm: a failure decided before any fetch, or its checks. */
 export type LiveTarget = {
@@ -35,9 +38,6 @@ export type LiveTarget = {
   nothingChecked?: true;
 };
 
-/** What a module's checks can see of a release: its entries' ids, slugs and sortAt, per type, in the release's order. A bundle is one. */
-export type ReleaseEntries = { entries: Record<string, ReadonlyArray<Pick<BundleEntry, 'id' | 'slug' | 'sortAt'>>> };
-
 /**
  * The release before the one checked: its bundle, or what was kept of it when retention deleted the
  * bundle (retention.ts); `gone` when nothing was kept, which is not the same as there being none (null).
@@ -47,34 +47,12 @@ export type PreviousRelease = ReleaseEntries | 'gone';
 /** The releases a target is computed from. */
 export type TargetRelease = { bundle: Bundle; previousBundle: PreviousRelease | null; requests: LinkedRequest[] };
 
-/**
- * A bundle as the module's `checks` see it: each type's entries by sortAt descending, except a
- * manually ordered type's (`manual`, A12), which keep the bundle's order: the editors' order, as
- * the build wrote it (§7.2).
- */
-export function releaseView(bundle: ReleaseEntries | null, manual: ReadonlySet<string> = new Set()): ReleaseView {
-  return {
-    entries(type: string): SiteEntry[] {
-      const list = bundle && Object.hasOwn(bundle.entries, type) ? (bundle.entries[type] ?? []) : [];
-      const entries = list.map((e) => siteEntry(type, e));
-      if (manual.has(type)) return entries;
-      return entries.sort((a, b) => (a.sortAt === b.sortAt ? 0 : a.sortAt === null ? 1 : b.sortAt === null ? -1 : a.sortAt < b.sortAt ? 1 : -1));
-    },
-  };
-}
-
-/** The names of the module's manually ordered types (A12). */
-export const manualTypes = (module: Pick<ModuleManifest, 'types'>): ReadonlySet<string> =>
-  new Set(module.types.filter((t) => isManuallyOrdered(t)).map((t) => t.name));
-
 /** A release nothing is known of any more: a check that asks for it throws, so it is never made without it. */
 const goneView: ReleaseView = {
   entries() {
     throw new Error('the release before is deleted, and nothing was kept of it');
   },
 };
-
-const siteEntry = (type: string, e: Pick<BundleEntry, 'id' | 'slug' | 'sortAt'>): SiteEntry => ({ id: e.id, type, slug: e.slug, sortAt: e.sortAt });
 
 function find<E extends { id: string }>(release: { entries: Record<string, readonly E[]> } | null, id: string): { type: string; entry: E } | null {
   if (!release) return null;

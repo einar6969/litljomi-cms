@@ -72,8 +72,6 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| — | P3 | **DLD's „Stakar myndir“ is previewed on the home page only,** also when the Um okkur image is what changed. The draft does show on Um okkur once the preview is open. A publish is confirmed on both pages | Deferred by Einar, 2026-12-16: whether a preview may open another page than the first its checks name changes a Guarantee (§7.5) |
-| — | P3 | **The token route makes a preview of two drafts that can't be published:** one that lacks only its address, and one that links to an unpublished entry. It runs the publish validator, as §7.5 says, but publishing also checks these two, outside the validator. Read in the code on 2026-12-15; in November both were seen to end on the site's error page, which isn't tried again since. Kept apart from R21 by Einar | Einar's word: check them in the token route, or say in §7.5 what the validator doesn't cover |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |
@@ -140,6 +138,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B13 | **The per-minute sweep runs in Washington (`iad1`),** not in Dublin like the rest of the CMS (decision 85): Vercel Cron calls the deployment's own address, and the function's region setting (`apps/cms/vercel.json`, `regions: ["dub1"]`) didn't follow there, seen in the logs on 2026-12-20 and 21. Editors' own publishes run in Dublin. It costs the sweep's round trips to the database, not correctness | A possible performance improvement, not pursued in decision 107's work |
 | R14 | An audit of what to build and what to adopt from open source | An initiative of its own (decision 79) |
 | — | `migrate-drafts --local`; a separate staging project; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |
+| — | **The site's own words that a preview has ended** (`packages/sdk/src/preview.ts`): „Forskoðun … lokast líka ef ekki er hægt að birta drögin eins og þau eru“ is no longer quite right, since a draft that lacks only texts or pictures is previewed (§7.5) | A follow-up of Phase V's release 1, for SDK 0.5.0, with Einar's approval of the words. A site gets it when it takes that version |
 | — | The section count „í {n} köflum“ | A possible follow-up of stage 6 (decision 110); not started, not designed |
 | S38 | Two-factor sign-in for Umami's admin account (`TWO_FACTOR_ENCRYPTION_KEY` on Vercel `litljomi-umami`) | Not pursued at this stage, by Einar's word of 2026-12-18; not resolved. Umami's administration is the Litljómi Analytics workspace's |
 

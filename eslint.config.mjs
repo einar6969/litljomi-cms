@@ -143,6 +143,11 @@ const sitePaths = [
   { regex: `^@litljomi${SEP}(?!(cms-sdk|rich-text)$)`, message: SITE_MESSAGE },
   { regex: `^(\\.\\.${SEP})+cms(${SEP}|$)|(^|${SEP})(apps|modules|packages)${SEP}|^cms(${SEP}|$)`, message: SITE_MESSAGE },
 ];
+// Decision 117.8 (§7.5): an unfinished draft's gaps are marked in its preview and nowhere else, so what
+// marks them can't be reached from the code that publishes and delivers, nor from any other zone of
+// privileged/. (Outside privileged/ the two preview routes import only their own entries, above.)
+const PREVIEW_MESSAGE = 'privileged/preview marks the gaps of an unfinished draft: nothing else in privileged/ may import from it (architecture §7.5).';
+const previewPaths = [{ regex: `(^|${SEP})preview(${SEP}|$)`, message: PREVIEW_MESSAGE }];
 const integrationTestPaths = [
   { regex: `(^|${SEP})tests${SEP}integration(${SEP}|$)|^@litljomi/integration-tests(${SEP}|$)`, message: INTEGRATION_MESSAGE },
 ];
@@ -225,6 +230,7 @@ const richText = boundary(richTextPaths);
 const otherModules = boundary(otherModulePaths);
 const supabase = boundary(supabasePaths);
 const integrationTests = boundary(integrationTestPaths);
+const preview = boundary(previewPaths);
 const site = boundary(sitePaths);
 const rulesOf = (...boundaries) => ({
   ...imports(...boundaries.map((b) => b.paths)),
@@ -278,7 +284,8 @@ export default tseslint.config(
   // The editor clients (publishable key): Supabase libraries are allowed, the secret key is not.
   ...appZone('apps/cms/src/lib/supabase', secret, privileged, modules),
   // The secret key, the admin client and Supabase libraries are allowed here; module imports are not.
-  ...appZone('apps/cms/src/privileged', modules),
+  ...appZone('apps/cms/src/privileged', modules, preview),
+  ...appZone('apps/cms/src/privileged/preview', modules),
   // The registry is the one app file that imports modules.
   {
     files: ['apps/cms/src/modules/registry.ts'],

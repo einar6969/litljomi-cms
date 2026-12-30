@@ -35,6 +35,7 @@ import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-d
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
+import { pagesBeside, placedBy } from './preview-pages';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 
 // An entry's editor, for the two addresses that show it: the entry's own
@@ -115,7 +116,7 @@ type EditorProps = {
  */
 async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses, previewPages] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -132,6 +133,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
       return [];
     }),
     askUses ? readEntryUses(client, tenant.slug, entryId) : undefined,
+    pagesBeside(client, tenant, type, { id: entryId, slug: entry.slug ?? null, data: entry.data }),
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
@@ -162,6 +164,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     uses,
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
+    previewPages: previewPages ?? undefined,
+    placedBy: placedBy(tenant.slug, type),
     // The entry's own address on the site, by its slug now, whatever its status: „Afrita slóð“ offers
     // it while the entry is published and „Opna á vef“ when nothing waits; the form reads it again
     // after its first publish, which locks the slug.
@@ -213,15 +217,16 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
  */
 export async function newEntryEditor({ tenant, type, client, userId, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
-  const [siteHome, autoReleases, sendAgain, shortcuts] = await Promise.all([
+  const pageId = randomUUID();
+  const [siteHome, autoReleases, sendAgain, shortcuts, previewPages] = await Promise.all([
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
     readShortcuts(client, tenant, manifest, type),
+    pagesBeside(client, tenant, type, { id: pageId, slug: null, data: {} }),
   ]);
   const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug));
   const inHeading = titleInHeading(fields, type.preview.title, false);
-  const pageId = randomUUID();
   return (
     <main className="page page-ed page-entry">
       <NewEntryForm
@@ -239,6 +244,8 @@ export async function newEntryEditor({ tenant, type, client, userId, another }: 
         history={NO_HISTORY}
         trashable
         siteHome={siteHome}
+        previewPages={previewPages ?? undefined}
+        placedBy={placedBy(tenant.slug, type)}
         back={{ href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`, label: structureLabel(manifest.structure, type.name) ?? type.label, name: t.entries.back }}
         fixedHeading={inHeading ? undefined : type.label}
         sections={formSections(type, inHeading ? type.preview.title : '')}

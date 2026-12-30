@@ -25,18 +25,26 @@ type MenuProps = {
   triggerProps?: Record<string, string | undefined>;
   /** The trigger is there and does nothing (a control that waits for the page to be ready). */
   disabled?: boolean;
+  /** The trigger does nothing for now but keeps the focus (`aria-disabled`): what the menu asked for is on its way. */
+  waiting?: boolean;
 };
+
+const OPENS = new Set(['Enter', ' ', 'ArrowDown']);
 
 /**
  * A menu of actions behind an icon button, in A2's look: Radix `DropdownMenu`, the one third-party
  * primitive (docs/design-system.md, "Interaction principles"). Radix gives the menu its roles, the arrow keys,
  * typeahead, Escape and focus back to the trigger.
  */
-export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps, disabled }: MenuProps) {
+export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps, disabled, waiting = false }: MenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} {...triggerProps} disabled={disabled} aria-label={content === undefined ? label : undefined} title={content === undefined ? label : undefined}>
+      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} {...triggerProps} disabled={disabled} aria-disabled={waiting || undefined}
+        // Radix opens nothing on an event that was prevented.
+        onPointerDown={waiting ? (event) => event.preventDefault() : undefined}
+        onKeyDown={waiting ? (event) => void (OPENS.has(event.key) && event.preventDefault()) : undefined}
+        aria-label={content === undefined ? label : undefined} title={content === undefined ? label : undefined}>
         {content ?? <Icon name="more" size={20} />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

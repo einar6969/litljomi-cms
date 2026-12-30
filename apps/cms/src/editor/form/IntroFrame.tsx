@@ -4,11 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
-import { Icon } from '@/ui/Icon';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import type { Controls } from '../publish/controls';
-import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import { PublicationState } from './EditorBar';
 import type { HistoryFrame } from './RevisionHistory';
@@ -84,10 +83,8 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
       {/* After the text, so Tab goes from what was written to what sends it, and to „Meira“ last, as they stand. */}
       {toPublish ? (
         <span className="intro-acts" onFocus={() => (held.current = true)} onBlur={() => (held.current = false)}>
-          <Button variant="secondary" size="sm" disabled={blocked || preview_.busy} aria-label={`${preview_.busy ? t.preview.openingLabel : t.preview.openLabel}: ${name}`} onClick={() => void preview_.open()}>
-            {preview_.busy ? t.preview.opening : t.preview.open}
-            <Icon name="arrowUpRight" />
-          </Button>
+          <PreviewOpen preview={preview_} disabled={blocked} name={name} size="sm" buttonRef={preview_.first} />
+          <PreviewPages preview={preview_} disabled={blocked} name={name} size="sm" />
           <Button variant="primary" size="sm" aria-disabled={publication.publishing || undefined} disabled={blocked} onClick={(e) => (publication.publishing ? undefined : void publication.publishNow(e.currentTarget))}>
             {publication.publishing ? t.publish.publishing : publish}
           </Button>

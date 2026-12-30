@@ -234,7 +234,7 @@ These rulings and Guarantees bear on the records. None is changed by this invent
 | Source | What it says | Records it touches |
 | --- | --- | --- |
 | Architecture §10.2 and §12 | Left out deliberately, each reopened when a client needs it and not without a decision: scheduled publishing, approval workflows and more roles, several languages, real-time collaboration, history inside a draft, changing an address after publishing and redirects, cropping per use, uploaded video, full-text search, rollback of a release, archive without deletion | TM-01, TM-02, TM-06, WR-16, NV-04, PP-06 |
-| §7.5 Guarantee, decision 96 | Only a publishable draft is previewed; one entry per token; ten minutes; no token renewal | PP-01, PP-02, PP-03, WR-05 |
+| §7.5 Guarantee, decisions 96 and 117.8 | A draft is previewed with its missing texts and pictures marked, and refused for anything else publishing refuses; one entry per token; ten minutes; no token renewal | PP-01, PP-02, PP-03, WR-05 |
 | §7.4 Guarantee | Success is never shown before its proof exists | TM-02, CK-11, ST-07, every new status or claim |
 | §7.3 | Sites never depend on the CMS, except for preview | NV-06 |
 | §5.3 and §5.4 Guarantees | A breaking change to a content type needs a version and a transform, and a field name is never reused with another meaning; the rich-text format is a closed set | WR-06, CK-09, CK-06 |
