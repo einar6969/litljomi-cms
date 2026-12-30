@@ -15,9 +15,11 @@
 --   - Presence has no view. Its one reader, api.open_entry, answers for the one entry its caller says they have
 --     open, and with accounts, never with a time. A row counts for 90 seconds and is deleted by the sweep after
 --     five minutes, so there is nothing to look back on.
---   - Nor can it be asked about a whole site: within ten minutes it answers for 30 different entries, whoever
---     asks and whether or not they leave each at once, and for any other says nobody. **What is left is
---     inherent:** an editor who asks about one entry learns who is in it, and a script could follow a few.
+--   - Nor is it easily asked over and over about a whole site: in each window of ten minutes it answers for 10
+--     different entries, whoever asks and whether or not they leave each at once, and for any other says nobody.
+--     **What is left is inherent:** an editor who asks about one entry learns who is in it, so a script could
+--     follow the 10 it chose, which on a site of 10 entries or fewer is all of them. No limit closes that; the
+--     editor itself asks only about the entry on the screen.
 --   - Nobody but the editor themselves can learn of their visits or what they have seen: the policies compare
 --     the row's own account, no view shows them, and api.changes_since_visit answers for its caller. What a
 --     visit saw is deleted when the next one begins.
@@ -25,7 +27,9 @@
 --   - service_role reads none of it: of presence it may delete what has gone stale, by the time alone, and it
 --     has nothing on the other four tables. No admin_* function, no console policy.
 --   - No audit event and no activity row is written for any of it.
---   - All of it goes with the membership or the entry it belongs to.
+--   - All of it goes with the membership or the entry it belongs to, but for one trace: to count those 10,
+--     cms.editor_visits.asked keeps the ids asked about in the editor's last window, readable by that editor
+--     alone, until they next open an entry after it. An id can so outlast an entry deleted for good.
 -- A new reader of any of these is a new decision of Einar's, not a migration like another.
 --
 -- **Litljómi's account** (`litljomi_account` in the session's `app_metadata`, decision 94) is never named for
@@ -169,9 +173,9 @@ create table cms.editor_visits (
   since timestamptz not null default now(),
   -- The last sign of them.
   last_at timestamptz not null default now(),
-  -- The entries api.open_entry has answered for since asked_from, at most 30 in ten minutes.
+  -- The entries api.open_entry has answered for since asked_from, at most 10 in a window of ten minutes (the head of this file).
   asked_from timestamptz not null default now(),
-  asked uuid[] not null default '{}' constraint editor_visits_asked_count check (pg_catalog.cardinality(asked) <= 30),
+  asked uuid[] not null default '{}' constraint editor_visits_asked_count check (pg_catalog.cardinality(asked) <= 10),
   primary key (tenant_id, user_id),
   foreign key (tenant_id, user_id) references cms.memberships (tenant_id, user_id) on delete cascade
 );
@@ -421,9 +425,9 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 8. An entry is open: called when its page is shown and every 30 seconds while it is in view. It notes the
 -- visit, the version the editor has before them (never above the draft's own), and, but for Litljómi's
--- account, that they have it open. It answers with the other accounts that have this entry open now, for 30
--- different entries in ten minutes and then with none (the head of this file; leaving an entry doesn't give one
--- back, and Litljómi's account is counted like any).
+-- account, that they have it open. It answers with the other accounts that have this entry open now, for 10
+-- different entries in a window of ten minutes and then with none (the head of this file; leaving an entry
+-- doesn't give one back, and Litljómi's account is counted like any).
 create function api.open_entry(p_entry_id uuid, p_version int)
 returns uuid[]
 language plpgsql
@@ -454,7 +458,7 @@ begin
     v_asked := array[p_entry_id];
     update cms.editor_visits v set asked_from = pg_catalog.now(), asked = v_asked
     where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
-  elsif p_entry_id <> all (v_asked) and pg_catalog.cardinality(v_asked) < 30 then
+  elsif p_entry_id <> all (v_asked) and pg_catalog.cardinality(v_asked) < 10 then
     v_asked := v_asked || p_entry_id;
     update cms.editor_visits v set asked = v_asked
     where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());

@@ -205,17 +205,18 @@ select is((select count(*)::int from api.entry_note_list where entry_id = tests.
 
 -- ---------------------------------------------------------------------------
 -- 3. „Allt rétt“.
--- It publishes nothing (decision 117.11): every other table of the schema is as it was, counted before and after.
+-- It publishes nothing (decision 117.11): every other table of the schema is as it was, rows counted and hashed before and after.
 create function tests.rows_elsewhere() returns text
 language plpgsql
 set search_path = ''
 as $$
 declare
-  t text; n bigint; answer text := '';
+  t text; n bigint; h numeric; answer text := '';
 begin
   for t in select c.oid::regclass::text from pg_catalog.pg_class c where c.relnamespace = 'cms'::regnamespace and c.relkind = 'r' and c.relname <> 'type_confirmations' order by 1 loop
-    execute 'select count(*) from ' || t || ' where xmin::text = (pg_catalog.pg_current_xact_id()::xid)::text' into n;
-    answer := answer || t || '=' || n || ' ';
+    -- Not by xmin: a row written after a savepoint carries the subtransaction's id.
+    execute 'select pg_catalog.count(*), coalesce(sum(pg_catalog.hashtextextended(x::text, 0)), 0) from ' || t || ' x' into n, h;
+    answer := answer || t || '=' || n || ':' || h || ' ';
   end loop;
   return answer;
 end;
@@ -284,10 +285,10 @@ select is(tests.outcome('select user_id from cms.entry_presence'), '42501 permis
 select tests.act_as_owner();
 select is((select array_agg(user_id) from cms.entry_presence), array[tests.persona('editor_labak')], 'the one of four minutes stays');
 
--- Nobody can go over the site to see who is where (decision 117.3): 40 more entries, the first editor in each, and
--- a colleague and Litljómi's account asking about them all, leaving each at once.
+-- Nobody can go over the site to see who is where (decision 117.3), not even on a small one: 21 more entries, the first editor in
+-- each, and a colleague and Litljómi's account asking about them all, leaving each at once.
 insert into cms.entries (id, tenant_id, type, created_by)
-select ('00000000-0000-4000-8000-0000000a' || lpad(n::text, 4, '0'))::uuid, tests.tenant('labak'), 'news', tests.persona('editor_labak') from generate_series(1, 40) n;
+select ('00000000-0000-4000-8000-0000000a' || lpad(n::text, 4, '0'))::uuid, tests.tenant('labak'), 'news', tests.persona('editor_labak') from generate_series(1, 21) n;
 insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, updated_by, updated_at)
 select e.id, e.tenant_id, 1, '{"title": "x"}', 'x', e.created_by, now() - interval '30 days' from cms.entries e where e.id::text like '%-0000000a%';
 delete from cms.entry_presence;
@@ -300,7 +301,7 @@ as $$
 declare
   k int; v_id uuid; found_in int := 0;
 begin
-  for k in 1..40 loop
+  for k in 1..21 loop
     v_id := ('00000000-0000-4000-8000-0000000a' || pg_catalog.lpad(k::text, 4, '0'))::uuid;
     found_in := found_in + pg_catalog.cardinality(api.open_entry(v_id, 1));
     perform api.close_entry(v_id);
@@ -310,18 +311,18 @@ end;
 $$;
 grant execute on function tests.scan() to authenticated;
 select tests.act_as(tests.persona('outsider'));
-select is(tests.scan(), 30, 'a scan of 40 entries is answered for 30');
-select is(tests.scan(), 30, 'and again only for the same 30');
+select is(tests.scan(), 10, 'a scan of 21 entries is answered for 10');
+select is(tests.scan(), 10, 'and again only for the same 10');
 select tests.act_as_litljomi();
-select is(tests.scan(), 30, 'Litljómi''s account no more than a colleague');
+select is(tests.scan(), 10, 'Litljómi''s account no more than a colleague');
 select tests.act_as_owner();
 update cms.editor_visits set asked_from = now() - interval '9 minutes 59 seconds';
 select tests.act_as(tests.persona('outsider'));
-select is(api.open_entry('00000000-0000-4000-8000-0000000a0040', 1), '{}'::uuid[], 'nor within ten minutes');
+select is(api.open_entry('00000000-0000-4000-8000-0000000a0021', 1), '{}'::uuid[], 'nor within ten minutes');
 select tests.act_as_owner();
 update cms.editor_visits set asked_from = now() - interval '10 minutes';
 select tests.act_as(tests.persona('outsider'));
-select is(api.open_entry('00000000-0000-4000-8000-0000000a0040', 1), array[tests.persona('editor_labak')], 'after them it answers again');
+select is(api.open_entry('00000000-0000-4000-8000-0000000a0021', 1), array[tests.persona('editor_labak')], 'after them it answers again');
 select tests.act_as_owner();
 delete from cms.entries where id::text like '%-0000000a%';
 
