@@ -12,7 +12,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 6 are released; increment 7 is being built, in two releases (decision 116); nothing of increment 8 or later is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Production runs that release (`git log -1 origin/production`).
+**Increments 1 to 6 are released, and the first of increment 7's two releases (decision 116); the second is being built, and nothing of increment 8 or later is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its first release went out on 2026-12-30 (production `6064133f`).
 
 **Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), and 5 and 6 with the friction record (finding; copy, safety and history); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
@@ -139,7 +139,7 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 **Two releases (decision 116), each with one migration:**
 
-1. **The upload and the library:** alt text read from the file at upload, and nothing else from it; a display name; an identical file recognised by its stored hash; a PDF's page count kept and its text layer checked with the PDF reader already installed; the library grouped by entry. The „skrautmynd“ flag on a use can be read from this release on, so the second can be rolled back.
+1. **The upload and the library, released 2026-12-30:** alt text read from the file at upload, and nothing else from it; a display name; an identical file recognised by its stored hash; a PDF's page count kept and its text layer checked with the PDF reader already installed; the library grouped by entry. The „skrautmynd“ flag on a use can be read from this release on, so the second can be rolled back.
 2. **Batch publishing (F8), then** „Skipta um skrá“ and the alt-text session over uses, with „skrautmynd“ as a flag on the use.
 
 **The alt-text session publishes nothing by itself (MD-01).** Each answer is saved to the draft of the entry that uses the picture. Publishing stays the editor's explicit act (decision 107.1): the session ends by naming the entries it changed, and the editor publishes them from there, together or one at a time, or leaves them as drafts. An entry that already had other unpublished changes is named apart and is never published along. Batch publishing is the means for "together"; it is never the trigger.

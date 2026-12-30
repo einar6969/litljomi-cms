@@ -18,12 +18,15 @@ The rules are applied to the next two initiatives of several parts and to one sm
 | Initiative | Full runs | Length of a run | Rehearsals | CI's database suites | Ready to live | Faults found late |
 |---|---|---|---|---|---|---|
 | The small change: a page read just before the last words landed (2026-12-29, [286](https://github.com/einar6969/litljomi-cms/pull/286)) | 1 | 6 min 39 s and 10 min 40 s for its halves, at once; 245 tests, none failed | 0, no migration | 4 min 22 s, its slowest part | 1 min 12 s from the start of the procedure, 49 s of it from the push; about 3 min with the checks | None so far |
+| Increment 7, release A: the upload and the library (2026-12-30, [287](https://github.com/einar6969/litljomi-cms/pull/287)) | 1 | 8 min 0 s and 12 min 18 s for its halves, not begun together; 246 tests, none failed | 1 | 4 min 36 s, its slowest part | 1 min 4 s from the start of the procedure, 53 s of it from the push; about 5 min with the checks | None in production so far. Two in tests after the full run, by the rehearsal and WebKit: an integration test that assumed its entry came first in a stored list, and a browser test that typed before the page was ready |
 
 **The first readings, from the change that brought this file:** CI's database suites 4 min 47 s and 4 min 28 s, in three parts. The split browser run took 9 and 10 minutes for its halves, on used databases while reviews ran on the same machine; the target is still to be shown.
 
 **The small change** took one review, which failed on two points, and one re-check of the difference. The slower half of its browser run is over the target of 9 minutes: Playwright splits by the number of tests, not by how long they take, and the halves were four minutes apart.
 
 **Einar confirmed on 2026-12-29** that decision 115 says what he meant.
+
+**Increment 7's release A** kept to one full run and one rehearsal. What came after the full run was copy, a test and documents; the specs of the changed screens were run again on them, not the suite. The slower half was again over the target of 9 minutes.
 
 ## The trial: the browser suite on GitHub
 
@@ -39,3 +42,4 @@ The rules are applied to the next two initiatives of several parts and to one sm
 | 2026-12-29 | `c72abce6` | Failed: the same 2 tests. 9 min 1 s | 9 min 1 s | Not run in full on this commit: no application code had changed | | The same two, so they are repeatable there and are no accident of the runner |
 | 2026-12-29 | `0bedaddb` | Failed: the same 2 tests. 10 min 13 s | 10 min 12 s | Not run in full on this commit, as above | | The same two again |
 | 2026-12-29 | `41805f2e` | Failed: 1 test. 9 min 48 s | 9 min 40 s | Passed: 245 tests | 10 min 40 s, both halves at once, on databases just reset | The list a few pixels too wide in Linux's fonts, as before. The reload that had failed in all three runs passes with its fix |
+| 2026-12-30 | `b24570fd` | Failed: 1 test. 9 min 41 s | 9 min 21 s | Passed: 246 tests | 8 min 0 s and 12 min 18 s, the halves not begun together | The list a few pixels too wide in Linux's fonts, as before |
