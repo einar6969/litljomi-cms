@@ -475,7 +475,7 @@ export function EntryForm({
   const publishLater = async (id: string, at: string, confirmed?: number) => (setBothSaid(false), (await settle().catch(() => false)) ? schedulePublishAction(id, savedVersion(), at, confirmed) : { error: 'error' as const });
   const [bothSaid, setBothSaid] = useState(false);
   const publishAhead = useSchedule({ action: 'publish', entryId, tenantId: tenant.id, offered: tenant.publishLater === true && !inline, initial: waits && waits.publish, publication, schedule: publishLater });
-  const withdrawing = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: waits && waits.unpublish, publication, follows: !!publishAhead.waiting });
+  const withdrawing = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: waits && waits.unpublish, publication, follows: !!publishAhead.waiting || publishAhead.fired });
   // Of an entry that isn't on the site, cancelling the publication cancels the withdrawal that was to follow, in the database too.
   const goesWithIt = !publication.published && !!publishAhead.waiting ? (withdrawing.waiting ?? null) : null;
   const cancelAppearing = async () => {
@@ -713,7 +713,7 @@ export function EntryForm({
     ),
     scheduling: withdrawing,
     unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => (
-      <UnpublishQuestion publication={publication} scheduling={withdrawing} follows={!!appearing.waiting} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} lock={lock} />
+      <UnpublishQuestion publication={publication} scheduling={withdrawing} appears={appearing.waiting ?? null} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} lock={lock} />
     ),
     notes: (
       <>
@@ -756,7 +756,7 @@ export function EntryForm({
       {autosave.state === 'conflict' ? (
         <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={keepMine} reloadTheirs={reloadTheirs} />
       ) : autosave.state === 'restored' ? (
-        <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
+        <RestoredNotice save={autosave.saveRestored} discard={discardCopy} locked={isLocked} />
       ) : (
         <SaveProblem state={autosave.state} retry={autosave.retry} />
       )}
@@ -1099,15 +1099,16 @@ function ConflictNotice({ theirs, fields, mine, retry, keepMine, reloadTheirs }:
 
 /**
  * Unsaved changes this tab kept from before a reload (M2-17): they are in the form but not saved
- * until the editor chooses to save them, or to drop them and go back to the saved draft.
+ * until the editor chooses to save them, or to drop them and go back to the saved draft. While the entry is locked
+ * they can't be saved: the notice over the form says how to open it.
  */
-function RestoredNotice({ save, discard }: { save: () => void; discard: () => void }) {
+function RestoredNotice({ save, discard, locked }: { save: () => void; discard: () => void; locked: boolean }) {
   return (
     <Notice as="div" tone="info" role="alert">
       <strong>{t.editor.restoredCopy}</strong>
       <p>{t.editor.restoredCopyBody}</p>
       <div className="note-acts">
-        <Button variant="ink" size="sm" onClick={save}>
+        <Button variant="ink" size="sm" onClick={save} disabled={locked}>
           {t.editor.restoredCopySave}
         </Button>
         <Button size="sm" onClick={discard}>

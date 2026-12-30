@@ -95,6 +95,8 @@ function useDue(at: string | null): boolean {
   return due;
 }
 
+const isUndecided = ({ status }: { status: string }): boolean => status === 'pending' || status === 'validating';
+
 /** How long the page waits for the request a time became, before it takes it that there is none: it was cancelled elsewhere. */
 const FIRED_MS = 15_000;
 
@@ -104,9 +106,9 @@ const FIRED_MS = 15_000;
  *
  * **When the time comes** on an open page, what waits is read again until it is gone, and the entry's state
  * with it: from then on the request says what becomes of it, as it does of one asked for here. An entry that
- * leaves the site in any other way takes the time with it (the database's trigger), and so does this; as one
- * that is published in any other way does the time of its publication. A withdrawal that is to follow a publication
- * that waits stays (`follows`).
+ * leaves the site in any other way takes both times with it (the database's trigger), and so does this; as one
+ * that is published in any other way does the time of its publication. A publication that is decided and not carried
+ * out takes the withdrawal that was to follow it, of an entry that is not on the site.
  */
 export function useSchedule({
   action = 'unpublish',
@@ -126,7 +128,7 @@ export function useSchedule({
   offered: boolean;
   initial: Schedule | null | undefined;
   publication: Pick<Publication, 'published' | 'readAgain' | 'answering'>;
-  /** Of a withdrawal: a publication of the entry waits too. */
+  /** Of a withdrawal: a publication of the entry is still to come. */
   follows?: boolean;
   schedule?: (entryId: string, at: string, confirmed?: number) => Promise<{ at: string } | { error: ScheduleError } | PublishAsk>;
   unschedule?: typeof unscheduleUnpublishAction;
@@ -141,9 +143,13 @@ export function useSchedule({
 
   const wasPublished = useRef(published);
   useEffect(() => {
-    if (action === 'unpublish' && wasPublished.current && !published && !follows) setWaiting(null);
+    if (wasPublished.current && !published) setWaiting(null);
     wasPublished.current = published;
-  }, [action, published, follows]);
+  }, [published]);
+  const notCarriedOut = answering?.action === 'publish' && !isUndecided(answering) && answering.status !== 'committed';
+  useEffect(() => {
+    if (action === 'unpublish' && notCarriedOut && !published && !follows) setWaiting(null);
+  }, [action, notCarriedOut, published, follows]);
   // Published, whoever asked: a publication that waited has nothing left to do.
   const committed = answering?.status === 'committed' && answering.action === 'publish' ? answering.request_id : null;
   const wasCommitted = useRef(committed);
@@ -155,7 +161,9 @@ export function useSchedule({
   // Between the time and its request's answer. `before`: the newest request when the time was found gone.
   const [firedAfter, setFiredAfter] = useState<{ before: string | null } | null>(null);
   const answeringId = answering?.request_id ?? null;
-  const decided = firedAfter !== null && answeringId !== firedAfter.before && answering !== null && answering.status !== 'pending' && answering.status !== 'validating';
+  // One that is undecided by then is the one the time became: no time is set while another is.
+  const before = answering && isUndecided(answering) ? null : answeringId;
+  const decided = firedAfter !== null && answeringId !== firedAfter.before && !!answering && !isUndecided(answering);
   const asked = firedAfter !== null && answeringId !== firedAfter.before;
   useEffect(() => {
     if (firedAfter === null) return;
@@ -177,9 +185,9 @@ export function useSchedule({
     if (!due || found === undefined || found?.at === at) return;
     setWaiting(found);
     if (found !== null) return;
-    setFiredAfter({ before: answeringId });
+    setFiredAfter({ before });
     readAgain();
-  }, [due, found, at, readAgain, answeringId]);
+  }, [due, found, at, readAgain, before]);
 
   const sending = useRef(false);
   const act = async <T,>(call: () => Promise<T>): Promise<T | null> => {
@@ -223,7 +231,10 @@ export function useSchedule({
       setWaiting(null);
       // Nothing waited: it was cancelled elsewhere, or its time had come and the request is made. The state says which.
       if (result.cancelled) setSaid(words.cancelledSaid);
-      else readAgain();
+      else {
+        setFiredAfter({ before });
+        readAgain();
+      }
       return result.cancelled;
     } catch {
       setProblem(s.cancelFailed);

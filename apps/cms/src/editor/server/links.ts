@@ -29,12 +29,14 @@ export async function readLinks(client: SupabaseClient, tenantId: string, states
   return { ok: true, value: found.value.flatMap((link) => { const at = entries.get(link.address); return at ? [{ link, entries: at }] : []; }) };
 }
 
-export type LinkCounts = { broken: number; repaired: number };
+/** `newest`: when the latest of them was first found (editor/home/links-line.ts). */
+export type LinkCounts = { broken: number; repaired: number; newest: string | null };
 
 /** What the start page says. Unread is said only where the check is on; the switch is asked then alone, for the view itself is empty without it. */
 export async function readLinkCounts(client: SupabaseClient, tenantId: string): Promise<Read<LinkCounts>> {
   const links = await readLinks(client, tenantId, ['broken', 'repaired']);
-  if (!links.ok) return (await featureEnabled(client, 'link_check', tenantId)) ? links : { ok: true, value: { broken: 0, repaired: 0 } };
+  if (!links.ok) return (await featureEnabled(client, 'link_check', tenantId)) ? links : { ok: true, value: { broken: 0, repaired: 0, newest: null } };
   const count = (state: LinkState) => links.value.filter(({ link }) => link.state === state).length;
-  return { ok: true, value: { broken: count('broken'), repaired: count('repaired') } };
+  const found = links.value.flatMap(({ link }) => (link.state === 'repaired' ? link.repaired_at : link.first_failed_at) ?? []).sort((a, b) => Date.parse(a) - Date.parse(b));
+  return { ok: true, value: { broken: count('broken'), repaired: count('repaired'), newest: found.at(-1) ?? null } };
 }

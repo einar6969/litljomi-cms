@@ -91,7 +91,10 @@ export function OutdatedDraft({ entryId, version, published, fieldLabels, update
         {state === 'locked' ? (
           <Notice as="div" tone="warning" role="alert">
             <strong>{t.editor.lockedForm.title}</strong>
-            <p>{t.editor.outdated.locked}</p>
+            <p>
+              {t.editor.outdated.locked}
+              {published ? null : ` ${t.editor.outdated.lockedLeaves}`}
+            </p>
             <div className="note-acts">
               <Button size="sm" onClick={() => void cancelAndRun()}>
                 {t.editor.outdated.cancelAndUpdate}

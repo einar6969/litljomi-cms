@@ -98,6 +98,27 @@ test('a withdrawal can be set to follow it, only after it, and goes with it when
   await expect(page.getByTestId('schedule-line').filter({ visible: true }).getByRole('button')).toHaveCount(0);
 });
 
+test('taking an entry off the site ends the publication that waits, and says so first', async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const title = `Af vef ${randomBytes(3).toString('hex')}`;
+  await newDemoEvent(page, title);
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, { timeout: 60_000 });
+  await page.locator('#field-title').fill(`${title} (2)`);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
+  await set(page, 1);
+  await expect(line(page)).toContainText('Birtist á morgun kl. 10:00');
+  await chooseFromMenu(page, t.publish.unpublishMenu);
+  const question = page.getByTestId('unpublish-dialog');
+  await expect(question).toContainText(p.endsToo.replace('{when}', 'á morgun kl. 10:00'));
+  await question.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await expect(line(page)).toHaveCount(0, { timeout: 60_000 });
+  await expect(locked(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#field-title')).toBeEnabled();
+  await expect(line(page)).toHaveCount(0);
+});
+
 test('a form that was open before the time was set says that the entry is locked, and keeps what was typed', async ({ page, context }) => {
   test.setTimeout(3 * 60_000);
   await newDemoEvent(page, `Tveir í einu ${randomBytes(3).toString('hex')}`);

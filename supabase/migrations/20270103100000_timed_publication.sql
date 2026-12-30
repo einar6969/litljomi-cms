@@ -21,7 +21,10 @@
 -- snapshot).
 --
 -- **Both can wait.** The publication comes first, always (`due_order`): an entry that is not on the site yet can
--- be given both, one after the other. Cancelling the publication of such an entry cancels the withdrawal with it.
+-- be given both, one after the other. Cancelling the publication of such an entry cancels the withdrawal with it, and
+-- so does a publication that is decided without being carried out. An entry that is taken off its site takes both
+-- with it: what was to be published was to change what is there. So a withdrawal waits only while the entry is on the
+-- site or a publication of it is still to come.
 --
 -- **Two entries due together.** A publication waits while an entry its draft refers to is due itself, or on its way,
 -- for ten minutes at most: then it is asked for, and refused like any other whose reference isn't on the site.
@@ -36,7 +39,7 @@
 -- database's; it has no word for `draft_locked` and shows a save's general failure. So cancel what waits, or take
 -- the switch back and let it pass, before rolling the code back past this (docs/operations.md, section 12).
 -- Additive and forward-only: one nullable column, two checks and the column grants widened, one view given a column, five
--- functions replaced with the same signature, five functions and two triggers added.
+-- functions replaced with the same signature, six functions and three triggers added.
 
 -- Past 5 s the migration fails, whole, having changed nothing, and is simply run again.
 set local lock_timeout = '5s';
@@ -109,8 +112,9 @@ create trigger entries_end_publish_schedule
         or new.archived_at is not null and old.archived_at is null)
   execute function private.end_publish_schedule();
 
--- As before (20270102100000_timed_withdrawal.sql, 2), but where a publication still waits, the withdrawal that is to follow
--- it stays: it was set for what is published then.
+-- As before (20270102100000_timed_withdrawal.sql, 2), for both: an entry that leaves the site takes with it what was to
+-- be published, too. Only a withdrawal asked for by hand can come before a publication that waits, and the editor is
+-- told so as they ask for it.
 create or replace function private.end_schedule()
 returns trigger
 language plpgsql
@@ -119,12 +123,46 @@ set search_path = ''
 as $$
 begin
   delete from cms.entry_schedules s
-  where s.tenant_id = new.tenant_id and s.entry_id = new.id and s.action = 'unpublish'
-    and not exists (select 1 from cms.entry_schedules p
-                    where p.tenant_id = new.tenant_id and p.entry_id = new.id and p.action = 'publish');
+  where s.tenant_id = new.tenant_id and s.entry_id = new.id;
   return null;
 end;
 $$;
+
+-- The same where a request decides it. A withdrawal of an entry that isn't on the site yet (a publication of it was on
+-- its way) takes nothing down, but whoever asked for it wants the entry off the site: nothing waits after it.
+-- And a publication that is decided and not carried out: the withdrawal that was to follow it has nothing left to
+-- take down, unless the entry is on the site, or another publication of it is still to come.
+create function private.end_following_schedule()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if new.action = 'unpublish' then
+    delete from cms.entry_schedules s where s.tenant_id = new.tenant_id and s.entry_id = new.entry_id;
+    return null;
+  end if;
+  delete from cms.entry_schedules s
+  where s.tenant_id = new.tenant_id and s.entry_id = new.entry_id and s.action = 'unpublish'
+    and exists (select 1 from cms.entries e
+                where e.tenant_id = new.tenant_id and e.id = new.entry_id and e.published_rev_id is null)
+    and not exists (select 1 from cms.entry_schedules p
+                    where p.tenant_id = new.tenant_id and p.entry_id = new.entry_id and p.action = 'publish')
+    and not exists (select 1 from cms.publish_requests r
+                    where r.tenant_id = new.tenant_id and r.entry_id = new.entry_id
+                      and r.action = 'publish' and r.status in ('pending', 'validating'));
+  return null;
+end;
+$$;
+revoke all on function private.end_following_schedule() from public, anon, authenticated, service_role;
+create trigger publish_requests_end_following_schedule
+  after update on cms.publish_requests
+  for each row
+  when (old.status in ('pending', 'validating')
+        and (new.action = 'publish' and new.status not in ('pending', 'validating', 'committed')
+             or new.action = 'unpublish' and (new.status = 'committed' or new.status = 'superseded' and new.error ->> 'code' = 'not_published')))
+  execute function private.end_following_schedule();
 
 -- ---------------------------------------------------------------------------
 -- 4. Set, change, cancel. The entry's row first, then the draft's, as the commit of a publish does.
@@ -344,6 +382,10 @@ begin
       where s.due_at <= pg_catalog.now() and t.status = 'active'
         and not exists (select 1 from cms.publish_requests r
                         where r.tenant_id = s.tenant_id and r.entry_id = s.entry_id and r.status in ('pending', 'validating'))
+        -- While its publication waits, for its own time or below, a withdrawal waits with it.
+        and not (s.action = 'unpublish' and exists (
+              select 1 from cms.entry_schedules p
+              where p.tenant_id = s.tenant_id and p.entry_id = s.entry_id and p.action = 'publish'))
         and not (s.action = 'publish' and s.due_at > pg_catalog.now() - interval '10 minutes' and exists (
               select 1
               from cms.draft_refs f
@@ -389,6 +431,13 @@ begin
       -- As the commits ask it, and with their answer.
       rejected := not exists (select 1 from cms.memberships m
                               where m.tenant_id = v_schedule.tenant_id and m.user_id = v_schedule.set_by);
+    else
+      request_id := null;
+    end if;
+    -- Before the refusal, which ends the withdrawal that was to follow only once no publication waits.
+    delete from cms.entry_schedules s
+    where s.tenant_id = v_schedule.tenant_id and s.entry_id = v_schedule.entry_id and s.action = v_schedule.action;
+    if request_id is not null then
       if rejected then
         update cms.publish_requests r
         set status = 'rejected', error = pg_catalog.jsonb_build_object('code', 'forbidden')
@@ -396,8 +445,6 @@ begin
       end if;
       return next;
     end if;
-    delete from cms.entry_schedules s
-    where s.tenant_id = v_schedule.tenant_id and s.entry_id = v_schedule.entry_id and s.action = v_schedule.action;
   end loop;
 end;
 $$;

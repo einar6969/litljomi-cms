@@ -9,7 +9,7 @@
 --   7. The rule, against a model written apart, over random orders of events.
 --   8. The mail.
 -- Time passes by tests.pass(), as in 153. labak has two editors, A (editor_labak) and B (outsider). Two sessions
--- at once are in apps/cms/src/privileged/worker/__tests__/scheduled-publication.integration.test.ts.
+-- at once are in apps/cms/src/privileged/worker/__tests__/schedules.integration.test.ts.
 begin;
 \ir _helpers.sql
 select no_plan();
@@ -226,7 +226,7 @@ select api.schedule_publish(tests.entry('c561'), 5, tests.in_minutes(5)), api.sc
 select tests.act_as_owner();
 select tests.publish('c561');
 select is(tests.waiting('c561'), 'unpublish', 'published by hand: the publication has nothing left to do');
--- Taken down by hand while a change waits: the change still comes, and what follows it.
+-- Taken down by hand while a change waits: the change goes with it, and what was to follow it.
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.save('c561'), '6', 'a change');
 select api.schedule_publish(tests.entry('c561'), 6, tests.in_minutes(5));
@@ -236,9 +236,24 @@ select tests.act_as(tests.persona('editor_labak'));
 select api.request_unpublish(tests.entry('c561'));
 select tests.act_as_owner();
 select tests.work();
-select is(tests.waiting('c561'), 'publish,unpublish', 'taken down meanwhile: both still to come');
+select is(tests.waiting('c561'), '-', 'taken down meanwhile: neither is still to come');
+-- The same before it was ever there: a publication by hand is on its way, and is taken back.
+select tests.act_as(tests.persona('editor_labak'));
+select api.schedule_publish(tests.entry('c561'), 6, tests.in_minutes(5));
+select tests.act_as_owner();
+select tests.pass('1 second');
+select tests.act_as(tests.persona('editor_labak'));
+select api.request_publish(tests.entry('c561'), 6);
+select tests.act_as_owner();
+select tests.pass('1 second');
+select tests.act_as(tests.persona('editor_labak'));
+select api.request_unpublish(tests.entry('c561'));
+select tests.act_as_owner();
+select tests.work();
+select is(tests.waiting('c561'), '-', 'taken back before it was on the site: nothing publishes it later');
 -- The trash ends both, and a restored entry is free.
 select tests.act_as(tests.persona('editor_labak'));
+select api.schedule_publish(tests.entry('c561'), 6, tests.in_minutes(5)), api.schedule_unpublish(tests.entry('c561'), tests.in_minutes(10));
 select api.trash_entry(tests.entry('c561'));
 select tests.act_as_owner();
 select is(tests.waiting('c561'), '-', 'in the trash nothing waits');
@@ -248,7 +263,7 @@ select is(tests.save('c561'), '7', 'and the draft is free');
 
 -- An editor who lost access publishes nothing.
 select tests.act_as(tests.persona('outsider'));
-select api.schedule_publish(tests.entry('c561'), 7, tests.in_minutes(5));
+select api.schedule_publish(tests.entry('c561'), 7, tests.in_minutes(5)), api.schedule_unpublish(tests.entry('c561'), tests.in_minutes(10));
 select tests.act_as_owner();
 select tests.pass('5 minutes');
 delete from cms.memberships where user_id = tests.persona('outsider');
@@ -256,6 +271,7 @@ select is(tests.fire(), 1, 'the request is made');
 select results_eq($$ select status, error ->> 'code' from cms.publish_requests where entry_id = tests.entry('c561') order by requested_at desc, id desc limit 1 $$,
   $$ values ('rejected', 'forbidden') $$, 'and refused as it is made');
 select is((select published_rev_id from cms.entries where id = tests.entry('c561')), null, 'nothing is published');
+select is(tests.waiting('c561'), '-', 'so there is nothing to take down either');
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.save('c561'), '8', 'and the draft is free');
 select tests.act_as_owner();
@@ -288,7 +304,7 @@ select tests.act_as_owner();
 select tests.work();
 select tests.pass('1 second');
 select tests.act_as(tests.persona('editor_labak'));
-select api.schedule_publish(tests.entry('c561'), 9, tests.in_minutes(5));
+select api.schedule_publish(tests.entry('c561'), 9, tests.in_minutes(5)), api.schedule_unpublish(tests.entry('c561'), tests.in_minutes(12));
 select api.request_unpublish(tests.entry('c563'));
 select tests.act_as_owner();
 select tests.work();
@@ -299,13 +315,14 @@ select tests.act_as_owner();
 select tests.pass('5 minutes');
 select is(tests.fire(), 0, 'it waits for it');
 select tests.pass('9 minutes');
-select is(tests.fire(), 0, 'and waits');
+select is(tests.fire(), 0, 'and waits, though its withdrawal is due by now too');
 select tests.pass('1 minute');
 select is(tests.fire(), 1, 'ten minutes, and no longer');
 select tests.act_as_service();
 select is((select (api.worker_claim_request(r.id)).status from cms.publish_requests r where r.status = 'pending' and r.entry_id = tests.entry('c561')), 'validating', 'the worker is back');
 select is((select api.worker_commit_publish(r.id, 9, 1, 'Titill', null) from cms.publish_requests r where r.status = 'validating'), 'failed_validation', 'and it is refused as any other whose reference isn''t there');
 select tests.act_as_owner();
+select is(tests.waiting('c561'), '-', 'and the withdrawal that was to follow goes with it');
 select tests.work();
 delete from cms.entry_schedules;
 
@@ -390,8 +407,8 @@ begin
       elsif event = 3 then
         got := tests.outcome(pg_catalog.format('select api.schedule_publish(%L, %s, tests.in_minutes(%s))', tests.entry(keys[i]), ver[i], m));
         ok := ok and not trashed[i] and not busy and live[i] is distinct from ver[i] and (down[i] is null or down[i] > clock + m);
-        -- Set one minute from now, to the minute, it can be past already by the clock.
-        if m = 1 and got = 'P0001 due_past' then null;
+        -- The transaction's time stands still while the clock runs: a time near it, to the minute, can be past already.
+        if got = 'P0001 due_past' and pg_catalog.date_trunc('minute', tests.in_minutes(m)) <= pg_catalog.clock_timestamp() then null;
         else
           if (got !~ '^P0001') <> ok then return pg_catalog.format('round %s step %s: a publication''s time answered %s after%s', round, step, got, story); end if;
           if ok then up[i] := clock + m; up_by[i] := w; end if;
@@ -407,7 +424,7 @@ begin
       elsif event = 5 then
         got := tests.outcome(pg_catalog.format('select api.schedule_unpublish(%L, tests.in_minutes(%s))', tests.entry(keys[i]), m));
         ok := ok and not trashed[i] and (live[i] is not null or up[i] is not null) and (up[i] is null or clock + m > up[i]);
-        if m = 1 and got = 'P0001 due_past' then null;
+        if got = 'P0001 due_past' and pg_catalog.date_trunc('minute', tests.in_minutes(m)) <= pg_catalog.clock_timestamp() then null;
         else
           if (got !~ '^P0001') <> ok then return pg_catalog.format('round %s step %s: a withdrawal''s time answered %s after%s', round, step, got, story); end if;
           if ok then down[i] := clock + m; down_by[i] := w; end if;
@@ -447,7 +464,8 @@ begin
           continue when exists (select 1 from pg_catalog.jsonb_array_elements(queue) q where (q ->> 0)::int = k);
           if up[k] <= clock then
             -- Set by somebody without access: refused as it is made.
-            if up_by[k] = 1 or b_in then queue := queue || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_array(k, 'publish', ver[k], up_by[k], 1)); end if;
+            if up_by[k] = 1 or b_in then queue := queue || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_array(k, 'publish', ver[k], up_by[k], 1));
+            elsif live[k] is null then down[k] := null; down_by[k] := null; end if;
             up[k] := null; up_by[k] := null; n := n - 1; fired := fired + 1;
           elsif down[k] <= clock then
             if live[k] is not null then
@@ -472,9 +490,12 @@ begin
           if item ->> 1 = 'publish' then
             if ok and not trashed[k] and (item ->> 2)::int = ver[k] and not exists (select 1 from pg_catalog.jsonb_array_elements(queue) q where (q ->> 0)::int = k) then
               live[k] := ver[k]; up[k] := null; up_by[k] := null; ups := ups + 1;
+            elsif live[k] is null and up[k] is null
+                  and not exists (select 1 from pg_catalog.jsonb_array_elements(queue) q where (q ->> 0)::int = k and q ->> 1 = 'publish') then
+              down[k] := null; down_by[k] := null;
             end if;
           elsif ok then
-            if live[k] is not null and up[k] is null then down[k] := null; down_by[k] := null; end if;
+            up[k] := null; up_by[k] := null; down[k] := null; down_by[k] := null;
             live[k] := null;
           end if;
         end loop;

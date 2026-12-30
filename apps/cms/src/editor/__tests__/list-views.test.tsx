@@ -14,6 +14,7 @@ vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction:
 
 const { FieldInput } = await import('../form/FieldInput');
 const { EditorTenantProvider } = await import('../form/tenant-context');
+const { Locked } = await import('../form/locked');
 const { RefusedItems } = await import('../form/refused-items');
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,13 +33,15 @@ afterEach(async () => {
   container.remove();
 });
 
-function Holder({ field, initial, refused = [] }: { field: object; initial: unknown; refused?: string[] }) {
+function Holder({ field, initial, refused = [], locked = false }: { field: object; initial: unknown; refused?: string[]; locked?: boolean }) {
   const [value, setValue] = useState(initial);
   stored = value;
   return (
     <EditorTenantProvider value={{ id: 't', slug: 'acme' }}>
       <RefusedItems.Provider value={new Set(refused)}>
-        <FieldInput field={field as never} id="field-x" value={value} onChange={setValue} />
+        <Locked locked={locked}>
+          <FieldInput field={field as never} id="field-x" value={value} onChange={(next) => (locked ? undefined : setValue(next))} />
+        </Locked>
       </RefusedItems.Provider>
     </EditorTenantProvider>
   );
@@ -151,6 +154,35 @@ describe("view: 'gallery'", () => {
     expect(keysOf()).toEqual(['c', 'a', 'b']);
     await press(all('[data-handle]')[0]!, 'ArrowUp');
     expect(keysOf()).toEqual(['c', 'a', 'b']);
+  });
+
+  it('while the draft is locked no drag and no key moves an image, nothing is said, and nothing is kept for later', async () => {
+    const items = [image('a', 'Torg'), image('b')];
+    const show = (locked: boolean) => act(async () => root.render(<Holder field={field} initial={items} locked={locked} />));
+    // An image each, side by side.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const at = all('li[data-item-key]').indexOf(this);
+      return at < 0 ? new DOMRect(0, 0, 200, 100) : new DOMRect(at * 100, 0, 100, 100);
+    });
+    const drag = async () => {
+      const at = (kind: string, x: number) => new MouseEvent(kind, { bubbles: true, cancelable: true, clientX: x, clientY: 50 });
+      await act(async () => void all('li[data-item-key]')[0]!.dispatchEvent(Object.assign(at('pointerdown', 50), { pointerId: 1, pointerType: 'mouse' })));
+      for (const [kind, x] of [['pointermove', 120], ['pointermove', 190], ['pointerup', 190]] as const) await act(async () => void window.dispatchEvent(Object.assign(at(kind, x), { pointerId: 1 })));
+    };
+    try {
+      await show(true);
+      await drag();
+      await press(all('[data-handle]')[0]!, 'ArrowRight');
+      expect(said()).toBe('');
+      expect(container.querySelector('.pics-gallery')!.textContent).toContain('Torg');
+      await show(false);
+      expect(container.querySelector('.pics-gallery')!.textContent).not.toContain('Torg');
+      expect(keysOf()).toEqual(['a', 'b']);
+      await drag();
+      expect(keysOf()).toEqual(['b', 'a']);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 
