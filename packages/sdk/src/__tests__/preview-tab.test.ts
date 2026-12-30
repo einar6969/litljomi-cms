@@ -4,7 +4,7 @@
 // apps/cms/e2e/shared-preview.spec.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PREVIEW_OPEN_COOKIE, withPreviewMark } from '../preview-cookie.ts';
-import { forgetPreview, holdToPreview } from '../preview-tab.ts';
+import { TRY_AGAIN_MS, forgetPreview, holdToPreview, takeAway } from '../preview-tab.ts';
 
 const A = '0b1c2d3e-4f50-4617-8899-aabbccddeeff';
 const B = '7a1c2d3e-4f50-4617-8899-aabbccddeeff';
@@ -221,5 +221,22 @@ describe('the address', () => {
     await load('/events/x#dagskra', A, { mine: 1 });
     expect(address()).toBe('/events/x#dagskra');
     expect(window.history.state).toEqual({ mine: 1, 'cms-preview': A });
+  });
+});
+
+describe('a page taken away', () => {
+  afterEach(() => document.documentElement.removeAttribute('style'));
+
+  it('is not seen, not even what the site has made visible itself, and is asked for again until it has gone', () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const go = vi.fn();
+    takeAway(go);
+    expect(document.documentElement.style).toMatchObject({ visibility: 'hidden', opacity: '0' });
+    expect(go).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(TRY_AGAIN_MS - 1);
+    expect(go).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(go).toHaveBeenCalledTimes(2);
   });
 });

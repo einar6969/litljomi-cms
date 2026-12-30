@@ -3,7 +3,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { BundlePreview } from './bundle.ts';
 import { PREVIEW_ENDED_PATH } from './preview-cookie.ts';
-import { forgetPreview, holdToPreview, isPreviewOpen, type WayOut } from './preview-tab.ts';
+import { forgetPreview, holdToPreview, isPreviewOpen, takeAway, type WayOut } from './preview-tab.ts';
 
 // Its own file, loaded only by a page that shows a preview: a visitor's page never fetches it.
 const PreviewOverlay = lazy(() => import('./PreviewOverlay.tsx'));
@@ -19,17 +19,9 @@ class WithoutTheBar extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-/** The page goes, and what it holds is not seen until it has: that may be published text already. */
-const hide = () => void (document.documentElement.style.visibility = 'hidden');
 const OUT: WayOut = {
-  ended: () => {
-    hide();
-    window.location.replace(PREVIEW_ENDED_PATH);
-  },
-  again: () => {
-    hide();
-    window.location.reload();
-  },
+  ended: () => takeAway(() => window.location.replace(PREVIEW_ENDED_PATH)),
+  again: () => takeAway(() => window.location.reload()),
 };
 
 /**

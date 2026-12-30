@@ -90,6 +90,22 @@ export function forgetPreview(): void {
 /** What takes the page away, and lets nothing of it be seen meanwhile. */
 export type WayOut = { ended: () => void; again: () => void };
 
+/** Often enough for somebody waiting, and seldom enough for a slow connection to answer in between. */
+export const TRY_AGAIN_MS = 10_000;
+
+/**
+ * The page goes, and what it holds is not seen until it has: that may be published text already. Not by `visibility`
+ * alone, which an element of the site's may have set for itself. Asked for again while the page still stands: a
+ * request may be lost, and a hidden page has nothing on it to press.
+ */
+export function takeAway(go: () => void): void {
+  const { style } = document.documentElement;
+  style.visibility = 'hidden';
+  style.opacity = '0';
+  go();
+  setInterval(go, TRY_AGAIN_MS);
+}
+
 /**
  * Holds a page to the preview it was loaded for, for as long as it stands. The page may go on without being loaded:
  * a link of Next.js's, a search or a button draws new content in it, which the site reads with the preview the
