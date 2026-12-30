@@ -830,7 +830,7 @@ export function EntryForm({
           lastSaved={together.lastSaved}
           memos={frame === 'entry' ? memos('column') : null}
           // The column has the card's own button, and so has the card under the title.
-          note={{ offered: side !== 'column' && under === null, write: () => together.notes.start({ field: null }), made: together.notes.made, returnFocus: together.notes.returnFocus }}
+          note={{ offered: side !== 'column' && under === null, write: () => together.notes.start({ field: null, fromMenu: true }), made: together.notes.made, returnFocus: together.notes.returnFocus }}
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
         {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}

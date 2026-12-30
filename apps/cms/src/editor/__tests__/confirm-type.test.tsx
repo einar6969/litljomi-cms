@@ -18,7 +18,7 @@ let container: HTMLElement;
 const render = (node: ReactElement) => act(async () => root.render(node));
 const button = (name: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${r.buttonFor.replace('{type}', name)}"]`)!;
 const press = (el: HTMLElement) => act(async () => el.click());
-const line = (type: string, label: string) => <StaleLine tenantSlug="acme" type={type} label={label} text="Síðast breytt" href={`/t/acme/${type}`} />;
+const line = (type: string, label: string) => <StaleLine tenantSlug="acme" userId="u1" type={type} label={label} text="Síðast breytt" href={`/t/acme/${type}`} />;
 const start = () =>
   render(
     <Confirmations>
@@ -48,7 +48,7 @@ describe('on the start page', () => {
     await start();
     expect(announced()).toBe('');
     await press(button('Starfsfólk'));
-    expect(actions.confirmTypeAction.mock.calls).toEqual([[{ tenant: 'acme', type: 'staff' }]]);
+    expect(actions.confirmTypeAction.mock.calls).toEqual([[{ tenant: 'acme', userId: 'u1', type: 'staff' }]]);
     expect(container.querySelectorAll('li')).toHaveLength(1);
     expect(document.activeElement?.getAttribute('href')).toBe('/t/acme/info');
     expect(announced()).toBe(r.done);
@@ -72,10 +72,13 @@ describe('on the start page', () => {
 });
 
 it('says under a list, where the button was, that it is recorded', async () => {
-  await render(<TypeReviewLine tenantSlug="acme" type="staff" label="Starfsfólk" text="Síðast yfirfarið fyrir 6 mánuðum" />);
+  await render(<TypeReviewLine tenantSlug="acme" userId="u1" type="staff" label="Starfsfólk" text="Síðast yfirfarið fyrir 6 mánuðum" />);
+  // On a single page it stands with a form, whose save line is the page's one status.
+  expect(document.querySelector('[role="status"]')).toBeNull();
+  expect(document.querySelector('.type-review [aria-live="polite"]')!.textContent).toBe('Síðast yfirfarið fyrir 6 mánuðum');
   expect(container.textContent).toContain('Síðast yfirfarið fyrir 6 mánuðum');
   await press(button('Starfsfólk'));
-  expect(actions.confirmTypeAction.mock.calls).toEqual([[{ tenant: 'acme', type: 'staff' }]]);
+  expect(actions.confirmTypeAction.mock.calls).toEqual([[{ tenant: 'acme', userId: 'u1', type: 'staff' }]]);
   expect(container.querySelector('button')).toBeNull();
   expect(document.activeElement?.textContent).toBe(r.done);
 });

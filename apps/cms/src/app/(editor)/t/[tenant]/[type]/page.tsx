@@ -236,7 +236,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     // What others changed since the reader's visit, for the dots: read before `<NoteVisit>` says they came.
     // Across the tenant, so as many as the API gives; a read that fails shows no dots.
     readChanges(client, tenant.id, 1000),
-    reviewLine(client, tenant, type.name, heading, entryListHref(base, state, {})),
+    userRead.then((id) => reviewLine(client, tenant, id, type.name, heading, entryListHref(base, state, {}))),
   ]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const introduction = await introRead;

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useId, type ReactNode } from 'react';
+import { createContext, useContext, useId, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { formatDayHeading } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
@@ -11,6 +11,7 @@ import { Menu, MenuItem } from '@/ui/Menu';
 import { dayDistance, isDue, NOTE_MAX, todayOf, type Note } from '../../people';
 import { goToField } from '../go-to-field';
 import { lengthMarks, overLimit } from '../guide';
+import { isSaveKey } from '../FormKeys';
 import { canSave, NEW_ON_ENTRY, writingKey } from './use-notes';
 import { authorOf, type useTogether } from './use-together';
 
@@ -35,8 +36,10 @@ function Reminder({ note, now }: { note: Note; now: Date }) {
   return (
     <span className="memo-day" data-due={isDue(note, todayOf(now)) ? '' : undefined} suppressHydrationWarning>
       <Icon name="calendar" />
-      <span aria-hidden="true">{capital(when)}</span>
-      <span className="sr-only">{n.remind.replace('{when}', when)}</span>
+      <span aria-hidden="true" suppressHydrationWarning>
+        {capital(when)}
+      </span>
+      <span className="sr-only" suppressHydrationWarning>{n.remind.replace('{when}', when)}</span>
     </span>
   );
 }
@@ -47,7 +50,7 @@ function NoteMenu({ notes, note }: { notes: Notes; note: Note }) {
     <span className="memo-menu">
       <Menu label={n.menu} triggerProps={{ 'data-memo-menu': note.id }} returnFocus={notes.returnFocus}>
         {note.author_id === notes.userId ? (
-          <MenuItem icon="pencil" onSelect={() => notes.start({ field: note.field, note })}>
+          <MenuItem icon="pencil" onSelect={() => notes.start({ field: note.field, note, fromMenu: true })}>
             {n.change}
           </MenuItem>
         ) : null}
@@ -75,9 +78,16 @@ function NoteForm({ notes, at }: { notes: Notes; at: string }) {
   if (held === undefined) return null;
   const count = lengthMarks({ max: NOTE_MAX }, held.text).count;
   const over = overLimit(held.text.length, NOTE_MAX);
+  // ⌘S here is the note's: the form's own keys (FormKeys) would say „Vistað“ of the draft.
+  const saveKey = (e: KeyboardEvent) => {
+    if (!isSaveKey(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) void notes.save(at);
+  };
   const described = [count ? `${id}-count` : null, over ? `${id}-notice` : null, `${id}-seen`].filter((x) => x !== null).join(' ');
   return (
-    <div className="memo-form" role="group" aria-label={held.noteId === null ? n.addNamed : n.edit} data-memo-form={at} data-testid="note-form">
+    <div className="memo-form" role="group" aria-label={held.note === null ? n.addNamed : n.edit} data-memo-form={at} data-testid="note-form" onKeyDown={saveKey}>
       <span className="fld">
         <textarea id={id} aria-label={n.text} aria-describedby={described} rows={4} value={held.text} readOnly={held.busy} onChange={(e) => notes.write(at, { text: e.target.value })} />
         {count ? (
@@ -128,6 +138,9 @@ export function EntryNotes({ notes, place, labels }: { notes: Notes; place: 'col
   const id = useId();
   const now = new Date();
   const writing = notes.writing.has(NEW_ON_ENTRY);
+  const changing = (note: Note) => notes.writing.has(writingKey({ field: note.field, noteId: note.id }));
+  // A new one takes the place of the notes, but of none that is being changed: the form of each is always there.
+  const listed = writing ? notes.own.filter(changing) : notes.own;
   return (
     <section className="memos" data-place={place} aria-labelledby={id} data-testid="entry-notes">
       <div className="memos-h">
@@ -139,56 +152,51 @@ export function EntryNotes({ notes, place, labels }: { notes: Notes; place: 'col
           </button>
         )}
       </div>
-      {writing ? (
-        <NoteForm notes={notes} at={NEW_ON_ENTRY} />
-      ) : (
-        <>
-          {notes.read ? null : (
-            <p className="memo-unread" data-testid="notes-not-read">
-              <Icon name="warning" />
-              {n.notRead}
-            </p>
-          )}
-          {notes.own.length > 0 ? (
-            <ul>
-              {notes.own.map((note) => {
-                const at = writingKey({ field: note.field, noteId: note.id });
-                return (
-                  <li key={note.id} className="memo" data-testid="note">
-                    {notes.writing.has(at) ? (
-                      <NoteForm notes={notes} at={at} />
-                    ) : (
-                      <>
-                        {note.field !== null && labels[note.field] === undefined ? <span className="memo-by">{n.goneField}</span> : null}
-                        <p className="memo-text">{note.text}</p>
-                        <span className="memo-foot">
-                          <Reminder note={note} now={now} />
-                          <By>{signed(authorOf(notes.people, notes.userId, note.author_id), dayWords(note.written_on, now))}</By>
-                          <NoteMenu notes={notes} note={note} />
-                        </span>
-                        <NotRemoved notes={notes} note={note} />
-                      </>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-          {notes.fields.length > 0 ? (
-            <p className="memo-fields">
-              {n.onFields}{' '}
-              {notes.fields.map((key, i) => (
-                <span key={key}>
-                  {i > 0 ? ', ' : null}
-                  <a href={`#field-${key}`} onClick={(e) => (e.preventDefault(), notes.show(key, true), goToField({ key }))}>
-                    {labels[key]}
-                  </a>
-                </span>
-              ))}
-            </p>
-          ) : null}
-        </>
+      {writing ? <NoteForm notes={notes} at={NEW_ON_ENTRY} /> : null}
+      {notes.read || writing ? null : (
+        <p className="memo-unread" data-testid="notes-not-read">
+          <Icon name="warning" />
+          {n.notRead}
+        </p>
       )}
+      {listed.length > 0 ? (
+        <ul>
+          {listed.map((note) => {
+            const at = writingKey({ field: note.field, noteId: note.id });
+            return (
+              <li key={note.id} className="memo" data-testid="note">
+                {changing(note) ? (
+                  <NoteForm notes={notes} at={at} />
+                ) : (
+                  <>
+                    {note.field !== null && labels[note.field] === undefined ? <span className="memo-by">{n.goneField}</span> : null}
+                    <p className="memo-text">{note.text}</p>
+                    <span className="memo-foot">
+                      <Reminder note={note} now={now} />
+                      <By>{signed(authorOf(notes.people, notes.userId, note.author_id), dayWords(note.written_on, now))}</By>
+                      <NoteMenu notes={notes} note={note} />
+                    </span>
+                    <NotRemoved notes={notes} note={note} />
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {!writing && notes.fields.length > 0 ? (
+        <p className="memo-fields">
+          {n.onFields}{' '}
+          {notes.fields.map((key, i) => (
+            <span key={key}>
+              {i > 0 ? ', ' : null}
+              <a href={`#field-${key}`} onClick={(e) => (e.preventDefault(), notes.show(key, true), goToField({ key }))}>
+                {labels[key]}
+              </a>
+            </span>
+          ))}
+        </p>
+      ) : null}
     </section>
   );
 }
