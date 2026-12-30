@@ -16,7 +16,7 @@ import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import type { HistoryPage } from '@/editor/history';
-import type { People } from '@/editor/people';
+import type { Names, People } from '@/editor/people';
 import { readReplaced } from '@/editor/replaced';
 import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
@@ -109,13 +109,14 @@ type EditorProps = {
   /** The same for a replaced draft that was taken back (`TAKEN_PARAM`): the copy's id. */
   taken?: unknown;
   /** The names of the tenant's people, on their way (`namesOf`): the form shows without them. */
-  names?: Promise<People>;
+  names?: Promise<Names>;
 };
 
 /** The names a page has started to read, for its form. A read that fails says so to the form, and to nobody else. */
-export const namesOf = (read: Promise<People>): Promise<People> =>
+export const namesOf = (read: Promise<People>): Promise<Names> =>
   read.then(
-    (people) => (people.ok ? people : { ok: false }),
+    // It goes to the browser, so nothing goes along that the form doesn't show.
+    (people) => (people.ok ? { ok: true, you: people.you, people: people.people } : { ok: false }),
     (error: unknown) => {
       console.error('[editor] the names of the people could not be read:', error instanceof Error ? error.message : 'unknown error');
       return { ok: false };

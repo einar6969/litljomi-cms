@@ -10,7 +10,6 @@ import { ChangedDot, ChangedMark } from '@/editor/ChangedMark';
 import { NoteVisit } from '@/editor/here';
 import { KeptPage } from '@/editor/KeptPage';
 import { NewEntryButton } from '@/editor/NewEntryButton';
-import { namedAs } from '@/editor/people';
 import { readChanges } from '@/editor/server/people';
 import { reviewLine } from '@/editor/server/review-line';
 import { tenantPeopleAsEditor } from '@/privileged/editors/people-route';
@@ -274,7 +273,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     if (!change || !people) return undefined;
     const time = formatOverviewTime(change.saved_at, now);
     return (
-      <Suspense fallback={<ChangedDot name={namedAs({ ok: false }, change.saved_by).name} time={time} />}>
+      <Suspense fallback={<ChangedDot name={null} time={time} />}>
         <ChangedMark peoplePromise={people} id={change.saved_by} time={time} />
       </Suspense>
     );

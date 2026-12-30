@@ -10,18 +10,23 @@ import { initialsOf } from './initials';
 
 /** The tenant's people by name (privileged/editors/people-route), or that they could not be read. */
 export type People = { ok: true; you: string; people: { id: string; name: string | null; litljomi: boolean }[]; invitations: number } | { ok: false };
+/** The same without what only the start page shows: what an entry's form, in the browser, is given. */
+export type Names = Omit<Extract<People, { ok: true }>, 'invitations'> | { ok: false };
 
 export type Tone = 'you' | 'other' | 'litljomi';
 /** Someone as the editor names them: „Þú“, a name, „Litljómi“, or „Annar ritstjóri“ where the name isn't known. */
 export type Named = { name: string; tone: Tone; initials: string };
 
 /** Who an account is to the reader. One that no longer edits the site, or whose name can't be read, is „Annar ritstjóri“, never a guess. */
-export function namedAs(people: People, id: string): Named {
+export function namedAs(people: Names, id: string): Named {
   const found = people.ok ? people.people.find((p) => p.id === id) : undefined;
   if (people.ok && id === people.you) return { name: t.home.you, tone: 'you', initials: initialsOf(found?.name ?? null) };
   if (found?.litljomi) return { name: t.home.litljomi, tone: 'litljomi', initials: initialsOf(t.home.litljomi) };
   return { name: found?.name ?? t.home.otherEditor, tone: 'other', initials: initialsOf(found?.name ?? null) };
 }
+
+/** The same for what somebody wrote or changed: null when the names could not be read, for nobody is named then, by any words. */
+export const namedIfRead = (people: Names, id: string): Named | null => (people.ok ? namedAs(people, id) : null);
 
 /**
  * Those who have the entry open now, as they are named: never the reader, and never an account marked as
@@ -29,7 +34,7 @@ export function namedAs(people: People, id: string): Named {
  * is left out here, by the names as the page read them. (An account marked while it has an entry open can be
  * named until its session renews or the page is read again: mark an account before it is given a tenant.) With no names read, nobody is named.
  */
-export function presentPeople(people: People, ids: readonly string[]): Named[] {
+export function presentPeople(people: Names, ids: readonly string[]): Named[] {
   if (!people.ok) return [];
   const hidden = new Set(people.people.filter((p) => p.litljomi).map((p) => p.id));
   return [...new Set(ids)].filter((id) => id !== people.you && !hidden.has(id)).map((id) => namedAs(people, id));
@@ -86,7 +91,7 @@ export function isStale(reviewed: Reviewed, months: number, now: Date): boolean 
 export const SHOWN = { notes: 3, stale: 3, changes: 3 } as const;
 /** The most it ever lists of a kind. */
 export const LISTED = 50;
-/** Due notes are read and listed this far, since none of them may go missing (117.10, 117.12). */
+/** Due notes are read and listed further, since they are to stay until resolved (117.12). Past this the longest due stand, and nothing says that there are more. */
 export const DUE_LISTED = 200;
 
 /** The lines to show of a kind, and how many are left out. */

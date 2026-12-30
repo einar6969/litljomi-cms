@@ -41,8 +41,8 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
 });
 const nothing: HomePeople = { due: { ok: true, value: [] }, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map() };
 
-type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean };
-async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false }: Over = {}) {
+type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People };
+async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE }: Over = {}) {
   const stream = await renderToReadableStream(
     <HomeView
       tenantSlug="acme"
@@ -61,7 +61,7 @@ async function render({ overview: o, together, notes = { ok: true, value: new Ma
       editors={null}
       together={{ ...nothing, ...together }}
       notes={notes}
-      peoplePromise={Promise.resolve(PEOPLE)}
+      peoplePromise={Promise.resolve(people)}
       showAll={showAll}
     />,
   );
@@ -158,6 +158,20 @@ describe('„Bíður þín“', () => {
     const twice = await render({ ...row, notes: { ok: true, value: new Map([['e-a', note('a')]]) }, together: { due: { ok: true, value: [due('a')] } } });
     expect(twice.querySelector('.home-work-note')).toBeNull();
     expect(lines(twice)).toHaveLength(1);
+  });
+
+  it('names nobody when the names could not be read: a note has its day alone, and the reader\'s own is theirs all the same', async () => {
+    const page = await render({
+      people: { ok: false },
+      overview: { waiting: { ok: true, value: [entry('e-mine'), entry('e-theirs')] }, waitingTotal: 2 },
+      notes: { ok: true, value: new Map([['e-mine', note('mine', { remind_on: null, author_id: 'u1' })], ['e-theirs', note('theirs', { remind_on: null, written_on: '2026-12-29' })]]) },
+      together: { due: { ok: true, value: [due('due')] }, changes: { ok: true, value: [changed('c')] } },
+    });
+    expect([...page.querySelectorAll('.home-work-note .home-note-by')].map((el) => el.textContent)).toEqual([expect.stringMatching(/^Þú, \S/), 'í gær']);
+    expect(page.querySelector('.home-line .home-note-by')!.textContent).toBe('3. október');
+    expect(page.querySelector('.home-changed')!.textContent).toContain('Færsla c');
+    expect(page.querySelector('.home-changed .home-who')).toBeNull();
+    expect(text(page)).not.toContain(t.home.otherEditor);
   });
 
   it('says of a stale type when it was last changed, with the way to look and to confirm it', async () => {

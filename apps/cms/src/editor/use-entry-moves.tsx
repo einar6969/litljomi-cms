@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { moveEntryAction } from '@/app/(editor)/t/[tenant]/order-actions';
 import { t } from '@/i18n/is';
@@ -73,12 +74,27 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
   const hydrated = useHydrated();
   const [source, setSource] = useState(rows);
   const [order, setOrder] = useState(rows);
+  const [busy, setBusy] = useState(false);
+  // An entry was moved since the rows shown came: rows that come next can have been read before the move (a kept
+  // page being read again, KeptPage), so what the editor sees stands, and the list is read once more after it.
+  const [moved, setMoved] = useState(false);
+  const [again, setAgain] = useState(false);
   // A new list from the server (another search, a reload) replaces the one shown.
   if (rows !== source) {
     setSource(rows);
-    setOrder(rows);
+    const place = new Map(order.map((r, i) => [r.id, i]));
+    setOrder(moved && rows.length === order.length && rows.every((r) => place.has(r.id)) ? [...rows].sort((a, b) => place.get(a.id)! - place.get(b.id)!) : rows);
+    if (moved) {
+      setMoved(false);
+      setAgain(true);
+    }
   }
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  useEffect(() => {
+    if (!again || busy) return;
+    setAgain(false);
+    router.refresh();
+  }, [again, busy, router]);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [focusId, setFocusId] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -129,6 +145,7 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
     const byId = new Map(order.map((r) => [r.id, r]));
     const next = applyMove(ids, move).map((id) => byId.get(id)!);
     setOrder(next);
+    setMoved(true);
     setBusy(true);
     setStatus({ kind: 'saving' });
     setFollowed(false);

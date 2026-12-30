@@ -31,9 +31,9 @@ export async function readNewestNotes(client: SupabaseClient, tenantId: string, 
   return { ok: true, value: newest };
 }
 
-/** Whether an entry the caller can see is this tenant's: someone may edit two, and the address names one. */
+/** Whether an entry the caller can see is this tenant's, outside the trash: someone may edit two, and the address names one. */
 export async function isEntryOf(client: SupabaseClient, tenantId: string, entryId: string): Promise<boolean> {
-  const { data, error } = await client.from('entry_list').select('id').eq('tenant_id', tenantId).eq('id', entryId).limit(1);
+  const { data, error } = await client.from('entry_list').select('id').eq('tenant_id', tenantId).eq('id', entryId).is('archived_at', null).limit(1);
   if (error) throw new Error(`entry_list: ${error.code}`);
   return (data ?? []).length > 0;
 }
@@ -45,10 +45,19 @@ export async function isNoteOf(client: SupabaseClient, tenantId: string, entryId
   return (data ?? []).length > 0;
 }
 
+/** The ids go in the read's address, which has a limit of its own: so many at a time. */
+const IDS_AT_ONCE = 100;
+
 async function entriesById(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<Map<string, OverviewEntry>>> {
-  if (ids.length === 0) return { ok: true, value: new Map() };
-  const found = await rows<OverviewEntry>(client.from('entry_list').select(ENTRY_COLUMNS).eq('tenant_id', tenantId).is('archived_at', null).in('id', [...new Set(ids)]));
-  return found.ok ? { ok: true, value: new Map(found.value.map((entry) => [entry.id, entry])) } : found;
+  const all = [...new Set(ids)];
+  const parts = Array.from({ length: Math.ceil(all.length / IDS_AT_ONCE) }, (_, i) => all.slice(i * IDS_AT_ONCE, (i + 1) * IDS_AT_ONCE));
+  const reads = await Promise.all(parts.map((part) => rows<OverviewEntry>(client.from('entry_list').select(ENTRY_COLUMNS).eq('tenant_id', tenantId).is('archived_at', null).in('id', part))));
+  const found = new Map<string, OverviewEntry>();
+  for (const read of reads) {
+    if (!read.ok) return read;
+    for (const entry of read.value) found.set(entry.id, entry);
+  }
+  return { ok: true, value: found };
 }
 
 /** What `items` are about, beside each; one whose entry is gone meanwhile is left out. */

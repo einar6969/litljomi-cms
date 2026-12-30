@@ -203,10 +203,11 @@ test('the bar holds everything in one row, and nothing in it moves as the other 
   const row = () =>
     page.locator('.bar-row').evaluate((bar) => {
       const shown = [...bar.querySelectorAll<HTMLElement>('.bar-back, .bar-status, .bar-icon, .bar-acts > *, .here-face')].filter((el) => el.getClientRects().length > 0);
-      const boxes = shown.map((el) => ({ face: el.matches('.here-face'), box: el.getBoundingClientRect() })).sort((a, b) => a.box.x - b.box.x);
+      const boxes = shown.map((el) => ({ face: el.matches('.here-face'), state: el.matches('.bar-status'), box: el.getBoundingClientRect() })).sort((a, b) => a.box.x - b.box.x);
       const edge = bar.getBoundingClientRect();
       return {
-        places: boxes.filter(({ face }) => !face).map(({ box }) => [box.x, box.y, box.width, box.height].map(Math.round).join()),
+        // The state's width is its words' own: the stack's release lands meanwhile, and „Á vef“ is narrower than „Á leið“.
+        places: boxes.filter(({ face }) => !face).map(({ state, box }) => [box.x, box.y, state ? 0 : box.width, box.height].map(Math.round).join()),
         face: boxes.some(({ face }) => face),
         over: Math.max(...boxes.map(({ box }) => box.right - edge.right), document.documentElement.scrollWidth - document.documentElement.clientWidth),
         overlap: Math.max(...boxes.slice(1).map(({ box }, i) => boxes[i]!.box.right - box.x)),

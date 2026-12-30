@@ -24,6 +24,12 @@ describe('the mark on a changed entry', () => {
     expect(html).toMatch(new RegExp(`<span class="sr-only"> ${words('Birkir Valsson')}</span>`));
   });
 
+  it('says only when, and names nobody, where the names could not be read', async () => {
+    const html = renderToStaticMarkup(await ChangedMark({ peoplePromise: Promise.resolve({ ok: false }), id: 'birkir', time: 'í gær, 16:20' }));
+    expect(html).toContain('title="Síðast breytt í gær, 16:20"');
+    expect(html).not.toContain(t.home.otherEditor);
+  });
+
   it('stands after the title in the table and in the cards, and only where given', () => {
     const table = (r: ListRow) => renderToStaticMarkup(<table><tbody><tr><EntryCells row={r} fieldLabels={{}} pictures={pictures} /></tr></tbody></table>);
     const tiles = (r: ListRow) => renderToStaticMarkup(<EntryTiles view="cards" rows={[r]} pictures={pictures} icon="file" moves={null} />);

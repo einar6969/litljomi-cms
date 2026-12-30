@@ -186,12 +186,13 @@ describe('the entry list', () => {
 describe('the mark on an entry somebody else has changed (decision 117.13)', () => {
   const change = { entry_id: '00000000-0000-4000-8000-0000000000e1', saved_by: 'b', saved_at: '2026-11-03T12:00:00Z' };
 
-  it('stands on that row alone, and says who without a name it has not read yet', async () => {
+  it('stands on that row alone, and says when, and names nobody, before the names are read', async () => {
     rows.data = [...rows.data, { id: '00000000-0000-4000-8000-0000000000e2', slug: null, title: 'Önnur', status: 'draft', updated_at: '2026-11-03T12:00:00Z' }];
     rows.changes = [change];
     const html = await render();
     expect(html.match(/class="changed-dot"/g)).toHaveLength(1);
-    expect(html).toContain(t.home.otherEditor);
+    expect(html).toContain('Síðast breytt 3. nóv');
+    expect(html).not.toContain(t.home.otherEditor);
   });
 
   it('is not there when the read fails, and the list is as it was', async () => {

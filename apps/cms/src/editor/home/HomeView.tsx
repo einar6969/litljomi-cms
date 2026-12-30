@@ -5,7 +5,7 @@ import { Confirmations, HeldBack, StaleLines } from '@/editor/ConfirmType';
 import { EntryThumb } from '@/editor/EntryThumb';
 import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
 import { waitingLine } from '@/editor/media/alt-round';
-import { dayDistance, DUE_LISTED, LISTED, namedAs, shownOf, SHOWN, type Note, type People } from '@/editor/people';
+import { dayDistance, DUE_LISTED, LISTED, shownOf, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref, type NewEntryType } from '@/editor/structure';
@@ -18,7 +18,7 @@ import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
 import { Changes } from './Changes';
 import { UnreadLine, WaitingLine } from './WaitingLine';
-import { Name } from './Who';
+import { WhoAndWhen } from './Who';
 
 /**
  * The greeting by the clock in Reykjavík: „Góðan daginn, Anna.“ from 05:00, „Gott kvöld, Anna.“ from
@@ -72,18 +72,22 @@ type Props = {
 };
 
 /** „Birkir, í gær“: who wrote a note, and `when`. */
-function NoteBy({ peoplePromise, note, when }: { peoplePromise: Promise<People>; note: Note; when: string }) {
+function NoteBy({ peoplePromise, userId, note, when }: { peoplePromise: Promise<People>; userId: string; note: Note; when: string }) {
   return (
     <span className="home-note-by">
-      <Suspense fallback={namedAs({ ok: false }, note.author_id).name}>
-        <Name peoplePromise={peoplePromise} id={note.author_id} />
-      </Suspense>
-      , {when}
+      {/* The reader is known without the names. */}
+      {note.author_id === userId ? (
+        `${t.home.you}, ${when}`
+      ) : (
+        <Suspense fallback={when}>
+          <WhoAndWhen peoplePromise={peoplePromise} id={note.author_id} when={when} />
+        </Suspense>
+      )}
     </span>
   );
 }
 
-function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, overview, now, draft, note, peoplePromise }: { note: Note | undefined; peoplePromise: Promise<People>; row: OverviewEntry; tenantSlug: string; tenantId: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; thumbs: ReadonlyMap<string, string | null>; overview: TenantOverviewData; now: Date; draft: boolean }) {
+function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, overview, now, draft, note, peoplePromise, userId }: { userId: string; note: Note | undefined; peoplePromise: Promise<People>; row: OverviewEntry; tenantSlug: string; tenantId: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; thumbs: ReadonlyMap<string, string | null>; overview: TenantOverviewData; now: Date; draft: boolean }) {
   const href = editingHref(structure, tenantSlug, row.type, row);
   const thumb = thumbs.get(row.id);
   const label = typeLabel(row.type);
@@ -109,7 +113,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
             <Icon name="note" />
             <span className="home-work-note-w">
               <span className="home-note-text">{note.text}</span>
-              <NoteBy peoplePromise={peoplePromise} note={note} when={dayDistance(note.written_on, now)} />
+              <NoteBy peoplePromise={peoplePromise} userId={userId} note={note} when={dayDistance(note.written_on, now)} />
             </span>
           </span>
         ) : null}
@@ -156,7 +160,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
     return note && !dueShown.has(note.id) ? note : undefined;
   };
   const row = (entry: OverviewEntry, draft: boolean) => (
-    <WorkRow key={entry.id} row={entry} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={draft} note={noteOf(entry.id)} peoplePromise={peoplePromise} />
+    <WorkRow key={entry.id} row={entry} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={draft} note={noteOf(entry.id)} peoplePromise={peoplePromise} userId={userId} />
   );
   const moreBesideStale = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0);
   const staleTypes = together.stale.ok ? together.stale.value : [];
@@ -209,7 +213,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
                 <span className="home-line-title">{entry.title || t.entries.untitled}</span>
                 <span className="home-line-note">
                   <span className="home-note-text">{item.text}</span>
-                  <NoteBy peoplePromise={peoplePromise} note={item} when={formatDayHeading(`${item.written_on}T00:00:00Z`, now)} />
+                  <NoteBy peoplePromise={peoplePromise} userId={userId} note={item} when={formatDayHeading(`${item.written_on}T00:00:00Z`, now)} />
                 </span>
               </WaitingLine>
             ))}

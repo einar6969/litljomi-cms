@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
 vi.mock('server-only', () => ({}));
-const { readChangedEntries, readChanges, readDueNotes, readNewestNotes, readReviews } = await import('../people');
+const { isEntryOf, readChangedEntries, readChanges, readDueNotes, readNewestNotes, readReviews } = await import('../people');
 const { loadHomePeople } = await import('../home-people');
 
 type Row = Record<string, unknown>;
@@ -55,6 +55,11 @@ const value = <V>(read: { ok: true; value: V } | { ok: false }): V => {
   expect(read.ok).toBe(true);
   return (read as { value: V }).value;
 };
+
+it('an entry takes a note only where it is this tenant\'s and outside the trash', async () => {
+  const { client } = api({ entry_list: [entry('e1'), entry('gone', { archived_at: '2026-12-01T00:00:00Z' }), entry('theirs', { tenant_id: 't2' })] });
+  expect(await Promise.all(['e1', 'gone', 'theirs', 'none'].map((id) => isEntryOf(client, T, id)))).toEqual([true, false, false, false]);
+});
 
 describe('the due notes', () => {
   it('are those whose day has come, today and before, the longest due first, each with its live entry', async () => {

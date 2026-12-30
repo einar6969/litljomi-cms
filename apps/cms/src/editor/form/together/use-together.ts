@@ -5,15 +5,15 @@ import { t } from '@/i18n/is';
 import { useOthersHere } from '../../here';
 import type { HistoryPage } from '../../history';
 import { formatOverviewTime, type Read } from '../../overview';
-import { namedAs, presentPeople, type Named, type Note, type People } from '../../people';
+import { namedAs, presentPeople, type Named, type Note, type Names } from '../../people';
 import { useNotes } from './use-notes';
 
 /** What an entry's page reads of people working together: the notes with the form, and the names, which may come later. */
-export type TogetherRead = { notes?: Read<Note[]>; names?: Promise<People> };
+export type TogetherRead = { notes?: Read<Note[]>; names?: Promise<Names> };
 
 /** The names once they have come: null until then, and „not read“ if they never do. The form waits for neither. */
-function useNames(names: Promise<People> | undefined): People | null {
-  const [people, setPeople] = useState<People | null>(null);
+function useNames(names: Promise<Names> | undefined): Names | null {
+  const [people, setPeople] = useState<Names | null>(null);
   useEffect(() => {
     let here = true;
     names?.then(
@@ -41,13 +41,13 @@ export function presentLine(present: readonly Named[]): string {
  * „Birkir breytti síðast, í gær, 16:20“, or null: the reader saved last, nobody knows who did, the names could not be read, or the form holds a
  * later version than the one that was read (the reader's own save, or somebody's taken in a conflict).
  */
-export function lastSavedLine({ people, userId, draft, version, now }: { people: People | null; userId: string; draft: HistoryPage['draft']; version: number; now: Date }): string | null {
+export function lastSavedLine({ people, userId, draft, version, now }: { people: Names | null; userId: string; draft: HistoryPage['draft']; version: number; now: Date }): string | null {
   if (people === null || !people.ok || draft === null || draft.saved_by === null || draft.saved_by === userId || draft.version !== version) return null;
   return p.lastSaved.replace('{name}', () => namedAs(people, draft.saved_by!).name).replace('{time}', formatOverviewTime(draft.saved_at, now));
 }
 
 /** Whoever wrote a note, by the reader's side; '' until the names have come, and where they could not be read. The reader is known without them. */
-export const authorOf = (people: People | null, userId: string, id: string): string => (id === userId ? t.home.you : people === null || !people.ok ? '' : namedAs(people, id).name);
+export const authorOf = (people: Names | null, userId: string, id: string): string => (id === userId ? t.home.you : people === null || !people.ok ? '' : namedAs(people, id).name);
 
 /** People working together, as an entry's form shows it (decision 117): the notes, who else has the entry open, and who saved it last. */
 export function useTogether({ tenantSlug, userId, entryId, version, draft, read, onForm }: { tenantSlug: string; userId: string; entryId: string | null; version: number; draft: HistoryPage['draft']; read: TogetherRead; onForm: ReadonlySet<string> }) {

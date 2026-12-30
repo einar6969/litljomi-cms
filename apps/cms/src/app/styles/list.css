@@ -585,12 +585,12 @@
     overflow-wrap: break-word;
   }
 
-  /* Changed by somebody else since the reader opened it (decision 117.13): neutral, never a status's colour. */
   /* Around a single page's review line, which goes as a whole; no box of its own. */
   .review-until {
     display: contents;
   }
 
+  /* Changed by somebody else since the reader opened it (decision 117.13): neutral, never a status's colour. */
   .changed-dot {
     margin-left: 4px;
     color: var(--ink-muted);

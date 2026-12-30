@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { EntryThumb } from '@/editor/EntryThumb';
 import { compactPillLabel, entryPill, formatOverviewTime, type Read, type StatusSummary } from '@/editor/overview';
-import { namedAs, shownOf, SHOWN, type People } from '@/editor/people';
+import { shownOf, SHOWN, type People } from '@/editor/people';
 import type { ChangedEntry } from '@/editor/server/people';
 import { editingHref } from '@/editor/structure';
 import { t } from '@/i18n/is';
@@ -28,7 +28,6 @@ export function Changes({ changes, thumbs, status, peoplePromise, tenantSlug, st
   if (changes.ok && changes.value.length === 0) return null;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const { shown, hidden } = shownOf(changes.ok ? changes.value : [], SHOWN.changes, showAll);
-  const unknown = namedAs({ ok: false }, '');
   return (
     <section className="home-card home-changes" aria-labelledby="home-changes-h">
       <div className="home-card-h">
@@ -55,13 +54,7 @@ export function Changes({ changes, thumbs, status, peoplePromise, tenantSlug, st
                     {state} · <time dateTime={item.saved_at}>{formatOverviewTime(item.saved_at, now)}</time>
                   </span>
                 </span>
-                <Suspense
-                  fallback={
-                    <span className="home-who">
-                      <span className="home-who-n">{unknown.name}</span>
-                    </span>
-                  }
-                >
+                <Suspense fallback={null}>
                   <Changer peoplePromise={peoplePromise} id={item.saved_by} />
                 </Suspense>
               </Link>

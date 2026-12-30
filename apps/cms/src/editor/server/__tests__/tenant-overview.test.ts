@@ -190,6 +190,15 @@ describe('the reads', () => {
     for (const call of calls) expect(call.args?.p_tenant_id ?? call.eq.tenant_id, call.table).toBe(TENANT);
   });
 
+  it('says which entries have a row as soon as they are known, before the rows themselves are read', async () => {
+    const said: string[][] = [];
+    let before = -1;
+    const { client, calls } = fakeClient((c) => (isChanged(c) ? { data: [{ id: 'e9' }], count: 1 } : healthy(c)));
+    await loadTenantOverview(client, { tenantId: TENANT, structure: STRUCTURE, showWaiting: false, now: NOW, onListed: (ids) => (said.push(ids), (before = calls.filter(isById).length)) });
+    expect(said).toEqual([['e9', DRAFT.id]]);
+    expect(before).toBe(0);
+  });
+
   // The entry rows select `slug` and its two dates for the entry's address (editor/entry-url.ts),
   // `updated_by` and the two versions for publishing in place; nothing else does.
   it('never select data or more than they use', async () => {
