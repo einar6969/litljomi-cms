@@ -580,6 +580,7 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
   'people-start': { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
   'people-start-all': { path: '?breytingar=1', widths: [[1440, 900], [1024, 900], [375, 812]] },
   'people-list': { path: '/partner', widths: [[1440, 900], [1024, 900], [375, 812]] },
+  'people-single': { path: '/site-info', widths: [[1440, 900], [1024, 900], [375, 812]] },
   // WR-04, WR-06: help under „Location“, help under „End date“ for a workshop, and the rule that it is not before the start.
   'field-help': {
     path: ({ help }) => `/event/${help}`,
