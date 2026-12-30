@@ -71,7 +71,7 @@ Decision 113 names the Guarantees that may change with the increments it approve
 
 ## How it would be built and checked
 
-One migration (the bucket, its read policy, two tables, the functions, the switch), one public page, one tray, one step in the sweep. The probes to run first: that the bucket's limits hold for signed uploads and for uploads in parts, also where no type is given; that parts can be refused, or when they are cleared; that an address for one path writes no other and reads nothing; that nothing is overwritten; whether the judging can run without the secret key. The local stack answers some of them, and the hosted service has to answer the rest, on `demo`. Then the independent security review, the full suite and a dark release behind `photo_request`, as for the rest of Phase V.
+One migration (the bucket, without a policy, two tables, the functions, the switch), one public page, one tray, one step in the sweep. The probes to run first: that the bucket's limits hold for signed uploads and for uploads in parts, also where no type is given; that parts can be refused, or when they are cleared; that an address for one path writes no other and reads nothing; that nothing is overwritten; whether the judging can run without the secret key. The local stack answers some of them, and the hosted service has to answer the rest, on `demo`. Then the independent security review, the full suite and a dark release behind `photo_request`, as for the rest of Phase V.
 
 The two halves can be built apart. What the field needs (shape, smallest size, an example) is also useful to an editor without any link, and touches no boundary.
 
