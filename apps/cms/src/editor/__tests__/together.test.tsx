@@ -603,7 +603,7 @@ describe('who saved the draft last', () => {
   it('is said while it was somebody else, and gone once the reader\'s own save has gone through', async () => {
     actions.saveDraftAction.mockResolvedValue({ ok: true, version: 4 });
     await render({ history: historyPage([], { draft }) });
-    expect(line()).toBe('Birkir breytti síðast, í gær, 16:20');
+    expect(line()).toBe('Birkir breytti síðast í gær kl. 16:20');
     await type($<HTMLInputElement>('#field-excerpt')!, 'Nýr inngangur');
     expect(line()).not.toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(3000));
@@ -613,12 +613,12 @@ describe('who saved the draft last', () => {
 
   it('names Litljómi, and never the reader; before the names have come it says nothing', () => {
     const say = (saved_by: string | null, people: People | null = PEOPLE) => lastSavedLine({ people, userId: ME, draft: { ...draft, saved_by } as typeof draft, version: 3, now: NOW });
-    expect(say(LITLJOMI)).toBe('Litljómi breytti síðast, í gær, 16:20');
+    expect(say(LITLJOMI)).toBe('Litljómi breytti síðast í gær kl. 16:20');
     expect(say(ME)).toBeNull();
     expect(say(null)).toBeNull();
     expect(say(BIRKIR, null)).toBeNull();
     // An account that has left is „Annar ritstjóri“; names that could not be read say nothing of who it was.
-    expect(say('00000000-0000-4000-8000-0000000000b9')).toBe('Annar ritstjóri breytti síðast, í gær, 16:20');
+    expect(say('00000000-0000-4000-8000-0000000000b9')).toBe('Annar ritstjóri breytti síðast í gær kl. 16:20');
     expect(say(BIRKIR, { ok: false })).toBeNull();
   });
 });

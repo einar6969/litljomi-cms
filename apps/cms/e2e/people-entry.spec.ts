@@ -74,7 +74,7 @@ test('one sees that the other has the entry open and saved it last, and a note w
   await page.goto(address);
   await untilHydrated(page);
   await expect(said(page)).toHaveText(`${NAME} er með þessa færslu opna`);
-  await expect(page.getByTestId('last-saved')).toContainText(t.people.lastSaved.replace('{name}', NAME).split('{time}')[0]!);
+  await expect(page.getByTestId('last-saved')).toContainText(t.people.lastSaved.replace('{name}', NAME).split('{when}')[0]!);
   await expect(page.getByRole('status')).toHaveCount(1);
   const editor = await api;
   const before = await versionOf(editor, id);

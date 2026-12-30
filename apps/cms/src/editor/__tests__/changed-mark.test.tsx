@@ -14,19 +14,19 @@ vi.mock('../RowActions', () => ({ RowActions: () => null }));
 
 const people: People = { ok: true, you: 'me', people: [{ id: 'birkir', name: 'Birkir Valsson', litljomi: false }], invitations: 0 };
 const pictures: Pictures = { of: () => null, failed: () => undefined };
-const words = (name: string) => t.people.changes.mark.replace('{name}', name).replace('{time}', 'í gær, 16:20');
-const row: ListRow = { id: 'e1', href: '/t/acme/news/e1', siteUrl: null, title: 'Bryggjan', statusLabel: 'Á leiðinni', tone: 'pending', updatedAt: '2026-12-29T16:20:00Z', updatedText: 'í gær, 16:20', mark: <ChangedDot name="Birkir" time="í gær, 16:20" /> };
+const words = (name: string) => t.people.changes.mark.replace('{name}', name).replace('{when}', 'í gær kl. 16:20');
+const row: ListRow = { id: 'e1', href: '/t/acme/news/e1', siteUrl: null, title: 'Bryggjan', statusLabel: 'Á leiðinni', tone: 'pending', updatedAt: '2026-12-29T16:20:00Z', updatedText: 'í gær, 16:20', mark: <ChangedDot name="Birkir" time="í gær kl. 16:20" /> };
 
 describe('the mark on a changed entry', () => {
   it('says who and when, for a pointer and for a screen reader', async () => {
-    const html = renderToStaticMarkup(await ChangedMark({ peoplePromise: Promise.resolve(people), id: 'birkir', time: 'í gær, 16:20' }));
+    const html = renderToStaticMarkup(await ChangedMark({ peoplePromise: Promise.resolve(people), id: 'birkir', time: 'í gær kl. 16:20' }));
     expect(html).toContain(`title="${words('Birkir Valsson')}"`);
     expect(html).toMatch(new RegExp(`<span class="sr-only"> ${words('Birkir Valsson')}</span>`));
   });
 
   it('says only when, and names nobody, where the names could not be read', async () => {
-    const html = renderToStaticMarkup(await ChangedMark({ peoplePromise: Promise.resolve({ ok: false }), id: 'birkir', time: 'í gær, 16:20' }));
-    expect(html).toContain('title="Síðast breytt í gær, 16:20"');
+    const html = renderToStaticMarkup(await ChangedMark({ peoplePromise: Promise.resolve({ ok: false }), id: 'birkir', time: 'í gær kl. 16:20' }));
+    expect(html).toContain('title="Síðast breytt í gær kl. 16:20"');
     expect(html).not.toContain(t.home.otherEditor);
   });
 

@@ -104,6 +104,21 @@ it('a page of another user writes nothing in the name of the one signed in now, 
   expect([state.calls, state.reads]).toEqual([[], []]);
 });
 
+it('a suspended site takes no note and no confirmation, and neither does one the caller has no part in', async () => {
+  for (const tenant of [{ ...state.tenant, status: 'suspended' }, null]) {
+    state.tenant = tenant;
+    const page = { tenant: 'demo', userId: USER, entryId: ENTRY };
+    const answers = [
+      await addNoteAction({ ...page, field: null, text: 'x', remindOn: null }),
+      await changeNoteAction({ ...page, noteId: NOTE, text: 'x', remindOn: null }),
+      await removeNoteAction({ ...page, noteId: NOTE }),
+      await confirmTypeAction({ tenant: 'demo', userId: USER, type: 'staff' }),
+    ];
+    expect(answers).toEqual(answers.map(() => ({ ok: false, code: 'invalid' })));
+  }
+  expect(state.calls).toEqual([]);
+});
+
 describe('notes', () => {
   it('one that was written is no failure when they cannot be read after it: tried again, it would be there twice', async () => {
     state.down = 'entry_note_list';

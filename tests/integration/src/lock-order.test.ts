@@ -232,7 +232,7 @@ describe('an open entry and the end of its editor\'s membership (20270101100000_
       const sign = start(editor, 'select api.open_entry($1, 1)', [e.id]);
 
       expect(await answers([sign, revoke])).toEqual([{ ok: [] }, { ok: true }]);
-      for (const table of ['memberships', 'editor_visits', 'editor_seen', 'entry_presence'])
+      for (const table of ['memberships', 'editor_visits', 'editor_seen', 'entry_presence', 'presence_windows'])
         expect(await ownerQuery(`select 1 from cms.${table} where user_id = $1 and tenant_id = $2`, [user, TENANT.labak]), table).toEqual([]);
     } finally {
       await tidy();

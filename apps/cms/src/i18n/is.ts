@@ -283,12 +283,12 @@ export const is = {
     },
   },
   // Phase V, release 1 (decision 117): notes, who has an entry open, what changed since a visit, and „Allt er
-  // rétt“. Drafts: Einar reads them with the built screens.
+  // rétt“. Approved by Einar 2026-12-30 with the built screens.
   people: {
     present: { one: '{name} er með þessa færslu opna', two: '{names} eru með þessa færslu opna' },
     and: '{a} og {b}',
-    // „Birkir breytti síðast, í gær, 16:20“, only where the reader wasn't the last to save.
-    lastSaved: '{name} breytti síðast, {time}',
+    // „Birkir breytti síðast í gær kl. 16:20“, only where the reader wasn't the last to save.
+    lastSaved: '{name} breytti síðast {when}',
     notes: {
       title: 'Minnispunktar',
       add: 'Nýr',
@@ -317,6 +317,8 @@ export const is = {
       removeFailed: 'Ekki tókst að fjarlægja minnispunktinn. Reyndu aftur.',
       signedOut: 'Innskráningin er útrunnin. Skráðu þig inn aftur í nýjum flipa og reyndu svo aftur hér.',
       notRead: 'Ekki tókst að sækja minnispunkta.',
+      // After the last of the 200 due notes the start page lists. Not yet approved: Einar reads it with the release.
+      more: 'Fleiri minnispunktar bíða en komast fyrir hér. Þeir birtast þegar þú fjarlægir aðra eða færir dagsetningu þeirra.',
     },
     review: {
       confirmed: 'Síðast yfirfarið {when}',
@@ -329,10 +331,10 @@ export const is = {
       look: 'Skoða',
     },
     changes: {
-      title: 'Breytt frá síðustu heimsókn',
+      title: 'Breytingar frá síðustu heimsókn',
       notRead: 'Ekki tókst að sækja breytingar annarra.',
-      // The mark in a list, for a pointer and a screen reader: „Birkir breytti, í gær, 16:20“.
-      mark: '{name} breytti, {time}',
+      // The mark in a list, for a pointer and a screen reader: „Birkir breytti í gær kl. 16:20“.
+      mark: '{name} breytti {when}',
     },
     altsNotRead: 'Ekki tókst að telja myndir sem bíða alt-texta.',
     trashNotRead: 'Ekki tókst að lesa hvað eyðist á næstunni.',

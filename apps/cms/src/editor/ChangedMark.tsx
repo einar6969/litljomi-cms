@@ -2,12 +2,12 @@ import { namedIfRead, type People } from '@/editor/people';
 import { t } from '@/i18n/is';
 
 // The mark in a list on an entry somebody else has changed since the reader opened it (decision 117.13): a
-// small neutral dot after the title, which never carries the meaning alone. „Birkir breytti, í gær, 16:20“ is
+// small neutral dot after the title, which never carries the meaning alone. „Birkir breytti í gær kl. 16:20“ is
 // there for a pointer and for a screen reader.
 
 /** `name` null: not known yet, or the names could not be read. Then it says when, and names nobody. */
 export function ChangedDot({ name, time }: { name: string | null; time: string }) {
-  const text = name === null ? t.people.review.changed.replace('{when}', () => time) : t.people.changes.mark.replace('{name}', () => name).replace('{time}', () => time);
+  const text = name === null ? t.people.review.changed.replace('{when}', () => time) : t.people.changes.mark.replace('{name}', () => name).replace('{when}', () => time);
   // A character after a no-break space, not a box: it stays beside the title's last word where the title wraps.
   return (
     <>

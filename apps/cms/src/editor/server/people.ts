@@ -70,9 +70,14 @@ async function withEntries<T extends { entry_id: string }>(client: SupabaseClien
 
 export type DueNote = { item: Note; entry: OverviewEntry };
 
-/** The dated notes whose day has come, the longest due first (117.12). */
-export const readDueNotes = async (client: SupabaseClient, tenantId: string, now: Date): Promise<Read<DueNote[]>> =>
-  withEntries(client, tenantId, await rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).lte('remind_on', todayOf(now)).order('remind_on').order('id').limit(DUE_LISTED)));
+/**
+ * The dated notes whose day has come, the longest due first (117.12): `DUE_LISTED` of them, and whether there are
+ * `more`, which the page says rather than leaving any out unsaid (Einar, 2026-12-30).
+ */
+export async function readDueNotes(client: SupabaseClient, tenantId: string, now: Date): Promise<{ due: Read<DueNote[]>; more: boolean }> {
+  const found = await rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).lte('remind_on', todayOf(now)).order('remind_on').order('id').limit(DUE_LISTED + 1));
+  return { due: await withEntries(client, tenantId, found.ok ? { ok: true, value: found.value.slice(0, DUE_LISTED) } : found), more: found.ok && found.value.length > DUE_LISTED };
+}
 
 export type Change = { entry_id: string; saved_by: string; saved_at: string };
 export type ChangedEntry = { item: Change; entry: OverviewEntry };

@@ -7,7 +7,8 @@
 --      One row for each type: the latest, never a history.
 --   3. cms.editor_visits and cms.editor_seen: for each editor, since when their present visit counts what is
 --      new to them, and the draft versions they have seen in it.
---   4. cms.entry_presence: who has an entry open now.
+--   4. cms.entry_presence: who has an entry open now. cms.presence_windows: which entries an editor has just asked
+--      that about, for the limit below.
 --   5. The functions and the two views that reach them.
 --
 -- **What is stored about people serves the editorial experience only (decision 117.3).** It must not become a
@@ -24,12 +25,14 @@
 --     the row's own account, no view shows them, and api.changes_since_visit answers for its caller. What a
 --     visit saw is deleted when the next one begins.
 --   - Notes and confirmations are shown by the day, never the time of day.
---   - service_role reads none of it: of presence it may delete what has gone stale, by the time alone, and it
---     has nothing on the other four tables. No admin_* function, no console policy.
+--   - service_role reads none of it: of presence and of the windows it may delete what is over, by the time alone,
+--     and it has nothing on the other four tables. No admin_* function, no console policy.
 --   - No audit event and no activity row is written for any of it.
---   - All of it goes with the membership or the entry it belongs to, but for one trace: to count those 10,
---     cms.editor_visits.asked keeps the ids asked about in the editor's last window, readable by that editor
---     alone, until they next open an entry after it. An id can so outlast an entry deleted for good.
+--   - All of it goes with the membership or the entry it belongs to.
+--   - To count those 10, cms.presence_windows holds the ids asked about in the editor's present window. **It is no
+--     history** (Einar, 2026-12-30): one row an editor, written over when the next window begins, and deleted by the
+--     sweep once its ten minutes are over, whether or not the editor ever comes back. Nothing but api.open_entry reads
+--     it, for the count alone; no answer, view or count shows it.
 -- A new reader of any of these is a new decision of Einar's, not a migration like another.
 --
 -- **Litljómi's account** (`litljomi_account` in the session's `app_metadata`, decision 94) is never named for
@@ -43,7 +46,7 @@
 -- a draft last written with no person behind it (the CLI's migration) is nobody's change and not listed.
 --
 -- Deploy order and compatibility. This migration first, then the code. Deployed code calls none of it.
--- Additive and forward-only: five tables with their policies and grants, nine functions and two views. Every
+-- Additive and forward-only: six tables with their policies and grants, ten functions and two views. Every
 -- function is SECURITY INVOKER with search_path = '' and schema-qualified names; PUBLIC has no EXECUTE through
 -- the global default privileges, and the other API roles are revoked explicitly.
 
@@ -163,7 +166,7 @@ create trigger type_confirmations_check_actor
 
 -- ---------------------------------------------------------------------------
 -- 3. An editor's own visit, and what they have seen in it. Only the editor's own rows, for every command.
--- What was seen, and presence below, hang on the visit and not on the membership: api.open_entry holds the
+-- What was seen, and presence and its windows below, hang on the visit and not on the membership: api.open_entry holds the
 -- visit's row when it writes them, and one that then waited for the membership would deadlock its revocation,
 -- which holds the membership and waits for the visit. So a revocation meets one row, and only waits.
 create table cms.editor_visits (
@@ -173,9 +176,6 @@ create table cms.editor_visits (
   since timestamptz not null default now(),
   -- The last sign of them.
   last_at timestamptz not null default now(),
-  -- The entries api.open_entry has answered for since asked_from, at most 10 in a window of ten minutes (the head of this file).
-  asked_from timestamptz not null default now(),
-  asked uuid[] not null default '{}' constraint editor_visits_asked_count check (pg_catalog.cardinality(asked) <= 10),
   primary key (tenant_id, user_id),
   foreign key (tenant_id, user_id) references cms.memberships (tenant_id, user_id) on delete cascade
 );
@@ -218,7 +218,7 @@ create policy editor_seen_own on cms.editor_seen
 revoke all on cms.editor_visits, cms.editor_seen from public, anon, authenticated, service_role;
 grant select on cms.editor_visits to authenticated;
 grant insert (tenant_id) on cms.editor_visits to authenticated;
-grant update (since, last_at, asked_from, asked) on cms.editor_visits to authenticated;
+grant update (since, last_at) on cms.editor_visits to authenticated;
 grant select, delete on cms.editor_seen to authenticated;
 grant insert (tenant_id, entry_id, draft_version) on cms.editor_seen to authenticated;
 grant update (draft_version) on cms.editor_seen to authenticated;
@@ -266,6 +266,38 @@ grant select, delete on cms.entry_presence to authenticated;
 grant insert (tenant_id, entry_id) on cms.entry_presence to authenticated;
 grant update (seen_at) on cms.entry_presence to authenticated;
 grant select (seen_at), delete on cms.entry_presence to service_role;
+
+-- The entries api.open_entry has answered an editor for in their present window of ten minutes, at most 10 (the
+-- head of this file). Gone minutes after the window is over.
+create table cms.presence_windows (
+  tenant_id uuid not null,
+  user_id uuid not null default auth.uid(),
+  began_at timestamptz not null default now(),
+  asked uuid[] not null constraint presence_windows_asked_count check (pg_catalog.cardinality(asked) between 1 and 10),
+  primary key (tenant_id, user_id),
+  foreign key (tenant_id, user_id) references cms.editor_visits (tenant_id, user_id) on delete cascade
+);
+create index presence_windows_over on cms.presence_windows (began_at);
+
+alter table cms.presence_windows enable row level security;
+
+create policy presence_windows_own on cms.presence_windows
+  for all to authenticated
+  using (user_id = (select auth.uid()) and exists (
+    select 1 from cms.memberships m
+    where m.tenant_id = presence_windows.tenant_id and m.user_id = (select auth.uid())
+  ))
+  with check (user_id = (select auth.uid()) and exists (
+    select 1 from cms.memberships m
+    where m.tenant_id = presence_windows.tenant_id and m.user_id = (select auth.uid())
+  ));
+
+-- service_role as for presence: the sweep's delete, and the one column that finds what is over.
+revoke all on cms.presence_windows from public, anon, authenticated, service_role;
+grant select on cms.presence_windows to authenticated;
+grant insert (tenant_id, asked) on cms.presence_windows to authenticated;
+grant update (began_at, asked) on cms.presence_windows to authenticated;
+grant select (began_at), delete on cms.presence_windows to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 5. Notes: add, change, remove. An entry or a note the caller can't see is not_found (RLS), and so is a
@@ -452,16 +484,16 @@ begin
 
   -- From here the caller holds their visit's row, whose lock note_visit took.
   perform api.note_visit(v_tenant_id);
-  select case when v.asked_from > pg_catalog.now() - interval '10 minutes' then v.asked end into v_asked
-  from cms.editor_visits v where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
-  if v_asked is null then
+  select w.asked into v_asked from cms.presence_windows w
+  where w.tenant_id = v_tenant_id and w.user_id = (select auth.uid()) and w.began_at > pg_catalog.now() - interval '10 minutes';
+  if not found then
     v_asked := array[p_entry_id];
-    update cms.editor_visits v set asked_from = pg_catalog.now(), asked = v_asked
-    where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
+    insert into cms.presence_windows (tenant_id, asked) values (v_tenant_id, v_asked)
+    on conflict (tenant_id, user_id) do update set began_at = pg_catalog.now(), asked = excluded.asked;
   elsif p_entry_id <> all (v_asked) and pg_catalog.cardinality(v_asked) < 10 then
     v_asked := v_asked || p_entry_id;
-    update cms.editor_visits v set asked = v_asked
-    where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
+    update cms.presence_windows w set asked = v_asked
+    where w.tenant_id = v_tenant_id and w.user_id = (select auth.uid());
   end if;
 
   insert into cms.editor_seen as s (tenant_id, entry_id, draft_version)
@@ -513,6 +545,24 @@ begin
 end;
 $$;
 
+-- The sweep: the windows that are over, by the database's clock. Answers how many. **A transaction of its own, not a
+-- second statement above:** one that held an editor's stale presence while it waited for their window would deadlock
+-- api.open_entry, which holds the window and then writes the presence.
+create function api.worker_delete_ended_presence_windows()
+returns int
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_count int;
+begin
+  delete from cms.presence_windows w where w.began_at <= pg_catalog.now() - interval '10 minutes';
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 9. Grants.
 revoke all on api.entry_note_list, api.type_confirmation_list from public, anon, authenticated, service_role;
@@ -538,5 +588,5 @@ grant execute on function
   api.open_entry(uuid, int),
   api.close_entry(uuid)
   to authenticated;
-revoke all on function api.worker_delete_stale_presence() from public, anon, authenticated;
-grant execute on function api.worker_delete_stale_presence() to service_role;
+revoke all on function api.worker_delete_stale_presence(), api.worker_delete_ended_presence_windows() from public, anon, authenticated;
+grant execute on function api.worker_delete_stale_presence(), api.worker_delete_ended_presence_windows() to service_role;

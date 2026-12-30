@@ -245,7 +245,7 @@ type BarProps = {
   sections?: ReactNode;
   /** Who else has the entry open (`present`): the sentence for the way back's row, and the face for the bar. */
   here?: { line: ReactNode; face: ReactNode };
-  /** „Birkir breytti síðast, …“, for the draft's line. */
+  /** „Birkir breytti síðast …“, for the draft's line. */
   lastSaved?: string | null;
   /** The card of the entry's notes, in the column. */
   memos?: ReactNode;

@@ -91,7 +91,7 @@ export function isStale(reviewed: Reviewed, months: number, now: Date): boolean 
 export const SHOWN = { notes: 3, stale: 3, changes: 3 } as const;
 /** The most it ever lists of a kind. */
 export const LISTED = 50;
-/** Due notes are read and listed further, since they are to stay until resolved (117.12). Past this the longest due stand, and nothing says that there are more. */
+/** Due notes are read and listed further, since they are to stay until resolved (117.12). Past this the longest due stand, and a line says that more are waiting. */
 export const DUE_LISTED = 200;
 
 /** The lines to show of a kind, and how many are left out. */

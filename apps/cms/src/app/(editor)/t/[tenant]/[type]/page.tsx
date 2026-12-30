@@ -24,6 +24,7 @@ import { ReturnMark } from '@/editor/ReturnMark';
 import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
+import { siteTime } from '@/editor/publish/controls';
 import { ListWorkspaceTabs } from '@/editor/ListWorkspaceTabs';
 import { entryEditor, introEditor, liveSingletonId, loadEntry, namesOf } from '@/editor/server/entry-page';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
@@ -271,7 +272,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const markOf = (id: string): ListRow['mark'] => {
     const change = changed.get(id);
     if (!change || !people) return undefined;
-    const time = formatOverviewTime(change.saved_at, now);
+    const time = siteTime(change.saved_at, now);
     return (
       <Suspense fallback={<ChangedDot name={null} time={time} />}>
         <ChangedMark peoplePromise={people} id={change.saved_by} time={time} />

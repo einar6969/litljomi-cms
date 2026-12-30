@@ -15,7 +15,7 @@
 -- L (platform_admin, given one, Litljómi's marked account). Entries c521 to c524 are labak's, c529 demo's.
 begin;
 \ir _helpers.sql
-select plan(87);
+select plan(95);
 
 select tests.seed();
 insert into cms.memberships (tenant_id, user_id) values
@@ -61,6 +61,7 @@ begin
   update cms.drafts set updated_at = updated_at - p_time;
   update cms.editor_visits set since = since - p_time, last_at = last_at - p_time;
   update cms.entry_presence set seen_at = seen_at - p_time;
+  update cms.presence_windows set began_at = began_at - p_time;
   alter table cms.drafts enable trigger user;
 end;
 $$;
@@ -68,13 +69,13 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 1. The catalog.
 create temporary table people (t text) on commit drop;
-insert into people values ('entry_notes'), ('type_confirmations'), ('entry_presence'), ('editor_visits'), ('editor_seen');
+insert into people values ('entry_notes'), ('type_confirmations'), ('entry_presence'), ('presence_windows'), ('editor_visits'), ('editor_seen');
 grant select on people to authenticated, service_role;
 
 select set_eq($$ select t, priv from people, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) priv
      where has_table_privilege('authenticated', 'cms.' || t, priv) $$,
   $$ values ('entry_notes', 'SELECT'), ('entry_notes', 'DELETE'), ('type_confirmations', 'SELECT'), ('entry_presence', 'SELECT'),
-            ('entry_presence', 'DELETE'), ('editor_visits', 'SELECT'), ('editor_seen', 'SELECT'), ('editor_seen', 'DELETE') $$,
+            ('entry_presence', 'DELETE'), ('presence_windows', 'SELECT'), ('editor_visits', 'SELECT'), ('editor_seen', 'SELECT'), ('editor_seen', 'DELETE') $$,
   'authenticated: the table-level grants');
 select set_eq($$ select t, col, priv from people, tests.column_privs('authenticated', ('cms.' || t)::regclass) $$,
   $$ values ('entry_notes', 'tenant_id', 'INSERT'), ('entry_notes', 'entry_id', 'INSERT'), ('entry_notes', 'field', 'INSERT'),
@@ -84,17 +85,18 @@ select set_eq($$ select t, col, priv from people, tests.column_privs('authentica
             ('type_confirmations', 'confirmed_by', 'UPDATE'), ('type_confirmations', 'confirmed_at', 'UPDATE'),
             ('entry_presence', 'tenant_id', 'INSERT'), ('entry_presence', 'entry_id', 'INSERT'), ('entry_presence', 'seen_at', 'UPDATE'),
             ('editor_visits', 'tenant_id', 'INSERT'), ('editor_visits', 'since', 'UPDATE'), ('editor_visits', 'last_at', 'UPDATE'),
-            ('editor_visits', 'asked_from', 'UPDATE'), ('editor_visits', 'asked', 'UPDATE'),
+            ('presence_windows', 'tenant_id', 'INSERT'), ('presence_windows', 'asked', 'INSERT'),
+            ('presence_windows', 'began_at', 'UPDATE'), ('presence_windows', 'asked', 'UPDATE'),
             ('editor_seen', 'tenant_id', 'INSERT'), ('editor_seen', 'entry_id', 'INSERT'), ('editor_seen', 'draft_version', 'INSERT'),
             ('editor_seen', 'draft_version', 'UPDATE') $$,
   'authenticated: the column grants, never an account, an author or a time of making');
 select set_eq($$ select t, a.attname::text from people, pg_catalog.pg_attribute a
      where a.attrelid = ('cms.' || t)::regclass and a.attnum > 0 and not a.attisdropped
        and has_column_privilege('service_role', a.attrelid, a.attnum, 'SELECT, INSERT, UPDATE') $$,
-  $$ values ('entry_presence', 'seen_at') $$, 'service_role reads one column of the five: the time that finds stale presence, not whose or of what');
+  $$ values ('entry_presence', 'seen_at'), ('presence_windows', 'began_at') $$, 'service_role reads two columns of the six: the times that find what is over, not whose or of what');
 select set_eq($$ select t, priv from people, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) priv
-     where has_table_privilege('service_role', 'cms.' || t, priv) $$, $$ values ('entry_presence', 'DELETE') $$,
-  'and may delete that, and nothing else');
+     where has_table_privilege('service_role', 'cms.' || t, priv) $$, $$ values ('entry_presence', 'DELETE'), ('presence_windows', 'DELETE') $$,
+  'and may delete those, and nothing else');
 select is_empty($$ select p.tablename, p.policyname from pg_catalog.pg_policies p join people on p.tablename = t
      where p.schemaname = 'cms' and (p.roles <> array['authenticated']::name[] or concat(p.qual, p.with_check) ilike '%platform_admins%') $$,
   'no policy for another role, and none for the console');
@@ -105,7 +107,7 @@ select set_eq($$ select p.tablename::text, p.policyname::text, p.cmd from pg_cat
             ('type_confirmations', 'type_confirmations_update_member', 'UPDATE'),
             ('entry_presence', 'entry_presence_select_member', 'SELECT'), ('entry_presence', 'entry_presence_insert_own', 'INSERT'),
             ('entry_presence', 'entry_presence_update_own', 'UPDATE'), ('entry_presence', 'entry_presence_delete_own', 'DELETE'),
-            ('editor_visits', 'editor_visits_own', 'ALL'), ('editor_seen', 'editor_seen_own', 'ALL') $$, 'the policies');
+            ('presence_windows', 'presence_windows_own', 'ALL'), ('editor_visits', 'editor_visits_own', 'ALL'), ('editor_seen', 'editor_seen_own', 'ALL') $$, 'the policies');
 -- Decision 117.3: what could show a colleague's activity has no way out but these.
 select set_eq($$ select distinct v.relname::text as view_name, t.relname::text as table_name from pg_catalog.pg_depend d
      join pg_catalog.pg_rewrite r on r.oid = d.objid join pg_catalog.pg_class v on v.oid = r.ev_class
@@ -113,11 +115,13 @@ select set_eq($$ select distinct v.relname::text as view_name, t.relname::text a
      join pg_catalog.pg_class t on t.oid = d.refobjid join people on people.t = t.relname
      where d.classid = 'pg_rewrite'::regclass and v.relkind in ('v', 'm') $$,
   $$ values ('entry_note_list', 'entry_notes'), ('type_confirmation_list', 'type_confirmations') $$,
-  'of the five only notes and confirmations are in a view: not presence, a visit or what was seen');
+  'of the six only notes and confirmations are in a view: not presence, what was asked, a visit or what was seen');
 select set_eq($$ select p.proname::text from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-     where n.nspname in ('api', 'cms', 'private') and p.prosrc ~ '(entry_presence|editor_visits|editor_seen)' $$,
-  $$ values ('open_entry'), ('close_entry'), ('note_visit'), ('changes_since_visit'), ('worker_delete_stale_presence') $$,
+     where n.nspname in ('api', 'cms', 'private') and p.prosrc ~ '(entry_presence|presence_windows|editor_visits|editor_seen)' $$,
+  $$ values ('open_entry'), ('close_entry'), ('note_visit'), ('changes_since_visit'), ('worker_delete_stale_presence'), ('worker_delete_ended_presence_windows') $$,
   'and only these functions touch presence, visits and what was seen');
+select set_eq($$ select p.proname::text from pg_catalog.pg_proc p where p.prosrc like '%presence_windows%' $$,
+  $$ values ('open_entry'), ('worker_delete_ended_presence_windows') $$, 'what an editor just asked about: by the function that counts it and the one that deletes it');
 select is_empty($$ select tgname from pg_catalog.pg_trigger join people on tgrelid = ('cms.' || t)::regclass
      where not tgisinternal and tgfoid not in ('private.force_actor()'::regprocedure, 'private.check_actor()'::regprocedure) $$,
   'no trigger writes any of it to the audit log or the activity record');
@@ -128,10 +132,11 @@ select set_eq($$ select p.proname::text, r from pg_catalog.pg_proc p join pg_cat
        unnest(array['anon', 'authenticated', 'service_role']) r
      where n.nspname = 'api' and has_function_privilege(r, p.oid, 'execute')
        and p.proname in ('add_entry_note', 'change_entry_note', 'remove_entry_note', 'confirm_type', 'note_visit', 'changes_since_visit',
-                         'open_entry', 'close_entry', 'worker_delete_stale_presence') $$,
+                         'open_entry', 'close_entry', 'worker_delete_stale_presence', 'worker_delete_ended_presence_windows') $$,
   $$ values ('add_entry_note', 'authenticated'), ('change_entry_note', 'authenticated'), ('remove_entry_note', 'authenticated'),
             ('confirm_type', 'authenticated'), ('note_visit', 'authenticated'), ('changes_since_visit', 'authenticated'),
-            ('open_entry', 'authenticated'), ('close_entry', 'authenticated'), ('worker_delete_stale_presence', 'service_role') $$, 'who may call them');
+            ('open_entry', 'authenticated'), ('close_entry', 'authenticated'), ('worker_delete_stale_presence', 'service_role'),
+            ('worker_delete_ended_presence_windows', 'service_role') $$, 'who may call them');
 
 -- ---------------------------------------------------------------------------
 -- 2. Notes.
@@ -292,7 +297,7 @@ select ('00000000-0000-4000-8000-0000000a' || lpad(n::text, 4, '0'))::uuid, test
 insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, updated_by, updated_at)
 select e.id, e.tenant_id, 1, '{"title": "x"}', 'x', e.created_by, now() - interval '30 days' from cms.entries e where e.id::text like '%-0000000a%';
 delete from cms.entry_presence;
-update cms.editor_visits set asked = '{}', asked_from = now();
+delete from cms.presence_windows;
 insert into cms.entry_presence (tenant_id, user_id, entry_id) select tenant_id, tests.persona('editor_labak'), id from cms.entries where id::text like '%-0000000a%';
 create function tests.scan() returns int
 language plpgsql
@@ -316,14 +321,26 @@ select is(tests.scan(), 10, 'and again only for the same 10');
 select tests.act_as_litljomi();
 select is(tests.scan(), 10, 'Litljómi''s account no more than a colleague');
 select tests.act_as_owner();
-update cms.editor_visits set asked_from = now() - interval '9 minutes 59 seconds';
+select is((select array_agg(pg_catalog.cardinality(asked)) from cms.presence_windows), array[10, 10], 'ten ids each are kept, and no more');
+update cms.presence_windows set began_at = now() - interval '9 minutes 59 seconds';
+select tests.act_as_service();
+select is(api.worker_delete_ended_presence_windows(), 0, 'the sweep leaves a window that still counts');
+select is(tests.outcome('select asked from cms.presence_windows'), '42501 permission denied for table presence_windows', 'and can''t read what was asked');
+select is(tests.outcome('select user_id from cms.presence_windows'), '42501 permission denied for table presence_windows', 'or by whom');
 select tests.act_as(tests.persona('outsider'));
 select is(api.open_entry('00000000-0000-4000-8000-0000000a0021', 1), '{}'::uuid[], 'nor within ten minutes');
 select tests.act_as_owner();
-update cms.editor_visits set asked_from = now() - interval '10 minutes';
+update cms.presence_windows set began_at = now() - interval '10 minutes';
 select tests.act_as(tests.persona('outsider'));
 select is(api.open_entry('00000000-0000-4000-8000-0000000a0021', 1), array[tests.persona('editor_labak')], 'after them it answers again');
+select is((select array_agg(asked) from cms.presence_windows), array[array['00000000-0000-4000-8000-0000000a0021']::uuid[]]::uuid[], 'a new window has written over the last, and an editor sees their own alone');
 select tests.act_as_owner();
+-- The window is no history (Einar, 2026-12-30): it goes with its ten minutes, though the editor never comes back.
+update cms.presence_windows set began_at = now() - interval '10 minutes' where user_id = tests.persona('outsider');
+select tests.act_as_service();
+select is(api.worker_delete_ended_presence_windows(), 2, 'the sweep deletes the windows that are over, nobody having come back');
+select tests.act_as_owner();
+select is((select count(*)::int from cms.presence_windows), 0, 'and nothing of what was asked is left');
 delete from cms.entries where id::text like '%-0000000a%';
 
 -- ---------------------------------------------------------------------------
@@ -444,8 +461,9 @@ select tests.act_as_owner();
 delete from cms.memberships where user_id = tests.persona('outsider');
 select is((select count(*)::int from cms.editor_visits where user_id = tests.persona('outsider'))
         + (select count(*)::int from cms.editor_seen where user_id = tests.persona('outsider'))
+        + (select count(*)::int from cms.presence_windows where user_id = tests.persona('outsider'))
         + (select count(*)::int from cms.entry_presence where user_id = tests.persona('outsider')), 0,
-  'a membership that ends takes the visit, what was seen and presence with it');
+  'a membership that ends takes the visit, what was seen, what was asked and presence with it');
 select is((select count(*)::int from cms.entry_notes where author_id = tests.persona('outsider')), 1, 'and leaves the notes');
 select tests.act_as(tests.persona('editor_labak'));
 select api.open_entry(tests.entry('c524'), 1000);

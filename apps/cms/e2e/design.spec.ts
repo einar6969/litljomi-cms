@@ -576,7 +576,7 @@ test.describe('the tenant overview', () => {
   const status = (page: Page) => page.locator('.home-status');
   const tag = (page: Page) => page.locator('.home-dot-live');
   const lastPublished = (page: Page) => status(page).getByText(t.overview.lastPublished);
-  // Scoped to „Bíður þín“: „Breytt frá síðustu heimsókn“ has its own link of the same name.
+  // Scoped to „Bíður þín“: „Breytingar frá síðustu heimsókn“ has its own link of the same name.
   const showAll = (page: Page) => page.locator('.home-work').getByRole('link', { name: t.overview.showAll });
   const draftRows = (page: Page) => page.locator('.home-work-row').filter({ has: page.locator('.home-tag-draft') });
   const viewSite = (page: Page) => page.getByRole('link', { name: new RegExp(`^${t.overview.viewSite}: `) });

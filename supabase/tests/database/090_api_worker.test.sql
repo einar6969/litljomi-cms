@@ -158,7 +158,7 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- Replaced drafts (147).
             ('worker_delete_expired_replaced_drafts', 'integer'),
             -- People working together (152).
-            ('worker_delete_stale_presence', 'integer'),
+            ('worker_delete_stale_presence', 'integer'), ('worker_delete_ended_presence_windows', 'integer'),
             -- R13 (121_worker_unreleased_commits).
             ('worker_has_unreleased_commits', 'boolean'),
             -- The switches (128_feature_switches) and the release record (128_release_record).

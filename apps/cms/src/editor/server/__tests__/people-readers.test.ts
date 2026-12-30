@@ -67,12 +67,19 @@ describe('the due notes', () => {
       entry_note_list: [note('today', { remind_on: '2026-12-30' }), note('before', { remind_on: '2026-01-05' }), note('later', { remind_on: '2026-12-31' }), note('undated'), note('trashed', { entry_id: 'gone', remind_on: '2026-01-01' }), note('theirs', { tenant_id: 't2', remind_on: '2026-01-01' })],
       entry_list: [entry('e1'), entry('gone', { archived_at: '2026-12-01T00:00:00Z' })],
     });
-    expect(value(await readDueNotes(client, T, NOW)).map(({ item, entry: of }) => [item.id, of.id])).toEqual([['before', 'e1'], ['today', 'e1']]);
+    expect(value((await readDueNotes(client, T, NOW)).due).map(({ item, entry: of }) => [item.id, of.id])).toEqual([['before', 'e1'], ['today', 'e1']]);
   });
 
   it('are read well past the 50 the other kinds stop at, so that none goes missing', async () => {
     const { client } = api({ entry_note_list: Array.from({ length: 230 }, (_, i) => note(`n${i}`, { entry_id: `e${i}`, remind_on: '2026-12-01' })), entry_list: Array.from({ length: 230 }, (_, i) => entry(`e${i}`)) });
-    expect(value(await readDueNotes(client, T, NOW))).toHaveLength(200);
+    const { due, more } = await readDueNotes(client, T, NOW);
+    expect([value(due).length, more]).toEqual([200, true]);
+  });
+
+  it('are said to be all of them when they are, at the limit too', async () => {
+    const { client } = api({ entry_note_list: Array.from({ length: 200 }, (_, i) => note(`n${i}`, { remind_on: '2026-12-01' })), entry_list: [entry('e1')] });
+    const { due, more } = await readDueNotes(client, T, NOW);
+    expect([value(due).length, more]).toEqual([200, false]);
   });
 });
 

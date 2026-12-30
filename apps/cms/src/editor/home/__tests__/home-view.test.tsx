@@ -39,7 +39,7 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
   status: { ok: false, code: 'x' },
   ...over,
 });
-const nothing: HomePeople = { due: { ok: true, value: [] }, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map() };
+const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map() };
 
 type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People };
 async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE }: Over = {}) {
@@ -120,8 +120,16 @@ describe('„Bíður þín“', () => {
   it(`lists due notes well past ${LISTED}, as far as ${DUE_LISTED}, since none may go missing`, async () => {
     const page = await render({ together: { due: { ok: true, value: many(LISTED + 5, (i) => due(`n${i}`)) } }, showAll: true });
     expect(lines(page)).toHaveLength(LISTED + 5);
-    const full = await render({ together: { due: { ok: true, value: many(DUE_LISTED + 5, (i) => due(`n${i}`)) } }, showAll: true });
-    expect(lines(full)).toHaveLength(DUE_LISTED);
+    expect(lines(page).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+    const full = { due: { ok: true as const, value: many(DUE_LISTED, (i) => due(`n${i}`)) }, moreDue: true };
+    const all = await render({ together: full, showAll: true });
+    expect(lines(all)).toHaveLength(DUE_LISTED + 1);
+    // Never silently: the last line says that more are waiting (Einar, 2026-12-30).
+    expect(lines(all)[DUE_LISTED]!.textContent).toBe(t.people.notes.more);
+    // The short list has „Sýna allar“ for that.
+    const few = await render({ together: full });
+    expect(lines(few).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+    expect(link(few, t.overview.showAll)).toBeTruthy();
   });
 
   it('keeps a note that fell due long ago, with its day and author', async () => {
@@ -184,7 +192,7 @@ describe('„Bíður þín“', () => {
   });
 });
 
-describe('„Breytt frá síðustu heimsókn“', () => {
+describe('„Breytingar frá síðustu heimsókn“', () => {
   it(`lists ${SHOWN.changes} of the changes, naming who saved each, and the rest on request`, async () => {
     const together = { changes: { ok: true as const, value: [changed('a'), changed('b', 'staff'), changed('c', 'gone'), changed('d')] } };
     const page = await render({ together });

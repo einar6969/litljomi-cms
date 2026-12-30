@@ -15,6 +15,8 @@ import { readRefs, thumbsOf } from './tenant-overview';
 export type HomePeople = {
   /** The dated notes whose day has come, the longest due first. */
   due: Read<DueNote[]>;
+  /** There are more of them than `due` holds. */
+  moreDue: boolean;
   /** The types that have stood too long, the longest first. */
   stale: Read<TypeReview[]>;
   /** What somebody else changed since the reader's last visit, newest first, and their pictures. */
@@ -26,7 +28,7 @@ export async function loadHomePeople(
   client: SupabaseClient,
   { tenantId, structure, review, mediaPathOf, now }: { tenantId: string; structure: StructureNode[]; review: Readonly<Record<string, number>>; mediaPathOf: (type: string) => string | null; now: Date },
 ): Promise<HomePeople> {
-  const [due, reviews, changes] = await Promise.all([readDueNotes(client, tenantId, now), readReviews(client, tenantId, review, now), readChangedEntries(client, tenantId)]);
+  const [{ due, more: moreDue }, reviews, changes] = await Promise.all([readDueNotes(client, tenantId, now), readReviews(client, tenantId, review, now), readChangedEntries(client, tenantId)]);
   const stale: Read<TypeReview[]> = reviews.ok ? { ok: true, value: reviews.value.filter((r) => r.stale).sort((a, b) => a.reviewed.on.localeCompare(b.reviewed.on)) } : reviews;
   const { list, singletons } = overviewTypes(structure);
   const known = new Set([...list, ...singletons].map((item) => item.type));
@@ -35,5 +37,5 @@ export async function loadHomePeople(
   const pictured = [...types].flatMap(([id, type]) => (pathOf(type) === null ? [] : [id]));
   // A picture is decoration: a failed read leaves the rows without one.
   const refs = pictured.length === 0 ? { ok: true as const, value: [] } : await readRefs(client, tenantId, pictured);
-  return { due, stale, changes, changeThumbs: thumbsOf(types, refs, pathOf) };
+  return { due, moreDue, stale, changes, changeThumbs: thumbsOf(types, refs, pathOf) };
 }

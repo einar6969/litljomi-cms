@@ -66,7 +66,7 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Forskoðunin opnast í nýjum flipa og sýnir vistaða uppkastið á vefnum sjálfum. Gestir vefsins sjá hana ekki.',
       // PP-03 (DRAFT, for Einar's approval): the second sentence here, and the two lines after it.
       'Efni sem á ekki síðu út af fyrir sig opnast á síðunni þar sem það sést. Ef færslan sést á fleiri síðum eru þær í valmyndinni við hliðina á „{preview.open}“.',
-      'Uppkastið þarf ekki að vera tilbúið. Þar sem texta vantar stendur hvaða reit vantar og þar sem mynd vantar er grár flötur. Það á líka við um titil og kyrrmynd myndbands. Þetta sést aðeins í forskoðuninni. Tenglar í færslur sem eru ekki á vefnum sjást þar ekki.',
+      'Uppkastið þarf ekki að vera tilbúið. Þar sem texta vantar stendur hvaða reit vantar og þar sem mynd vantar er grár flötur. Það á líka við um titil og kyrrmynd myndbands. Þetta sést aðeins í forskoðuninni. Tenglar á færslur sem eru ekki á vefnum sjást ekki í forskoðun.',
       'Ef annað vantar sem þarf til að birta færsluna, til dæmis dagsetningu, er ekki hægt að forskoða hana. Þá eru reitirnir sem þarf að laga taldir upp.',
       'Forskoðun gildir í stutta stund. Veldu „{preview.open}“ aftur ef vefurinn segir að henni sé lokið.',
     ],

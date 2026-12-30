@@ -116,7 +116,7 @@
     }
   }
 
-  /* „Birkir breytti síðast, …“: under the draft's value. */
+  /* „Birkir breytti síðast …“: under the draft's value. */
   .pub-last {
     grid-column: 1 / -1;
     color: var(--ink-muted);

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { t } from '@/i18n/is';
 import { useOthersHere } from '../../here';
 import type { HistoryPage } from '../../history';
-import { formatOverviewTime, type Read } from '../../overview';
+import type { Read } from '../../overview';
+import { siteTime } from '../../publish/controls';
 import { namedAs, presentPeople, type Named, type Note, type Names } from '../../people';
 import { useNotes } from './use-notes';
 
@@ -38,12 +39,12 @@ export function presentLine(present: readonly Named[]): string {
 }
 
 /**
- * „Birkir breytti síðast, í gær, 16:20“, or null: the reader saved last, nobody knows who did, the names could not be read, or the form holds a
+ * „Birkir breytti síðast í gær kl. 16:20“, or null: the reader saved last, nobody knows who did, the names could not be read, or the form holds a
  * later version than the one that was read (the reader's own save, or somebody's taken in a conflict).
  */
 export function lastSavedLine({ people, userId, draft, version, now }: { people: Names | null; userId: string; draft: HistoryPage['draft']; version: number; now: Date }): string | null {
   if (people === null || !people.ok || draft === null || draft.saved_by === null || draft.saved_by === userId || draft.version !== version) return null;
-  return p.lastSaved.replace('{name}', () => namedAs(people, draft.saved_by!).name).replace('{time}', formatOverviewTime(draft.saved_at, now));
+  return p.lastSaved.replace('{name}', () => namedAs(people, draft.saved_by!).name).replace('{when}', siteTime(draft.saved_at, now));
 }
 
 /** Whoever wrote a note, by the reader's side; '' until the names have come, and where they could not be read. The reader is known without them. */

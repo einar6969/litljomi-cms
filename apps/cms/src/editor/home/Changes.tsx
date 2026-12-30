@@ -23,7 +23,7 @@ type Props = {
   now: Date;
 };
 
-/** „Breytt frá síðustu heimsókn“ (decision 117): what somebody else has changed and the reader has not opened. Gone when there is nothing. */
+/** „Breytingar frá síðustu heimsókn“ (decision 117): what somebody else has changed and the reader has not opened. Gone when there is nothing. */
 export function Changes({ changes, thumbs, status, peoplePromise, tenantSlug, structure, typeLabel, showAll, now }: Props) {
   if (changes.ok && changes.value.length === 0) return null;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;

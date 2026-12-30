@@ -217,6 +217,16 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
                 </span>
               </WaitingLine>
             ))}
+            {showAll && together.moreDue ? (
+              <li className="home-line">
+                <span className="home-line-i">
+                  <Icon name="calendar" />
+                </span>
+                <span className="home-line-t">
+                  <span className="home-line-title">{p.notes.more}</span>
+                </span>
+              </li>
+            ) : null}
             {together.stale.ok ? null : <UnreadLine id="home-stale-unread" message={p.review.notRead} href={again} />}
             <StaleLines
               tenantSlug={tenantSlug}
