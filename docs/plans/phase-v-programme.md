@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** 8 to 11 each start at his word. Where it resumes is the next section.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** so was **8, with PP-03 from 10** (decision 117). The rest follows in four more releases (117.9), each at his word. Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -12,19 +12,20 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 7 are released, and nothing of increment 8 or later is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). It is closed.
+**Increments 1 to 8 and PP-03 are released, and nothing else of 9 to 11 is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. **Next is Release 2:** timed withdrawal, the notice band and SDK 0.5.0, once Einar authorizes it; he sees to SendGrid's requirements before it.
 
-**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), and 7 (images and files); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
+**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), 7 (images and files), and 8 (people and the start page) with the preview of an unfinished draft; each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
-**Increments 8 to 11 are not authorized:** each starts at his word.
+**Releases 2 to 5 (decision 117.9) are not authorized:** each starts at his word.
 
-**Left open by increments 0 to 7,** none of it begun:
+**Left open by increments 0 to 8,** none of it begun:
 
 | What | State | Waits on |
 |---|---|---|
 | **The friction record's figures** (SV-10) | Released and counting since 2026-12-29; not read yet | Einar runs `friction` ([operations.md](../operations.md), section 13) |
 | **Letters stored in decomposed form are not found by the search** (increment 5) | Recorded in [status.md](../status.md), open issues; a fix was built and withdrawn | A fix of its own, for titles, texts and files together |
 | **`confirmOnCopy` on clients' fields** (increment 6) | Only `demo` marks any; a client's prices or names kept as plain text are not asked about in a copy | A client's model, read per client |
+| **Review intervals on clients' types** (increment 8) | Only `demo` has any (decision 117) | Einar's word, per client |
 | **`publish_mail` and `help_request`** | Built and deployed, **both off** (no row in `cms.feature_switches`). Turning one on is [operations.md](../operations.md), section 12 | Einar's word for each. In order: SendGrid's sending limit and where a request's words are held and processed, both his; then the switch on `demo`; then a mail seen to arrive there; then any other tenant |
 | **A mail actually delivered** | Never seen: every run used a stand-in for the mail service. Nor has the form in „Hjálp“ been tried on the hosted project. Neither can be, with its switch off | The switches, on `demo` first |
 | **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
@@ -32,7 +33,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
 
-**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all seven increments ([status.md](../status.md), "To verify when the occasion comes").
+**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all eight increments ([status.md](../status.md), "To verify when the occasion comes").
 
 ## In short
 
@@ -100,9 +101,9 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 | 5 | Finding | Extension | **Released 2026-12-29.** NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
 | 6 | Copy, safety and history | Extension | **Released 2026-12-29,** with SV-10. WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
 | 7 | Images and files | Extension | **Released 2026-12-30.** MD-01, MD-02, MD-05, MD-07, MD-09, MD-12 (editor's half), SI-09. MD-03 waits for a client that has such a document | XL | Batch publishing | A |
-| 8 | People and the start page | Extension | PP-04, PP-05, PP-06, PP-07, PP-10, NV-07, TM-03, TM-04 | L | Four tables; a design round | A |
+| 8 | People and the start page | Extension | **Released 2026-12-30.** PP-04, PP-05, PP-06, PP-07, PP-10, NV-07, TM-03, TM-04 | L | Four tables; a design round | A |
 | 9 | Scheduling | New | TM-01, TM-02, TM-10 | XL | The draft lock; a read-only form | B |
-| 10 | Preview and outside readers | New | PP-03, WR-05 (on the preview), NV-06, ST-01, PP-01, MD-12 (site's half), then MD-10 | XL | SDK 0.5.0; a new kind of actor | B |
+| 10 | Preview and outside readers | New | **PP-03 released 2026-12-30.** WR-05 (on the preview), NV-06, ST-01, PP-01, MD-12 (site's half), then MD-10 | XL | SDK 0.5.0; a new kind of actor | B |
 | 11 | The site's health | New | ST-03, SI-02 | M–L | Fetching addresses editors typed | B |
 
 ### 0. Evidence
@@ -143,9 +144,7 @@ MD-03 is not built until a client has such a document; its file type rides in SD
 
 ### 8. People and the start page
 
-One naming rule, one side area on the entry page, and the start page's lines as a list (F9). Then notes on an entry or a field; presence by a heartbeat row read by polling (no Realtime); welcome back with a dot per changed entry, kept per editor under a policy stricter than membership; review prompts and „Allt rétt“, per type and per entry in one table; the single-editor nudge.
-
-Four tables in one migration batch, one security review. This is the increment most in need of a design round, because five features meet on the entry page.
+**Released and closed, 2026-12-30,** with PP-03 (decision 117): [history.md](../history.md), "Shipped initiatives".
 
 ### 9. Scheduling
 
@@ -161,7 +160,7 @@ Three steps, each behind its own switch and tried on `demo`:
 
 ### 10. Preview and outside readers
 
-1. **PP-03, entirely in the CMS:** gaps filled before projection, text and pictures only; dates, choices, links and references are still refused, by name. No site change. The open defect in the token route is fixed here, since this rewrites that check.
+1. **PP-03: released 2026-12-30** with increment 8 (decision 117).
 2. **SDK 0.5.0:** click-to-field and the gap marks, the case of a site deployed while a preview is open, an ended page that suits an outsider, and the file facts for MD-12. `demo` first, then one deploy per client, each on Einar's word. DLD goes from 0.3.0 straight to 0.5.0. **Probe first:** the invisible field marks on one real site. If it goes badly, 0.5.0 ships without click-to-field so the rest is not held.
 3. **„Deila forskoðun“:** a public page of the CMS, a hashed seven-day capability, a frozen copy of the draft, ordinary ten-minute site tokens that name the frozen version. The preview opens in a new tab: framing fails for four separate reasons. A switch per tenant, on only once that site runs 0.5.0.
 4. **Answers and the mail.** Then ST-01, which reads the meta tags of the site's own preview page: no client's site declares how its share card is derived, so fetching is truer than a mapping.
@@ -204,20 +203,20 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **Whether increment 8 starts,** and any later one.
+1. **Whether Release 2 starts** (decision 117.9), and any later one.
 2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 3. **SV-11:** arrange the session at DLD.
 4. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
 ### Five changes beyond what decision 113 named
 
-**The first two are settled by decision 114** (2026-12-29) and built; the other three are unresolved, and each needs a ruling before the work it governs.
+**The first two are settled by decision 114** (2026-12-29) and the third by decision 117, all built; the other two are unresolved, and each needs a ruling before the work it governs.
 
 | Where | What changes | Recommendation |
 |---|---|---|
 | §4.5, for NV-04 | "A document's data is read one row at a time." Search reads derived text across rows | **Settled (114.1):** the text is derived, in no view, searched only through one function |
 | §4.5 and §4.6, for SV-10 | The friction count is a new write by editors, outside "the complete set of an editor's writes" | **Settled (114.2):** enumerated kinds and reasons; no user, text, name or path, and as built no tenant |
-| §4.4 and decision 111.6, for increment 8 and PP-07 | Who may be named grows: a note's author, who confirmed, who has an entry open. Litljómi is named today only for a publication and a withdrawal | One rule: members are named for these three; Litljómi's saves are marked per entry in welcome back, and its presence is not shown |
+| §4.4 and decision 111.6, for increment 8 and PP-07 | Who may be named grows: a note's author, who confirmed, who has an entry open | **Settled (decision 117)** and built |
 | §7.3, for TM-10 | "An entry marker is never in a layout." A band on every page lives in one | Allow it for a band shown on every page; the home page proves it |
 | §8.1 and §8.3, for PP-01, MD-10 and ST-03 | A new outside actor; reviewers' names and comments as personal data; the first server fetch of addresses editors typed | Accept with each increment's security design |
 
@@ -227,14 +226,9 @@ Kept until each increment opens, at Einar's word; nothing in this table is settl
 
 | # | Question | Recommendation |
 |---|---|---|
-| 8 | Notes: who may change or remove a colleague's? | Anyone removes; only the author edits |
-| 8 | PP-10: no account can be a year unused before late 2027 | Build the single-editor nudge now; the mark with it, dormant |
 | 9 | The scheduler has lost access by the due time: who is told? | Colleagues on the start page and the operator; no mail to a former member |
 | 9 | How late may a publication still go out after an outage? | 24 hours, then it fails loudly; a withdrawal always goes |
 | 9 | „Taka af vef“ before a waiting publication | It cancels the publication too, and says so |
-| 10 | An entry with no title has no address to preview at | A temporary address, in preview only |
-| 10 | The placeholder's wording | „[Vantar: Titill]“, since core never declines a label |
-| 10 | May a preview open another page the module declares? | Yes; it also closes the „Stakar myndir“ defect |
 | 10 | How long a reviewer's name and comment are kept | As long as the entry; the frozen copy goes when the link ends |
 | 11 | A broken link that was put away | It returns at the next weekly check if still broken; uncertain links show in the list, not the count |
 

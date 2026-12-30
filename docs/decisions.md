@@ -1352,7 +1352,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 117
 
-*Active. Built and approved to be prepared for release; the release itself is Einar's to approve. Amends 94.4 and 94.5, 102.4, 111.6 and 111.7 on who is named and how (points 1, 15 and 16).*
+*Active. Built and released on 2026-12-30, on Einar's word („Release it“), which also approved the line for the notes that don't fit (point 19). Releases 2 to 5 wait for his authorization. Amends 94.4 and 94.5, 102.4, 111.6 and 111.7 on who is named and how (points 1, 15 and 16).*
 
 117. **Phase V, release 1: people and the start page, and the preview of an unfinished draft (Einar, 2026-12-30).** Einar was given the state of increments 8 to 11, five questions on increment 8, three on the preview of an unfinished draft (PP-03, the first step of increment 10), and an order for the rest of the programme, each with a recommendation. Verbatim: "I approve the proposed execution sequence, including implementing Increment 8 and PP-03 concurrently and releasing them together." "All five recommendations for Increment 8 are approved." "Regarding decision 2, the stored editorial activity must serve the editorial experience exclusively. It must not become an activity-monitoring or employee-surveillance mechanism." "I also approve the proposed implementation of TM-04 as a dated note and all three remaining decisions for PP-03." "Bring me Increment 8's design before implementing its visual surfaces, as proposed." "Keep the remaining releases subject to separate authorization, and continue recording the workflow performance measurements." The points below are the session's wording of what he approved.
 
