@@ -16,6 +16,8 @@ const requestUnpublishAction = vi.hoisted(() => vi.fn(async () => ({ requestId: 
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), schedulePublishAction: vi.fn(), unschedulePublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+const sharePreviewAction = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(editor)/t/[tenant]/share-actions', () => ({ sharePreviewAction, updateSharedPreviewAction: vi.fn(), closeSharedPreviewAction: vi.fn(), removePreviewAnswerAction: vi.fn() }));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
@@ -82,6 +84,37 @@ async function type(text: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+
+describe('„Deila forskoðun“ (architecture §7.5)', () => {
+  const shared = { link: null, answers: [{ id: 'a1', question: 'Rétt?', name: 'Jóna', verdict: 'ok' as const, comment: null, draft_version: 1, answered_on: '2026-12-27', place: 1 }] };
+  const form = async (over: object) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={{ ...TENANT, sharesPreview: true }} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialShared={shared} {...over} />));
+  };
+  const card = () => container.querySelector('[data-testid="shared-card"]');
+
+  it('has its card only where it can be shared, and not on an introduction above a list', async () => {
+    await form({});
+    expect(card()!.textContent).toContain('Jóna');
+    await form({ tenant: TENANT });
+    expect(card()).toBeNull();
+    await form({ inline: { publish: 'Birta' }, frame: 'page', fixedHeading: 'Inngangur' });
+    expect(card()).toBeNull();
+    expect(container.innerHTML).not.toContain(t.sharedPreview.menu);
+  });
+
+  it('is there for an entry that waits to be published, whose form is locked', async () => {
+    sharePreviewAction.mockResolvedValue({ ok: false, code: 'unavailable' });
+    await form({ tenant: { ...TENANT, sharesPreview: true, publishLater: true }, initialSchedules: { publish: { at: new Date(Date.now() + 86_400_000).toISOString() }, unpublish: null } });
+    expect(container.querySelector('#field-excerpt')!.matches(':disabled')).toBe(true);
+    await act(async () => card()!.querySelector('button')!.click());
+    const dialog = document.querySelector('[data-testid="share-dialog"]')!;
+    await act(async () => [...dialog.querySelectorAll('button')].find((b) => b.textContent === t.sharedPreview.make)!.click());
+    await pause(0);
+    expect(sharePreviewAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', userId: USER, entryId: ENTRY, version: 1, question: t.sharedPreview.questionDefault });
+  });
+});
 
 describe('a set time that could not be read', () => {
   const again = async (initialSchedules: 'unread' | undefined) => {

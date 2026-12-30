@@ -153,6 +153,8 @@ function Open({ linkKey: key, link, request, openTab, navigateHere, onEnded }: {
     comment: verdict === 'change' && comment.trim() === '' ? r.needComment : undefined,
   };
   const errors: Partial<typeof missing> = asked ? missing : {};
+  // One button in ink at a time: the preview's first, then the answer's.
+  const answering = opened || verdict !== null;
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -194,7 +196,7 @@ function Open({ linkKey: key, link, request, openTab, navigateHere, onEnded }: {
         <p>{link.question}</p>
       </div>
       <div className="shp-open">
-        <Button variant={opened ? 'secondary' : 'ink'} className="btn-wide" aria-disabled={busy !== null || undefined} aria-describedby={`${id}-note`} onClick={() => void open()}>
+        <Button variant={answering ? 'secondary' : 'ink'} className="btn-wide" aria-disabled={busy !== null || undefined} aria-describedby={`${id}-note`} onClick={() => void open()}>
           {busy === 'opening' ? r.opening : opened ? r.openAgain : r.open}
           <Icon name="arrowUpRight" />
           <span className="sr-only">{t.preview.newTab}</span>
@@ -239,7 +241,7 @@ function Open({ linkKey: key, link, request, openTab, navigateHere, onEnded }: {
             {r[sendTrouble]}
           </Notice>
         ) : null}
-        <Button type="submit" variant="ink" aria-disabled={busy !== null || undefined} aria-describedby={`${id}-seen`}>
+        <Button type="submit" variant={answering ? 'ink' : 'secondary'} aria-disabled={busy !== null || undefined} aria-describedby={`${id}-seen`}>
           {busy === 'sending' ? r.sending : r.send}
         </Button>
         <p id={`${id}-seen`} className="help">
