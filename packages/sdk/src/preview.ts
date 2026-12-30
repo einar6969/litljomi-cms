@@ -100,7 +100,7 @@ a { color: inherit; text-underline-offset: .2em }
 <body>
 <main>
 <h1>Forskoðuninni er lokið</h1>
-<p>Forskoðun er aðeins opin í stuttan tíma í senn. Þú getur opnað hana aftur á sama hátt og áður.</p>
+<p>Forskoðun er aðeins opin í stuttan tíma í senn, og aðeins ein í einu í sama vafra. Þú getur opnað hana aftur á sama hátt og áður.</p>
 <p><a href="?end=1">Skoða vefinn eins og hann er birtur</a></p>
 </main>
 </body>
