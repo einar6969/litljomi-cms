@@ -146,8 +146,43 @@ test('nothing moves as the other comes and goes, wide or on a phone, and there a
     } else {
       await expect(face).toBeHidden();
       await expect(page.locator('.here-words')).toBeInViewport({ ratio: 1 });
+      // At the end of the way back's row, over the form's edge, and on its line.
+      const [line, back, sec] = await Promise.all(['.here-line', '.bar-back', '.ed-sec'].map(async (at) => (await page.locator(at).first().boundingBox())!));
+      expect(Math.abs(line!.x + line!.width - (sec!.x + sec!.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(line!.y + line!.height / 2 - (back!.y + back!.height / 2))).toBeLessThanOrEqual(1);
     }
   }
+});
+
+test('on a phone a single page says its name in the bar only when its heading is out of view, whoever else is there', async () => {
+  await page.setViewportSize({ width: 375, height: 480 });
+  const address = '/t/demo/site-info';
+  await birkir.goto('/t/demo');
+  await page.goto(address);
+  await expect(page.locator('main[data-entry]')).toBeVisible();
+  await untilHydrated(page);
+  const name = page.locator('.bar-name');
+  const heading = page.getByRole('heading', { level: 1 });
+  const inTurn = async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(heading).toBeInViewport();
+    await expect(name).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(heading).not.toBeInViewport();
+    await expect(name).toBeVisible();
+    await expect(name).toHaveText((await heading.textContent())!);
+    // And clear of the state beside it.
+    const [a, b] = [(await name.boundingBox())!, (await page.locator('.bar-status').boundingBox())!];
+    expect(a.y + a.height <= b.y + 1 || a.x + a.width <= b.x + 1).toBe(true);
+  };
+  await expect(said(page)).toHaveText('');
+  await inTurn();
+  await birkir.goto(address);
+  await expect(async () => {
+    await askAgain(page);
+    await expect(page.locator('.here-face')).toBeVisible({ timeout: 1_000 });
+  }).toPass(SAVED);
+  await inTurn();
 });
 
 test('the bar holds everything in one row, and nothing in it moves as the other comes: a face, the menu of other pages and „Reyna aftur“', async () => {
@@ -210,6 +245,7 @@ test('an unsaved note is there when the editor comes back to the entry, the brow
   await page.locator('.bar-back').click();
   await page.waitForURL(/\/t\/demo\/event(#.*)?$/);
   await page.goBack();
+  await untilHydrated(page);
   await expect(text(page)).toHaveValue('Hálfur minnispunktur');
 
   const asked: string[] = [];
@@ -227,6 +263,7 @@ test('an unsaved note is there when the editor comes back to the entry, the brow
   await expect(form(page)).toHaveCount(0);
   // Saved: nothing is asked.
   await page.reload();
+  await untilHydrated(page);
   await expect(noteWith(page, 'Hálfur minnispunktur')).toBeVisible();
   expect(asked).toHaveLength(1);
 });

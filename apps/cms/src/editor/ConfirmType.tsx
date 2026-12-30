@@ -69,8 +69,9 @@ export function TypeReviewLine({ tenantSlug, userId, type, label, text }: { tena
   return (
     <div ref={line} className="type-review">
       <Icon name="clock" />
-      {/* There from the start, so that what it comes to say is announced. */}
-      <span ref={said} role="status" tabIndex={-1}>
+      {/* There from the start, so that what it comes to say is announced. Not role="status": on a single page the
+          form's save status is the page's one status region. */}
+      <span ref={said} aria-live="polite" tabIndex={-1}>
         {done ? r.done : text}
       </span>
       {done ? null : <ConfirmButton label={label} busy={busy} failed={failed} confirm={() => void confirm()} />}
