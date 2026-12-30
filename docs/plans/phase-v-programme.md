@@ -30,7 +30,6 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
 | **A picture's smallest size and a rule between dates** (increment 3) | The notices are built; only `demo`'s fields name any | A client's layout, read per client |
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
-| **Page counts for the PDFs uploaded before increment 7** | Not filled in: a write to production's data. Recorded in [status.md](../status.md), "Prepared and parked" | Einar assesses it by itself |
 | **Two small defects in increment 7's screens** | „Alt-textar“ can end with „allt er vistað“ over an answer that was not saved, and the frames in the „Skipta um skrá“ dialog sit tight on their text. Recorded in [status.md](../status.md), open issues | A fix of their own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
 
