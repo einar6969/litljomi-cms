@@ -37,12 +37,14 @@ export interface PreviewField {
   label: string;
 }
 
-/** What a preview says of itself. The last three came with SDK 0.5.0: a CMS from before it leaves them out. */
+/** What a preview says of itself. What is optional came with SDK 0.5.0 or later: a CMS from before it leaves it out. */
 export interface BundlePreview {
   entryId: string;
   draftVersion: number;
   /** Unix seconds. */
   expiresAt: number;
+  /** What the bar calls the entry (0.5.2): its title in the draft, or what the CMS calls its type. */
+  name?: string;
   /** The entry's page in the CMS. */
   entryUrl?: string;
   /** What publishing asks for and the draft lacks. `text` is what stands on the page in its place. */

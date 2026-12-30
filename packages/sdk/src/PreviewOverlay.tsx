@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { BundlePreview } from './bundle.ts';
-import { boxOf, fieldAddress, gapElement, markedTexts, textAt, type MarkedText } from './marked-page.ts';
+import { boxOf, fieldAddress, gapElement, markedTexts, showsDraft, textAt, type MarkedText } from './marked-page.ts';
 import { fieldId, withoutPreviewMarks } from './marks.ts';
 import { PREVIEW_END_PATH } from './preview-cookie.ts';
 
 /** Everything a visitor of a preview reads here. The sites it stands on are Icelandic. */
 const WORDS = {
   preview: 'Forskoðun',
+  onlyPublished: 'Hér sést aðeins birt efni',
   missing: (n: number) => `${n} atriði vantar`,
   show: 'Sýna',
   showAll: 'Sýna það sem vantar',
@@ -30,11 +31,15 @@ const STYLES = `
 * { box-sizing: border-box; }
 .bar, .edit { font: 500 14px/20px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff; background: #171717; }
 .bar { position: fixed; z-index: 2147483647; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 16px); padding: 6px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 8px 28px -8px rgba(0,0,0,.45); }
-.name { padding: 0 8px 0 10px; }
+.name { flex: 0 1000 auto; min-width: 92px; max-width: 240px; padding: 0 8px 0 10px; }
+.name b { display: block; font-weight: inherit; }
+.name i { display: block; overflow: hidden; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; text-overflow: ellipsis; white-space: nowrap; }
 .gaps { display: flex; align-items: center; min-width: 0; gap: 4px; }
 .now { min-width: 0; padding: 0 4px 0 8px; color: #d4d4d4; }
 .now b { display: block; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .now i { display: block; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; }
+.now.only { color: #fff; }
+.now.only b { white-space: normal; }
 .act { flex: none; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 8px; font: inherit; color: inherit; background: #333; text-decoration: none; cursor: pointer; }
 .act.quiet { background: transparent; white-space: pre; }
 .act:hover { background: #454545; }
@@ -113,6 +118,29 @@ function useMarkedTexts(): MarkedText[] {
   return texts;
 }
 
+/**
+ * Whether this page shows anything of what is previewed (0.5.2). A preview is of one entry, and the rest of the site is as
+ * it is published: another entry's page too, though a preview of that one was opened in the same browser. Known before
+ * the page is painted, as it is drawn anew: published content never stands under a bar that says only „Forskoðun“.
+ */
+function useDraftHere(entryId: string): boolean {
+  const [here, setHere] = useState(() => showsDraft(document.body, entryId));
+  useEffect(() => {
+    let was: boolean | undefined;
+    const look = () => {
+      const now = showsDraft(document.body, entryId);
+      if (now !== was) flushSync(() => setHere(now));
+      was = now;
+    };
+    const observer = new MutationObserver(look);
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributeFilter: ['data-cms-entry'] });
+    // Not in the effect itself, where React can't draw at once.
+    queueMicrotask(look);
+    return () => observer.disconnect();
+  }, [entryId]);
+  return here;
+}
+
 /** What is copied or dragged out of a preview goes without the marks. */
 function useCleanCopy(): void {
   useEffect(() => {
@@ -147,6 +175,7 @@ function useCleanCopy(): void {
 export default function PreviewOverlay({ preview }: { preview: BundlePreview }) {
   const [attach, shadow] = useShadow();
   const texts = useMarkedTexts();
+  const draftHere = useDraftHere(preview.entryId);
   useCleanCopy();
   const [active, setActive] = useState<Active | null>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -171,8 +200,11 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     return text ? { ...active, text } : null;
   }, [active, texts]);
 
-  // The site's own clicks are never touched: this only looks at where the pointer and the focus are.
+  // The site's own clicks are never touched: this only looks at where the pointer and the focus are. The reader of a
+  // shared link has nothing to change, and no text is outlined for them.
+  const editable = Boolean(preview.entryUrl);
   useEffect(() => {
+    if (!editable) return;
     const own = (event: Event) => (event.target as Element | null)?.shadowRoot != null && (event.target as Element).shadowRoot === shadow;
     const stay = () => {
       window.clearTimeout(leaving.current);
@@ -217,7 +249,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
       document.removeEventListener('focusin', focus);
       document.removeEventListener('keydown', key);
     };
-  }, [texts, shadow]);
+  }, [texts, shadow, editable]);
 
   // The outline follows its text while the page scrolls or changes its size.
   useEffect(() => {
@@ -265,7 +297,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     bringIntoView(element, true);
   };
 
-  const gap = gapAt ? gaps[gapAt.index] : undefined;
+  const gap = draftHere && gapAt ? gaps[gapAt.index] : undefined;
   const gapAddress = gap ? fieldAddress(preview.entryUrl, gap.path) : null;
 
   const links = useMemo(
@@ -290,8 +322,16 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     <>
       {current && box ? <div className="edge" style={box} /> : null}
       <div className={gap ? 'bar at' : 'bar'} role="region" aria-label={WORDS.preview}>
-        <span className="name">{WORDS.preview}</span>
-        {gaps.length > 0 ? (
+        <span className="name">
+          <b>{WORDS.preview}</b>
+          {/* A page may show other entries beside this one, and they are as they are published. */}
+          {preview.name ? <i title={preview.name}>{preview.name}</i> : null}
+        </span>
+        {!draftHere ? (
+          <div className="now only" role="status">
+            <b>{WORDS.onlyPublished}</b>
+          </div>
+        ) : gaps.length > 0 ? (
           <div className="gaps">
             <div className="now" role="status">
               <b>{gap && gapAt ? WORDS.at(gapAt.index + 1, gaps.length, gap.label) : WORDS.missing(gaps.length)}</b>

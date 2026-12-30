@@ -1,4 +1,4 @@
-import type { Bundle } from './bundle.ts';
+import type { Bundle, PreviewField } from './bundle.ts';
 
 /**
  * The invisible marks of a preview (architecture §7.5, 0.5.0): in a preview, and only there, each text of
@@ -82,10 +82,18 @@ function markAt(data: Json, path: string): void {
  */
 export function withFieldMarks(bundle: Bundle): Bundle {
   const { preview } = bundle;
-  if (!preview?.entryUrl || !preview.fields) return bundle;
-  for (const list of Object.values(bundle.entries)) {
-    const entry = list.find((e) => e.id === preview.entryId);
-    if (entry) for (const { path } of preview.fields) if (path.length <= FIELD_PATH_MAX) markAt(entry.data, path);
-  }
+  if (preview?.entryUrl && preview.fields) markPreviewTexts(bundle.entries, preview.entryId, preview.fields);
   return bundle;
+}
+
+/**
+ * Marks the texts of one entry at the places named, in place. The CMS does it itself for the reader of a shared link
+ * (0.5.2), who is told neither the places nor the entry's address: by the marks `CmsPreview` knows a page that shows
+ * something of the draft.
+ */
+export function markPreviewTexts(entries: Bundle['entries'], entryId: string, places: readonly Pick<PreviewField, 'path'>[]): void {
+  for (const list of Object.values(entries)) {
+    const entry = list.find((e) => e.id === entryId);
+    if (entry) for (const { path } of places) if (path.length <= FIELD_PATH_MAX) markAt(entry.data, path);
+  }
 }

@@ -145,6 +145,7 @@ describe('readPreview', () => {
       entryId: ENTRY,
       draftVersion: 4,
       expiresAt: NOW + 600,
+      name: 'Drög',
       entryUrl: `https://cms.example/t/labak/news/${ENTRY}`,
       gaps: expect.any(Array),
       fields: expect.arrayContaining([{ path: 'title', label: expect.any(String) }]),
@@ -353,8 +354,18 @@ describe('a shared link', () => {
   it('gives no address in the CMS and none of the texts to change there', async () => {
     state.link = shared('x');
     const r = await read();
-    expect(r.ok && Object.keys(r.bundle.preview).sort()).toEqual(['draftVersion', 'entryId', 'expiresAt', 'gaps']);
+    expect(r.ok && Object.keys(r.bundle.preview).sort()).toEqual(['draftVersion', 'entryId', 'expiresAt', 'gaps', 'name']);
     expect(JSON.stringify(r)).not.toContain('cms.example');
+  });
+  it('has its texts marked, and no other entry\'s, so that the site can say when a page shows nothing of it', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const r = await read();
+    const MARK = /[\u200c\u200d]{41}/;
+    expect(r.ok && r.bundle.entries.news!.map((e) => MARK.test(String(e.data.title)))).toEqual([true, false]);
+    expect(r.ok && MARK.test(String(r.bundle.entries.news![0]!.title))).toBe(false);
+    // An editor's are marked by the site itself.
+    const own = await read({});
+    expect(own.ok && JSON.stringify(own.bundle)).not.toMatch(MARK);
   });
   it('that is not open shows nothing, and never the entry', async () => {
     state.link = { open: false };

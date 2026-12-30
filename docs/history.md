@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-30 | A preview says when a page is only published content | **Every tenant whose site has SDK 0.5.2 (`demo` first; a client's when its site takes it):** the bar names the entry the preview is of, under „Forskoðun“. Go to a page that shows nothing of that entry, and the bar says „Hér sést aðeins birt efni“ |
 | 2026-12-30 | Two previews open at once | **Every tenant whose site has SDK 0.5.1 (`demo` first; a client's when its site takes it):** a browser shows one preview at a time. A tab with an older one, loaded again or used after „Forskoða“ was chosen on another entry, says „Forskoðuninni er lokið“, where it showed that entry's published page as if it were the preview. „Forskoða“ on the entry opens it again |
 | 2026-12-30 | How an entry will look when shared | **Where the switch `share_card` is on:** „Svona birtist færslan“ in an entry's „Meira“ shows the card a shared link gets (picture, site, title, description) and the search result (address, title, description), read from the site's preview of the draft, and says when there is no picture, when it is under 1200 × 630, when there is no description, or when the page couldn't be read |
 | 2026-12-30 | The start page on a quiet day | **Every tenant:** when nothing waits, the start page says „Ekkert bíður þín.“ with what was looked at and at what time. It says nothing of the sort if anything couldn't be read |

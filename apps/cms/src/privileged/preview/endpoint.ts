@@ -1,6 +1,6 @@
 import 'server-only';
 import { entryContentHash, isManuallyOrdered } from '@litljomi/cms-schema';
-import { readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
+import { markPreviewTexts, readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
 import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
@@ -162,6 +162,11 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   for (const [t, list] of Object.entries(bundle?.entries ?? {})) entries[t] = [...list];
   entries[read.entry.type] = withPreviewed(entries[read.entry.type] ?? [], overlaid, isManuallyOrdered(judged.type));
 
+  // Which texts of the page are the draft's, for the bar that says when there are none (SDK 0.5.2). An editor's are
+  // marked by the site, from `fields`.
+  const places = textPlaces(judged.type, judged.data);
+  if (link !== null) markPreviewTexts(entries, overlaid.id, places);
+
   return {
     ok: true,
     bundle: {
@@ -174,11 +179,12 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
         entryId: overlaid.id,
         draftVersion: read.draft.version,
         expiresAt: claims.exp,
+        name: judged.title?.trim() || judged.type.label,
         // SDK 0.5.0; an older one reads none of these. By the entry's id: that address always leads to it.
-        // The reader of a shared link gets neither the address in the CMS nor the texts to change there.
+        // The reader of a shared link gets neither the address in the CMS nor the names of the fields.
         ...(link === null && deps.cmsOrigin ? { entryUrl: new URL(entryHref(slug, judged.type.name, { id: overlaid.id }), deps.cmsOrigin).href } : {}),
         gaps: judged.gaps,
-        ...(link === null ? { fields: textPlaces(judged.type, judged.data) } : {}),
+        ...(link === null ? { fields: places } : {}),
       },
     },
   };

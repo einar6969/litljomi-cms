@@ -4,7 +4,9 @@ import { isPreviewId, openedPreview, readPreviewMark } from './preview-cookie.ts
  * Which preview this tab shows (0.5.1), so that a tab doesn't turn into another one's. The browser holds a single
  * preview per site, the last one opened in any of its tabs, and the cookie the preview route sets with the token
  * says which (`openedPreview`). What the tab itself showed is kept in `sessionStorage`, which is the tab's own, and
- * in the state of each entry of its history. A browser that keeps nothing there never ends a preview by it.
+ * in the state of each entry of its history. A browser that keeps nothing for the tab knows by the history alone: a new
+ * address loaded in an older tab is then the newer preview's, and the bar says that the page shows nothing of it
+ * (`useDraftHere`).
  */
 const SLOT = 'cms-preview';
 

@@ -57,6 +57,19 @@ export function markedTexts(root: Element): MarkedText[] {
   return [...found.values()];
 }
 
+/**
+ * Whether the page under `root` shows anything of the previewed entry (0.5.2): its marker, which stands in every component
+ * that renders an entry, or one of its texts, as in a band the layout draws, where there is no marker.
+ */
+export function showsDraft(root: Element, entryId: string): boolean {
+  for (const marker of root.querySelectorAll('[data-cms-entry]')) if (marker.getAttribute('data-cms-entry') === entryId) return true;
+  const walker = root.ownerDocument.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (marksIn(node.data).length > 0 && node.parentElement && !node.parentElement.closest(SKIPPED)) return true;
+  }
+  return false;
+}
+
 /** Where a marked text is in the window. */
 export function boxOf({ element, nodes }: Pick<MarkedText, 'element' | 'nodes'>, shared: boolean): DOMRect {
   const range = element.ownerDocument.createRange();

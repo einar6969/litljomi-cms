@@ -304,7 +304,72 @@ test('on a site that moves between its pages without loading them, the older of 
   await list(newer).click();
   await newer.getByRole('link', { name: second }).click();
   await expect(newer.getByRole('heading', { level: 1, name: second })).toBeVisible();
-  await expect(newer.locator('[data-cms-preview]')).toHaveCount(1);
+  const bar = (tab: Page) => tab.getByRole('region', { name: 'Forskoðun' });
+  const onlyPublished = (tab: Page) => bar(tab).getByText('Hér sést aðeins birt efni');
+  await expect(bar(newer)).toBeVisible();
+  await expect(onlyPublished(newer)).toHaveCount(0);
+
+  // On to the first one's page: what stands there is what is published, and no frame shows it without the bar saying so.
+  await list(newer).click();
+  await expect(newer.getByRole('link', { name: published })).toBeVisible();
+  await expect(onlyPublished(newer)).toHaveCount(0);
+  const unsaid: string[] = [];
+  newer.on('console', (line) => unsaid.push(line.text()));
+  await newer.evaluate((name) => {
+    const look = () => {
+      const stands = document.querySelector('h1')?.textContent?.includes(name) ?? false;
+      const said = document.querySelector('[data-cms-preview]')?.shadowRoot?.textContent?.includes('Hér sést aðeins birt efni') ?? false;
+      console.log(stands ? (said ? 'said' : 'unsaid') : 'elsewhere');
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, published);
+  await newer.getByRole('link', { name: published }).click();
+  await expect(newer.getByRole('heading', { level: 1, name: published })).toBeVisible();
+  await expect(onlyPublished(newer)).toBeVisible();
+  await expect(bar(newer).getByText(second)).toBeVisible();
+  await expect.poll(() => unsaid.includes('said')).toBe(true);
+  expect(unsaid).not.toContain('unsaid');
+  // The same where the address is typed into a new tab.
+  const typed = await context.newPage();
+  await typed.goto(`${DEMO_SITE_URL}${path}`);
+  await expect(typed.getByRole('heading', { level: 1, name: published })).toBeVisible();
+  await expect(onlyPublished(typed)).toBeVisible();
+  await newer.goBack();
+  await newer.goBack();
+  await expect(newer.getByRole('heading', { level: 1, name: second })).toBeVisible();
+  await expect(onlyPublished(newer)).toHaveCount(0);
+
+  // A browser that keeps nothing for a tab. Loaded again, the older tab has ended all the same; at an address typed into it, the bar says what stands.
+  const forgetful = await newLoopbackContext(browser);
+  try {
+    await forgetful.addInitScript(() => {
+      if (location.port !== '' && !document.cookie.includes('cms-preview-open')) return;
+      Object.defineProperty(window, 'sessionStorage', { get: () => { throw new DOMException('denied', 'SecurityError'); } });
+    });
+    const openLink = async (link: string) => {
+      const from = await forgetful.newPage();
+      await from.goto(link);
+      const opens = forgetful.waitForEvent('page');
+      await from.getByRole('button', { name: r.open }).click();
+      return opens;
+    };
+    const old = await openLink(firstLink);
+    await expect(old.getByRole('heading', { level: 1, name: first })).toBeVisible();
+    await expect(old).not.toHaveURL(/#/);
+    expect(await old.evaluate(() => { try { return Boolean(window.sessionStorage); } catch { return false; } })).toBe(false);
+    const aside = await openLink(firstLink);
+    await expect(aside.getByRole('heading', { level: 1, name: first })).toBeVisible();
+    const young = await openLink(secondLink);
+    await expect(young.getByRole('heading', { level: 1, name: second })).toBeVisible();
+    await old.reload();
+    await ended(old);
+    await aside.goto(`${DEMO_SITE_URL}${path}?aftur`);
+    await expect(aside.getByRole('heading', { level: 1, name: published })).toBeVisible();
+    await expect(onlyPublished(aside)).toBeVisible();
+  } finally {
+    await forgetful.close();
+  }
 });
 
 test('on a phone the page fits, and all of it is reached by the keyboard', async ({ page, browser }) => {

@@ -99,12 +99,15 @@ describe('a page that is loaded', () => {
     expect(await load('/', B)).toBe('stays');
     expect(state).toEqual({ 'cms-preview': A });
   });
-  it('a browser that keeps nothing never ends one', async () => {
+  it('a browser that keeps nothing for the tab knows by the history alone', async () => {
     for (const method of ['getItem', 'setItem'] as const)
       vi.spyOn(Storage.prototype, method).mockImplementation(() => {
         throw new DOMException('denied', 'SecurityError');
       });
     expect(await opened(A)).toBe('stays');
+    // Loaded again, it is the same entry of the tab's history, which knows what it showed.
+    expect(await load('/events/x', B, window.history.state)).toBe('ended');
+    // Only a new address does it take for the newer one's page, and there the bar says what stands (PreviewOverlay.tsx).
     expect(await load('/events/x', B)).toBe('stays');
   });
 });
