@@ -128,6 +128,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [116](#116) | Phase V, increment 7, images and files, in two releases: only alt text is read from a file, credits and captions stay the editor's; a derived record of each image use's alt text; an answer fills a file's default only where there is none; publishing several entries may succeed in part | Active | Both releases live since 2026-12-30. Narrows MD-09. Amends the Guarantee in architecture §4.5 with the second release, and extends its lists of what an editor may write, and §4.6's set of functions, with the first |
 | [117](#117) | Phase V, release 1: increment 8, people and the start page, with the preview of an unfinished draft; who is named, what is stored and what it may never become; the programme's order in five releases | Active | Amends 94.4, 94.5, 102.4, 111.6 and 111.7 on who is named and how, and architecture §4.4, §4.5, §4.6, §7.5 and §8.3, each when built (113.11) |
 | [118](#118) | Phase V, releases 2 to 5: carried out in Einar's absence, on one authorization | Active | Authorizes the releases that 117.9 left waiting. Its points are the session's reading, which he hasn't seen |
+| [119](#119) | An outside reader of a shared draft, what they type, and the server asking addresses that editors typed | Active | Settles §8.1 and §8.3 for PP-01 and ST-03. Excepts three cases from 113.2's "never silently display published content" |
 
 ## The decisions
 
@@ -1350,6 +1351,21 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 119
+
+*Active. In the architecture since the same change: §7.5, §8.1, §8.3 and §8.4.*
+
+119. **The security ruling that Release 4 waited for (Einar, 2026-12-30).** The programme's plan asked for it before „Deila forskoðun“ (PP-01), the link check (ST-03) and the photo request (MD-10) were built. The first two were built before it was asked for, and the link check was deployed, switched off, on the same day: an oversight of the session's, which Einar was told of. He was given four points and what follows from approving them. Verbatim: "I approve it".
+
+    What this settles (the session's wording, as it was put to him):
+    1. **Someone without an account can open a shared draft and answer** (§7.5, §8.1).
+    2. **Their name and comment are kept as long as the entry exists,** unless an editor removes them (§8.3).
+    3. **The server may visit links that editors typed,** for the link check (§8.1, §8.4).
+    4. **In three rare cases a preview tab can still show published text,** an exception to 113.2's "Ensure that expired or revoked previews never silently display published content." The message named the likeliest, an older preview's address typed into a new tab while a newer one is open. All three were in the pull request and are in §7.5: that one; an older tab loaded again, for a moment; and a page fetched ahead with `prefetch={true}`.
+    5. **Release 4 is released,** with `shared_preview` and `share_card` off. The quiet start page has no switch and is every editor's at once.
+
+    What it leaves open: every switch, `link_check` among them, waits for his word; and the photo request (MD-10) isn't covered, since what it asks of him, files from strangers read on the server, was not among the points.
 
 ### 118
 
