@@ -17,8 +17,8 @@ const isPositiveInt = (n: unknown): n is number => Number.isSafeInteger(n) && (n
  * The metadata of an uploaded original, derived on the server from the object's own bytes (spec
  * §5.6): the type sharp detects from the content (never the name or the client's content type),
  * the byte size, the displayed width and height (after any EXIF rotation) and the SHA-256. Only
- * the header is read (./image-header.ts), and a WebP of more pixels than the server reads is refused as
- * a file it can't use. The size is checked first.
+ * the header is read (./image-header.ts, which also says which files are over its limits: they are
+ * refused as files that can't be used). The size is checked first.
  */
 export async function inspectImage(bytes: Uint8Array): Promise<ImageMetadata | ImageRejection> {
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES) return { ok: false, reason: 'size' };

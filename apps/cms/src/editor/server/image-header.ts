@@ -15,8 +15,8 @@ sharp.cache(false);
 /** The most pixels a WebP may have to be read (100 megapixels, as for a thumbnail), by its first bytes. */
 export const MAX_WEBP_PIXELS = 100_000_000;
 /**
- * The most parts an image may be in to be read: the segments of a JPEG, the chunks of a WebP, a frame
- * among them. A 20 MB file of whole segments has about 320; the longest animations have some hundreds.
+ * The most segments a JPEG and the most frames a WebP may have to be read. A 20 MB JPEG of whole segments
+ * has about 320.
  */
 export const MAX_IMAGE_PARTS = 5_000;
 
@@ -29,68 +29,76 @@ const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffse
 
 /**
  * The bytes of an image as sharp may be given them, or null for a file the server does not read:
- * anything but a JPEG, PNG or WebP, a WebP of more than MAX_WEBP_PIXELS, and a JPEG or WebP in more than
- * MAX_IMAGE_PARTS parts. A PNG comes without its texts, but for its XMP. The picture is the same. In
- * time linear in the file's size; a damaged file is left for sharp to judge.
+ * anything but a JPEG, PNG or WebP, a WebP of more than MAX_WEBP_PIXELS, and a JPEG or WebP of more than
+ * MAX_IMAGE_PARTS segments or frames. A JPEG ends where its picture does, and a PNG has one of each kind
+ * of chunk and none of the optional ones the picture isn't drawn from, but for its EXIF and XMP. The
+ * picture is the same. In time linear in the file's size; a damaged file is left for sharp to judge.
  */
 export function readable(bytes: Uint8Array): Uint8Array | null {
-  if (startsWith(bytes, [0xff, 0xd8])) return jpegHasFewParts(bytes) ? bytes : null;
-  if (startsWith(bytes, PNG_SIGNATURE)) return pngWithoutTexts(bytes);
-  if (isWebp(bytes)) return (webpPixels(bytes) ?? Infinity) <= MAX_WEBP_PIXELS && webpHasFewParts(bytes) ? bytes : null;
+  if (startsWith(bytes, [0xff, 0xd8])) return jpegToItsEnd(bytes);
+  if (startsWith(bytes, PNG_SIGNATURE)) return pngOfThePicture(bytes);
+  if (isWebp(bytes)) return (webpPixels(bytes) ?? Infinity) <= MAX_WEBP_PIXELS && webpHasFewFrames(bytes) ? bytes : null;
   return null;
 }
 
-/** Counts a JPEG's segments to its end, those between scans too, following the markers as libjpeg does. */
-function jpegHasFewParts(bytes: Uint8Array): boolean {
+/**
+ * A JPEG to its first end marker, following the markers as libjpeg does, or null when it has too many
+ * segments, those between scans too. What stands after the end is another image or a maker's own data,
+ * and is no part of the public copy either (lib/public-image.ts).
+ */
+function jpegToItsEnd(bytes: Uint8Array): Uint8Array | null {
   let position = 2;
   for (let parts = 0; parts <= MAX_IMAGE_PARTS; ) {
     let next = bytes.indexOf(0xff, position);
     while (next !== -1 && bytes[next] === 0xff) next++;
     const marker = next === -1 ? undefined : bytes[next];
-    if (marker === undefined || marker === 0xd9) return true;
+    if (marker === undefined) return bytes;
     position = next + 1;
+    if (marker === 0xd9) return position === bytes.byteLength ? bytes : bytes.subarray(0, position);
     // A stuffed byte, TEM and the restarts stand alone and are no segment.
     if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
     parts++;
     // A size that doesn't count its own two bytes is taken as an empty segment.
     position += Math.max(2, ((bytes[position] ?? 0) << 8) | (bytes[position + 1] ?? 0));
   }
-  return false;
+  return null;
 }
 
 const chunkCode = (type: string) => [...type].reduce((code, c) => ((code << 8) | c.charCodeAt(0)) >>> 0, 0);
 const PNG_KEPT = new Set([...PNG_PICTURE_CHUNKS].map(chunkCode));
-const PNG_PROFILE = chunkCode('iCCP');
 const PNG_EXIF = chunkCode('eXIf');
+const PNG_END = chunkCode('IEND');
+/** The chunks that carry the picture's data, or an animation's: as many as there are. The others stand once. */
+const PNG_REPEATED = new Set(['IDAT', 'fcTL', 'fdAT'].map(chunkCode));
 /** The chunks a text may be in; the XMP is a text by this name, in whichever of them the program that wrote it chose. */
 const PNG_TEXTS = new Set(['iTXt', 'zTXt', 'tEXt'].map(chunkCode));
 const PNG_XMP = 'XML:com.adobe.xmp\0';
 
 /**
- * A PNG with what the picture is drawn from, its EXIF and its XMP, and none of its other optional
- * chunks. Of a profile, an EXIF and an XMP it has one each, and a later one means nothing. A chunk the picture can't be drawn without (its name starts with a capital) is always kept,
- * and so is what follows a chunk that is not whole.
+ * A PNG to its last chunk, with what the picture is drawn from, its EXIF and its XMP, and none of its
+ * other optional chunks. Of each kind only the first is kept, but for the picture's data. A chunk the
+ * picture can't be drawn without (its name starts with a capital) is kept whatever it is, and so is what
+ * follows a chunk that is not whole.
  */
-function pngWithoutTexts(bytes: Uint8Array): Uint8Array {
+function pngOfThePicture(bytes: Uint8Array): Uint8Array {
   const view = viewOf(bytes);
   const kept = new Uint8Array(bytes.byteLength);
   kept.set(bytes.subarray(0, 8));
   const seen = new Set<number | 'xmp'>();
   let length = 8;
-  let position = 8;
-  while (position < bytes.byteLength) {
+  let type = 0;
+  for (let position = 8, end = 0; position < bytes.byteLength && type !== PNG_END; position = end) {
     const whole = position + 12 <= bytes.byteLength && position + 12 + view.getUint32(position) <= bytes.byteLength;
-    const end = whole ? position + 12 + view.getUint32(position) : bytes.byteLength;
-    const type = whole ? view.getUint32(position + 4) : 0;
-    const optional = (type & 0x20000000) !== 0;
+    end = whole ? position + 12 + view.getUint32(position) : bytes.byteLength;
+    type = whole ? view.getUint32(position + 4) : 0;
     const xmp = PNG_TEXTS.has(type) && isAscii(bytes, position + 8, PNG_XMP);
-    const single = xmp ? 'xmp' : type === PNG_PROFILE || type === PNG_EXIF ? type : null;
-    if (!optional || (single === null ? PNG_KEPT.has(type) : !seen.has(single))) {
-      if (single !== null) seen.add(single);
-      kept.set(bytes.subarray(position, end), length);
-      length += end - position;
-    }
-    position = end;
+    const kind = xmp ? 'xmp' : type;
+    const optional = (type & 0x20000000) !== 0;
+    if (optional && !xmp && type !== PNG_EXIF && !PNG_KEPT.has(type)) continue;
+    if (seen.has(kind) && !PNG_REPEATED.has(type)) continue;
+    seen.add(kind);
+    kept.set(bytes.subarray(position, end), length);
+    length += end - position;
   }
   return length === bytes.byteLength ? bytes : kept.subarray(0, length);
 }
@@ -113,19 +121,23 @@ function webpPixels(bytes: Uint8Array): number | null {
   return null;
 }
 
-function webpHasFewParts(bytes: Uint8Array): boolean {
-  const view = viewOf(bytes);
-  let position = 12;
-  for (let parts = 0; parts <= MAX_IMAGE_PARTS; parts++) {
-    if (position + 8 > bytes.byteLength) return true;
-    const size = view.getUint32(position + 4, true);
-    position += 8 + size + (size & 1); // padded to an even size
+/**
+ * Whether a WebP has at most MAX_IMAGE_PARTS frames, counted by the name each of them opens with,
+ * wherever it stands: how a file nests its chunks makes no difference.
+ */
+function webpHasFewFrames(bytes: Uint8Array): boolean {
+  const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let position = 0;
+  for (let frames = 0; frames <= MAX_IMAGE_PARTS; frames++) {
+    const next = file.indexOf('ANMF', position, 'latin1');
+    if (next === -1) return true;
+    position = next + 4;
   }
   return false;
 }
 
-// One WebP header at a time on this server instance. `readable` bounds what a turn takes, so everyone
-// waits for theirs and nobody is turned away. The thumbnails have a turn of their own, where one may
+// One header at a time on this server instance. `readable` bounds what a turn takes, so everyone waits for
+// theirs and nobody is turned away. Decoding has a turn of its own (./thumbnail-maker.ts), where one may
 // take seconds: an upload and a publication don't wait for those.
 let lastRead: Promise<unknown> = Promise.resolve();
 
@@ -136,9 +148,10 @@ function inTurn<T>(read: () => Promise<T>): Promise<T> {
 }
 
 /** The header of a JPEG, PNG or WebP. Rejects for a file the server does not read (`readable`). */
-export async function readImageHeader(bytes: Uint8Array): Promise<Metadata> {
-  const image = readable(bytes);
-  if (image === null) throw new Error('not an image the server reads');
-  const read = () => sharp(image).metadata();
-  return isWebp(image) ? inTurn(read) : read();
+export function readImageHeader(bytes: Uint8Array): Promise<Metadata> {
+  return inTurn(async () => {
+    const image = readable(bytes);
+    if (image === null) throw new Error('not an image the server reads');
+    return sharp(image).metadata();
+  });
 }
