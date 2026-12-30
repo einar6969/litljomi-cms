@@ -130,6 +130,8 @@ describe('„Bíður þín“', () => {
     const few = await render({ together: full });
     expect(lines(few).map((line) => line.textContent)).not.toContain(t.people.notes.more);
     expect(link(few, t.overview.showAll)).toBeTruthy();
+    // The way there also when the short view holds every note it was given, and more were found.
+    expect(link(await render({ together: { due: { ok: true, value: [due('a')] }, moreDue: true } }), t.overview.showAll)).toBeTruthy();
     // Notes that could not be read are said to be that, and nothing more.
     const unread = await render({ together: { due: { ok: false, code: 'x' }, moreDue: true }, showAll: true });
     expect(lines(unread).map((line) => line.textContent)).not.toContain(t.people.notes.more);
