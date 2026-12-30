@@ -5,6 +5,7 @@ import { t } from '@/i18n/is';
 import { fromSiteInput, toSiteInput } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { describedByOf, Field, FieldGroup } from '@/ui/Field';
+import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { aheadLine, aheadTime, scheduleWords, type Schedule } from '../publish/schedule';
 import type { Scheduling } from '../publish/use-schedule';
@@ -152,8 +153,9 @@ export function TimeField({ value, onChange, help: words, error }: { value: stri
  * af vef 5. jan. kl. 10:00“), and for it to appear, at its draft's line („Birtist 5. jan. kl. 10:00“), with the ways to change it and to cancel it. Cancelling asks nothing: it takes
  * nothing away, and the time can be set again. It is always there, empty while nothing waits, so that the focus
  * has somewhere to be once its button is gone. What was just done is read out by `ScheduleSaid`.
+ * `under`: under the bar over the form, where the site line is only in „Birting“ (entry.css says at which widths).
  */
-export function ScheduleLine({ scheduling, blocked, onChange }: { scheduling: Scheduling; blocked: boolean; /** Opens the question, from the button pressed. */ onChange: (from: HTMLElement) => void }) {
+export function ScheduleLine({ scheduling, blocked, onChange, under = false }: { scheduling: Scheduling; blocked: boolean; /** Opens the question, from the button pressed. */ onChange: (from: HTMLElement) => void; under?: boolean }) {
   const { action, waiting, offered, busy, problem } = scheduling;
   const words = scheduleWords[action];
   const line = useRef<HTMLDivElement>(null);
@@ -166,11 +168,12 @@ export function ScheduleLine({ scheduling, blocked, onChange }: { scheduling: Sc
     });
   };
   return (
-    <div ref={line} className="pub-when" tabIndex={-1} data-testid={action === 'publish' ? 'schedule-line-publish' : 'schedule-line'} data-empty={waiting === null && problem === null ? '' : undefined}>
+    <div ref={line} className="pub-when" tabIndex={-1} data-place={under ? 'under' : undefined} data-testid={`schedule-line${action === 'publish' ? '-publish' : ''}${under ? '-under' : ''}`} data-empty={waiting === null && problem === null ? '' : undefined}>
       {waiting === undefined ? <p className="pub-x">{words.notRead}</p> : null}
       {waiting ? (
         <>
           <p className="pub-when-t" suppressHydrationWarning>
+            {under ? <Icon name="eyeOff" /> : null}
             {aheadLine(action, waiting.at, new Date())}
           </p>
           <span className="pub-share">

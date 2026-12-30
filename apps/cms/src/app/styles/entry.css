@@ -1473,6 +1473,55 @@
     font: 500 13px/18px var(--body);
   }
 
+  /* Under the bar over the form, whose site line is only in „Birting“: one row, in the page, where the
+     readiness line stands. The column (1280 px, an entry of a list) has the site line itself, and below
+     1024 px the foot says it. */
+  .pub-when[data-place='under'] {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .pub-when[data-place='under'] {
+      display: flex;
+      flex-basis: auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      margin-top: 0;
+      padding: 0 2px;
+    }
+
+    /* Marked and lighter, so that beside it the two ways out read as buttons. */
+    .pub-when[data-place='under'] .pub-when-t {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 400;
+    }
+
+    .pub-when[data-place='under'] .pub-when-t .ic {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--ink-muted);
+    }
+
+    .pub-when[data-place='under'] .pub-share {
+      margin-left: 0;
+    }
+
+    /* What went wrong with a cancelling, on a row of its own. */
+    .pub-when[data-place='under'] > [role='alert'] {
+      flex: 1 0 100%;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .page-entry .pub-when[data-place='under'] {
+      display: none;
+    }
+  }
+
   /* „Afrita slóð“ and „Deila“ under a confirmed site line (SiteShare): quiet, their words in line with
      the line's own. */
   .pub-share {
