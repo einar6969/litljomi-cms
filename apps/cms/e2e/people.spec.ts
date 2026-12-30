@@ -132,4 +132,20 @@ test('a colleague’s change is listed and dotted until it is opened, and „All
     await expect(page.getByText(t.people.review.confirmed.replace('{when}', t.editor.date.today))).toBeVisible();
     expect(await demoWrites()).toEqual(before);
   });
+
+  await test.step('on a single page the line goes once the draft is saved, and the focus is not lost', async () => {
+    await page.goto('/t/demo/site-info');
+    const field = page.getByLabel('Tagline');
+    await expect(field).toBeVisible();
+    await ageReview('site-info');
+    await page.reload();
+    await untilHydrated(page);
+    const button = page.getByRole('button', { name: t.people.review.buttonFor.replace('{type}', 'Site info') });
+    await expect(button).toBeVisible();
+    await field.fill(`Kveðja ${run}`);
+    await button.focus();
+    await expect(button).toHaveCount(0);
+    await expect(page.locator('.type-review')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  });
 });
