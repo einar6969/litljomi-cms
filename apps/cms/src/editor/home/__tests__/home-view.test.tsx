@@ -37,12 +37,13 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
   activity: { ok: false, code: 'x' },
   trashSoon: { ok: true, value: { count: 0, soonest: null } },
   status: { ok: false, code: 'x' },
+  publishing: { ok: true, value: true },
   ...over,
 });
-const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] }, links: { ok: true, value: { broken: 0, repaired: 0 } } };
+const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] }, links: { ok: true, value: { broken: 0, repaired: 0 } }, linksCheckedAt: { ok: true, value: null } };
 
-type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People };
-async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE }: Over = {}) {
+type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People; has?: { alts: boolean; review: boolean } };
+async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE, has = { alts: true, review: true } }: Over = {}) {
   const stream = await renderToReadableStream(
     <HomeView
       tenantSlug="acme"
@@ -63,6 +64,7 @@ async function render({ overview: o, together, notes = { ok: true, value: new Ma
       notes={notes}
       peoplePromise={Promise.resolve(people)}
       showAll={showAll}
+      has={has}
     />,
   );
   await stream.allReady;
@@ -228,5 +230,64 @@ describe('„Breytingar frá síðustu heimsókn“', () => {
   it('says so when they could not be read', async () => {
     const page = await render({ together: { changes: { ok: false, code: 'x' } } });
     expect(page.querySelector('.home-changes')!.textContent).toContain(t.people.changes.notRead);
+  });
+});
+
+describe('the quiet day (SI-02)', () => {
+  const q = t.home.quiet;
+  const quiet = (page: Document) => page.querySelector('.home-quiet')?.textContent ?? null;
+  const list = (...what: string[]) => `${what.slice(0, -1).join(', ')}${q.and}${what.at(-1)}`;
+  // 12:00 in Reykjavík, which is UTC.
+  const said = (...what: string[]) => `${q.head} ${q.checked.replace('{time}', '12:00').replace('{what}', list(...what))}`;
+  const all = [q.drafts, q.failed, q.notes, q.alts, q.review];
+  const checked = q.links.replace('{day}', '28. des.');
+
+  it('says that nothing waits, what was looked at and when', async () => {
+    const page = await render();
+    expect(quiet(page)).toBe(said(...all));
+    expect(page.querySelector('.home-work')).toBeNull();
+  });
+
+  it('names the link check, with the day it last looked, where it has looked', async () => {
+    expect(quiet(await render({ together: { linksCheckedAt: { ok: true, value: '2026-12-28T03:00:00Z' } } }))).toBe(said(...all, checked));
+  });
+
+  it.each<[string, Over, string[]]>([
+    ['no site to publish to', { overview: { publishing: { ok: true, value: false } } }, [q.drafts, q.notes, q.alts, q.review]],
+    ['no pictures', { has: { alts: false, review: true } }, [q.drafts, q.failed, q.notes, q.review]],
+    ['nothing that goes stale', { has: { alts: true, review: false } }, [q.drafts, q.failed, q.notes, q.alts]],
+    ['none of the three', { overview: { publishing: { ok: true, value: false } }, has: { alts: false, review: false } }, [q.drafts, q.notes]],
+  ])('never names what the tenant has not: %s', async (_name, over, what) => {
+    expect(quiet(await render(over))).toBe(said(...what));
+  });
+
+  it.each<[string, Over]>([
+    ['an entry waits', { overview: { waiting: { ok: true, value: [entry('a')] }, waitingTotal: 1 } }],
+    ['a change waits that could not be listed', { overview: { waitingTotal: 1 } }],
+    ['a draft', { overview: { drafts: { ok: true, value: [{ ...entry('d'), status: 'draft' }] } } }],
+    ['a note is due', { together: { due: { ok: true, value: [due('a')] } } }],
+    ['a type is stale', { together: { stale: { ok: true, value: [stale('staff')] } } }],
+    ['a picture lacks its text', { missingAlt: 1 }],
+    ['a link is broken', { together: { links: { ok: true, value: { broken: 1, repaired: 0 } } } }],
+    ['a link is repaired', { together: { links: { ok: true, value: { broken: 0, repaired: 1 } } } }],
+    ['the trash empties soon', { overview: { trashSoon: { ok: true, value: { count: 1, soonest: '2027-01-02T12:00:00Z' } } } }],
+    ['what was published could not be read', { overview: { publishing: { ok: false, code: 'x' } } }],
+    ['the drafts could not be read', { overview: { drafts: { ok: false, code: 'x' } } }],
+    ['the waiting rows could not be read', { overview: { waiting: { ok: false, code: 'x' } } }],
+    ['the dated notes could not be read', { together: { due: { ok: false, code: 'x' } } }],
+    ['the rows\' notes could not be read', { notes: { ok: false, code: 'x' } }],
+    ['the reviews could not be read', { together: { stale: { ok: false, code: 'x' } } }],
+    ['the alt texts could not be counted', { missingAlt: null }],
+    ['the links could not be read', { together: { links: { ok: false, code: 'x' } } }],
+    ['the day of the link check could not be read', { together: { linksCheckedAt: { ok: false, code: 'x' } } }],
+    ['the trash could not be read', { overview: { trashSoon: { ok: false, code: 'x' } } }],
+    ['what is set to happen could not be read', { together: { agenda: { ok: false, code: 'x' } } }],
+    ['what others changed could not be read', { together: { changes: { ok: false, code: 'x' } } }],
+  ])('says nothing of a quiet day when %s', async (_name, over) => {
+    expect(quiet(await render(over))).toBeNull();
+  });
+
+  it('stays quiet beside what others changed, which asks nothing of the reader', async () => {
+    expect(quiet(await render({ together: { changes: { ok: true, value: [changed('a')] } } }))).toBe(said(...all));
   });
 });

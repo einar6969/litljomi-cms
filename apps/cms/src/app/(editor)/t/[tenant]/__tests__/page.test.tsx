@@ -26,7 +26,7 @@ const moduleTypes: Record<string, string> = vi.hoisted(() => ({ news: 'Frétt', 
 const extra = vi.hoisted(() => ({ structure: [] as object[] }));
 const website = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('@/modules/registry', () => ({
-  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, ...extra.structure], types: [] }),
+  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, ...extra.structure], types: [], site: {} }),
   getType: (slug: string, type: string) => (slug === 'acme' && moduleTypes[type] ? { name: type, label: moduleTypes[type] } : undefined),
   getAnalyticsWebsiteId: () => website.id,
 }));

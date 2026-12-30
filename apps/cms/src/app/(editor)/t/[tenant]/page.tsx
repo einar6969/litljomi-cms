@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { givenNameOf, previewMediaPath } from '@litljomi/cms-schema';
+import { givenNameOf, helpTopics, previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -94,6 +94,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
           notes={notes}
           peoplePromise={people}
           showAll={showWaiting}
+          has={{ alts: manifest ? helpTopics(manifest).includes('images') : false, review: Object.keys(manifest?.review ?? {}).length > 0 }}
           tenantSlug={tenant.slug}
           tenantId={tenant.id}
           userId={userId}

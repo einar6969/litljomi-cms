@@ -348,6 +348,18 @@ export const is = {
   },
   home: {
     waiting: 'Bíður þín',
+    // SI-02 (DRAFT): where nothing waits. `{what}` is the list of what was looked at, the last after `and`.
+    quiet: {
+      head: 'Ekkert bíður þín.',
+      checked: 'Skoðað kl. {time}: {what}.',
+      and: ' og ',
+      drafts: 'óbirt uppköst',
+      failed: 'birtingar sem mistókust',
+      notes: 'minnispunktar sem komið er að',
+      alts: 'myndir án alt-texta',
+      review: 'efni sem þarf að yfirfara',
+      links: 'tenglar (síðast athugaðir {day})',
+    },
     waitingNote: 'Gestir sjá síðustu birtu útgáfuna þar til þú birtir.',
     neverPublished: 'aldrei birt',
     continue: 'Halda áfram',
@@ -1395,6 +1407,24 @@ export const is = {
       image: 'myndin sem vísað er í',
       detail: 'Birtu fyrst færslurnar sem vísað er í, eða veldu aðrar, og birtu síðan aftur.',
     },
+  },
+  // ST-01 (DRAFT): „Svona birtist færslan“, in an entry's „Meira“: the card a shared link gets and the search result,
+  // as the server read them from the site's preview. `{w}` and `{h}` are the picture's own size.
+  shareCard: {
+    title: 'Svona birtist færslan',
+    sub: 'Lesið úr forskoðun vefsins, með uppkastinu eins og það er vistað.',
+    loading: 'Les síðuna á vefnum…',
+    sharedHeading: 'Þegar tengli er deilt',
+    searchHeading: 'Í leitarniðurstöðum',
+    pictureAlt: 'Myndin sem fylgir tenglinum',
+    untitled: 'Enginn titill',
+    noPicture: 'Engin mynd fylgir. Tengillinn birtist þá án myndar.',
+    pictureUnread: 'Ekki tókst að lesa myndina.',
+    smallPicture: 'Myndin er {w} × {h} punktar. Stórt spjald þarf að minnsta kosti 1200 × 630.',
+    noDescription: 'Engin lýsing fylgir. Þá velur þjónustan sjálf texta af síðunni eða sýnir engan.',
+    noSearchDescription: 'Engin lýsing fylgir í leit. Leitarvélin velur þá texta af síðunni.',
+    inexact: 'Útlitið er nálgun. Þjónustur stytta langa texta og geta sýnt eldri mynd um tíma.',
+    failed: 'Ekki tókst að lesa síðuna. Reyndu aftur.',
   },
   // M3-12: the editor's preview button and its failures.
   preview: {

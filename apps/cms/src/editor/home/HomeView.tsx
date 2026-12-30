@@ -18,6 +18,7 @@ import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
 import { Agenda } from './Agenda';
 import { Changes } from './Changes';
+import { checkedLine } from './quiet';
 import { UnreadLine, WaitingLine } from './WaitingLine';
 import { WhoAndWhen } from './Who';
 
@@ -66,6 +67,8 @@ type Props = {
   peoplePromise: Promise<People>;
   /** „Sýna allar“ (`?breytingar=1`): everything of each kind, up to `LISTED`. */
   showAll: boolean;
+  /** What the tenant's module has that the quiet line may name. */
+  has: { alts: boolean; review: boolean };
   /** The streamed parts, each in its own boundary: the figures, the timeline, the editors. */
   analytics: ReactNode | null;
   activity: ReactNode;
@@ -139,7 +142,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
  * since their last visit (decision 117); then the figures and the most visited pages (where the module
  * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
-export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll }: Props) {
+export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll, has }: Props) {
   const { band, waiting, waitingTotal, showingWaiting, drafts, draftsHeld, thumbs, trashSoon } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const again = showAll ? `${base}?breytingar=1` : base;
@@ -161,6 +164,13 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const hasWork =
     waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
   const waits = waitingTotal > 0;
+  // SI-02: nothing waits, and everything that could say otherwise was read.
+  const { publishing } = overview;
+  const { linksCheckedAt } = together;
+  const quiet =
+    !hasWork && !waits && publishing.ok && together.agenda.ok && together.changes.ok && linksCheckedAt.ok
+      ? checkedLine(now, { publishing: publishing.value, ...has, linksCheckedAt: linksCheckedAt.value })
+      : null;
   // A note that has its own line below is not said twice.
   const dueShown = new Set(due.shown.map(({ item }) => item.id));
   const noteOf = (id: string) => {
@@ -280,6 +290,15 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
               </Link>
             </HeldBack>
           )}
+        </section>
+      ) : null}
+
+      {quiet ? (
+        <section className="home-card home-quiet" aria-label={t.home.waiting}>
+          <Icon name="check" />
+          <p suppressHydrationWarning>
+            <span className="home-quiet-head">{t.home.quiet.head}</span> <span className="home-muted">{quiet}</span>
+          </p>
         </section>
       ) : null}
 

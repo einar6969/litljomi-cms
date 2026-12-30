@@ -835,6 +835,7 @@ export function EntryForm({
         {header}
         <EditorBar
           {...actions}
+          shareCard={tenant.shareCard ? { save: settle } : null}
           appearing={appearing}
           publishLaterQuestion={(close, lock) => <PublishLaterQuestion scheduling={appearing} blocked={blocked} close={close} lock={lock} />}
           back={back}

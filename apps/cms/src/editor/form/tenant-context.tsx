@@ -10,7 +10,7 @@ import { createContext, useContext } from 'react';
  * aftur“ for a delivery the system gave up on (decision 107.4); absent is off. `schedules`: whether the switch
  * `scheduled_withdrawal` is on, so „Taka af vef“ may offer a later time (decision 113.1); absent is off.
  */
-export type EditorTenant = { id: string; slug: string; autoReleases?: boolean; sendAgain?: boolean; schedules?: boolean; publishLater?: boolean };
+export type EditorTenant = { id: string; slug: string; autoReleases?: boolean; sendAgain?: boolean; schedules?: boolean; publishLater?: boolean; /** „Svona birtist færslan“ (ST-01): the switch is on and the site shows this type. */ shareCard?: boolean };
 
 const EditorTenantContext = createContext<EditorTenant | null>(null);
 
