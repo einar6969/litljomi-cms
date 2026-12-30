@@ -1487,7 +1487,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 113
 
-*Active. Items 1, 2 and 4 to 8 change what earlier decisions and the architecture say only once each is built (item 11); until then the earlier text binds as it stands. Built and in force since 2026-12-29: item 4 (search in text), item 5 („Tölfræði“), item 7 (a replaced draft, as decision 114 has it) and item 8 (passwords). Of item 3's mails, the publish still unconfirmed with its resolution and the request received are built since the same day, each behind a switch that is off; the failed scheduled publication since 118, behind the first of them; and an answer to a shared preview since 118, behind the same. Item 1 (a publication and a withdrawal at a chosen time) is built since 118, behind switches that are off. Item 2's "never silently display published content" has three exceptions, accepted in 119.4.*
+*Active. Items 1, 2 and 4 to 8 change what earlier decisions and the architecture say only once each is built (item 11); until then the earlier text binds as it stands. Built and in force since 2026-12-29: item 4 (search in text), item 5 („Tölfræði“), item 7 (a replaced draft, as decision 114 has it) and item 8 (passwords). Of item 3's mails, the publish still unconfirmed with its resolution and the request received are built since the same day, each behind a switch (the addendum at the end of this entry); the failed scheduled publication since 118, behind the first of them; and an answer to a shared preview since 118, behind the same. Item 1 (a publication and a withdrawal at a chosen time) is built since 118, behind switches of their own. Item 2's "never silently display published content" has three exceptions, accepted in 119.4.*
 
 113. **The product evaluation, and the rulings it changes (Einar, 2026-12-29).** Einar evaluated the 103 opportunities in `docs/opportunities.md`, where each disposition is recorded. "Pursue" means that an opportunity belongs in the product. It starts no work: "Do not begin implementation or change architectural decisions without my explicit authorization."
 
@@ -1503,6 +1503,8 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     9. **Presence** is "informational presence only, without locking or real-time collaboration". §10.2 stands on both.
     10. **Three initiatives of their own:** Editorial Intelligence & Assistance; Content Lifecycle & Freshness; and Data Resilience, Portability & Business Continuity. Their opportunities are kept, not rejected, and are planned there. Decision 56 on export stands until the third takes it up.
     11. **The present rules hold until each change is built.** The architecture, its Guarantees included, is amended in the change that makes the new statement true.
+
+    *Addendum, 2026-12-30 (Einar, in chat).* On item 3's mail, after he looked at SendGrid's plan and what was used of it, verbatim: "I also approve the existing arrangement for help requests through SendGrid and iCloud. Let's proceed with both mail features on demo and verify them end to end. Keep client switches off for now." So the words of a request for help are held by the mail service and in the studio's mailbox (architecture §8.3), and `publish_mail` and `help_request` are on for `demo` alone. Any other tenant is his word again. On who receives a request, the same day: "I agree with keeping help requests directed to einsi@." That is 112's address for customer support; `ops@` stays the alerts'.
 
 ### 112
 
