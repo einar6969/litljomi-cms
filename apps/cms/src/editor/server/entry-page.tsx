@@ -36,6 +36,7 @@ import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { readNotes } from './people';
 import { readSchedules } from './schedule';
+import { readShared, sharesPreview } from './shared-preview';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
@@ -133,7 +134,7 @@ export const namesOf = (read: Promise<People>): Promise<Names> =>
  */
 async function readForm({ tenant, type, client, userId, loaded, restored, taken, names }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, schedules, publishLater, initialSchedules, replaced, copyChecks, uses, previewPages, notes] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, schedules, publishLater, initialSchedules, replaced, copyChecks, uses, previewPages, notes, sharing] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
@@ -156,11 +157,14 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken,
     pagesBeside(client, tenant, type, { id: entryId, slug: entry.slug ?? null, data: entry.data }),
     // A read that fails is said in the notes' own place (F9).
     askUses ? readNotes(client, tenant.id, [entryId]) : undefined,
+    // „Deila forskoðun“ is an entry's own; an introduction offers none.
+    askUses ? readShared(client, tenant.id, entryId) : { offered: false, shared: undefined },
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
-    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater },
+    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater, sharesPreview: sharing.offered },
     initialSchedules,
+    initialShared: sharing.shared,
     userId,
     entryId,
     // With the types a link in a text may lead to: those with a page of their own on the site.
@@ -242,12 +246,13 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
 export async function newEntryEditor({ tenant, type, client, userId, names, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId' | 'names'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
   const pageId = randomUUID();
-  const [siteHome, autoReleases, sendAgain, schedules, publishLater, shortcuts, previewPages] = await Promise.all([
+  const [siteHome, autoReleases, sendAgain, schedules, publishLater, shares, shortcuts, previewPages] = await Promise.all([
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
     featureEnabled(client, 'scheduled_withdrawal', tenant.id),
     featureEnabled(client, 'scheduled_publishing', tenant.id),
+    sharesPreview(client, tenant.id),
     readShortcuts(client, tenant, manifest, type),
     pagesBeside(client, tenant, type, { id: pageId, slug: null, data: {} }),
   ]);
@@ -261,7 +266,7 @@ export async function newEntryEditor({ tenant, type, client, userId, names, anot
         another={another}
         pageId={pageId}
         type={type.name}
-        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater }}
+        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain, schedules, publishLater, sharesPreview: shares }}
         userId={userId}
         fields={fields}
         schemaVersion={type.version}

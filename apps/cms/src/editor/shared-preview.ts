@@ -1,0 +1,38 @@
+import type { Verdict } from '@/lib/shared-preview';
+import type { SupabaseClient } from '@/lib/supabase/types';
+
+// A shared preview as the editor sees it (architecture §7.5; 20270104100000_shared_preview.sql): the link that is
+// open, and what has been answered. Neither says who made the link, and the link's key is nowhere to be read.
+
+export type SharedLink = { id: string; question: string; copy: number; draft_version: number; ends_at: string };
+
+export type PreviewAnswer = {
+  id: string;
+  question: string;
+  /** As it was typed: it proves nothing. */
+  name: string;
+  verdict: Verdict;
+  comment: string | null;
+  /** The version of the draft that was answered. */
+  draft_version: number;
+  answered_on: string;
+  place: number;
+};
+
+export type Shared = { link: SharedLink | null; answers: PreviewAnswer[] };
+
+const LINK_COLUMNS = 'id, question, copy, draft_version, ends_at';
+const ANSWER_COLUMNS = 'id, question, name, verdict, comment, draft_version, answered_on, place';
+/** Twenty to a link; the newest are read. */
+const ANSWERS_READ = 100;
+
+/** Read with the editor's own session (RLS), by the page and by the browser. Throws the database's code. */
+export async function loadShared(client: SupabaseClient, tenantId: string, entryId: string): Promise<Shared> {
+  const [link, answers] = await Promise.all([
+    client.from('shared_preview_list').select(LINK_COLUMNS).eq('tenant_id', tenantId).eq('entry_id', entryId).maybeSingle(),
+    client.from('preview_answer_list').select(ANSWER_COLUMNS).eq('tenant_id', tenantId).eq('entry_id', entryId).order('place', { ascending: false }).limit(ANSWERS_READ),
+  ]);
+  if (link.error) throw new Error(`shared_preview_list: ${link.error.code}`);
+  if (answers.error) throw new Error(`preview_answer_list: ${answers.error.code}`);
+  return { link: link.data as SharedLink | null, answers: (answers.data ?? []) as PreviewAnswer[] };
+}

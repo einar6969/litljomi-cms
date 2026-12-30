@@ -233,7 +233,7 @@ describe('the entry page', () => {
   it("asks the tenant's switches for automatic releases and for sending again once each, with the form, and gives the form their answers", async () => {
     state.feature = { data: true, error: null };
     let html = await render();
-    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`, `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`, `rpc:feature_enabled:scheduled_publishing,${TENANT.id}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`, `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`, `rpc:feature_enabled:scheduled_publishing,${TENANT.id}`, `rpc:feature_enabled:shared_preview,${TENANT.id}`]);
     expect(html).toContain('data-auto-releases="true"');
     // „Reyna aftur“ at the site line only where the switch `send_again` is on (stage 6).
     expect(html).toContain('data-send-again="true"');
@@ -243,7 +243,7 @@ describe('the entry page', () => {
       state.feature = feature;
       state.log = [];
       html = await render();
-      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(4);
+      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(5);
       expect(html).toContain('data-auto-releases="false"');
       expect(html).toContain('data-send-again="false"');
     }
@@ -276,6 +276,7 @@ describe('the entry page', () => {
       `rpc:feature_enabled:send_again,${TENANT.id}`,
       `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`, `rpc:feature_enabled:scheduled_publishing,${TENANT.id}`,
       `rpc:entry_uses:${ENTRY_ID}`,
+      `rpc:feature_enabled:shared_preview,${TENANT.id}`,
     ]);
   });
 

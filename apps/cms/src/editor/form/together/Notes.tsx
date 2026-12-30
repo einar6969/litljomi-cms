@@ -23,7 +23,7 @@ const Here = createContext<Notes | null>(null);
 export const NotesProvider = Here.Provider;
 
 /** „í dag“, „í gær“, „3. október“. */
-function dayWords(day: string, now: Date): string {
+export function dayWords(day: string, now: Date): string {
   const words = dayDistance(day, now);
   return words === t.overview.today || words === t.overview.yesterday ? words : formatDayHeading(`${day}T12:00:00Z`, now);
 }

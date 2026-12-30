@@ -69,6 +69,9 @@ import { dropOpenNotes } from './together/open-notes';
 import { present } from './together/Present';
 import { NEW_ON_ENTRY } from './together/use-notes';
 import { useTogether, type TogetherRead } from './together/use-together';
+import { SharedCard } from './share/SharePreview';
+import { useSharedPreview } from './share/use-shared-preview';
+import type { Shared } from '../shared-preview';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { Locked } from './locked';
 import { LockedNotice, PublishLaterQuestion } from './PublishLater';
@@ -118,6 +121,8 @@ type Props = {
   initialStatus?: PublicationStatusRow | null;
   /** The time that waits for the entry to leave the site (decision 113.1); null for none, 'unread' when it could not be read. */
   initialSchedules?: Schedules | 'unread';
+  /** The shared preview's open link and its answers (§7.5); 'unread' when they could not be read. Absent: nothing can be shared. */
+  initialShared?: Shared | 'unread';
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
   back?: { href: string; label: string; name: string; home?: boolean };
   /**
@@ -219,6 +224,7 @@ export function EntryForm({
   restored = null,
   initialStatus,
   initialSchedules = NOTHING_WAITS,
+  initialShared,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
   review,
@@ -489,6 +495,8 @@ export function EntryForm({
   const appearing = { ...publishAhead, cancel: cancelAppearing, said: bothSaid && publishAhead.said ? t.publish.schedule.publish.cancelledBothSaid : publishAhead.said };
   const isLocked = !!appearing.waiting || appearing.fired;
   locked.current = isLocked;
+  const sharing = useSharedPreview({ tenant, userId, entryId, offered: tenant.sharesPreview === true && !inline, initial: initialShared, version: autosave.version, settle, savedVersion, labels: fieldLabels });
+  const openSharing = useRef<((from: HTMLElement) => void) | null>(null);
   // The pages „Forskoða“ offers beside the first: of the saved draft, whose date may have moved it.
   const beside = usePreviewPages({
     entryId,
@@ -801,6 +809,9 @@ export function EntryForm({
 
   // One card, in the column where the window has it, else under the title, where it stands only with something in it.
   const memos = (place: 'column' | 'under') => (place === side || side === null ? <EntryNotes notes={together.notes} place={place} labels={fieldLabels} /> : null);
+  // What has been shared, in the same two places; there only once something has.
+  const hasShared = sharing.offered && (!sharing.read || sharing.shared.link !== null || sharing.shared.answers.length > 0);
+  const sharedCard = (place: 'column' | 'under') => (hasShared && (place === side || side === null) ? <SharedCard sharing={sharing} place={place} onOpen={(from) => openSharing.current?.(from)} /> : null);
   const under = together.notes.any || !together.notes.read || together.notes.writing.has(NEW_ON_ENTRY) ? memos('under') : null;
   const refusedTitle = titleField && refusedByKey.get(titleField.key);
   // „Síðast yfirfarið“ stands only until the draft is saved anew.
@@ -837,6 +848,7 @@ export function EntryForm({
           {...actions}
           appearing={appearing}
           publishLaterQuestion={(close, lock) => <PublishLaterQuestion scheduling={appearing} blocked={blocked} close={close} lock={lock} />}
+          sharing={tenant.sharesPreview === true ? { preview: sharing, open: openSharing } : null}
           back={back}
           title={fixedHeading ?? title}
           heading={heading}
@@ -875,7 +887,7 @@ export function EntryForm({
           }
           here={present(together.present)}
           lastSaved={together.lastSaved}
-          memos={frame === 'entry' ? memos('column') : null}
+          memos={frame === 'entry' ? <>{sharedCard('column')}{memos('column')}</> : null}
           // The column has the card's own button, and so has the card under the title.
           note={{ offered: side !== 'column' && under === null, write: () => together.notes.start({ field: null, fromMenu: true }), made: together.notes.made, returnFocus: together.notes.returnFocus }}
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
@@ -884,6 +896,7 @@ export function EntryForm({
         {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
         <NotesSaid notes={together.notes} />
         <ScheduleSaid said={appearing.said || withdrawing.said} />
+        <span className="sr-only" aria-live="polite">{sharing.said}</span>
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />
@@ -917,6 +930,7 @@ export function EntryForm({
                 ) : null}
               </div>
             )}
+            {sharedCard('under')}
             {under}
             {sections.map((part, i) => (
               <FormPart key={i} part={part} index={i} columns={columns} lists={part.keys.length === 1 && isListNamed(fieldsByKey.get(part.keys[0]!), part.label)}>
