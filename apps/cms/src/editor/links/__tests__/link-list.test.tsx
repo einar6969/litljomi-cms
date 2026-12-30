@@ -12,7 +12,7 @@ const { LinkList, readable } = await import('../LinkList');
 const NOW = new Date('2027-01-10T12:00:00Z');
 const entry = (id: string, title: string | null = `Færsla ${id}`) => ({ id, type: 'news', title, status: 'published', updated_at: '', slug: null }) as unknown as ListedLink['entries'][number];
 const listed = (address: string, state: LinkState, entries = [entry('a')]): ListedLink => ({
-  link: { address, state, first_failed_at: state === 'broken' ? '2027-01-03T12:00:00Z' : null, repaired_at: state === 'repaired' ? '2027-01-08T12:00:00Z' : null, last_checked_at: '2027-01-09T12:00:00Z', entry_ids: entries.map((e) => e.id) },
+  link: { address, state, first_failed_at: state === 'broken' ? '2027-01-03T12:00:00Z' : null, broken_at: state === 'broken' ? '2027-01-04T12:00:00Z' : null, repaired_at: state === 'repaired' ? '2027-01-08T12:00:00Z' : null, last_checked_at: '2027-01-09T12:00:00Z', entry_ids: entries.map((e) => e.id) },
   entries,
 });
 const render = (links: ListedLink[]) => {

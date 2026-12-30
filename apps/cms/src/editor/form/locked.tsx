@@ -22,5 +22,5 @@ export function Locked({ locked, children }: { locked: boolean; children: ReactN
 /** A picture's alt text beside it while the form is locked: the panel that holds it can't be opened then. */
 export function LockedAlt({ alt }: { alt: string | undefined }) {
   const text = alt?.trim();
-  return useLocked() && text ? <p className="help pic-read">{text}</p> : null;
+  return useLocked() && text ? <p className="help">{text}</p> : null;
 }

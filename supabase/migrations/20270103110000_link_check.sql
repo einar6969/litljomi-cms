@@ -284,7 +284,7 @@ $$;
 -- than a week, and what couldn't be judged. An address that failed once is not in it.
 create view api.link_list with (security_invoker = true) as
 select c.tenant_id, c.address, case c.state when 'works' then 'repaired' else c.state end as state,
-       c.last_status, c.first_failed_at, c.repaired_at, c.last_checked_at, c.entry_ids
+       c.last_status, c.first_failed_at, c.broken_at, c.repaired_at, c.last_checked_at, c.entry_ids
 from cms.link_checks c
 where (c.state in ('broken', 'uncertain') or (c.state = 'works' and c.repaired_at > pg_catalog.now() - interval '7 days'))
   and exists (select 1 from cms.feature_switches f
