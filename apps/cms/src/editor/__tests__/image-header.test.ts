@@ -230,17 +230,28 @@ describe('a PNG', () => {
     await expectDecodedFrom(wordy, plain);
   });
 
-  it('has one of each chunk but those of its data, whatever is repeated or follows its end', async () => {
+  it('has one of each optional chunk, whatever is repeated or follows its end', async () => {
     const plain = await bytesOf(solid(40, 30).png());
     const end = types(plain).indexOf('IEND');
     expect(types(plain).slice(0, end)).toEqual(expect.arrayContaining(['pHYs', 'IDAT']));
-    const extra = [chunk('pHYs', new Uint8Array(9)), chunk('PLTE', new Uint8Array(3)), chunk('PLTE', new Uint8Array(6)), chunk('gAMA', u32(45_455)), chunk('gAMA', u32(1))];
+    const extra = [chunk('pHYs', new Uint8Array(9)), chunk('gAMA', u32(45_455)), chunk('gAMA', u32(1))];
     const many = types(readable(joined(withChunks(plain, ...extra, ...extra), chunk('cHRM', new Uint8Array(32)), chunk('IDAT', new Uint8Array(0))))!);
-    for (const type of ['IHDR', 'pHYs', 'PLTE', 'gAMA', 'IEND']) expect(many.filter((t) => t === type), type).toHaveLength(1);
+    for (const type of ['IHDR', 'pHYs', 'gAMA', 'IEND']) expect(many.filter((t) => t === type), type).toHaveLength(1);
     expect(many.at(-1)).toBe('IEND');
     // The data itself may be in any number of chunks.
     const split = joined(plain.subarray(0, -12), repeated(chunk('IDAT', new Uint8Array(0)), 20_000), plain.subarray(-12));
     expect(readable(split)).toBe(split);
+  });
+
+  it('is refused when it repeats a chunk it can\'t be drawn without', async () => {
+    const palette = await bytesOf(solid(40, 30).png({ palette: true }));
+    expect(types(palette)).toContain('PLTE');
+    expect(readable(palette)).toBe(palette);
+    for (const twice of [withChunks(palette, chunk('PLTE', new Uint8Array(3))), withChunks(palette, palette.subarray(8, 33))]) {
+      expect(readable(twice)).toBeNull();
+      await expect(inspectImage(twice)).resolves.toEqual({ ok: false, reason: 'type' });
+      await expect(makeThumbnail(twice)).resolves.toBeNull();
+    }
   });
 
   it('keeps its orientation, and the first XMP, profile and EXIF it has', async () => {

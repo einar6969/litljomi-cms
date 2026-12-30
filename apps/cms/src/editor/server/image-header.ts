@@ -29,10 +29,11 @@ const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffse
 
 /**
  * The bytes of an image as sharp may be given them, or null for a file the server does not read:
- * anything but a JPEG, PNG or WebP, a WebP of more than MAX_WEBP_PIXELS, and a JPEG or WebP of more than
- * MAX_IMAGE_PARTS segments or frames. A JPEG ends where its picture does, and a PNG has one of each kind
- * of chunk and none of the optional ones the picture isn't drawn from, but for its EXIF and XMP. The
- * picture is the same. In time linear in the file's size; a damaged file is left for sharp to judge.
+ * anything but a JPEG, PNG or WebP, a WebP of more than MAX_WEBP_PIXELS, a JPEG or WebP of more than
+ * MAX_IMAGE_PARTS segments or frames, and a PNG that repeats a chunk it can't be drawn without. A JPEG
+ * ends where its picture does, and a PNG has one of each kind of optional chunk, and only those the
+ * picture is drawn from, its EXIF and its XMP. The picture is the same. In time linear in the file's
+ * size; a damaged file is left for sharp to judge.
  */
 export function readable(bytes: Uint8Array): Uint8Array | null {
   if (startsWith(bytes, [0xff, 0xd8])) return jpegToItsEnd(bytes);
@@ -76,11 +77,13 @@ const PNG_XMP = 'XML:com.adobe.xmp\0';
 
 /**
  * A PNG to its last chunk, with what the picture is drawn from, its EXIF and its XMP, and none of its
- * other optional chunks. Of each kind only the first is kept, but for the picture's data. A chunk the
- * picture can't be drawn without (its name starts with a capital) is kept whatever it is, and so is what
- * follows a chunk that is not whole.
+ * other optional chunks. Of each optional kind only the first is kept, but for an animation's data. A
+ * chunk the picture can't be drawn without (its name starts with a capital) is kept whatever it is, and so
+ * is what follows a chunk that is not whole. Null when such a chunk stands twice, but for the picture's
+ * data: that is an error in the file, which the public copy has too (lib/public-image.ts), so it is
+ * refused and not mended here.
  */
-function pngOfThePicture(bytes: Uint8Array): Uint8Array {
+function pngOfThePicture(bytes: Uint8Array): Uint8Array | null {
   const view = viewOf(bytes);
   const kept = new Uint8Array(bytes.byteLength);
   kept.set(bytes.subarray(0, 8));
@@ -95,7 +98,10 @@ function pngOfThePicture(bytes: Uint8Array): Uint8Array {
     const kind = xmp ? 'xmp' : type;
     const optional = (type & 0x20000000) !== 0;
     if (optional && !xmp && type !== PNG_EXIF && !PNG_KEPT.has(type)) continue;
-    if (seen.has(kind) && !PNG_REPEATED.has(type)) continue;
+    if (seen.has(kind) && !PNG_REPEATED.has(type)) {
+      if (optional) continue;
+      return null;
+    }
     seen.add(kind);
     kept.set(bytes.subarray(position, end), length);
     length += end - position;
