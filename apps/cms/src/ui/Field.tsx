@@ -11,6 +11,9 @@ import { LabelEnd } from './LabelEnd';
  */
 export type FieldNotice = { code: string; text: string; said?: string; elsewhere?: string };
 
+/** The code of a notice that says its field, inside a group, is what a refused publish is about: the frame then carries the mark (entry.css). */
+export const REFUSED_HERE = 'refusedHere';
+
 type Props = {
   label: string;
   /** The id of the control inside, as the label's `for`. */
@@ -174,6 +177,7 @@ export function FieldNotices({ id, notices: all }: { id: string; notices: readon
   const notices = all.filter(isDrawn);
   return (
     <>
+      {all.some((notice) => notice.code === REFUSED_HERE) ? <span hidden data-refused-here="" /> : null}
       {notices.length > 0 ? (
         <span id={fieldNoticeId(id)} className="fnotes">
           {notices.map((notice) => (

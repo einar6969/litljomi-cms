@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { FieldNotice } from '@/ui/Field';
+import { REFUSED_HERE, type FieldNotice } from '@/ui/Field';
 import type { FieldDescriptor } from './descriptors';
 import { fieldNotices, helpLines, lengthMarks, NO_SIBLINGS, placeholderNotice, type Siblings } from './guide';
 
@@ -20,6 +20,8 @@ export type RefusedHere = {
   lines: string;
   /** The id of the control whose excess a line says now („Textinn er 12 stöfum of langur …“); null when none does. */
   excess: string | null;
+  /** The ids of the controls inside a group that the lines are about: each is marked where it stands. */
+  at: ReadonlySet<string>;
 };
 
 /** The refusal's lines under the field it wraps; null when there are none. */
@@ -34,8 +36,9 @@ export const Refused = createContext<RefusedHere | null>(null);
 export function useRefused(id: string): { excess: boolean; described: readonly FieldNotice[] } {
   const here = useContext(Refused);
   const excess = here !== null && here.excess === id;
-  const lines = here !== null && (excess || here.control === id) ? here.lines : null;
-  return useMemo(() => ({ excess, described: lines === null ? [] : [{ code: 'refused', text: '', elsewhere: lines }] }), [excess, lines]);
+  const marked = here !== null && here.at.has(id);
+  const lines = here !== null && (excess || marked || here.control === id) ? here.lines : null;
+  return useMemo(() => ({ excess, described: lines === null ? [] : [{ code: marked ? REFUSED_HERE : 'refused', text: '', elsewhere: lines }] }), [excess, marked, lines]);
 }
 
 /** How long the typing has paused before a notice about a half-typed value (a format) is shown. */

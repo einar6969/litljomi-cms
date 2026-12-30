@@ -206,6 +206,13 @@ describe('a version opened', () => {
     expect(readSetAhead).toHaveBeenCalledTimes(1);
   });
 
+  it('says the same of a publication, and of no other version', async () => {
+    const readSetAhead = vi.fn(async () => new Set(['b']) as ReadonlySet<string>);
+    await render({ readSetAhead });
+    expect(rows().map(by)).toEqual([`Jóna Jónsdóttir birti, ${t.publish.schedule.ahead}`, 'Þú birtir']);
+    expect(readSetAhead).toHaveBeenCalledTimes(1);
+  });
+
   it('what the site shows is proven only by the site, and withdrawn once the entry is', async () => {
     await render({ request: requestRow('b', { ...NOT_CONFIRMED, live_retrying: true }) });
     await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));

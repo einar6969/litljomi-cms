@@ -953,7 +953,7 @@ const refusalId = (key: string, index: number) => `field-${key}-refusal-${index}
 
 /** What the field's own controls are told of the refusal's lines under it, or null when it has none. */
 const refusedAtControl = (key: string, problems: readonly RefusedField[] | undefined): RefusedHere | null =>
-  problems ? { control: `field-${key}`, lines: problems.map((_, i) => refusalId(key, i)).join(' '), excess: problems.find((p) => p.excess !== undefined)?.excess ?? null } : null;
+  problems ? { control: `field-${key}`, lines: problems.map((_, i) => refusalId(key, i)).join(' '), excess: problems.find((p) => p.excess !== undefined)?.excess ?? null, at: new Set(problems.flatMap((p) => p.at ?? [])) } : null;
 
 const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
 

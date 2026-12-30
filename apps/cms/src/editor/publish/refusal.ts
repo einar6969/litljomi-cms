@@ -5,7 +5,7 @@
 import { isSingular } from '../overview';
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
-import { anchor, pathNow } from './places';
+import { anchor, locate, pathNow } from './places';
 import { refusedReferences, type PublicationStatusRow, type RefusedReference } from './status';
 
 /** One place the strip links to: a field, or one item of a list field. */
@@ -28,6 +28,8 @@ export type RefusedField = {
    * text inside a group: the line stands under the group, and the notice says which text it is.
    */
   excess?: string;
+  /** In a group: the ids of the controls inside it that the refusal is about, so that they alone are marked, not the whole group. */
+  at?: readonly string[];
 };
 
 export type Issue = { code: string; path: readonly (string | number)[] };
@@ -36,6 +38,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 // A reference's location as the database records it: `$."field"[2]."value"…` (status.ts, REF_FIELD).
 const REF_FIELD = /^\$\."([A-Za-z0-9_-]{1,64})"(?:\[(\d{1,6})\])?/;
+/** The same location as a path: each quoted key and each position in turn. */
+const refPath = (path: string): (string | number)[] => [...path.matchAll(/\."([^"]*)"|\[(\d{1,6})\]/g)].map((step) => step[1] ?? Number(step[2]));
 
 const r = () => t.publish.refusal;
 
@@ -192,17 +196,28 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
   const found = new Map<string, RefusedField>();
   let unplaced = false;
   let settled = false;
-  const add = (key: string, item: number | undefined, line: string, numbered = false, excess?: string) => {
+  /** The control inside a group that a path leads to, by its id in the form; none where an item on the way is gone. */
+  const inGroup = (path: Issue['path']): string | undefined => {
+    if (!data || !asRefused || byKey.get(path[0] as string)?.kind !== 'group') return undefined;
+    const steps = anchor(path, asRefused);
+    const place = steps && locate(fields, steps, data);
+    return place && place !== 'gone' ? place.controlId : undefined;
+  };
+  const add = (key: string, item: number | undefined, line: string, { numbered = false, excess, at }: { numbered?: boolean; excess?: string | undefined; at?: string | undefined }) => {
     const field = byKey.get(key);
     if (!field) {
       unplaced = true;
       return;
     }
-    // One line per place: the first problem found there.
+    // One line per place: the first problem found there. In a group every control named is marked.
     const id = item === undefined ? key : `${key}:${item}`;
-    if (found.has(id)) return;
+    const before = found.get(id);
+    if (before) {
+      if (at !== undefined) found.set(id, { ...before, at: [...(before.at ?? []), at] });
+      return;
+    }
     const name = item === undefined ? field.label : t.editor.list.item.replace('{label}', field.label).replace('{n}', String(item + 1));
-    found.set(id, { key, ...(item === undefined ? {} : { item }), name, line, ...(numbered ? { numbered: true as const } : {}), ...(excess === undefined ? {} : { excess }) });
+    found.set(id, { key, ...(item === undefined ? {} : { item }), name, line, ...(numbered ? { numbered: true as const } : {}), ...(excess === undefined ? {} : { excess }), ...(at === undefined ? {} : { at: [at] }) });
   };
   const issues = issuesOf(error);
   if (Array.isArray(error.issues) && issues.length < error.issues.length) unplaced = true;
@@ -219,7 +234,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
     }
     const item = field.kind === 'list' && typeof issue.path[1] === 'number' ? issue.path[1] : undefined;
     const problem = problemOf(field, issue, data);
-    add(key, item, problem.line, isEmptyItem(field, issue), problem.excess && field.kind !== 'group' ? `field-${issue.path.join('-')}` : undefined);
+    add(key, item, problem.line, { numbered: isEmptyItem(field, issue), excess: problem.excess && field.kind !== 'group' ? `field-${issue.path.join('-')}` : undefined, at: inGroup(issue.path) });
   }
   for (const ref of refusedReferences(error)) {
     const match = REF_FIELD.exec(ref.path);
@@ -228,7 +243,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
       unplaced = true;
       continue;
     }
-    add(match[1]!, match[2] === undefined ? undefined : Number(match[2]), line);
+    add(match[1]!, match[2] === undefined ? undefined : Number(match[2]), line, { at: inGroup(refPath(ref.path)) });
   }
   if (unplaced) return null;
   if (found.size === 0) return settled ? [] : null;

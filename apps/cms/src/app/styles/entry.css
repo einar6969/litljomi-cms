@@ -1003,9 +1003,9 @@
     height: 14px;
   }
 
-  [data-refused] > .as-one > .fld :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select),
-  [data-refused] > .as-one > .fld .drop,
-  [data-refused] > .as-one > .fld .seg {
+  /* A list marks the item the refusal names (below, and in lists.css) and a group the control inside it, never all they hold. */
+  :is([data-refused]:not([data-kind='list'], [data-kind='group']) > .as-one > .fld, [data-refused][data-kind='group'] .fld:has(> [data-refused-here]))
+    :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select, .drop, .seg) {
     border-color: var(--danger);
     background-color: var(--danger-bg);
   }

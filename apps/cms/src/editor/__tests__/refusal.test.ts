@@ -42,6 +42,26 @@ describe('refusedFields (R16)', () => {
     ]);
   });
 
+  it('names the controls inside a group that it is about, wherever their items stand now, and none that is gone', () => {
+    const video = (key: string) => ({ _key: key, value: { provider: 'youtube', url: '', title: '' } });
+    const fields: FieldDescriptor[] = [
+      { key: 'program', kind: 'group', label: 'Dagskrá', required: false, fields: [
+        { key: 'intro', kind: 'text', label: 'Inngangur', required: true },
+        { key: 'videos', kind: 'list', label: 'Myndbönd', required: false, of: { key: 'videos', kind: 'video', label: 'Myndband', required: true } },
+        { key: 'related', kind: 'list', label: 'Tengt', required: false, of: { key: 'related', kind: 'reference', label: 'Tengt', required: true, to: ['event'] } },
+      ] },
+    ];
+    const then = { program: { videos: [video('a'), video('b')], related: [{ _key: 'r', value: { id: 'x' } }] } };
+    const now = { program: { videos: [video('b'), video('a')], related: then.program.related } };
+    const at = (refusal: PublicationStatusRow, data: Record<string, unknown>) => refusedFields(refusal, fields, ['program'], () => 'REF LINE', data, then)?.map((f) => [f.line, f.at]);
+    const two = issues(['custom', ['program', 'videos', 1, 'value', 'url']], ['invalid_type', ['program', 'intro']]);
+    expect(at(two, now)).toEqual([[t.editor.video.unknown, ['field-program-videos-b-url', 'field-program-intro']]]);
+    expect(at(two, { program: { videos: [video('a')] } })).toEqual([[t.editor.video.unknown, ['field-program-intro']]]);
+    expect(at(issues(['invalid_type', ['program']]), now)).toEqual([[r.required, ['field-program']]]);
+    const reference = row({ code: 'invalid_reference', refs: [{ path: '$."program"."related"[0]."value"', kind: 'entry', id: '00000000-0000-4000-8000-0000000000a1', reason: 'unpublished' }] });
+    expect(at(reference, now)).toEqual([['REF LINE', ['field-program-related-r']]]);
+  });
+
   it('never shows an issue message or a value', () => {
     const text = JSON.stringify(map(issues(['invalid_type', ['kind']], ['too_big', ['title']], ['invalid_union', ['mapUrl']])));
     expect(text).not.toContain('SECRET');
