@@ -35,6 +35,15 @@ async function reader(browser: Browser, address: string, viewport = { width: 128
   return page;
 }
 
+/** Opens the preview from the reader's page, in a tab of its own; the reader goes back to the page. */
+async function openPreview(page: Page, title: string): Promise<void> {
+  const opens = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: r.open }).click();
+  const preview = await opens;
+  await expect(preview.getByRole('heading', { name: title })).toBeVisible();
+  await preview.close();
+}
+
 async function share(page: Page, question?: string): Promise<string> {
   await chooseFromMenu(page, s.menu);
   if (question) await dialog(page).getByLabel(s.question).fill(question);
@@ -95,7 +104,7 @@ test('a link shows the draft that was shared, takes an answer, follows a newer d
 
   // The newest draft, when the editor says so; an answer to the older one is refused, and what was typed stays.
   const late = await reader(browser, address);
-  await expect(late.getByText(question)).toBeVisible();
+  await openPreview(late, first);
   await chooseFromMenu(page, s.menu);
   await dialog(page).getByRole('button', { name: s.update }).click();
   await expect(dialog(page).getByText(s.updated)).toBeVisible();
@@ -104,9 +113,7 @@ test('a link shows the draft that was shared, takes an answer, follows a newer d
   await late.getByRole('button', { name: r.send }).click();
   await expect(late.getByText(r.changed)).toBeVisible();
   await expect(late.getByLabel(r.name)).toHaveValue('Páll');
-  const again = late.context().waitForEvent('page');
-  await late.getByRole('button', { name: r.open }).click();
-  await expect((await again).getByRole('heading', { name: second })).toBeVisible();
+  await openPreview(late, second);
   await late.getByRole('button', { name: r.send }).click();
   await expect(late.getByRole('heading', { name: r.thanks })).toBeVisible();
 
@@ -123,12 +130,60 @@ test('a link shows the draft that was shared, takes an answer, follows a newer d
   await expect(card(page).getByTestId('preview-answer')).toHaveCount(1);
 });
 
+test('an answer is to the version that was seen: none before the preview is opened, and none to a newer one', async ({ page, browser }) => {
+  test.setTimeout(5 * 60_000);
+  await ensureDemoSite(page);
+  const tag = randomBytes(3).toString('hex');
+  const [monday, tuesday] = [`Mánudagur ${tag}`, `Þriðjudagur ${tag}`];
+  await newDemoEvent(page, monday);
+  const outside = await reader(browser, await share(page));
+  let answers = 0;
+  outside.on('request', (request) => (answers += request.url().endsWith('/api/shared-preview/answer') ? 1 : 0));
+  const send = outside.getByRole('button', { name: r.send });
+  const fill = async () => {
+    await outside.getByText(r.ok, { exact: true }).click();
+    await outside.getByLabel(r.name).fill('Jóna');
+  };
+
+  await fill();
+  await expect(outside.getByText(r.openFirst)).toBeVisible();
+  await send.click();
+  await expect(outside.getByRole('button', { name: r.open })).toBeFocused();
+  await openPreview(outside, monday);
+  await expect(outside.getByText(r.openFirst)).toHaveCount(0);
+
+  // The link shows a newer draft before the reader has answered, and the reader comes back to the page.
+  await page.getByLabel(TITLE).fill(tuesday);
+  await expect(card(page)).toContainText(s.older);
+  await chooseFromMenu(page, s.menu);
+  await dialog(page).getByRole('button', { name: s.update }).click();
+  await expect(dialog(page).getByText(s.updated)).toBeVisible();
+  await outside.reload();
+  await expect(outside.getByText(r.changed)).toBeVisible();
+  await fill();
+  await send.click();
+  await expect(outside.getByRole('button', { name: r.open })).toBeFocused();
+  expect(answers).toBe(0);
+  await openPreview(outside, tuesday);
+  await send.click();
+  await expect(outside.getByRole('heading', { name: r.thanks })).toBeVisible();
+  expect(answers).toBe(1);
+});
+
 test('on a phone the page fits, and all of it is reached by the keyboard', async ({ page, browser }) => {
-  test.setTimeout(3 * 60_000);
-  await newDemoEvent(page, `Lesið í síma ${randomBytes(3).toString('hex')}`);
+  test.setTimeout(5 * 60_000);
+  await ensureDemoSite(page);
+  const title = `Lesið í síma ${randomBytes(3).toString('hex')}`;
+  await newDemoEvent(page, title);
   const phone = await reader(browser, await share(page), { width: 375, height: 812 });
   await expect(phone.getByText(s.questionDefault)).toBeVisible();
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  const opens = phone.context().waitForEvent('page');
+  await phone.getByRole('button', { name: r.open }).focus();
+  await phone.keyboard.press('Enter');
+  const preview = await opens;
+  await expect(preview.getByRole('heading', { name: title })).toBeVisible();
+  await preview.close();
   await phone.getByRole('radio', { name: r.ok }).focus();
   await phone.keyboard.press('Space');
   await phone.getByLabel(r.name).focus();

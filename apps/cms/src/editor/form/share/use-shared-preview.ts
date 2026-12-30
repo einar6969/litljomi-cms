@@ -87,10 +87,10 @@ export function useSharedPreview({
   // An answer to a read that began before something was changed says what was, not what is.
   const changes = useRef(0);
 
-  const take = (found: Shared | null) => {
+  const take = (found: Shared | null, known: (before: Shared) => Shared) => {
     changes.current += 1;
     setRead(found !== null);
-    if (found !== null) setShared(found);
+    setShared((before) => found ?? known(before));
   };
   const readAgain = useCallback(async () => {
     if (entryId === null) return;
@@ -101,7 +101,8 @@ export function useSharedPreview({
     if (found !== null) setShared(found);
   }, [entryId, tenant.id, load]);
 
-  const act = async <R extends ShareResult>(call: (entry: { tenant: string; userId: string; entryId: string }) => Promise<R>, words: string, saveFirst = false): Promise<Extract<R, { ok: true }> | null> => {
+  // `known`: what the change itself says of the link and the answers, for when they could not be read after it.
+  const act = async <R extends ShareResult>(call: (entry: { tenant: string; userId: string; entryId: string }) => Promise<R>, words: string, known: (before: Shared) => Shared, saveFirst = false): Promise<Extract<R, { ok: true }> | null> => {
     if (sending.current || entryId === null) return null;
     sending.current = true;
     setBusy(true);
@@ -118,7 +119,7 @@ export function useSharedPreview({
         if (result.code === 'not_open') void readAgain();
         return null;
       }
-      take(result.shared);
+      take(result.shared, known);
       setSaid(words);
       return result as Extract<R, { ok: true }>;
     } catch {
@@ -131,7 +132,7 @@ export function useSharedPreview({
   };
 
   const make = async (question: string) => {
-    const result = await act((entry) => sharePreviewAction({ ...entry, version: savedVersion(), question }), '', true);
+    const result = await act((entry) => sharePreviewAction({ ...entry, version: savedVersion(), question }), '', (before) => ({ ...before, link: null }), true);
     if (result === null) return false;
     setMade(sharedPreviewAddress(window.location.origin, result.key));
     return true;
@@ -146,6 +147,14 @@ export function useSharedPreview({
     void readAgain();
   }, [forget, readAgain]);
 
+  // On a page left open the link ends when its days are over. (Seven days are within what a timer takes.)
+  const endsAt = shared.link?.ends_at;
+  useEffect(() => {
+    if (endsAt === undefined) return;
+    const over = setTimeout(() => setShared((before) => (before.link?.ends_at === endsAt ? { ...before, link: null } : before)), Math.max(0, Date.parse(endsAt) - Date.now()));
+    return () => clearTimeout(over);
+  }, [endsAt]);
+
   // An entry made on this page has nothing shared: what was read for no entry stands.
   useEffect(() => setProblem(null), [version]);
 
@@ -159,9 +168,9 @@ export function useSharedPreview({
     said,
     made,
     make,
-    update: async () => (await act((entry) => updateSharedPreviewAction({ ...entry, version: savedVersion() }), s.updated, true)) !== null,
-    close: async () => (await act(closeSharedPreviewAction, s.closed)) !== null,
-    remove: async (answer) => (await act((entry) => removePreviewAnswerAction({ ...entry, answerId: answer.id }), s.removed)) !== null,
+    update: async () => (await act((entry) => updateSharedPreviewAction({ ...entry, version: savedVersion() }), s.updated, (before) => ({ ...before, link: before.link && { ...before.link, draft_version: savedVersion() } }), true)) !== null,
+    close: async () => (await act(closeSharedPreviewAction, s.closed, (before) => ({ ...before, link: null }))) !== null,
+    remove: async (answer) => (await act((entry) => removePreviewAnswerAction({ ...entry, answerId: answer.id }), s.removed, (before) => ({ ...before, answers: before.answers.filter((a) => a.id !== answer.id) }))) !== null,
     opened,
     forget,
   };

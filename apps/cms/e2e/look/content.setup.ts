@@ -234,6 +234,8 @@ test('content on demo', async ({ page }) => {
   writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
   // Two answers by the reader's own page, and the draft changed after them.
   const r = t.sharedPreview.reader;
+  // An answer needs the preview opened first. No site is up here, so another page stands in for it.
+  await page.route('**/api/shared-preview/open', (route) => route.fulfill({ json: { url: new URL('/login', page.url()).href, copy: 1 } }));
   for (const [name, verdict, field, comment] of [
     ['Jóna Jónsdóttir', r.change, r.whatChange, 'Tónleikarnir byrja klukkan átta en ekki sjö. Annað er rétt.'],
     ['Páll Pálsson', r.ok, r.comment, ''],
@@ -241,6 +243,9 @@ test('content on demo', async ({ page }) => {
     // A new page each time: the same address with another fragment is no load.
     await page.goto('about:blank');
     await page.goto(link.path);
+    const preview = page.waitForEvent('popup');
+    await page.getByRole('button', { name: r.open }).click();
+    await (await preview).close();
     await page.getByText(verdict, { exact: true }).click();
     await page.getByLabel(r.name).fill(name);
     await page.getByLabel(field).fill(comment);

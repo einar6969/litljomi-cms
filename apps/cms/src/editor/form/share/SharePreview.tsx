@@ -141,7 +141,7 @@ function Ask({ sharing, blocked, cancel, act }: { sharing: SharedPreview; blocke
   return (
     <>
       <p>{s.intro}</p>
-      <Field label={s.question} htmlFor={id} help={s.rules} error={empty ? s.errors.question : undefined}>
+      <Field label={s.question} htmlFor={id} help={`${s.rules} ${sharing.shared.link ? s.endsThis : s.endsAny}`} error={empty ? s.errors.question : undefined}>
         <textarea
           id={id}
           rows={2}
@@ -185,6 +185,15 @@ export function SharePreviewQuestion({ sharing, blocked, close, lock }: { sharin
   const inside = useRef<HTMLDivElement>(null);
   const { shared, busy, made } = sharing;
   const { link, answers } = shared;
+  // What was pressed goes with the view it was in: the focus stays in the dialog. (A link just made takes it to „Afrita hlekk“.)
+  const view = made ? 'made' : !link || another ? 'ask' : link.draft_version === sharing.version ? 'newest' : 'older';
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    const at = document.activeElement;
+    if (at === null || at.contains(inside.current)) inside.current?.focus();
+  }, [view]);
   const act = async (work: () => Promise<boolean>) => {
     lock(true);
     const done = await work();

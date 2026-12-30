@@ -143,6 +143,70 @@ describe('the dialog, with a link open', () => {
   });
 });
 
+describe('what is known when it could not be read after a change', () => {
+  it('a link that was closed is not open', async () => {
+    await show({ link: LINK, answers: [answer()] }, true);
+    actions.closeSharedPreviewAction.mockResolvedValue({ ok: true, shared: null });
+    await act(async () => void (await state.close()));
+    expect(state.shared).toEqual({ link: null, answers: [answer()] });
+    expect(state.read).toBe(false);
+    expect(container.textContent).not.toContain('Hlekkurinn er opinn til');
+  });
+  it('one that was updated shows the newest draft, and a removed answer is gone', async () => {
+    await show({ link: LINK, answers: [answer()] }, true);
+    await act(async () => setVersion(5));
+    actions.updateSharedPreviewAction.mockResolvedValue({ ok: true, shared: null });
+    await act(async () => void (await state.update()));
+    expect(state.shared.link!.draft_version).toBe(5);
+    actions.removePreviewAnswerAction.mockResolvedValue({ ok: true, shared: null });
+    await act(async () => void (await state.remove(answer())));
+    expect(state.shared.answers).toEqual([]);
+  });
+});
+
+it('a page left open past the seven days says that no link is open', async () => {
+  await show({ link: LINK, answers: [answer()] }, true);
+  await act(async () => void (await vi.advanceTimersByTimeAsync(Date.parse(LINK.ends_at) - NOW - 1000)));
+  expect(container.textContent).toContain('Hlekkurinn er opinn til');
+  await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+  expect(container.textContent).toContain(s.shut);
+  expect(container.querySelectorAll('[data-testid="preview-answer"]')).toHaveLength(1);
+});
+
+it('says that a new link ends the one that is open, also where the page may not know of it', async () => {
+  await show('unread');
+  expect(container.textContent).toContain(s.endsAny);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await show({ link: LINK, answers: [] });
+  expect(container.textContent).not.toContain(s.endsThis);
+  await click(s.another);
+  expect(container.textContent).toContain(s.endsThis);
+});
+
+it('keeps the focus in the dialog when what was pressed goes', async () => {
+  const inside = () => container.querySelector('.dlg-ask');
+  const press = async (words: string) => {
+    button(words)!.focus();
+    await click(words);
+  };
+  await show({ link: LINK, answers: [] });
+  await act(async () => setVersion(5));
+  actions.updateSharedPreviewAction.mockResolvedValue({ ok: true, shared: { link: { ...LINK, draft_version: 5 }, answers: [] } });
+  await press(s.update);
+  expect(document.activeElement).toBe(inside());
+  await press(s.another);
+  expect(document.activeElement).toBe(inside());
+  await press(s.back);
+  expect(document.activeElement).toBe(inside());
+  actions.closeSharedPreviewAction.mockResolvedValue({ ok: true, shared: NOTHING });
+  await press(s.close);
+  expect(document.activeElement).toBe(inside());
+  actions.sharePreviewAction.mockResolvedValue({ ok: true, key: KEY, shared: { link: LINK, answers: [] } });
+  await press(s.make);
+  expect(document.activeElement).toBe(button(s.copy));
+});
+
 describe('the answers', () => {
   it('are plain text, by the name as it was typed, and say when the draft has changed since', async () => {
     await show({ link: LINK, answers: [answer()] }, true);

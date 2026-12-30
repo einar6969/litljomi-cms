@@ -1430,6 +1430,7 @@ export const is = {
     noSearchDescription: 'Engin lýsing fylgir í leit. Leitarvélin velur þá texta af síðunni.',
     inexact: 'Útlitið er nálgun. Þjónustur stytta langa texta og geta sýnt eldri mynd um tíma.',
     failed: 'Ekki tókst að lesa síðuna. Reyndu aftur.',
+    off: 'Þetta er ekki í boði fyrir þennan vef.',
   },
   // M3-12: the editor's preview button and its failures.
   preview: {
@@ -1463,6 +1464,9 @@ export const is = {
     question: 'Spurning til þess sem les yfir',
     questionDefault: 'Er í lagi að birta þetta svona?',
     rules: 'Hlekkurinn gildir í sjö daga. Allir sem hafa hann geta opnað forskoðunina og svarað.',
+    // Where the page knows of no open link, which a colleague may have made; and where it knows of one.
+    endsAny: 'Ef annar hlekkur er opinn fyrir þessa færslu lokast hann þegar þú býrð til nýjan.',
+    endsThis: 'Hlekkurinn sem er opinn núna lokast þegar þú býrð til nýjan.',
     make: 'Búa til hlekk',
     // Once it is made. {when}: „6. janúar kl. 14:20“.
     made: 'Hlekkurinn er tilbúinn. Afritaðu hann núna, því hann sést ekki aftur eftir að þú lokar þessum glugga.',
@@ -1515,7 +1519,6 @@ export const is = {
       question: 'Spurningin til þín',
       open: 'Opna forskoðun',
       opening: 'Opnar forskoðun…',
-      openLabel: 'Opna forskoðun (opnast í nýjum flipa)',
       openAgain: 'Opna forskoðun aftur',
       note: 'Forskoðunin sýnir efnið áður en það er birt og getur verið ólík því sem er á vefnum núna.',
       answer: 'Svarið þitt',
@@ -1533,7 +1536,8 @@ export const is = {
       again: 'Senda annað svar',
       ended: 'Þessi hlekkur er ekki lengur opinn',
       endedBody: 'Hafðu samband við þann sem sendi þér hann ef þú þarft nýjan.',
-      changed: 'Forskoðuninni var breytt eftir að þú opnaðir þessa síðu. Opnaðu hana aftur áður en þú svarar.',
+      openFirst: 'Opnaðu forskoðunina og skoðaðu hana áður en þú sendir svar.',
+      changed: 'Forskoðuninni hefur verið breytt síðan þú opnaðir hana. Opnaðu hana aftur og skoðaðu nýju útgáfuna áður en þú sendir svar.',
       full: 'Ekki er hægt að senda fleiri svör með þessum hlekk.',
       unavailable: 'Ekki er hægt að sýna forskoðunina núna. Reyndu aftur síðar eða láttu þann sem sendi þér hlekkinn vita.',
       failed: 'Þetta tókst ekki. Athugaðu nettenginguna og reyndu aftur.',
