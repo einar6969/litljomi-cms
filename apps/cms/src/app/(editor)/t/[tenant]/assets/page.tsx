@@ -6,20 +6,23 @@ import { SearchShortcut } from '@/editor/SearchShortcut';
 import { StatusTabs } from '@/editor/StatusTabs';
 import { SubmitOnChange } from '@/editor/media/SubmitOnChange';
 import { AssetPanel } from '@/editor/media/AssetPanel';
+import { LibraryByEntry } from '@/editor/media/LibraryByEntry';
 import type { LibraryFile } from '@/editor/media/LibraryFiles';
 import { LibrarySelect } from '@/editor/media/LibrarySelect';
-import { libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, mayHideNewest, MAX_LIBRARY_PAGE, newestHref, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
+import { isByEntry, libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, mayHideNewest, MAX_LIBRARY_PAGE, newestHref, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
 import { featureEnabled } from '@/editor/server/feature-switch';
-import { assetUse, countLibraryFiles, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts } from '@/editor/server/library';
+import { assetUse, countLibraryFiles, loadLibraryByEntry, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts, type ListedFile } from '@/editor/server/library';
 import { readFilePublication } from '@/editor/media/publication-reads';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
+import { entryName } from '@/editor/entry-name';
+import { entryHref } from '@/editor/entry-url';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getModule, getType } from '@/modules/registry';
+import { getModule } from '@/modules/registry';
 import { HelpLink } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
@@ -50,7 +53,7 @@ const takesDocuments = (slug: string) => supportsDocuments(getModule(slug) ?? { 
 const libraryTitle = (slug: string) => (takesDocuments(slug) ? t.library.titleDocuments : t.library.title);
 
 // The media library (docs-1.0:docs/plans/media-library.md section 6, slices L4 and L5): all of a tenant's
-// files, newest first, in a grid or a table, with a search, two quick filters, a sort and a page
+// files, newest first, in a grid or a table, or under the entries that use them (MD-05), with a search, two quick filters, a sort and a page
 // of 60 at a time; a file's details in a panel beside them (`?file=`), and an upload of several
 // files at once, after which the view in use is read again as it was. Rendered on the server with the state in the URL, like the entry list, so a view
 // can be reloaded and shared and the search works before JavaScript loads. The tenant is resolved
@@ -74,11 +77,15 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   // The automatic releases word the panel's note and decide whether the line after a save and the
   // cards' badges say where a change is (stage 6); the undo has its own switch. Both fail closed (off),
   // and so does a failed read of the badges: no card has one.
+  const byEntry = isByEntry(state);
   const [summary, listed, detail, counts, autoReleases, undo, badgeRows] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
-    loadLibraryFiles(client, tenant.id, state),
+    byEntry ? loadLibraryByEntry(client, tenant.id, state) : loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
-    countLibraryFiles(client, tenant.id, state.q, tabFilters),
+    // By entry, a search also finds a file by its entry's title and a file stands under each of its
+    // entries, which a count of files does not follow: the tabs then have none, the sections their own.
+    // Nor under „Ónotaðar“, which lists files but leads back to the entries.
+    state.view === 'entries' ? tabFilters.map(() => null) : countLibraryFiles(client, tenant.id, state.q, tabFilters),
     featureEnabled(client, 'shared_releases', tenant.id),
     state.file === null ? false : featureEnabled(client, 'asset_undo', tenant.id),
     readFilePublication(client, tenant.id).catch(() => null),
@@ -89,8 +96,8 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     href: href({ filter, page: 1, file: null }),
     current: state.filter === filter,
   }));
-  const usageCounts = state.view === 'list' ? await loadUsageCounts(client, tenant.id, listed.files.map((f) => f.id)) : null;
-  const files: LibraryFile[] = listed.files.map((f) => ({
+  const usageCounts = 'files' in listed && state.view === 'list' ? await loadUsageCounts(client, tenant.id, listed.files.map((f) => f.id)) : null;
+  const shown = (f: ListedFile): LibraryFile => ({
     id: f.id,
     href: href({ file: f.id }),
     filename: f.filename,
@@ -104,7 +111,19 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     uploaded: formatUploadDate(f.created_at),
     thumbUrl: f.thumb_path === null ? null : (listed.thumbUrls.get(f.thumb_path) ?? null),
     usage: usageCounts?.get(f.id) ?? null,
-  }));
+  });
+  const files = 'files' in listed ? listed.files.map(shown) : [];
+  const entries =
+    'entries' in listed
+      ? listed.entries.map((e) => ({
+          entryId: e.entryId,
+          href: entryHref(tenant.slug, e.type, { id: e.entryId }),
+          ...entryName(tenant.slug, e.type, e.title),
+          count: e.whole ? e.files.length : null,
+          files: e.files.map(shown),
+        }))
+      : [];
+  const badges = autoReleases && badgeRows !== null ? { tenantId: tenant.id, rows: badgeRows } : undefined;
 
   const empty = summary.files === 0;
   const openFile = detail === null ? null : state.file;
@@ -146,10 +165,17 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               <SearchField id="library-search" name="q" label={t.library.search} placeholder={t.library.searchShort} maxLength={MAX_QUERY_LENGTH} defaultValue={state.q} shortcut />
               {state.filter ? <input type="hidden" name="filter" value={state.filter} /> : null}
               {state.view !== 'grid' ? <input type="hidden" name="view" value={state.view} /> : null}
-              <label htmlFor="library-sort" className="sr-only">
-                {t.library.sort.label}
-              </label>
-              <SubmitOnChange id="library-sort" name="sort" defaultValue={state.sort} options={LIBRARY_SORTS.map((sort) => ({ value: sort, label: t.library.sort[sort] }))} />
+              {byEntry ? (
+                // The entries have an order of their own; the files' is kept for the other views.
+                state.sort !== 'newest' ? <input type="hidden" name="sort" value={state.sort} /> : null
+              ) : (
+                <>
+                  <label htmlFor="library-sort" className="sr-only">
+                    {t.library.sort.label}
+                  </label>
+                  <SubmitOnChange id="library-sort" name="sort" defaultValue={state.sort} options={LIBRARY_SORTS.map((sort) => ({ value: sort, label: t.library.sort[sort] }))} />
+                </>
+              )}
             </form>
             {state.q ? (
               <Link href={href({ q: '', page: 1, file: null })} className="list-clear">
@@ -157,11 +183,14 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               </Link>
             ) : null}
             <span className="views">
-              <Link href={href({ view: 'grid' })} className="icbtn" aria-label={t.library.view.grid} aria-current={state.view === 'grid' ? 'true' : undefined}>
+              <Link href={href({ view: 'grid', page: 1 })} className="icbtn" aria-label={t.library.view.grid} aria-current={state.view === 'grid' ? 'true' : undefined}>
                 <Icon name="grid" />
               </Link>
-              <Link href={href({ view: 'list' })} className="icbtn" aria-label={t.library.view.list} aria-current={state.view === 'list' ? 'true' : undefined}>
+              <Link href={href({ view: 'list', page: 1 })} className="icbtn" aria-label={t.library.view.list} aria-current={state.view === 'list' ? 'true' : undefined}>
                 <Icon name="bulletList" />
+              </Link>
+              <Link href={href({ view: 'entries', page: 1 })} className="icbtn" aria-label={t.library.view.entries} aria-current={state.view === 'entries' ? 'true' : undefined}>
+                <Icon name="layers" />
               </Link>
             </span>
             </div>
@@ -178,7 +207,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
                 </p>
                 <UploadTrigger />
               </div>
-            ) : files.length === 0 ? (
+            ) : files.length + entries.length === 0 ? (
               <div className="card empty">
                 <p>{t.library.none}</p>
                 <Link href={libraryHref(base, { ...state, q: '', filter: null, page: 1, file: null })} className="inline-flex min-h-[44px] items-center px-2">
@@ -187,13 +216,11 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               </div>
             ) : (
               <>
-                <LibrarySelect
-                  tenantSlug={tenant.slug}
-                  view={state.view}
-                  files={files}
-                  activeId={openFile}
-                  publication={autoReleases && badgeRows !== null ? { tenantId: tenant.id, rows: badgeRows } : undefined}
-                />
+                {byEntry ? (
+                  <LibraryByEntry entries={entries} activeId={openFile} publication={badges} />
+                ) : (
+                  <LibrarySelect tenantSlug={tenant.slug} view={state.view} files={files} activeId={openFile} publication={badges} />
+                )}
                 {listed.hasMore && state.page < MAX_LIBRARY_PAGE ? (
                   <Link href={href({ page: state.page + 1, file: null })} className="btn btn-line lib-more" scroll={false}>
                     {t.library.more}
@@ -209,7 +236,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               key={detail.file.id}
               file={detail.file}
               url={detail.url}
-              usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof, autoReleases ? detail.publication : undefined))}
+              usage={detail.usage.map((row) => assetUse(row, tenant.slug, detail.proof, autoReleases ? detail.publication : undefined))}
               originalHref={`${base}/${detail.file.id}/original`}
               closeHref={closeHref}
               trash={{ tenantSlug: tenant.slug, libraryHref: closeHref }}

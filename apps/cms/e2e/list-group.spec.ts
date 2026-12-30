@@ -5,7 +5,6 @@
 // twelve files at once from the library picker, uploaded inside it, in the order chosen; they are
 // reordered, published and read back from the bundle; and the same is done with the keyboard only.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator } from '@playwright/test';
 import { t } from '../src/i18n/is';
@@ -15,6 +14,7 @@ import { createEvent, pickReference, referenceButton } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -83,7 +83,6 @@ test('a group with a list: add, fill in, reorder by keyboard and remove, each au
   await expect(highlights.locator('[data-item-key]')).toHaveCount(1);
 });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const UPLOADED = { timeout: 60_000 };
 /** The worker's build and pointer write (the publish spec waits up to this long for a release). */
 const RELEASED = { timeout: 120_000, intervals: [1000] };
@@ -133,7 +132,7 @@ test('a list of images takes twelve files from the library at once, in the order
   await test.step('upload twelve inside the picker: they arrive selected, in the order chosen', async () => {
     await gallery.getByRole('button', { name: t.editor.gallery.add }).click();
     await expect(picker.getByRole('heading', { level: 2 })).toHaveText(t.picker.titleMany);
-    await picker.locator('input[type="file"]').setInputFiles(names.map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
+    await picker.locator('input[type="file"]').setInputFiles(names.map((name) => ({ name, mimeType: 'image/jpeg', buffer: rugbraud() })));
     await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '12'), UPLOADED);
     await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '12'));
     await picker.getByRole('button', { name: t.picker.confirmMany.replace('{n}', '12') }).click();
@@ -173,7 +172,7 @@ test('a list of images from the library with the keyboard only', async ({ page }
 
   // Two files of this run, uploaded in the picker, then left out of the list.
   await add.click();
-  await picker.locator('input[type="file"]').setInputFiles([`Lykill ${run} a.jpg`, `Lykill ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
+  await picker.locator('input[type="file"]').setInputFiles([`Lykill ${run} a.jpg`, `Lykill ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: rugbraud() })));
   await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '2'), UPLOADED);
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
@@ -213,11 +212,11 @@ test.describe('on a touch screen', () => {
     const gallery = page.getByRole('group', { name: 'Program' }).getByRole('group', { name: 'Gallery' });
     const picker = page.getByTestId('library-picker');
     await gallery.getByRole('button', { name: t.editor.gallery.add }).tap();
-    await picker.locator('input[type="file"]').setInputFiles([`Snerting ${run} a.jpg`, `Snerting ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
+    await picker.locator('input[type="file"]').setInputFiles([`Snerting ${run} a.jpg`, `Snerting ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: rugbraud() })));
     await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '2'), UPLOADED);
     // Both arrived selected, a first, b second, and b is in the pane. Tap a: it comes into the pane, still first.
-    const a = picker.getByRole('option', { name: `snerting-${run}-a.jpg` });
-    const b = picker.getByRole('option', { name: `snerting-${run}-b.jpg` });
+    const a = picker.getByRole('option', { name: `Snerting ${run} a.jpg` });
+    const b = picker.getByRole('option', { name: `Snerting ${run} b.jpg` });
     await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '2'));
     await a.tap();
     await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '2'));
@@ -225,10 +224,10 @@ test.describe('on a touch screen', () => {
     await expect(b.locator('.picker-mark')).toHaveText('2');
     // A phone shows the chosen image in a second step: the bar at the bottom opens it, and a's alt text is written there.
     await picker.getByTestId('picker-chosen').tap();
-    await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-a.jpg`);
+    await expect(picker.getByTestId('picker-pane-name')).toHaveText(`Snerting ${run} a.jpg`);
     await picker.getByRole('textbox', { name: t.editor.alt.label }).fill(`Fyrsta ${run}`);
     await picker.getByRole('button', { name: t.editor.gallery.next }).tap();
-    await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-b.jpg`);
+    await expect(picker.getByTestId('picker-pane-name')).toHaveText(`Snerting ${run} b.jpg`);
     await picker.getByRole('textbox', { name: t.editor.alt.label }).fill(`Önnur ${run}`);
     await picker.getByRole('button', { name: t.editor.gallery.previous }).tap();
     await expect(picker.getByRole('textbox', { name: t.editor.alt.label })).toHaveValue(`Fyrsta ${run}`);

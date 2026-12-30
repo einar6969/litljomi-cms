@@ -140,9 +140,10 @@ select set_eq($$ select * from tests.column_privs('authenticated', 'cms.assets')
   $$ values ('id', 'INSERT'), ('tenant_id', 'INSERT'), ('original_path', 'INSERT'), ('filename', 'INSERT'),
             ('mime', 'INSERT'), ('bytes', 'INSERT'), ('width', 'INSERT'), ('height', 'INSERT'), ('sha256', 'INSERT'),
             ('default_alt', 'INSERT'), ('created_by', 'INSERT'),
+            ('display_name', 'INSERT'), ('pages', 'INSERT'), ('has_text', 'INSERT'), ('display_name', 'UPDATE'), -- 150_asset_names
             ('focal_x', 'UPDATE'), ('focal_y', 'UPDATE'), ('default_alt', 'UPDATE'), ('archived_at', 'UPDATE'),
             ('caption', 'UPDATE'), ('credit', 'UPDATE'), ('thumb_path', 'UPDATE') $$,
-  'authenticated: UPDATE gains caption, credit and thumb_path; INSERT is unchanged');
+  'authenticated: UPDATE gains caption, credit and thumb_path (and since 150_asset_names, the name''s)');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.assets') $$,
   $$ values ('public_path', 'UPDATE'), ('details_pending_since', 'UPDATE') $$, -- 128_release_record
   'service_role: still update (public_path) only, and since the release record its pending mark');
@@ -191,7 +192,7 @@ insert into library_views values
   ('asset_list', array['id', 'tenant_id', 'filename', 'mime', 'width', 'height', 'focal_x', 'focal_y', 'default_alt',
                        'original_path', 'archived_at',
                        'bytes', 'created_at', 'caption', 'credit', 'thumb_path', 'kind', 'missing_alt', 'in_use',
-                       'search_text']),
+                       'search_text', 'name', 'name_order', 'sha256', 'pages', 'has_text']), -- the last five: 150_asset_names
   ('asset_usage', array['tenant_id', 'asset_id', 'entry_id', 'type', 'title', 'in_draft', 'in_published']);
 select is_empty($$ select v.name from library_views v
      where v.cols is distinct from (select array_agg(a.attname::text order by a.attnum) from pg_catalog.pg_attribute a
@@ -211,7 +212,7 @@ select set_eq($$ select a.attname::text, pg_catalog.format_type(a.atttypid, a.at
      where a.attrelid = to_regclass('api.asset_list') and a.attnum > 11 and not a.attisdropped $$,
   $$ values ('bytes', 'bigint'), ('created_at', 'timestamp with time zone'), ('caption', 'text'), ('credit', 'text'),
             ('thumb_path', 'text'), ('kind', 'text'), ('missing_alt', 'boolean'), ('in_use', 'boolean'),
-            ('search_text', 'text') $$,
+            ('search_text', 'text'), ('name', 'text'), ('name_order', 'text'), ('sha256', 'text'), ('pages', 'integer'), ('has_text', 'boolean') $$,
   'asset_list: the types of the appended columns');
 
 -- Indexes (plan section 4.3).
@@ -236,10 +237,10 @@ select set_eq($$ select tablename::text collate "default", indexname::text colla
             -- the trash's (20261203100000_trash): the same lookup by target entry
             ('draft_refs', 'draft_refs_target_entry_tenant_idx'), ('revision_refs', 'revision_refs_target_entry_tenant_idx') $$,
   'draft_refs and revision_refs: the primary key, the index led by the file and the one led by the entry, each');
--- The audit triggers are the same two (050 pins the full trigger list).
+-- The audit triggers are the same two, and a rename's own (150_asset_names; 050 pins the full trigger list).
 select set_eq($$ select t.tgname::text collate "default" from pg_catalog.pg_trigger t
      where t.tgrelid = 'cms.assets'::regclass and not t.tgisinternal and t.tgname::text like '%audit%' $$,
-  array['assets_audit_insert', 'assets_audit_update'], 'assets still has exactly its two audit triggers');
+  array['assets_audit_insert', 'assets_audit_update', 'assets_audit_rename'], 'assets has exactly its three audit triggers');
 
 -- ---------------------------------------------------------------------------
 -- Fixtures.

@@ -44,6 +44,10 @@ type Props = {
   selection?: LibrarySelection;
   /** Stage 6's badges by file id (use-library-badges.ts): a change on its way, or not seen on the site in time. */
   badges?: ReadonlyMap<string, Badge>;
+  /** One of several lists on the page, in which a file may be more than once (LibraryByEntry): what tells its ids apart. */
+  group?: string;
+  /** Among several lists: this one takes the focus back from a file that was open when the page loaded. */
+  reopened?: boolean;
 };
 
 /**
@@ -95,18 +99,27 @@ function Pick({ file, selection, tabIndex, onFocus }: { file: LibraryFile; selec
  * a pointer a checkbox shows on hover and focus, and on every card once one is ticked; on a touch
  * screen it always shows (app/styles). When a file's details close, focus goes back to its card.
  */
-export function LibraryFiles({ view, files, activeId, selection, badges }: Props) {
+export function LibraryFiles({ view, files, activeId, selection, badges, group, reopened = false }: Props) {
+  const idOf = (file: LibraryFile, part: string) => `file-${group ? `${group}-` : ''}${file.id}-${part}`;
   const list = useRef<HTMLElement>(null);
   const opened = useRef(activeId);
+  // Among several lists, the one whose card was opened is the one that takes the focus back; for a file
+  // that was open when the page loaded, the first list that has it.
+  const visited = useRef(group === undefined || reopened);
   const activeIndex = Math.max(0, files.findIndex((f) => f.id === activeId));
   const [current, setCurrent] = useState(activeIndex);
 
   useEffect(() => setCurrent(activeIndex), [activeId]);
 
+  const visit = (i: number) => {
+    visited.current = true;
+    setCurrent(i);
+  };
+
   useEffect(() => {
     const closed = opened.current;
     opened.current = activeId;
-    if (closed === null || activeId !== null) return;
+    if (closed === null || activeId !== null || !visited.current) return;
     list.current?.querySelector<HTMLAnchorElement>(`a[data-file-id="${closed}"]`)?.focus();
   }, [activeId]);
 
@@ -180,7 +193,7 @@ export function LibraryFiles({ view, files, activeId, selection, badges }: Props
       {files.map((file, i) => {
         const noAlt = file.kind === 'image' && file.alt === null;
         const badge = badges?.get(file.id) ?? null;
-        const described = [`file-${file.id}-meta`, noAlt ? `file-${file.id}-alt` : null, badge ? `file-${file.id}-badge` : null].filter(Boolean).join(' ');
+        const described = [idOf(file, 'meta'), noAlt ? idOf(file, 'alt') : null, badge ? idOf(file, 'badge') : null].filter(Boolean).join(' ');
         return (
           <li key={file.id} className={selection?.selected.has(file.id) ? 'picked' : undefined}>
             {selection ? <Pick file={file} selection={selection} tabIndex={i === current ? 0 : -1} onFocus={() => setCurrent(i)} /> : null}
@@ -193,20 +206,24 @@ export function LibraryFiles({ view, files, activeId, selection, badges }: Props
               aria-current={file.id === activeId ? 'true' : undefined}
               aria-label={file.alt ? `${file.filename}, ${file.alt}` : file.filename}
               aria-describedby={described}
-              onFocus={() => setCurrent(i)}
+              onFocus={() => visit(i)}
+              onBlur={(e) => {
+                // Gone to another list's card: that one was opened, if any was.
+                if (group !== undefined && e.relatedTarget instanceof HTMLElement && e.relatedTarget.hasAttribute('data-file-id')) visited.current = false;
+              }}
             >
               <FileThumb file={file}>
-                <FileBadge badge={badge} id={`file-${file.id}-badge`} />
+                <FileBadge badge={badge} id={idOf(file, 'badge')} />
               </FileThumb>
               <span className="lib-name">{file.filename}</span>
               {/* That an image has no alt text is read with its card, not shown on it (Einar, 2026-12-28): the
                   „Vantar alt-texta“ tab lists and counts them. */}
               {noAlt ? (
-                <span className="sr-only" id={`file-${file.id}-alt`}>
+                <span className="sr-only" id={idOf(file, 'alt')}>
                   {t.editor.image.altMissing}
                 </span>
               ) : null}
-              <span className="lib-meta mono" id={`file-${file.id}-meta`}>
+              <span className="lib-meta mono" id={idOf(file, 'meta')}>
                 {fileMeta(file)}
               </span>
             </Link>

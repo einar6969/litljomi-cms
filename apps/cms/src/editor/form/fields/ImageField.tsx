@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { registerAssetAction, saveAssetDetailsAction, updateAssetAction } from '@/app/(editor)/t/[tenant]/asset-actions';
+import { registerAssetAction, saveAssetDetailsAction, updateAssetAction, type PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { MAX_ALT_LENGTH, type AssetChange } from '@/editor/media/asset-metadata';
 import { announceFocal, Crop } from '@/editor/media/asset-view';
+import { hashOf, identicalFile } from '@/editor/media/identical';
 import { FocalPointPicker } from '@/editor/media/FocalPointPicker';
 import { SavedLine } from '@/editor/media/SavedLine';
 import { useFileLine } from '@/editor/media/use-file-line';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
-import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
+import { imageValueOf, startingAlt, withAlt, type ImageValue } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { pasteOf } from '@/editor/paste-files';
 import { uploadRefusalOf } from '@/editor/friction';
@@ -62,8 +63,8 @@ const ACCEPT = 'image/jpeg,image/png,image/webp';
 
 const imageOf = (value: unknown): ImageValue | null => {
   if (typeof value !== 'object' || value === null) return null;
-  const { _ref, _kind, alt } = value as Partial<ImageValue>;
-  return typeof _ref === 'string' && _kind === 'asset' ? { _ref, _kind, alt: typeof alt === 'string' ? alt : '' } : null;
+  const { _ref, _kind, alt, decorative } = value as Partial<ImageValue>;
+  return typeof _ref === 'string' && _kind === 'asset' ? { _ref, _kind, alt: typeof alt === 'string' ? alt : '', ...(decorative === true ? { decorative } : {}) } : null;
 };
 
 /**
@@ -112,6 +113,8 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
   const [resigns, setResigns] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  /** A chosen file that is already in the library, until the editor says which to use. */
+  const [twin, setTwin] = useState<{ file: File; existing: PickerFile } | null>(null);
   const [picking, setPicking] = useState(false);
   const [over, setOver] = useState(false);
   // This use's alt text as it is now, for an upload that finishes after the editor typed more.
@@ -169,7 +172,9 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     else setNotice('previewError');
   };
 
-  const upload = async (file: File) => {
+  /** Uploads the file, unless the library has the same one: then the field asks first (SI-09), and `anyway` is the answer. */
+  const upload = async (file: File, anyway = false) => {
+    setTwin(null);
     const prepared = prepareUpload(file, tenant.id);
     if (!prepared.ok) {
       reportUploadRejected(uploadRefusalOf(file, prepared.reason));
@@ -179,17 +184,24 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     setBusy(true);
     setNotice('uploading');
     try {
+      const hash = anyway ? null : await hashOf(file);
+      const existing = hash === null ? null : await identicalFile(createBrowserEditorClient(), tenant.id, hash, 'image');
+      if (existing) {
+        setNotice(null);
+        setTwin({ file, existing });
+        return;
+      }
       if (!(await uploadOriginal(createBrowserEditorClient(), prepared.path, file))) {
         setNotice('uploadError');
         return;
       }
-      const result = await registerAssetAction(tenant.slug, prepared.assetId, prepared.path, prepared.filename);
+      const result = await registerAssetAction(tenant.slug, prepared.assetId, prepared.path, prepared.filename, prepared.name);
       if (!result.ok) {
         setNotice(noticeFor(result.code, 'uploadError', ['type', 'size']));
         return;
       }
       setNotice(null);
-      onChange({ _ref: result.assetId, _kind: 'asset', alt: alt.current } satisfies ImageValue);
+      onChange({ _ref: result.assetId, _kind: 'asset', alt: startingAlt(result, alt.current) } satisfies ImageValue);
     } catch {
       setNotice('uploadError');
     } finally {
@@ -347,7 +359,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
         value={of.alt}
         fromLibrary={preview !== null && of.alt === (preview.defaultAlt ?? '')}
         maxLength={MAX_ALT_LENGTH}
-        onChange={(next) => onChange({ ...of, alt: next })}
+        onChange={(next) => onChange(withAlt(of, next))}
       />
       <div className="acts">
         <Button
@@ -380,7 +392,26 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
         </div>
       </figure>
     ) : null;
-  const said = notice ? (
+  const said = twin ? (
+    <NoticeBox as="div" tone="info" role="status" data-testid={`${id}-identical`}>
+      {t.upload.identical.replace('{name}', twin.existing.filename)}
+      <div className="note-acts">
+        <Button
+          size="sm"
+          onClick={() => {
+            refocus.current = true;
+            setTwin(null);
+            onChange(imageValueOf(twin.existing, alt.current));
+          }}
+        >
+          {t.upload.use}
+        </Button>
+        <Button size="sm" onClick={() => void upload(twin.file, true)}>
+          {t.upload.anyway}
+        </Button>
+      </div>
+    </NoticeBox>
+  ) : notice ? (
     // Progress and success are announced politely, failures as alerts. Not role="status": the
     // form's save status is the page's one status element.
     <NoticeBox
@@ -474,6 +505,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
           onPick={([file]) => {
             if (!file) return;
             setNotice(null);
+            setTwin(null);
             onChange(imageValueOf(file, alt.current));
           }}
           onClose={() => setPicking(false)}

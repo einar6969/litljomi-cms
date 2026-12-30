@@ -1,18 +1,16 @@
 // Plan M2-12: an image's focal point chosen with the keyboard, its visible focus ring (the Task 31
 // r3 Minor), and the asset detail page, as editor_labak against the local CMS and stack.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
 import { apiRows, editorHeadersOf, type EditorHeaders } from './support/editor-api';
 import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 10_000 };
 const UPLOAD_PREFIX = `${SUPABASE_URL}/storage/v1/object/media-private/`;
 
@@ -23,7 +21,7 @@ const metadataOf = async (editor: EditorHeaders, assetId: string) =>
 test('sets the focal point with the keyboard, with a visible focus ring, and edits the asset on its detail page', async ({ page }) => {
   await createNews(page);
   const uploadRequest = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX));
-  await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: JPEG });
+  await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: rugbraud() });
   const request = await uploadRequest;
   const editor = await editorHeadersOf(request);
   const assetId = decodeURIComponent(request.url().slice(UPLOAD_PREFIX.length)).split('/')[1]!;
@@ -55,7 +53,7 @@ test('sets the focal point with the keyboard, with a visible focus ring, and edi
     const [detail] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('link', { name: t.editor.image.details }).click()]);
     await detail.waitForLoadState();
     await expect(detail.getByRole('heading', { level: 1 })).toHaveText(t.asset.title);
-    await expect(detail.getByTestId('asset-filename')).toHaveText('rugbraud.jpg');
+    await expect(detail.getByTestId('asset-filename')).toHaveText('Rúgbrauð.jpg');
     await expect(detail.getByTestId('asset-dimensions')).toHaveText('64 × 48 px');
     await expect(detail.getByTestId('asset-focal-value')).toContainText('60 % frá vinstri, 49 % ofan frá');
     await detail.getByLabel(t.library.detail.alt, { exact: true }).fill('Rúgbrauð á borði');

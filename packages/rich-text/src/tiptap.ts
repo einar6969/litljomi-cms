@@ -325,7 +325,7 @@ const HubOrderedList = OrderedList.extend({
   },
 });
 
-// Images are inserted through the editor's media picker (attrs `asset`, `alt`, `caption`); a
+// Images are inserted through the editor's media picker (attrs `asset`, `alt`, `caption`, `decorative`); a
 // pasted <img> is never parsed into a node, because it has no asset to point at.
 const HubImage = Image.extend({
   name: 'image',
@@ -334,6 +334,7 @@ const HubImage = Image.extend({
       asset: { default: undefined },
       alt: { default: '' },
       caption: { default: undefined },
+      decorative: { default: undefined },
     };
   },
   parseHTML() {

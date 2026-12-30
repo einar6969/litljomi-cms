@@ -3,7 +3,7 @@
 // entry list's does, so a filtered view can be reloaded and shared, and the search form works
 // before JavaScript loads. The filter is applied to the api.asset_list query under the editor's own
 // session, so RLS still decides which tenant's files can match. No full-text index (§10.2): one
-// case-insensitive substring match on the view's `search_text` (file name, alt text, caption and
+// case-insensitive substring match on the view's `search_text` (the file's name, alt text, caption and
 // credit), escaped as the entry list's title search is.
 //
 // This file imports nothing from the app, so the integration tests run the same query builder.
@@ -20,8 +20,12 @@ export type LibraryFilter = (typeof LIBRARY_FILTERS)[number];
 export const LIBRARY_SORTS = ['newest', 'oldest', 'name', 'largest'] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
-export const LIBRARY_VIEWS = ['grid', 'list'] as const;
+/** A grid, a list, or the files under the entries that use them (MD-05). */
+export const LIBRARY_VIEWS = ['grid', 'list', 'entries'] as const;
 export type LibraryView = (typeof LIBRARY_VIEWS)[number];
+
+/** Whether the files are shown under their entries: never the unused ones, which have none. */
+export const isByEntry = (state: Pick<LibraryState, 'view' | 'filter'>): boolean => state.view === 'entries' && state.filter !== 'unused';
 
 /** Files per "Sýna fleiri". */
 export const LIBRARY_PAGE_SIZE = 60;
@@ -97,7 +101,7 @@ export function applyLibraryFilter<Q extends LibraryQuery<Q>>(query: Q, state: P
 const ORDER: Record<LibrarySort, [column: string, ascending: boolean]> = {
   newest: ['created_at', false],
   oldest: ['created_at', true],
-  name: ['filename', true],
+  name: ['name_order', true],
   largest: ['bytes', false],
 };
 
@@ -129,13 +133,14 @@ export function libraryHref(base: string, state: LibraryState, change: Partial<L
 
 /**
  * True when the view may not show a file that has just arrived: a search or a filter may leave it out,
- * and any sort but newest first may put it out of sight. The view (grid or list), the page count and an
- * open file hide nothing: the newest files are the first of the first page.
+ * any sort but newest first may put it out of sight, and no entry uses it yet. A grid or a list, the page
+ * count and an open file hide nothing: the newest files are the first of the first page.
  */
-export const mayHideNewest = (state: Pick<LibraryState, 'q' | 'filter' | 'sort'>): boolean => state.q !== '' || state.filter !== null || state.sort !== 'newest';
+export const mayHideNewest = (state: Pick<LibraryState, 'q' | 'filter' | 'sort' | 'view'>): boolean =>
+  state.q !== '' || state.filter !== null || state.sort !== 'newest' || state.view === 'entries';
 
-/** The library's URL that shows the newest files whatever the state: newest first, nothing narrowed, the view kept. */
-export const newestHref = (base: string, state: LibraryState): string => libraryHref(base, state, { q: '', filter: null, sort: 'newest', page: 1, file: null });
+/** The library's URL that shows the newest files whatever the state: newest first, nothing narrowed, a grid or list kept. */
+export const newestHref = (base: string, state: LibraryState): string => libraryHref(base, state, { q: '', filter: null, sort: 'newest', page: 1, file: null, ...(state.view === 'entries' ? { view: 'grid' } : {}) });
 
 /** The toolbar's slot the selection bar is laid over (the library page's `.lib-tools`), so ticking a file moves nothing. */
 export const SELECTION_SLOT_ID = 'library-selection';

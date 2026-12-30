@@ -65,7 +65,7 @@ async function registeredFile(name: string): Promise<{ id: string; path: string;
   const path = `${TENANT.labak}/${id}/${filename}`;
   const { error } = await clients.get('editor_labak')!.storage.from('media-private').upload(path, jpeg, { contentType: 'image/jpeg', upsert: false });
   if (error) throw new Error(`upload: ${error.message}`);
-  await expect(as('editor_labak', () => registerAssetAction('labak', id, path, filename))).resolves.toEqual({ ok: true, assetId: id });
+  await expect(as('editor_labak', () => registerAssetAction('labak', id, path, filename))).resolves.toMatchObject({ ok: true, assetId: id });
   const [row] = await ownerQuery<{ thumb_path: string | null }>('select thumb_path from cms.assets where id = $1', [id]);
   if (!row?.thumb_path) throw new Error('no thumbnail');
   return { id, path, thumb: row.thumb_path };

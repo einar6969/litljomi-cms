@@ -349,7 +349,9 @@ describe('buildRelease (labak)', () => {
       });
       const row = await releaseRow(result.releaseId);
       expect(row.status).toBe('delivered');
-      expect((row.error as { omitted: unknown[] }).omitted).toContainEqual(omittedZ);
+      // Stored with the code whichever place it has; a used database has others before it, and only the first
+      // ones keep their details (MAX_STORED_OMISSION_DETAILS; build-release.test.ts).
+      expect((row.error as { omitted: unknown[] }).omitted).toContainEqual({ ...omittedZ, error: expect.objectContaining({ code: 'projection_failed' }) });
       const alerts = await ownerQuery<{ tenant_id: string; actor_id: string | null; details: { releaseId: string; omitted: Array<{ entryId: string }> } }>(
         `select tenant_id, actor_id, details from cms.audit_log where action = 'system.alert.release.entry_omitted' and details ->> 'releaseId' = $1`,
         [result.releaseId],

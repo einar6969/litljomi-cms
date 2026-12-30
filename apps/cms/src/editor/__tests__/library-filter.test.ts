@@ -90,7 +90,7 @@ describe('orderLibrary', () => {
   it('orders by each sort, always with the id last, so a page boundary never repeats or skips a file', () => {
     expect(orderFor('newest')).toEqual([['order', 'created_at', false], ['order', 'id', true]]);
     expect(orderFor('oldest')).toEqual([['order', 'created_at', true], ['order', 'id', true]]);
-    expect(orderFor('name')).toEqual([['order', 'filename', true], ['order', 'id', true]]);
+    expect(orderFor('name')).toEqual([['order', 'name_order', true], ['order', 'id', true]]);
     expect(orderFor('largest')).toEqual([['order', 'bytes', false], ['order', 'id', true]]);
   });
 });

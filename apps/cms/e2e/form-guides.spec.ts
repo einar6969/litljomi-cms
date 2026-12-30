@@ -20,13 +20,13 @@
 // - WR-15: a reference taken out can be taken back, and not once another is chosen.
 // - TM-13: one field of an earlier version put into the form, with its undo beside the field.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent, START, TITLE } from './support/demo-release';
 import { createEvent, pickReference, referenceButton } from './support/editor';
 import { openHistory, openVersion } from './support/entry-bar';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -35,7 +35,6 @@ test.use({ storageState: sessionState('editor_demo') });
 const SAVED = { timeout: 10_000 };
 const UPLOADED = { timeout: 30_000 };
 const CONFIRMED = { timeout: 150_000 };
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const g = t.editor.guide;
 const v = t.editor.video;
 const p = t.publish.placeholder;
@@ -161,7 +160,7 @@ test('a photo smaller than its place is counted beside the gallery and says so i
   const picker = page.getByTestId('library-picker');
   await gallery.getByRole('button', { name: t.editor.gallery.add }).click();
   // The fixture is 64 × 48 px; the demo gallery asks for 1600 px of width.
-  await picker.locator('input[type="file"]').setInputFiles([{ name: 'litil.jpg', mimeType: 'image/jpeg', buffer: JPEG }]);
+  await picker.locator('input[type="file"]').setInputFiles([{ name: 'litil.jpg', mimeType: 'image/jpeg', buffer: rugbraud() }]);
   await expect(picker.getByTestId('upload-summary')).toBeVisible(UPLOADED);
   await picker.getByRole('button', { name: fill(t.picker.confirmMany, { n: 1 }) }).or(picker.getByRole('button', { name: t.picker.confirmOne })).first().click();
   await expect(picker).toHaveCount(0);

@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** 7 to 11 each start at his word ("Do not begin increment 7 until explicitly authorized."). Where it resumes is the next section.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116); 8 to 11 each start at his word. Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -12,11 +12,11 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 6 are released; nothing of increment 7 or later is begun, prepared or branched.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and said: "Do not begin increment 7 until explicitly authorized." Production runs that release (`git log -1 origin/production`).
+**Increments 1 to 6 are released; increment 7 is being built, in two releases (decision 116); nothing of increment 8 or later is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Production runs that release (`git log -1 origin/production`).
 
 **Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), and 5 and 6 with the friction record (finding; copy, safety and history); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
-**Increments 7 to 11 are not authorized:** each starts at his word.
+**Increments 8 to 11 are not authorized:** each starts at his word.
 
 **Left open by increments 0 to 6,** none of it begun:
 
@@ -137,11 +137,10 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 7. Images and files
 
-Three steps, each releasable:
+**Two releases (decision 116), each with one migration:**
 
-1. **No migration:** credit, caption and alt text read from the file at upload (F7); the library grouped by entry.
-2. **One asset migration:** a display name; an identical file recognised by its stored hash; a PDF's page count kept and its text layer checked with the PDF reader already installed.
-3. **Batch publishing (F8), then** „Skipta um skrá“ and the alt-text session over uses, with „skrautmynd“ as a flag on the use.
+1. **The upload and the library:** alt text read from the file at upload, and nothing else from it; a display name; an identical file recognised by its stored hash; a PDF's page count kept and its text layer checked with the PDF reader already installed; the library grouped by entry. The „skrautmynd“ flag on a use can be read from this release on, so the second can be rolled back.
+2. **Batch publishing (F8), then** „Skipta um skrá“ and the alt-text session over uses, with „skrautmynd“ as a flag on the use.
 
 **The alt-text session publishes nothing by itself (MD-01).** Each answer is saved to the draft of the entry that uses the picture. Publishing stays the editor's explicit act (decision 107.1): the session ends by naming the entries it changed, and the editor publishes them from there, together or one at a time, or leaves them as drafts. An entry that already had other unpublished changes is named apart and is never published along. Batch publishing is the means for "together"; it is never the trigger.
 
@@ -210,7 +209,7 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **Whether increment 7 starts,** and any later one.
+1. **Whether increment 8 starts,** and any later one.
 2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 3. **SV-11:** arrange the session at DLD.
 4. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
@@ -233,7 +232,6 @@ Kept until each increment opens, at Einar's word; nothing in this table is settl
 
 | # | Question | Recommendation |
 |---|---|---|
-| 7 | MD-01: does an answer also become the file's default alt text? | Yes |
 | 8 | Notes: who may change or remove a colleague's? | Anyone removes; only the author edits |
 | 8 | PP-10: no account can be a year unused before late 2027 | Build the single-editor nudge now; the mark with it, dormant |
 | 9 | The scheduler has lost access by the due time: who is told? | Colleagues on the start page and the operator; no mail to a former member |

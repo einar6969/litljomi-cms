@@ -678,16 +678,20 @@
       width: auto;
     }
 
-    /* The order's menu on a line of its own under the search, which keeps its room. */
-    .list-bar[data-view] {
+    /* The order's menu on a line of its own under the search, which keeps its room; in the library too,
+       beside its three views. */
+    .list-bar[data-view],
+    .lib-tools > .list-tools {
       align-items: flex-start;
     }
 
-    .list-bar[data-view] .list-find {
+    .list-bar[data-view] .list-find,
+    .lib-tools .list-find {
       flex-wrap: wrap;
     }
 
-    .list-sort {
+    .list-sort,
+    .lib-tools .list-find > select {
       flex: 1 0 100%;
     }
 

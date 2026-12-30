@@ -8,7 +8,7 @@ import { t } from '../../src/i18n/is';
 import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
 import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
 import { expect, test } from '../support/test';
-import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookDemoIds, type LookIds } from './look';
+import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
 
 /** `serial`: the screen saves something, so its widths are taken one after the other (stage 6). */
 type Screen<Ids = LookIds> = { path: string | ((ids: Ids) => string); open?: (page: Page) => Promise<unknown>; serial?: true };
@@ -18,6 +18,12 @@ const picker = (page: Page) => page.getByTestId('library-picker');
 const openPicker = async (page: Page) => {
   await page.getByRole('button', { name: t.editor.gallery.add }).click();
   await expect(picker(page).getByRole('option').first()).toBeVisible();
+};
+
+/** Chooses pictures of the content's again, under these names. */
+const choose = async (input: Locator, names: string[]) => {
+  const { run } = JSON.parse(readFileSync(LOOK_IDS, 'utf8')) as LookIds;
+  await input.setInputFiles(await Promise.all(names.map(async (name, i) => ({ name, mimeType: 'image/jpeg', buffer: await picture(i, run) }))));
 };
 
 /** „Birting“: from the phone's line about the site, else from the bar's pill; the column shows both lines itself. */
@@ -183,6 +189,26 @@ const SCREENS: Record<string, Screen> = {
   // Stage 6: two changes on their way and one not seen on the site in time carry badges (content.setup.ts).
   library: { path: '/assets' },
   'library-list': { path: '/assets?view=list' },
+  // Increment 7: the library by entry; pictures it already has; a renamed file; a scanned PDF.
+  'library-entries': { path: '/assets?view=entries' },
+  'library-identical': {
+    path: '/assets',
+    open: async (page) => {
+      await choose(page.locator('input[type=file]').first(), ['Höfnin.jpg', 'IMG_2041.jpg']);
+      await expect(page.getByRole('button', { name: t.upload.anyway })).toHaveCount(2);
+    },
+  },
+  'library-renamed': { path: ({ asset }) => `/assets?file=${asset}`, open: (page) => expect(page.getByTestId('asset-own-name').first()).toBeVisible() },
+  'library-scan': { path: ({ scan }) => `/assets?file=${scan}`, open: (page) => expect(page.getByTestId('asset-scanned').first()).toBeVisible() },
+  'field-identical': {
+    path: '/news/_new',
+    open: async (page) => {
+      await untilHydrated(page);
+      await choose(page.locator('#field-image'), ['Höfnin.jpg']);
+      await expect(page.getByTestId('field-image-identical')).toBeVisible();
+      await page.getByTestId('field-image-identical').scrollIntoViewIfNeeded();
+    },
+  },
   // A file's panel after a save of its caption: the line, and „Afturkalla“ beside the field.
   'library-line': {
     path: ({ pending }) => `/assets?file=${pending}`,
@@ -237,6 +263,14 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   'picker-empty': { path: project, open: openPicker },
+  'picker-identical': {
+    path: project,
+    open: async (page) => {
+      await openPicker(page);
+      await choose(picker(page).locator('input[type=file]'), ['Höfnin.jpg']);
+      await expect(picker(page).getByRole('button', { name: t.upload.use })).toBeVisible();
+    },
+  },
   'picker-selected': {
     path: project,
     open: async (page) => {

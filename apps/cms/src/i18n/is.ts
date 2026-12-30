@@ -1245,6 +1245,9 @@ export const is = {
     // whose fields take PDF documents (`supportsDocuments`); other modules keep „Myndasafn“.
     titleDocuments: 'Myndir og skjöl',
     pdf: 'PDF-skjal',
+    // Phase V, increment 7 (MD-12); copy approved 2026-12-29: no text was found in a PDF. It informs and blocks nothing, and says nothing of
+    // how accessible a document with text is.
+    scanned: 'Enginn lesanlegur texti fannst í skjalinu. Það getur takmarkað leit og notkun skjálesara.',
     filesOne: '{n} skrá',
     filesMany: '{n} skrár',
     unusedOne: '{u} ónotuð',
@@ -1267,6 +1270,8 @@ export const is = {
     view: {
       grid: 'Sýna sem reiti',
       list: 'Sýna sem lista',
+      // Phase V, increment 7 (MD-05); copy approved 2026-12-29: the files under the entries that use them.
+      entries: 'Sýna eftir færslum',
     },
     filter: {
       // Phase C WS2 (DRAFT): the tabs' name, read by screen readers only.
@@ -1282,6 +1287,8 @@ export const is = {
       type: 'Tegund',
       size: 'Stærð',
       dimensions: 'Mál',
+      // Phase V, increment 7 (MD-12); copy approved 2026-12-29: how many pages a PDF has.
+      pages: 'Síður',
       uploaded: 'Hlaðið upp',
       usage: 'Notkun',
     },
@@ -1294,6 +1301,10 @@ export const is = {
     detail: {
       close: 'Loka',
       back: 'Til baka í safnið',
+      // Phase V, increment 7 (MD-07); copy approved 2026-12-29: the name editors see, and the file's own beside it where they differ.
+      name: 'Heiti',
+      nameHelp: 'Heiti skrárinnar í vefstjórn. Slóð skrárinnar á vefnum breytist ekki.',
+      ownName: 'Skráarheiti',
       alt: 'Alt-texti',
       // Phase C WS2 (DRAFT, shortened): the default alt text's note.
       altHelp: 'Sjálfgefinn texti þegar myndin er valin í efni. Þar sem hún er þegar í notkun gildir textinn sem þar er skráður.',
@@ -1431,6 +1442,14 @@ export const is = {
     pdfSize: 'PDF-skjal má ekki vera stærra en 50 MB.',
     pdfUnreadable: 'Ekki er hægt að opna þetta PDF-skjal. Það getur verið læst með lykilorði eða skemmt. Vistaðu það aftur sem PDF og reyndu á ný.',
     remove: 'Fjarlægja af lista',
+    // Phase V, increment 7 (SI-09); copy approved 2026-12-29: the chosen file is already in the library, the same to the byte. {name} is
+    // that file's name there. `see` opens it, `use` takes it, `anyway` uploads another copy.
+    identical: 'Þessi skrá er þegar í safninu: {name}',
+    see: 'Skoða skrá',
+    use: 'Nota skrá',
+    anyway: 'Hlaða samt upp',
+    identicalOne: '{n} skrá var þegar í safninu.',
+    identicalMany: '{n} skrár voru þegar í safninu.',
     progress: 'Búið að hlaða upp {done} af {total} skrám.',
     resultOne: '{n} skrá er komin í safnið.',
     resultMany: '{n} skrár eru komnar í safnið.',

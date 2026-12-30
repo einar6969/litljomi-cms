@@ -4,8 +4,14 @@
 // not type it again and can still change it there.
 import { t } from '@/i18n/is';
 
-/** The stored value of an image field: an asset reference with this use's alt text (§5.2). */
-export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
+/** The stored value of an image field: an asset reference with this use's alt text (§5.2), and whether the use is decoration. */
+export type ImageValue = { _ref: string; _kind: 'asset'; alt: string; decorative?: true };
+
+/** This use with another alt text; one with a text is not decoration. */
+export function withAlt(value: ImageValue, alt: string): ImageValue {
+  const { decorative, ...rest } = value;
+  return { ...rest, alt, ...(decorative && alt.trim() === '' ? { decorative } : {}) };
+}
 
 /**
  * A file as the picker hands it to a form: its id, its default alt text, `filename` when the picker

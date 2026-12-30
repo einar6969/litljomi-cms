@@ -5,7 +5,7 @@
 // otherwise, a refused question included.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editorApiClient } from '../../../../../../tests/integration/src/clients.ts';
 import { TENANT } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
@@ -13,6 +13,9 @@ import { t } from '@/i18n/is';
 import type { SupabaseClient as ApiClient } from '@/lib/supabase/types';
 import { AssetDetail, type AssetUse } from '../../media/AssetDetail';
 import { featureEnabled } from '../feature-switch';
+
+// The panel reads the files beside it again after a rename; rendered here alone, it has no router.
+vi.mock('next/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/navigation')>()), useRouter: () => ({ refresh: () => {} }) }));
 
 const ASSET = '00000000-0000-4000-8000-0000000000a1';
 const LIVE: AssetUse[] = [{ entryId: ASSET, href: '/t/demo/news/x', title: 'Frétt', typeLabel: 'Fréttir', live: true, state: { label: t.library.usage.live, tone: 'ok' } }];
@@ -27,7 +30,7 @@ async function noteFor(tenantId: string) {
   // createElement, not JSX: the integration suite collects `.ts` files only.
   const html = renderToStaticMarkup(
     createElement(AssetDetail, {
-      file: { id: ASSET, filename: 'mynd.jpg', mime: 'image/jpeg', width: 10, height: 10, bytes: 1, createdAt: '2026-12-21T12:00:00Z', uploaded: '21. des. 2026', focal: null, defaultAlt: null, caption: null, credit: null },
+      file: { id: ASSET, filename: 'mynd.jpg', ownName: 'mynd.jpg', pages: null, hasText: null, mime: 'image/jpeg', width: 10, height: 10, bytes: 1, createdAt: '2026-12-21T12:00:00Z', uploaded: '21. des. 2026', focal: null, defaultAlt: null, caption: null, credit: null },
       url: 'http://127.0.0.1/thumb',
       usage: LIVE,
       originalHref: '/original',

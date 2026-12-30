@@ -4,18 +4,16 @@
 // no site, so a publish ends at „Enginn vefur tengdur“; what is said once a site has confirmed one is in
 // workspace-tabs.test.tsx. One test, since each part builds on the content of the one before it.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { arrangeWorkspace } from './support/console-admin';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { SUPABASE_URL } from './support/local';
 import { PERSONA_PASSWORD } from './support/personas';
+import { rugbraud } from './support/pictures';
 import { submitSignIn } from './support/sign-in';
 import { expect, test } from './support/test';
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 15_000 };
 const DECIDED = { timeout: 60_000 };
 const UPLOADED = { timeout: 60_000 };
@@ -72,7 +70,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
       await page.waitForURL(/\/t\/dld\/project\/[0-9a-f-]{36}$/);
       await page.getByRole('button', { name: t.editor.gallery.add }).click();
       const picker = page.getByTestId('library-picker');
-      await picker.locator('input[type="file"]').setInputFiles({ name: `verk-${run}-${i}.jpg`, mimeType: 'image/jpeg', buffer: JPEG });
+      await picker.locator('input[type="file"]').setInputFiles({ name: `verk-${run}-${i}.jpg`, mimeType: 'image/jpeg', buffer: rugbraud() });
       await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedOne.replace('{n}', '1'), UPLOADED);
       await picker.getByRole('button', { name: t.picker.confirmOne }).click();
       await saved(page);

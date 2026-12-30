@@ -62,7 +62,7 @@ const counted = vi.hoisted(() => [] as unknown[][]);
 vi.mock('@/editor/server/friction', () => ({ recordFriction: (_client: unknown, ...pair: unknown[]) => void counted.push(pair) }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 
-const { assetPreviewAction, ensureThumbnailAction, pickerFilesAction, registerAssetAction, restoreAssetDetailsAction, saveAssetDetailsAction, updateAssetAction } = await import('../asset-actions');
+const { assetPreviewAction, ensureThumbnailAction, pickerFilesAction, registerAssetAction, renameAssetAction, restoreAssetDetailsAction, saveAssetDetailsAction, updateAssetAction } = await import('../asset-actions');
 
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
 const OTHER_TENANT = '00000000-0000-4000-8000-0000000000f2';
@@ -111,7 +111,7 @@ beforeEach(() => {
     my_tenants: { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'active' } },
     asset_list: { data: row() },
   };
-  state.rpc = { register_asset: { data: ASSET }, update_asset: {}, set_asset_thumbnail: {} };
+  state.rpc = { register_upload: { data: ASSET }, update_asset: {}, set_asset_thumbnail: {} };
   state.object = { data: blobOf(jpeg), error: null };
   state.upload = { error: null };
   state.signed = { data: { signedUrl: SIGNED }, error: null };
@@ -119,12 +119,12 @@ beforeEach(() => {
 
 describe('registerAssetAction', () => {
   it('reads the uploaded object with the editor session and registers the metadata derived from its bytes', async () => {
-    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
     expect(state.queries[0]).toEqual({ table: 'my_tenants', columns: 'id, slug, name, status', filters: [['slug', SLUG]] });
     expect(state.storage[0]).toEqual({ bucket: 'media-private', method: 'download', args: [PATH] });
     expect(state.calls[0]).toEqual(
       {
-        name: 'register_asset',
+        name: 'register_upload',
         args: {
           p_asset_id: ASSET,
           p_tenant_id: TENANT_ID,
@@ -135,13 +135,17 @@ describe('registerAssetAction', () => {
           p_width: 40,
           p_height: 30,
           p_sha256: createHash('sha256').update(jpeg).digest('hex'),
+          p_display_name: null,
+          p_default_alt: null,
+          p_pages: null,
+          p_has_text: null,
         },
       },
     );
   });
 
   it('then makes the thumbnail from the same bytes, stores it in the file\'s folder and records it', async () => {
-    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
     // One download only: the thumbnail is made from the bytes already read.
     expect(state.storage.map((c) => c.method)).toEqual(['download', 'upload']);
     const upload = thumbnailUpload()!;
@@ -149,7 +153,7 @@ describe('registerAssetAction', () => {
     expect(upload.args[0]).toBe(THUMB);
     expect(upload.args[2]).toEqual({ contentType: 'image/webp', upsert: false });
     expect(await sharp(upload.args[1] as Uint8Array).metadata()).toMatchObject({ format: 'webp', width: 40, height: 30 });
-    expect(state.calls.map((c) => c.name)).toEqual(['register_asset', 'set_asset_thumbnail']);
+    expect(state.calls.map((c) => c.name)).toEqual(['register_upload', 'set_asset_thumbnail']);
     expect(state.calls[1]!.args).toEqual({ p_asset_id: ASSET, p_thumb_path: THUMB });
   });
 
@@ -157,44 +161,44 @@ describe('registerAssetAction', () => {
     const png = `${TENANT_ID}/${ASSET}/mynd.png`;
     // Over the pixel cap: nothing is decoded or uploaded.
     state.object = { data: blobOf(overCap), error: null };
-    await expect(registerAssetAction(SLUG, ASSET, png, 'mynd.png')).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, png, 'mynd.png')).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
     expect(state.storage.map((c) => c.method)).toEqual(['download']);
-    expect(state.calls.map((c) => c.name)).toEqual(['register_asset']);
+    expect(state.calls.map((c) => c.name)).toEqual(['register_upload']);
 
     // A corrupt file whose header passed.
     state.storage = [];
     state.calls = [];
     state.object = { data: blobOf(truncated), error: null };
-    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
     expect(state.storage.map((c) => c.method)).toEqual(['download']);
-    expect(state.calls.map((c) => c.name)).toEqual(['register_asset']);
+    expect(state.calls.map((c) => c.name)).toEqual(['register_upload']);
 
     // The upload fails, and no object is there to record (set_asset_thumbnail says not_found).
     state.object = { data: blobOf(jpeg), error: null };
     state.upload = { error: { message: 'Internal Server Error' } };
     state.rpc.set_asset_thumbnail = { error: { code: 'P0001', message: 'not_found' } };
-    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
 
     // Stored, but the database refuses to record it.
     state.upload = { error: null };
     state.rpc.set_asset_thumbnail = { error: { code: 'P0001', message: 'forbidden' } };
-    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
 
     // Even a throwing upload leaves the registration standing, with the database ready to record.
     state.storage = [];
     state.calls = [];
     state.upload = new Error('fetch failed');
     state.rpc.set_asset_thumbnail = {};
-    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
     expect(state.storage.map((c) => c.method)).toEqual(['download', 'upload']);
-    expect(state.calls.map((c) => c.name)).toEqual(['register_asset']);
+    expect(state.calls.map((c) => c.name)).toEqual(['register_upload']);
   });
 
   it('makes no thumbnail when the registration fails', async () => {
-    state.rpc.register_asset = { error: { code: 'P0001', message: 'forbidden' } };
+    state.rpc.register_upload = { error: { code: 'P0001', message: 'forbidden' } };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
     expect(state.storage.map((c) => c.method)).toEqual(['download']);
-    expect(state.calls.map((c) => c.name)).toEqual(['register_asset']);
+    expect(state.calls.map((c) => c.name)).toEqual(['register_upload']);
   });
 
   it('rejects an object whose real type is not JPEG, PNG or WebP, or not the type its name says', async () => {
@@ -215,14 +219,14 @@ describe('registerAssetAction', () => {
     state.object = { data: new Blob([]), error: null };
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
     state.object = { data: blobOf(jpeg), error: null };
-    state.rpc.register_asset = { error: { code: 'P0001', message: 'forbidden' } };
+    state.rpc.register_upload = { error: { code: 'P0001', message: 'forbidden' } };
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
-    state.rpc.register_asset = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
+    state.rpc.register_upload = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
     // A failed service refused nothing: a statement cancelled, and a database that was not reached.
-    state.rpc.register_asset = { error: { code: '57014', message: 'canceling statement due to statement timeout' }, status: 500 };
+    state.rpc.register_upload = { error: { code: '57014', message: 'canceling statement due to statement timeout' }, status: 500 };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
-    state.rpc.register_asset = { error: { code: '', message: 'TypeError: fetch failed' }, status: 0 };
+    state.rpc.register_upload = { error: { code: '', message: 'TypeError: fetch failed' }, status: 0 };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
     expect(counted).toEqual([['upload_rejected', 'type'], ['upload_rejected', 'size'], ['upload_rejected', 'other']]);
   });
@@ -230,7 +234,7 @@ describe('registerAssetAction', () => {
   it('accepts a PNG named .png', async () => {
     state.object = { data: blobOf(png), error: null };
     const path = `${TENANT_ID}/${ASSET}/mynd.png`;
-    await expect(registerAssetAction(SLUG, ASSET, path, 'mynd.png')).resolves.toEqual({ ok: true, assetId: ASSET });
+    await expect(registerAssetAction(SLUG, ASSET, path, 'mynd.png')).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: null, scanned: false });
     expect(state.calls[0]?.args).toMatchObject({ p_mime: 'image/png', p_width: 8, p_height: 8 });
   });
 
@@ -283,14 +287,14 @@ describe('registerAssetAction', () => {
     state.object = { data: null, error: { message: 'Object not found' } };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
     state.object = { data: blobOf(jpeg), error: null };
-    state.rpc.register_asset = { error: { code: 'P0001', message: 'forbidden' } };
+    state.rpc.register_upload = { error: { code: 'P0001', message: 'forbidden' } };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
     // Decision 39.3: the tenant suspended between the action's check and the call.
-    state.rpc.register_asset = { error: { code: 'P0001', message: 'tenant_inactive' } };
+    state.rpc.register_upload = { error: { code: 'P0001', message: 'tenant_inactive' } };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
-    state.rpc.register_asset = { error: { code: '23505', message: 'duplicate key value violates unique constraint "assets_pkey"' } };
+    state.rpc.register_upload = { error: { code: '23505', message: 'duplicate key value violates unique constraint "assets_pkey"' } };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
-    state.rpc.register_asset = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
+    state.rpc.register_upload = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
     await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'auth' });
   });
 
@@ -678,5 +682,37 @@ describe('pickerFilesAction', () => {
     state.signedMany = { data: null, error: { message: 'boom' } };
     const result = await pickerFilesAction(SLUG, '', 1);
     expect(result.ok && result.files[0]!.thumbUrl).toBeNull();
+  });
+});
+
+describe('what an upload brings with it (Phase V, increment 7)', () => {
+  const args = () => state.calls.find((c) => c.name === 'register_upload')!.args;
+
+  it("registers the file's own name beside the one its path has, cleaned", async () => {
+    await registerAssetAction(SLUG, ASSET, PATH, FILE, '  Þórunn\u202e á\nfundi.jpg ');
+    expect(args()).toMatchObject({ p_filename: FILE, p_display_name: 'Þórunn á fundi.jpg' });
+  });
+
+  it('registers and answers the alt text the picture carries', async () => {
+    const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"><Iptc4xmpCore:AltTextAccessibility><rdf:Alt><rdf:li xml:lang="x-default">Brauð á borði</rdf:li></rdf:Alt></Iptc4xmpCore:AltTextAccessibility></rdf:Description></rdf:RDF></x:xmpmeta>`;
+    state.object = { data: blobOf(await sharp(jpeg).withXmp(xmp).jpeg().toBuffer()), error: null };
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: true, assetId: ASSET, defaultAlt: 'Brauð á borði', scanned: false });
+    expect(args()).toMatchObject({ p_default_alt: 'Brauð á borði', p_pages: null, p_has_text: null });
+  });
+
+  it('renames a file under the editor session, an empty name included, and never answers the raw error', async () => {
+    state.rpc.rename_asset = { data: 'Rúgbrauð' };
+    await expect(renameAssetAction(ASSET, ' Rúgbrauð ')).resolves.toEqual({ ok: true, name: 'Rúgbrauð' });
+    expect(state.calls).toEqual([{ name: 'rename_asset', args: { p_asset_id: ASSET, p_name: 'Rúgbrauð' } }]);
+    await renameAssetAction(ASSET, '  ');
+    expect(state.calls[1]!.args).toEqual({ p_asset_id: ASSET, p_name: null });
+    state.rpc.rename_asset = { error: { code: 'P0001', message: 'not_found' } };
+    await expect(renameAssetAction(ASSET, 'x')).resolves.toEqual({ ok: false, code: 'error' });
+    state.rpc.rename_asset = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
+    await expect(renameAssetAction(ASSET, 'x')).resolves.toEqual({ ok: false, code: 'auth' });
+    await expect(renameAssetAction('not-an-id', 'x')).resolves.toEqual({ ok: false, code: 'invalid' });
+    await expect(renameAssetAction(ASSET, 7 as unknown as string)).resolves.toEqual({ ok: false, code: 'invalid' });
+    state.user = null;
+    await expect(renameAssetAction(ASSET, 'x')).resolves.toEqual({ ok: false, code: 'auth' });
   });
 });

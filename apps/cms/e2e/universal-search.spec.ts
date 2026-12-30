@@ -5,19 +5,17 @@
 // and the open entry's actions are found by the words an editor uses, each opening what its button
 // opens and doing nothing by itself. This run's entries and files carry names nothing else has.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { newDemoEvent } from './support/demo-release';
 import { createNews } from './support/editor';
 import { hasUnpublish } from './support/entry-bar';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const TITLE = `Leitarprófun ${randomBytes(4).toString('hex')}`;
 const palette = (page: Page) => page.getByTestId('search-palette');
 const field = (page: Page) => palette(page).getByRole('combobox', { name: t.search.label });
@@ -97,7 +95,7 @@ test('finds a file by its name and opens it in the library', async ({ page }) =>
   await page.goto('/t/labak/assets');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: t.library.upload }).first().click();
-  await (await chooser).setFiles({ name, mimeType: 'image/jpeg', buffer: JPEG });
+  await (await chooser).setFiles({ name, mimeType: 'image/jpeg', buffer: rugbraud() });
   await expect(page.getByTestId('library-grid').getByRole('link').filter({ hasText: name })).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('ControlOrMeta+k');
   await field(page).fill(name.slice(0, -4));

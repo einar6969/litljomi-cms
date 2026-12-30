@@ -19,7 +19,7 @@
 //
 // Every request is to a loopback address (support/test.ts aborts the rest). Besides the PNG files,
 // the only things written are the local database's rows, through support/console-admin.ts.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, Route } from '@playwright/test';
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
@@ -33,6 +33,7 @@ import { apiRows, editorHeadersOf } from './support/editor-api';
 import { CMS_URL, requireLoopback, SUPABASE_URL } from './support/local';
 import { PERSONA_EMAILS } from './support/personas';
 import { openHistory, openVersion, RESTORED, unpublishFromBar } from './support/entry-bar';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { signIn, submitSignIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
@@ -42,7 +43,6 @@ const SHOTS = join(import.meta.dirname, '..', 'e2e-screenshots');
 const WIDTHS = [375, 768, 1440] as const;
 const SAVED = { timeout: 10_000 };
 const CONFIRMED = { timeout: 150_000 };
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const TITLE = 'Titill';
 const state = (page: Page) => page.getByTestId('publish-state');
 
@@ -319,7 +319,7 @@ test.describe('labak: shell, list and news form', () => {
       await released;
       await route.fallback().catch(() => undefined);
     });
-    await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: JPEG });
+    await page.locator('#field-image').setInputFiles({ name: 'Rúgbrauð.jpg', mimeType: 'image/jpeg', buffer: rugbraud() });
     await expect(page.getByTestId('field-image-notice')).toHaveText(t.editor.image.uploading, SAVED);
     await shoot(page, 'image-field-uploading');
     release();

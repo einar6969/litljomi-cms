@@ -24,12 +24,9 @@
 // (`boundedFirstRead`: time, heap, pages). A real file's cost grows with its size: measured on 10.9 MB
 // (64 ms, ~165 MB) and on 48.9 MB of photographs (0.3 s, +230 MB), decision 90.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { Worker } from 'node:worker_threads';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString, PDFHexString, type PDFObject } from '@cantoo/pdf-lib';
 import { canonicalHref } from '@litljomi/rich-text';
+import { inBoundedWorker, PdfOverBudget, resolvePackageFile } from './bounded-worker';
 import { publicImage } from './public-image';
 
 /** The largest PDF the library takes (decision D3, 2026-12-12): the Storage bucket's limit too. */
@@ -161,33 +158,6 @@ function keptKeysOf(dict: PDFDict): ReadonlySet<string> | null {
 }
 
 /**
- * pdf-lib's ES module entry, as a file URL, for the worker thread: the build the server imports, so
- * the one in the function's files (Vercel's file trace keeps the ES build only: a `require.resolve`,
- * which looks for the CommonJS entry, fails there). Looked for under `node_modules` in the working
- * directory and each folder above it, as a package folder or in pnpm's store, where the trace puts it.
- */
-function resolvePdfLib(): string {
-  const entry = join('@cantoo', 'pdf-lib', 'es', 'index.js');
-  for (let dir = process.cwd(); ; dir = dirname(dir)) {
-    const direct = join(dir, 'node_modules', entry);
-    if (existsSync(direct)) return pathToFileURL(realpathSync(direct)).href;
-    const store = join(dir, 'node_modules', '.pnpm');
-    if (existsSync(store)) {
-      for (const name of readdirSync(store)) {
-        if (!name.startsWith('@cantoo+pdf-lib@')) continue;
-        const stored = join(store, name, 'node_modules', entry);
-        if (existsSync(stored)) return pathToFileURL(stored).href;
-      }
-    }
-    if (dirname(dir) === dir) break;
-  }
-  throw new Error('pdf-lib not found');
-}
-
-/** Thrown when the bounded first reading runs out of time, or finds too many pages. */
-export class PdfOverBudget extends Error {}
-
-/**
  * The first reading, bounded: pdf-lib reads the file in a worker thread of its own, which is ended
  * after FIRST_READ_MS or once the process holds FIRST_READ_BYTES more memory (and has a heap limit
  * of its own); a file with more than MAX_PDF_PAGES pages is refused.
@@ -195,44 +165,16 @@ export class PdfOverBudget extends Error {}
  * server external package, next.config.ts); if it can't start, the PDF is refused (fail closed).
  */
 async function boundedFirstRead(bytes: Uint8Array): Promise<number> {
-  const pdfLib = resolvePdfLib();
+  // The ES build: Vercel's file trace keeps it only (a `require.resolve`, which looks for the CommonJS
+  // entry, fails there).
+  const pdfLib = resolvePackageFile('@cantoo/pdf-lib', 'es/index.js');
   const code = `
     const { parentPort, workerData } = require('node:worker_threads');
     import(workerData.pdfLib).then(({ PDFDocument }) => PDFDocument.load(workerData.bytes, { updateMetadata: false, throwOnInvalidObject: false })).then(
       (doc) => parentPort.postMessage({ ok: true, pages: doc.getPageCount(), encrypted: doc.isEncrypted }),
       (error) => parentPort.postMessage({ ok: false, name: error && error.constructor && error.constructor.name }),
     );`;
-  const result = await new Promise<{ ok: boolean; pages?: number; encrypted?: boolean; name?: string }>((resolve, reject) => {
-    const worker = new Worker(code, { eval: true, workerData: { pdfLib, bytes }, resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 64 } });
-    // The process's resident memory: a worker's buffers count in it (not in this thread's figures).
-    const baseline = process.memoryUsage.rss();
-    const stop = (why: string) => {
-      clearTimeout(timer);
-      clearInterval(watch);
-      void worker.terminate();
-      reject(new PdfOverBudget(why));
-    };
-    const timer = setTimeout(() => stop('time'), FIRST_READ_MS);
-    const watch = setInterval(() => {
-      if (process.memoryUsage.rss() - baseline > FIRST_READ_BYTES) stop('memory');
-    }, 20);
-    worker.once('message', (m) => {
-      clearInterval(watch);
-      clearTimeout(timer);
-      void worker.terminate();
-      resolve(m);
-    });
-    worker.once('error', (e) => {
-      clearInterval(watch);
-      clearTimeout(timer);
-      reject(e);
-    });
-    worker.once('exit', () => {
-      clearInterval(watch);
-      clearTimeout(timer);
-      reject(new PdfOverBudget('exit'));
-    });
-  });
+  const result = await inBoundedWorker<{ ok: boolean; pages?: number; encrypted?: boolean; name?: string }>(code, { pdfLib, bytes }, { ms: FIRST_READ_MS, bytes: FIRST_READ_BYTES });
   if (!result.ok && result.name === 'EncryptedPDFError') throw new LockedPdf('encrypted');
   if (!result.ok) throw new Error('unreadable');
   if (result.encrypted) throw new LockedPdf('encrypted');
@@ -333,9 +275,9 @@ export async function pdfjsPages(bytes: Uint8Array): Promise<number | 'locked' |
  * refused: the size first, then the header, then the public copy (after the bounded first
  * reading: time, memory and pages), then pdfjs, which must open the copy with the number of pages
  * pdf-lib read in the original. So a PDF
- * that is taken can be published.
+ * that is taken can be published. `kept` is given the copy, for a further reading (lib/pdf-text.ts).
  */
-export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRejection> {
+export async function inspectPdf(bytes: Uint8Array, kept?: { copy?: Uint8Array }): Promise<PdfMetadata | PdfRejection> {
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_PDF_BYTES) return { ok: false, reason: 'size' };
   if (!looksLikePdf(bytes)) return { ok: false, reason: 'type' };
   // The copy first: its bounded first reading is the only unbounded-input step, and pdfjs reads only
@@ -356,6 +298,7 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRe
   // read outside that bound (pdfjs follows cross-reference streams pdf-lib's reading never meets).
   const pages = read.pages ?? 0;
   if (pages < 1 || (await pdfjsPages(copy)) !== pages) return { ok: false, reason: 'type' };
+  if (kept) kept.copy = copy;
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return { ok: true, mime: PDF_MIME, bytes: bytes.byteLength, width: null, height: null, sha256, pages };
 }

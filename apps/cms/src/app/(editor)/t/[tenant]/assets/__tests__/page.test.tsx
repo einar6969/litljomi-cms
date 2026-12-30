@@ -132,7 +132,7 @@ describe('the library page', () => {
     // No file's panel open: the switch for automatic releases is asked (the badges), the undo's is not.
     expect(db.queries.filter((q) => q.table === 'rpc:feature_enabled').map((q) => q.calls)).toEqual([[[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]]]);
     expect(listQuery().calls).toEqual([
-      ['select', 'id, filename, mime, kind, width, height, bytes, created_at, default_alt, thumb_path'],
+      ['select', 'id, filename:name, mime, kind, width, height, bytes, created_at, default_alt, thumb_path'],
       ['eq', 'tenant_id', TENANT.id],
       ['is', 'archived_at', null],
       ['order', 'created_at', { ascending: false }],
@@ -179,7 +179,7 @@ describe('the library page', () => {
     const html = await render({ q: 'brauð', filter: 'missing-alt', sort: 'name', view: 'list' });
     expect(listQuery().calls).toContainEqual(['ilike', 'search_text', '%brauð%']);
     expect(listQuery().calls).toContainEqual(['is', 'missing_alt', true]);
-    expect(listQuery().calls).toContainEqual(['order', 'filename', { ascending: true }]);
+    expect(listQuery().calls).toContainEqual(['order', 'name_order', { ascending: true }]);
     expect(html).toContain('<table role="table"');
     // Dates are written on the server, in Icelandic.
     expect(html).toContain('<time dateTime="2026-10-04T12:00:00Z">4. okt. 2026</time>');

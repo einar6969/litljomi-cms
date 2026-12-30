@@ -5,8 +5,6 @@
 // the database owner's statement). The sweep does not run under the e2e, so the change reaches the
 // site with the next publish of the entry that shows it, whose own delivery proves it.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { uploadResult } from '../src/editor/media/library-format';
 import { t } from '../src/i18n/is';
@@ -14,12 +12,12 @@ import { setSwitch } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { requireLoopback, SUPABASE_URL } from './support/local';
+import { rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
 
-const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));
 const SAVED = { timeout: 15_000 };
 const CONFIRMED = { timeout: 150_000 };
 const cards = (page: Page) => page.getByTestId('library-grid').getByRole('link');
@@ -44,7 +42,7 @@ async function upload(page: Page, name: string): Promise<{ id: string; editor: E
   const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(`${SUPABASE_URL}/storage/`));
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: t.library.upload }).click();
-  await (await chooser).setFiles([{ name, mimeType: 'image/jpeg', buffer: JPEG }]);
+  await (await chooser).setFiles([{ name, mimeType: 'image/jpeg', buffer: rugbraud() }]);
   const editor = await editorHeadersOf(await request);
   let id = '';
   await expect(async () => {

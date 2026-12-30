@@ -209,3 +209,22 @@ describe('altOnReplace', () => {
     expect(altOnReplace('Gamall texti', undefined, next)).toBe('Gamall texti');
   });
 });
+
+describe('an image marked as decoration (decision 116.3)', () => {
+  const marked = { type: 'image', attrs: { ...img(A, '').attrs, decorative: true } };
+  const attrsOf = (e: Editor) => (saved(e).content?.[0] as { attrs: Record<string, unknown> }).attrs;
+
+  it('keeps its mark through the editor and a caption, and loses it with a text or another file', () => {
+    const e = make({ type: 'doc', content: [marked, para('x')] });
+    expect(attrsOf(e)).toMatchObject({ alt: '', decorative: true });
+    setImageCaption(e, 0, 'Myndatexti');
+    setImageAlt(e, 0, ' ');
+    expect(attrsOf(e)).toMatchObject({ decorative: true });
+    setImageAlt(e, 0, 'Brauð');
+    expect(attrsOf(e).decorative).toBeUndefined();
+    const other = make({ type: 'doc', content: [marked, para('x')] });
+    replaceImage(other, 0, { id: B, defaultAlt: null }, '', '');
+    expect(attrsOf(other)).toMatchObject({ asset: { _ref: B } });
+    expect(attrsOf(other).decorative).toBeUndefined();
+  });
+});

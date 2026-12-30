@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { registerAssetAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
-import { Button } from '@/ui/Button';
+import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { UploadReason } from './upload-queue';
@@ -14,8 +14,9 @@ import { pasteOf } from '../paste-files';
 import { uploadRefusalOf } from '../friction';
 import { reportUploadRejected } from '../report-friction';
 import { acceptFor, prepareUpload, uploadWithProgress } from '../upload';
+import { hashOf, identicalFile } from './identical';
 import { uploadResult } from './library-format';
-import { MAX_BATCH, UploadQueue, type QueueSnapshot, type UploadItem } from './upload-queue';
+import { MAX_BATCH, UploadQueue, type IdenticalFile, type QueueSnapshot, type UploadItem } from './upload-queue';
 
 /** The id of the file input, so the empty library's own button can open it (`UploadTrigger`). */
 export const UPLOAD_INPUT_ID = 'library-upload';
@@ -61,7 +62,9 @@ function stateText(item: UploadItem, documents: boolean): string {
     case 'processing':
       return t.upload.processing;
     case 'done':
-      return t.upload.done;
+      return item.scanned ? t.library.scanned : t.upload.done;
+    case 'identical':
+      return t.upload.identical.replace('{name}', item.identical?.filename ?? '');
     case 'failed':
       return reasonText(item.reason ?? 'error', documents);
   }
@@ -100,7 +103,9 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
           return prepared;
         },
         upload: (path, file, onProgress) => uploadWithProgress(client, path, file, onProgress),
-        register: (prepared) => registerAssetAction(tenantSlug, prepared.assetId, prepared.path, prepared.filename),
+        register: (prepared) => registerAssetAction(tenantSlug, prepared.assetId, prepared.path, prepared.filename, prepared.name),
+        hash: hashOf,
+        identical: (hash) => identicalFile(client, tenantId, hash),
         onChange: setSnapshot,
         onBatchEnd: (result) => {
           if (result.done > 0) reload.current();
@@ -184,6 +189,11 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
             snapshot={snapshot}
             queue={getQueue}
             documents={documents}
+            existing={(file) => (
+              <Link href={`${newestHref}${newestHref.includes('?') ? '&' : '?'}file=${file.id}`} scroll={false} className={buttonClasses('secondary', 'sm')} aria-label={`${t.upload.see}: ${file.filename}`}>
+                {t.upload.see}
+              </Link>
+            )}
             // The files arrived, and the search, the filter or the sort in use may not show them.
             note={
               narrowed && result !== null && result.done > 0 ? (
@@ -215,9 +225,10 @@ export function UploadTrigger() {
  * A queue's state (plan section 6.2): the live summary ("3 af 12", then the batch's sentence), the
  * files left out of a batch, the lost session with its way back, and a row per file with its state,
  * or its reason and "Reyna aftur". The library's upload and the picker's show the same. `note`: what
- * the library adds under the summary (the way to the newest files).
+ * the library adds under the summary (the way to the newest files). `existing`: what can be done with a
+ * file the library already has, beside uploading another copy.
  */
-export function UploadQueueView({ snapshot, queue, documents = false, note }: { snapshot: QueueSnapshot; queue: () => UploadQueue; documents?: boolean; note?: ReactNode }) {
+export function UploadQueueView({ snapshot, queue, documents = false, note, existing }: { snapshot: QueueSnapshot; queue: () => UploadQueue; documents?: boolean; note?: ReactNode; existing?: (file: IdenticalFile, key: number) => ReactNode }) {
   const { items, signedOut, dropped, progress, result } = snapshot;
   const running = progress.total > 0 && result === null;
   return (
@@ -226,7 +237,7 @@ export function UploadQueueView({ snapshot, queue, documents = false, note }: { 
         {running
           ? t.upload.progress.replace('{done}', String(progress.done)).replace('{total}', String(progress.total))
           : result
-            ? uploadResult(result.done, result.failed)
+            ? uploadResult(result.done, result.failed, result.identical)
             : ''}
       </p>
       {note}
@@ -270,8 +281,16 @@ export function UploadQueueView({ snapshot, queue, documents = false, note }: { 
                   <i style={{ transform: `scaleX(${Math.min(100, Math.max(0, item.progress)) / 100})` }} />
                 </span>
               ) : null}
-              {item.state === 'failed' || item.state === 'waiting' ? (
+              {['failed', 'waiting', 'identical', 'done'].includes(item.state) && (item.state !== 'done' || item.scanned) ? (
                 <span className="acts">
+                  {item.state === 'identical' && item.identical ? (
+                    <>
+                      {existing?.(item.identical, item.key)}
+                      <Button size="sm" onClick={() => queue().uploadAnyway(item.key)} aria-label={`${t.upload.anyway}: ${item.name}`}>
+                        {t.upload.anyway}
+                      </Button>
+                    </>
+                  ) : null}
                   {item.state === 'failed' && item.reason === 'error' ? (
                     <Button size="sm" onClick={() => queue().retry(item.key)}>
                       {t.editor.retry}

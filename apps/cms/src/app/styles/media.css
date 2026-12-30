@@ -20,6 +20,19 @@
     flex: 1 0 100%;
   }
 
+  /* The list opens on a line of its own, as wide as what is under it, and the button stays where it is
+     (the header's padding is 6 px at the left). A phone's header has its own lines (responsive.css). */
+  @media (min-width: 768px) {
+    .head > .head-acts:has(> .lib-queue) {
+      display: contents;
+    }
+
+    .head-acts > .lib-queue {
+      flex-basis: calc(100% + 6px);
+      margin-left: -6px;
+    }
+  }
+
   /* After an upload, under the sentence that says how many arrived: the way to the newest files,
      where the search, the filter or the sort in use may hide them. */
   .lib-newest .lnk {
@@ -510,6 +523,89 @@
     gap: 20px 16px;
   }
 
+  /* The library by entry (MD-05): a section for each entry, its title over its files. A section is as
+     wide as its files are many, so entries with a picture or two stand side by side; the columns are
+     the grid's own, whose number is said here, since a section can't ask for more than there are. */
+  .lib-main:has(> .lib-entries) {
+    container: lib-entries / inline-size;
+  }
+
+  .lib-entries {
+    --cols: 2;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+
+  @container lib-entries (min-width: 536px) {
+    .lib-entries {
+      --cols: 3;
+    }
+  }
+
+  @container lib-entries (min-width: 720px) {
+    .lib-entries {
+      --cols: 4;
+    }
+  }
+
+  @container lib-entries (min-width: 904px) {
+    .lib-entries {
+      --cols: 5;
+    }
+  }
+
+  @container lib-entries (min-width: 1088px) {
+    .lib-entries {
+      --cols: 6;
+    }
+  }
+
+  /* Two rows, shared with the sections beside it: the titles, however many lines, and the files under them. */
+  .lib-entries > section {
+    display: grid;
+    grid-column: span min(var(--files), var(--cols));
+    grid-row: span 2;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    padding-bottom: 20px;
+  }
+
+  .lib-entries .lib-grid {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-content: start;
+  }
+
+  .lib-entry-h {
+    grid-column: 1 / -1;
+    align-self: end;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .lib-entry-h h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .lib-entry-h a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .lib-entry-h a:hover {
+    text-decoration: underline;
+  }
+
   /* A file's card (M1): its 4:3 thumbnail, its name, and its dimensions and size in mono. No box
      around it; the thumbnail carries the ring when the file is open or ticked. */
   .lib-card {
@@ -609,6 +705,11 @@
     flex: none;
     width: 48px;
     margin: 0;
+  }
+
+  /* The row says what the file is in a column of its own; the picture's place has room for the symbol. */
+  .lib-row .lib-doc span {
+    display: none;
   }
 
   .lib-row a.t {
