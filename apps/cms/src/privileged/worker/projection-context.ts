@@ -27,6 +27,9 @@ export interface ContextAsset {
   /** The file's caption and credit (media library L3), delivered with every use of the image. */
   caption: string | null;
   credit: string | null;
+  /** The file's size and a PDF's page count, for a link to it (MD-12). Absent until the database function returns them. */
+  bytes?: number | null;
+  pages?: number | null;
 }
 
 /**
@@ -77,6 +80,8 @@ export function buildProjectionContext(o: {
         focal: a.focal_x !== null && a.focal_y !== null ? { x: a.focal_x, y: a.focal_y } : null,
         caption: a.caption,
         credit: a.credit,
+        bytes: a.bytes ?? null,
+        pages: a.pages ?? null,
       };
     },
   };
@@ -117,6 +122,8 @@ export function contextFromRead(
         public_path: r.public_path,
         caption: r.caption,
         credit: r.credit,
+        bytes: r.bytes ?? null,
+        pages: r.pages ?? null,
       });
     }
   }

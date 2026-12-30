@@ -1,14 +1,21 @@
 import { canonicalMediaUrl, isRootRelativePath } from './safe-url.ts';
 import type { RichTextBlock, RichTextDoc, RichTextInline, RichTextListItem } from './doc-schema.ts';
 
+/** What is known of a document a link points to: its size, and how many pages it has. */
+export interface FileFacts {
+  bytes?: number | null | undefined;
+  pages?: number | null | undefined;
+}
+
 export interface RichTextResolver {
   asset(id: string): { url: string; width: number; height: number } | null;
   entryPath(id: string): string | null;
   /**
    * A file a link points to (a PDF of the library): its delivery URL, or null when it is unknown or
-   * not a document. Absent: every file link is unresolved, and its mark removed.
+   * not a document, and what is known of the file. Absent: every file link is unresolved, and its mark
+   * removed.
    */
-  file?(id: string): { url: string } | null;
+  file?(id: string): ({ url: string } & FileFacts) | null;
   /**
    * The local stack's own loopback http origin, given only when the media are served by a local
    * stack (enhancement A4): asset URLs on exactly that origin are then kept too. Absent or null:
@@ -20,7 +27,8 @@ export interface RichTextResolver {
 export type ProjectedMark =
   | { type: 'bold' }
   | { type: 'italic' }
-  | { type: 'link'; attrs: { href: string } };
+  /** `file`: a link to a document of the library, with its size and page count, each null when it isn't known. */
+  | { type: 'link'; attrs: { href: string; file?: { bytes: number | null; pages: number | null } } };
 
 export type ProjectedInline =
   | { type: 'text'; text: string; marks?: ProjectedMark[] }
@@ -47,6 +55,14 @@ export interface ProjectedRichTextDoc {
   content: ProjectedBlock[];
 }
 
+const wholeAbove0 = (n: unknown): number | null => (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : null);
+
+/** Nothing at all when neither is known, so that such a link is projected as it was before there were facts. */
+function factsOf(f: FileFacts): { file?: { bytes: number | null; pages: number | null } } {
+  const file = { bytes: wholeAbove0(f.bytes), pages: wholeAbove0(f.pages) };
+  return file.bytes === null && file.pages === null ? {} : { file };
+}
+
 function projectInline(n: RichTextInline, r: RichTextResolver): ProjectedInline {
   if (n.type === 'hardBreak') return n;
   if (!n.marks) return { type: 'text', text: n.text };
@@ -60,7 +76,7 @@ function projectInline(n: RichTextInline, r: RichTextResolver): ProjectedInline 
       // Checked as an image's URL is: https, or http on exactly the local stack's origin.
       const file = r.file?.(m.attrs.asset._ref) ?? null;
       const url = file === null ? null : canonicalMediaUrl(file.url, r.localMediaOrigin ?? null);
-      if (url !== null) marks.push({ type: 'link', attrs: { href: url } });
+      if (url !== null) marks.push({ type: 'link', attrs: { href: url, ...factsOf(file!) } });
     } else {
       const path = r.entryPath(m.attrs.entry._ref);
       if (path !== null && isRootRelativePath(path)) marks.push({ type: 'link', attrs: { href: path } });
