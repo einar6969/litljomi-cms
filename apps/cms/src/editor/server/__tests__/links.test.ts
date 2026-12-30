@@ -27,7 +27,7 @@ function api(tables: Record<string, Row[]>, { on = true as unknown, broken = [] 
   const rpc = async (name: string, args: Row) => (asked.push(`${name} ${args.p_feature}`), { data: on, error: null });
   return { client: { from, rpc } as unknown as SupabaseClient, asked };
 }
-const link = (address: string, state: string, entry_ids: string[], tenant_id = T): Row => ({ tenant_id, address, state, entry_ids, first_failed_at: null, repaired_at: null, last_checked_at: null });
+const link = (address: string, state: string, entry_ids: string[], tenant_id = T): Row => ({ tenant_id, address, state, entry_ids, first_failed_at: null, broken_at: null, repaired_at: null, last_checked_at: null });
 const entry = (id: string, over: Row = {}): Row => ({ tenant_id: T, id, type: 'news', title: id, archived_at: null, ...over });
 const entries = [entry('a'), entry('b'), entry('trashed', { archived_at: '2027-01-01T00:00:00Z' }), entry('theirs', { tenant_id: 't2' })];
 
@@ -47,7 +47,7 @@ describe('readLinks', () => {
 
 describe('readLinkCounts', () => {
   it('counts addresses, not entries, and never an uncertain one', async () => {
-    const { client, asked } = api({ link_list: [{ ...link('https://x/', 'broken', ['a', 'b']), first_failed_at: '2027-01-02T00:00:00Z' }, { ...link('https://y/', 'broken', ['b']), first_failed_at: '2027-01-01T00:00:00Z' }, { ...link('https://z/', 'repaired', ['a']), first_failed_at: '2027-01-09T00:00:00Z', repaired_at: '2027-01-03T00:00:00Z' }, { ...link('https://w/', 'uncertain', ['a']), first_failed_at: '2027-01-08T00:00:00Z' }], entry_list: entries });
+    const { client, asked } = api({ link_list: [{ ...link('https://x/', 'broken', ['a', 'b']), broken_at: '2027-01-02T00:00:00Z' }, { ...link('https://y/', 'broken', ['b']), first_failed_at: '2027-01-07T00:00:00Z', broken_at: '2027-01-01T00:00:00Z' }, { ...link('https://z/', 'repaired', ['a']), broken_at: null, repaired_at: '2027-01-03T00:00:00Z' }, { ...link('https://w/', 'uncertain', ['a']), broken_at: '2027-01-08T00:00:00Z' }], entry_list: entries });
     expect(await readLinkCounts(client, T)).toEqual({ ok: true, value: { broken: 2, repaired: 1, newest: '2027-01-03T00:00:00Z' } });
     // The view has the switch in it: it is asked only when the view can't be read.
     expect(asked.join()).not.toContain('feature_enabled');

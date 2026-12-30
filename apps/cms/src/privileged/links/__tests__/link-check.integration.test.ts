@@ -126,7 +126,7 @@ describe('the weekly link check', () => {
     expect(await sweepAt(t0 + 19 * HOUR, { [A]: GONE })).toEqual([]);
     expect(await sweepAt(t0 + 21 * HOUR, { [A]: { verdict: 'gone', status: 410 } })).toEqual([A]);
     expect(await told(tenant)).toEqual([[A, 'broken', [e.id]], [B, 'uncertain', [e.id]]]);
-    expect(await readLinkCounts(mine(), tenant.id)).toEqual({ ok: true, value: { broken: 1, repaired: 0 } });
+    expect(await readLinkCounts(mine(), tenant.id)).toEqual({ ok: true, value: { broken: 1, repaired: 0, newest: expect.any(String) } });
     // Not daily.
     expect(await sweepAt(t0 + 6 * DAY)).toEqual([]);
     expect(await sweepAt(t0 + 8 * DAY, { [A]: GONE })).toEqual([A, B]);
@@ -135,6 +135,26 @@ describe('the weekly link check', () => {
     expect(await told(tenant)).toEqual([[A, 'repaired', [e.id]]]);
     await ownerQuery(`update cms.link_checks set repaired_at = repaired_at - interval '7 days' where tenant_id = $1`, [tenant.id]);
     expect(await told(tenant)).toEqual([]);
+  });
+
+  it('tells when a link was found broken, not when it first failed, so one that wavered is new when it is told of', async () => {
+    const tenant = await start();
+    await publish(tenant, { body: body(A, B) });
+    const t0 = Date.now() - 40 * DAY;
+    const newest = async () => {
+      const read = await readLinkCounts(mine(), tenant.id);
+      if (!read.ok) throw new Error(read.code);
+      return read.value.newest === null ? null : Date.parse(read.value.newest);
+    };
+    await sweepAt(t0, { [A]: GONE, [B]: GONE });
+    await sweepAt(t0 + DAY, { [A]: UNCLEAR, [B]: GONE });
+    expect(await newest()).toBe(t0 + DAY);
+    // Told of for the first time today, though it failed first on the same day as the other.
+    await sweepAt(t0 + 9 * DAY, { [A]: GONE, [B]: UNCLEAR });
+    expect(await newest()).toBe(t0 + 9 * DAY);
+    // One that was told of before and wavers since is not new.
+    await sweepAt(t0 + 17 * DAY, { [A]: GONE, [B]: GONE });
+    expect(await newest()).toBe(t0 + 9 * DAY);
   });
 
   it('takes a corrected link off the list with the next sweep, without asking it', async () => {

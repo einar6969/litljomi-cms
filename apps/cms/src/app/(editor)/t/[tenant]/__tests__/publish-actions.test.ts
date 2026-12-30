@@ -447,6 +447,42 @@ describe('a set time to be published at', () => {
     expect(asked()).not.toContain('schedule_publish');
   });
 
+  it('sets the time for the version the editor saw, asks first about what a copy has open, and settles that once it is set', async () => {
+    // A type a draft of which can be whole with its texts alone.
+    let KEY = '';
+    let data: Record<string, unknown> = {};
+    for (const module of registry.modules) {
+      for (const type of module.types) {
+        const texts = Object.entries(type.fields).filter(([, f]) => (f as { kind: string }).kind === 'text').map(([key]) => key);
+        if (KEY !== '' || texts.length === 0) continue;
+        data = Object.fromEntries(texts.map((key) => [key, 'Afrit']));
+        state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: type.name } };
+        state.tables.my_tenants = { data: { id: TENANT_ID, slug: module.tenant, status: 'active' } };
+        draft({ type: type.name, schema_version: type.version, data });
+        state.rpc.schedule_publish = { data: AT };
+        if ('at' in (await schedulePublishAction(ENTRY, 7, AT))) KEY = texts[0]!;
+      }
+    }
+    expect(KEY).not.toBe('');
+    expect(state.calls.filter((call) => call.name === 'schedule_publish')).toEqual([{ name: 'schedule_publish', args: { p_entry_id: ENTRY, p_expected_version: 7, p_due_at: AT } }]);
+    expect(asked()).not.toContain('confirm_copied');
+
+    state.calls = [];
+    state.tables.copy_check_list = { data: [{ place: KEY, value_hash: contentHash('Afrit') }] };
+    await expect(schedulePublishAction(ENTRY, 7, AT)).resolves.toMatchObject({ ask: true, version: 7, copied: { places: [{ key: KEY }] } });
+    expect(asked()).not.toContain('schedule_publish');
+    // A yes to another version is none.
+    await expect(schedulePublishAction(ENTRY, 7, AT, 6)).resolves.toMatchObject({ ask: true });
+    await expect(schedulePublishAction(ENTRY, 7, AT, 7)).resolves.toEqual({ at: AT });
+    expect(asked().slice(-2)).toEqual(['schedule_publish', 'confirm_copied']);
+
+    // Not set: nothing is settled.
+    state.calls = [];
+    state.rpc.schedule_publish = { error: { code: 'P0001', message: 'version_conflict' } };
+    await expect(schedulePublishAction(ENTRY, 7, AT, 7)).resolves.toEqual({ error: 'conflict' });
+    expect(asked()).not.toContain('confirm_copied');
+  });
+
   it('refuses anything but an entry, a version and a time to the minute with its offset, before any call', async () => {
     for (const [id, version, at] of [['x', 7, AT], [ENTRY, 0, AT], [ENTRY, 7, '2027-01-05'], [ENTRY, 7, 'infinity']] as const) {
       await expect(schedulePublishAction(id, version, at)).resolves.toEqual({ error: 'invalid' });
