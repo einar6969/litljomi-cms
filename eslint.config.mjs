@@ -38,6 +38,17 @@ const PREVIEW_ENDPOINT_ONLY_MESSAGE = 'The preview endpoint route may import onl
 const privilegedExceptPreviewEndpointPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/endpoint-route(\\.ts)?$))`, message: PREVIEW_ENDPOINT_ONLY_MESSAGE },
 ];
+// „Deila forskoðun“ (spec §7.5): the three routes of a shared preview's page import `privileged/preview/reader-route`,
+// where the link's key is what gives access, and the editor's share actions `privileged/preview/share-route`,
+// which asks the editor's session; neither the other's.
+const SHARED_PREVIEW_ONLY_MESSAGE = 'The shared preview routes may import only privileged/preview/reader-route from privileged/.';
+const privilegedExceptSharedPreviewPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/reader-route(\\.ts)?$))`, message: SHARED_PREVIEW_ONLY_MESSAGE },
+];
+const SHARE_ONLY_MESSAGE = 'The share actions may import only privileged/preview/share-route from privileged/.';
+const privilegedExceptSharePaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/share-route(\\.ts)?$))`, message: SHARE_ONLY_MESSAGE },
+];
 // H2: the trash's server actions import their entry, `privileged/trash/purge-route`, under the same
 // rules (docs-1.0:docs/plans/2026-12-03-trash.md section 3).
 const TRASH_ONLY_MESSAGE = 'The trash actions may import only privileged/trash/purge-route from privileged/.';
@@ -217,6 +228,8 @@ const privileged = boundary(privilegedPaths);
 const privilegedExceptPipeline = boundary(privilegedExceptPipelinePaths);
 const privilegedExceptPreviewToken = boundary(privilegedExceptPreviewTokenPaths);
 const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpointPaths);
+const privilegedExceptSharedPreview = boundary(privilegedExceptSharedPreviewPaths);
+const privilegedExceptShare = boundary(privilegedExceptSharePaths);
 const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
 const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
 const privilegedExceptPublishers = boundary(privilegedExceptPublishersPaths);
@@ -308,6 +321,15 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/api/preview/\\[tenant\\]/route.ts'],
     rules: rulesOf(secret, privilegedExceptPreviewEndpoint, modules, supabase, integrationTests),
+  },
+  // „Deila forskoðun“ (§7.5): the reader's three routes, and the editor's actions, each their own entry.
+  {
+    files: ['read', 'open', 'answer'].map((act) => `apps/cms/src/app/api/shared-preview/${act}/route.ts`),
+    rules: rulesOf(secret, privilegedExceptSharedPreview, modules, supabase, integrationTests),
+  },
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/share-actions.ts'],
+    rules: rulesOf(secret, privilegedExceptShare, modules, supabase, integrationTests),
   },
   // H2: the trash's server actions may import their entry from privileged/ (the purge, service
   // role only). The brackets are escaped, as above.

@@ -1,7 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
 import { canonicalUuid } from '@litljomi/rich-text';
-import { PREVIEW_PATH_PARAM, PREVIEW_TOKEN_TTL_SECONDS, isUsablePreviewSecret, signPreviewToken } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import { previewPages } from '@/lib/preview-pages';
 // Not '@/lib/tenant': that module loads the editor's cookie-bound client (next/headers).
@@ -9,6 +8,7 @@ import { isActive } from '@/lib/tenant-status';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
 import { deliveredBundle, judgeDraft, readDraft } from './draft';
+import { previewSite, siteLink } from './site-link';
 
 /**
  * The preview token route's logic (spec §7.5, plan M3-10). The editor's session is verified with
@@ -19,12 +19,14 @@ import { deliveredBundle, judgeDraft, readDraft } from './draft';
  * saved while the token is valid, not only that version (decision 96). Token minting is the
  * authorization check for preview (§7.5): the preview endpoint trusts what a valid token names.
  *
- * The secret never leaves this module; the response carries only the token, its expiry and the
+ * The secret never leaves this module and `site-link.ts`; the response carries only the token, its expiry and the
  * site's preview URL with the token and a page of the entry's on the site (M3-12): the first the
  * module declares, or the one asked for, which must be one of them (decision 117.8, `previewPages`).
  *
  * No token is made for a draft the preview endpoint would refuse: both judge it by `judgeDraft`, against
  * the same release. That comes last, after the editor's access has been decided.
+ *
+ * The other way to a token, a shared link's key, is `shared.ts`.
  */
 
 export type MintDeps = {
@@ -66,22 +68,9 @@ export type MintResult =
   | { ok: true; token: string; expiresAt: number; url: string }
   | { ok: false; failure: MintFailure; fields?: string[]; pages?: string[] };
 
-type PreviewSite = { id: string; preview_url: string; preview_secret: string };
 type EntryRow = { tenant_id: string; draft_version: number };
 
 const fail = (failure: MintFailure): MintResult => ({ ok: false, failure });
-
-// IPv4 loopback (127.0.0.0/8) as the URL parser normalises it, `localhost` and IPv6 `[::1]`.
-const LOOPBACK_IPV4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-const isLoopback = (hostname: string): boolean => hostname === 'localhost' || hostname === '[::1]' || LOOPBACK_IPV4.test(hostname);
-
-/**
- * The token travels in the preview URL's query, so the URL is https, or plain http only to a
- * loopback host (local development and the local test stack). Anything else cannot preview
- * (security review B4).
- */
-const isAllowedPreviewUrl = (url: URL): boolean =>
-  url.protocol === 'https:' || (url.protocol === 'http:' && isLoopback(url.hostname));
 
 export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promise<MintResult> {
   let user: unknown;
@@ -111,29 +100,8 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
   const slug = (tenant.data as { slug: string }).slug;
 
   // Only now the secret, for the entry's own tenant.
-  const sites = await deps.admin.schema('api').rpc('worker_preview_sites', { p_tenant_id: tenantId });
-  if (sites.error) throw new Error(`worker_preview_sites: ${sites.error.code}`);
-  const all = (sites.data ?? []) as PreviewSite[];
-  let site: PreviewSite | undefined;
-  if (input.siteId !== undefined) {
-    site = all.find((s) => s.id === input.siteId);
-    if (!site) return fail('not_found');
-  } else {
-    if (all.length === 0) return fail('preview_unavailable');
-    if (all.length > 1) return fail('site_required');
-    site = all[0];
-  }
-  if (!site) return fail('preview_unavailable');
-  // A secret shorter than 32 characters signs nothing (security review B5).
-  if (!isUsablePreviewSecret(site.preview_secret)) return fail('preview_unavailable');
-
-  let url: URL;
-  try {
-    url = new URL(site.preview_url);
-  } catch {
-    return fail('preview_unavailable');
-  }
-  if (!isAllowedPreviewUrl(url)) return fail('preview_unavailable');
+  const site = await previewSite(deps.admin, tenantId, input.siteId);
+  if (!site.ok) return fail(site.failure);
 
   // A draft the preview endpoint would refuse is refused here, with the fields at fault. Read with the
   // secret key, after the editor's RLS read above has decided the editor may see this entry; the
@@ -150,11 +118,7 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
   if (input.path !== undefined && !pages.includes(input.path)) return { ok: false, failure: 'path_unknown', pages: pages.slice(1) };
   const path = input.path ?? pages[0] ?? '/';
 
-  const exp = Math.floor(deps.nowSeconds()) + PREVIEW_TOKEN_TTL_SECONDS;
-  const token = signPreviewToken({ tenant: slug, entry_id: input.entryId, draft_version: draftVersion, exp }, site.preview_secret);
-  url.searchParams.set('token', token);
-  url.searchParams.set(PREVIEW_PATH_PARAM, path);
-  return { ok: true, token, expiresAt: exp, url: url.toString() };
+  return { ok: true, ...siteLink(site, { tenant: slug, entry_id: input.entryId, draft_version: draftVersion }, path, deps.nowSeconds()) };
 }
 
 // ---------------------------------------------------------------------------------------------

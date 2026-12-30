@@ -562,6 +562,38 @@ describe('preview endpoint route exception', () => {
   });
 });
 
+// „Deila forskoðun“ (spec §7.5): the page's three routes import the reader's entry, the editor's actions the
+// editor's, and neither the other's or anything else of privileged/.
+describe('shared preview exceptions', () => {
+  const ROUTES = ['read', 'open', 'answer'].map((act) => `apps/cms/src/app/api/shared-preview/${act}/route.ts`);
+  const ACTIONS = 'apps/cms/src/app/(editor)/t/[tenant]/share-actions.ts';
+  const READER = `import { sharedPreviewRead } from '@/privileged/preview/reader-route'`;
+  const SHARE = `import { draftPreviews } from '@/privileged/preview/share-route'`;
+  it('lets each import its own entry', async () => {
+    for (const route of ROUTES) expect(await ruleIds(route, READER)).toEqual([]);
+    expect(await ruleIds(ACTIONS, SHARE)).toEqual([]);
+  });
+  it('and not the other', async () => {
+    for (const route of ROUTES) expect(await ruleIds(route, SHARE)).toEqual([IMPORT]);
+    expect(await ruleIds(ACTIONS, READER)).toEqual([IMPORT]);
+  });
+  it.each([
+    [`import { createAdminClient } from '@/privileged/admin-client'`, IMPORT],
+    [`import { readShared } from '@/privileged/preview/shared'`, IMPORT],
+    [`import { x } from '@/privileged/preview/reader-route/../../admin-client'`, IMPORT],
+    [`import { x } from '@/privileged/preview/share-route/../token'`, IMPORT],
+    [`import('@/privileged/admin-client')`, RESTRICTED_SYNTAX],
+    [`const k = process.env.SUPABASE_SECRET_KEY`, RESTRICTED_SYNTAX],
+    [`import { createClient } from '@supabase/supabase-js'`, IMPORT],
+  ])('still forbids %s', async (code, ruleId) => {
+    for (const path of [ROUTES[0]!, ACTIONS]) expect(await ruleIds(path, code)).toEqual([ruleId]);
+  });
+  it.each(['apps/cms/src/app/api/shared-preview/other/route.ts', 'apps/cms/src/app/shared-preview/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/actions.ts'])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, READER)).toEqual([IMPORT]);
+    expect(await ruleIds(path, SHARE)).toEqual([IMPORT]);
+  });
+});
+
 // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 3): the trash's server actions may import their entry,
 // privileged/trash/purge-route, and nothing else from privileged/; the other rules still apply.
 describe('trash actions exception', () => {

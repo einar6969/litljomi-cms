@@ -74,6 +74,8 @@
 //      database's clock (api.worker_delete_stale_presence). It stopped being shown after 90 seconds. So are the lists that limit
 //      how many entries an editor may ask that about, once their ten minutes are over
 //      (api.worker_delete_ended_presence_windows): they must not become a history of what was opened.
+//   6d. Shared previews past their seven days are closed, by the database's clock, and their frozen copies deleted
+//      (api.worker_end_shared_previews; §7.5). None opens after them, whether or not this step has run.
 //   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
 //      still not confirmed an hour after its commit, the one when the site then confirms it, and another
 //      attempt at mails whose sending failed. After the alerts for the steps that failed, so that
@@ -298,6 +300,7 @@ const STEP_LABELS = {
   replaced_drafts: 'deleting expired copies of replaced drafts',
   stale_presence: 'deleting stale presence',
   presence_windows: 'deleting the ended windows of presence',
+  shared_previews: 'ending shared previews past their seven days',
 } as const;
 
 export type SweepStep = keyof typeof STEP_LABELS;
@@ -398,6 +401,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 6c. Presence nobody is behind any more.
   await callRpc(db, 'worker_delete_stale_presence', {}).catch(failed('stale_presence'));
   await callRpc(db, 'worker_delete_ended_presence_windows', {}).catch(failed('presence_windows'));
+
+  // 6d. Shared previews past their seven days.
+  await callRpc(db, 'worker_end_shared_previews', {}).catch(failed('shared_previews'));
 
   // One alert per failed step; alert() never rejects. Platform alerts: no tenant. Before the mail, which
   // can take what is left of the run.
