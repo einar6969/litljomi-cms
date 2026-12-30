@@ -171,6 +171,8 @@ test("a new file takes an older one's place in the drafts that use it, asked at 
   await dialog.getByRole('button', { name: r.confirm, exact: true }).click();
   await expect(dialog.getByTestId('replace-result')).toHaveText('Skipt var um skrá í 1 færslu', SAVED);
   await expect(dialog.getByTestId('several-unpublished')).toContainText(title);
+  // The dialog is outside the editor's frame, where a card keeps its border: it would sit tight on the text.
+  await expect(dialog.getByTestId('several-unpublished')).toHaveCSS('border-top-width', '0px');
   const now = await imageOf(editor, id);
   expect(now._ref).not.toBe(old);
   expect(now.alt).toBe('Verðskráin á vegg');
