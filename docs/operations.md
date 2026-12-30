@@ -2404,7 +2404,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last four have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal` and `link_check` have a heading each, after section 13.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last five have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing` and `link_check` have a heading each, after section 13.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2417,6 +2417,7 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `publish_mail` | The sweep mails an editor whose publish a site has still not confirmed an hour after its commit, and once more when the site confirms it (§7.4) | Nothing is listed or claimed (`feature_off`), so nothing is sent. Mails already sent stay sent; a first mail whose second was still to come gets none |
 | `help_request` | The form in „Hjálp“: a request to Litljómi's help address with its context, and a receipt to the editor (§4.4) | The form is not offered and the dialog is the address alone; a request from a page still open is refused (`feature_off`), and the form says that it could not be sent |
 | `scheduled_withdrawal` | „Síðar“ in „Taka af vef“: an editor sets when an entry leaves the site (architecture §6.1) | „Síðar“ is not offered, and `schedule_unpublish` refuses (`feature_off`). **Times already set still fire**, and can be cancelled: see "Withdrawal at a chosen time" |
+| `scheduled_publishing` | „Birta síðar…“ in an entry's „Meira“: an editor sets when a draft is published, and it is locked until then (architecture §6.1) | „Birta síðar…“ is not offered, and `schedule_publish` refuses (`feature_off`). **Times already set still fire,** and can be cancelled: see "Publication at a chosen time" |
 | `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
 
 What is on, read-only:
@@ -2649,6 +2650,28 @@ select t.slug, t.status, s.entry_id, s.due_at, s.due_at < now() - interval '10 m
 A late one in an active tenant means that the sweep's step fails (`schedules`, in the alerts and the server log). In a suspended tenant it waits, and fires at the first sweep after the tenant is active again: **read this list before reactivating one.**
 
 **To stop what waits,** taking the switch back is not enough: it only stops new times. An editor cancels a time with „Hætta við“. All of a tenant's at once is a deletion of production data, so Einar's word on the exact statement: `delete from cms.entry_schedules where tenant_id = (select id from cms.tenants where slug = '<slug>');`. The entries stay on the site, and nothing tells the editors.
+
+### Publication at a chosen time: its switch, and stopping what waits
+
+**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270103100000_timed_publication`). `demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'scheduled_publishing', id from cms.tenants where slug = 'demo';
+```
+
+For every tenant:
+
+```sql
+insert into cms.feature_switches (feature) values ('scheduled_publishing');
+```
+
+**Verify:** after a reload „Meira“ on an unpublished event has „Birta síðar…“. On `demo`, set a time ten minutes ahead: the entry can't be changed and says „Birtist í dag kl. …“, and within a few minutes of the time it reads „Birt á vef“ and can be changed again.
+
+What waits, read-only: the query under "Withdrawal at a chosen time" lists both kinds (add `s.action` to tell them apart), and reactivating a tenant is the same: read it before. A publication more than 24 hours late is refused, not published.
+
+**To stop what waits:** as for a withdrawal, an editor cancels it („Hætta við birtingu“); all of a tenant's at once is Einar's word on the exact statement, `delete from cms.entry_schedules where action = 'publish' and tenant_id = (select id from cms.tenants where slug = '<slug>');`. The drafts can be changed again at once.
+
+**Rolling the code back past this release while a publication waits:** the time still fires and the draft stays locked, but the older editor shows neither, and says only that it can't save. Read the list first, and have what waits cancelled.
 
 ### The weekly link check: its switch, and stopping it
 

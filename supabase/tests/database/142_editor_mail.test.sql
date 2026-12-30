@@ -208,8 +208,8 @@ select is((select count(*)::int from pg_proc p
   'the four functions are SECURITY INVOKER with search_path = ''''');
 select set_eq($$ select p.proname::text, a.grantee::regrole::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(p.proacl) a
                  where n.nspname = 'api' and p.proname like 'editor\_mail\_%' $$,
-  $$ select f, g from unnest(array['editor_mail_due', 'editor_mail_claim', 'editor_mail_claim_help', 'editor_mail_finish', 'editor_mail_withdrawals_due']) as f, unnest(array['postgres', 'service_role']) as g $$,
-  'api holds exactly five editor_mail_* functions (the fifth is 153''s), each for service_role only');
+  $$ select f, g from unnest(array['editor_mail_due', 'editor_mail_claim', 'editor_mail_claim_help', 'editor_mail_finish', 'editor_mail_withdrawals_due', 'editor_mail_publications_due']) as f, unnest(array['postgres', 'service_role']) as g $$,
+  'api holds exactly six editor_mail_* functions (the fifth is 153''s, the sixth 156''s), each for service_role only');
 select is((select p.provolatile from pg_proc p where p.oid = 'api.editor_mail_due(timestamptz, int)'::regprocedure), 's', 'what is due only reads');
 select lives_ok($$ insert into cms.feature_switches (feature, tenant_id)
                    select f, null from unnest(array['status_by_content', 'retention_expiry', 'housekeeping_off', 'shared_releases',
