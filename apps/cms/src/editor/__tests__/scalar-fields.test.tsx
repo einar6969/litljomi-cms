@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({})
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction, loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 // The event form's reference field (M2-08) lists its options on mount; none are needed here.
 vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
 
 const { NumberField, numberHelp, parseNumber } = await import('../form/fields/NumberField');

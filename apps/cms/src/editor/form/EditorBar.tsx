@@ -15,9 +15,12 @@ import { COLUMN, useMedia } from '@/ui/use-media';
 import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
 import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import { leavesLine } from '../publish/schedule';
 import type { Publication } from '../publish/use-publication';
+import type { Scheduling } from '../publish/use-schedule';
 import type { HistoryFrame } from './RevisionHistory';
 import { SiteShare } from './SiteShare';
+import { ScheduleLine } from './Unpublish';
 
 /** How long „Birt á vef“'s three steps stay, all done, once this page saw the entry go live. */
 const DONE_MS = 2000;
@@ -157,10 +160,11 @@ function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
 /**
  * The two lines of the publishing controls (B.2): „Vefurinn“, what visitors see and its proof, and
  * „Uppkast“, what is saved here; under the site line „Reyna aftur“ where a send again can help, or,
- * once the site has confirmed, the entry's address to copy and share (`share`, ST-02). In the column
+ * once the site has confirmed, the entry's address to copy and share (`share`, ST-02), and the time set for it
+ * to leave (`leaves`, decision 113.1). In the column
  * from 1280 px and in the „Birting“ panel.
  */
-export function PublishLines({ controls, saveWord, retry, share = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
+export function PublishLines({ controls, saveWord, retry, share = null, leaves = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; leaves?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
   const { site, draft } = controls;
   return (
     <div className="pub-lines">
@@ -180,6 +184,7 @@ export function PublishLines({ controls, saveWord, retry, share = null, lastSave
         ) : null}
         {site.retry ? <div className="pub-act">{retry}</div> : null}
         {share ? <div className="pub-act">{share}</div> : null}
+        {leaves}
       </div>
       <div className="pub-line" data-testid="pub-draft">
         <span className="pub-lab">
@@ -229,6 +234,8 @@ type BarProps = {
   siteUrl: string | null;
   /** The address is known to be the one the site serves now (not a slug from before a first publish). */
   addressSure?: boolean;
+  /** The time set for the entry to leave the site, and what sets and cancels it. */
+  scheduling: Scheduling;
   /** The question „Taka af vef…“ asks, given its close. */
   unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   /** The question „Eyða færslu…“ asks, given its close; null for a single page. */
@@ -280,7 +287,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, scheduling, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -368,7 +375,17 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
   // dialog then takes it; closing the dialog gives it back to the trigger.
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
-  const ask = (which: Open) => () => setOpen(which);
+  // „Breyta tíma“ opens the same question from its line, in the column or in „Birting“, whose place it takes.
+  const timeReturn = useRef<HTMLElement | null>(null);
+  const ask = (which: Open) => () => {
+    timeReturn.current = null;
+    setOpen(which);
+  };
+  const changeTime = (from: HTMLElement) => {
+    timeReturn.current = open === 'publication' ? returnTo.current : from;
+    setOpen('unpublish');
+  };
+  const leaves = <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={changeTime} />;
 
   // ⌘K finds these here (editor/entry-actions.ts), each as available as its button and doing what it
   // does; „Birta“ only opens „Birting“, where it is pressed. None that opens a dialog while another of
@@ -519,7 +536,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
               {save}
             </span>
-            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} lastSaved={lastSaved} />
+            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} lastSaved={lastSaved} />
             {here?.face}
             <button
               ref={historyButton}
@@ -600,6 +617,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   {note.text}
                 </p>
               ) : null}
+              {scheduling.waiting && !note ? (
+                <p className="bar-note" suppressHydrationWarning>
+                  {leavesLine(scheduling.waiting.at, new Date())}
+                </p>
+              ) : null}
               {/* What the draft still lacks, in words; the panel it opens has the way to each (WR-05). */}
               {readiness ? (
                 <p className="bar-note bar-ready">
@@ -648,7 +670,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
           {(close) => (
             <div className="pub-sheet" ref={sheet}>
-              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} lastSaved={lastSaved} />
+              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} lastSaved={lastSaved} />
               {readiness?.line(close)}
               <div ref={sheetActs} className="pub-sheet-acts">
                 {action()}
@@ -691,7 +713,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
           })
         : null}
       {open === 'unpublish' ? (
-        <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
+        <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={timeReturn.current ? timeReturn : menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}
         </Dialog>
       ) : null}

@@ -10,7 +10,7 @@ import { NOTE_MAX, type Note, type People } from '../people';
 const actions = vi.hoisted(() => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 const noteActions = vi.hoisted(() => ({ addNoteAction: vi.fn(), changeNoteAction: vi.fn(), removeNoteAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/people-actions', () => noteActions);
 const trashActions = vi.hoisted(() => ({ trashEntryAction: vi.fn(), restoreEntryAction: vi.fn() }));

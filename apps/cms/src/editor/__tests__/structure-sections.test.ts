@@ -84,6 +84,6 @@ describe('the sidebars of the tenants', () => {
     expect(shown('dld')).toEqual([['Efni', 'Verk', 'Fréttir', 'Starfsfólk'], ['Vefurinn', 'Uppsetning', 'Upplýsingar']]);
     expect(shown('tort')).toEqual([['Efni', 'Starfsfólk', 'Starfssvið'], ['Vefurinn', 'Uppsetning', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']]);
     expect(shown('labak')).toEqual([['Efni', 'Fréttir', 'Kaka ársins'], ['Sambandið', 'Félagsmenn', 'Stjórn', 'Tengiliðaupplýsingar']]);
-    expect(shown('demo')).toEqual([['Content', 'Events', 'Partners'], ['Website', 'Site info', 'Events page']]);
+    expect(shown('demo')).toEqual([['Content', 'Events', 'Partners'], ['Website', 'Site info', 'Events page', 'Notice band']]);
   });
 });

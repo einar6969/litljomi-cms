@@ -21,21 +21,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // the editor's session, as every page here does (the layout renders in parallel): a tenant the editor
 // is not a member of answers 404, and a suspended one shows the layout's notice. The page is the same
 // for every tenant and holds no tenant's content: which tasks it shows is decided from the tenant's
-// module (`helpTopics`, `helpFacts`), the module's own notes come from its `help`, and the one thing
-// read from the database is whether the tenant's automatic releases are on, which words two lines.
-// That read fails closed (off), as it does in the library. Rendering never writes. `help` is a static
+// module (`helpTopics`, `helpFacts`), the module's own notes come from its `help`, and the only things
+// read from the database are two switches: the tenant's automatic releases, which word two lines, and a
+// set time to leave the site, which has a line of its own. Those reads fail closed (off), as they do in the library. Rendering never writes. `help` is a static
 // segment beside [type], so no content type may have that name (RESERVED_TYPE_NAMES).
 export default async function HelpPage({ params }: Props) {
   const { tenant: slug } = await params;
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
-  const autoReleases = await featureEnabled(await createEditorClient(), 'shared_releases', tenant.id);
+  const client = await createEditorClient();
+  const [autoReleases, schedules] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id)]);
   return (
     <>
       <TopBar title={tenant.name} />
       <main className="page page-help">
-        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases })} />
+        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules })} />
       </main>
     </>
   );

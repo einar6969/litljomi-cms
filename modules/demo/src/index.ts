@@ -114,6 +114,25 @@ const eventsPageType = defineType({
 });
 
 /**
+ * The notice band (decision 113; TM-10): one prepared notice for the day everything changes, across the
+ * top of every page while it is published, and gone by itself on the time set in „Taka af vef“. The
+ * pattern a client's site takes: a singleton of its own, so that there is one band or none. The layout
+ * draws it, and `/events` alone holds its marker, because an entry marker is never in a layout
+ * (docs/architecture.md §7.3): one page proves it for them all, as they come from the same release.
+ */
+const noticeBandType = defineType({
+  name: 'notice-band',
+  version: 1,
+  label: 'Notice band',
+  fields: {
+    text: text({ label: 'Text', required: true, max: 200, help: 'Shown at the top of every page while the band is published.' }),
+    link: link({ label: 'Link', help: 'Where to read more. The band ends with „Nánar“ when there is one.' }),
+  },
+  preview: { title: 'text' },
+  orderBy: 'text',
+});
+
+/**
  * A manually ordered test type (A12; spec §5.1): editors put the partners in order in the entry
  * list, and the bundle lists them in that order. It has no page of its own: the site's `/partners`
  * lists them all in that order, which is what proves the order there (decision 107).
@@ -139,7 +158,7 @@ export default defineModule({
   tenant: 'demo',
   locale: 'is',
   branding: { name: 'Demo' },
-  types: [eventType, noticeType, siteInfoType, eventsPageType, partnerType],
+  types: [eventType, noticeType, siteInfoType, eventsPageType, noticeBandType, partnerType],
   // The review intervals Einar approved for demo alone (decision 117.14): people after 6 months, contact details after 12.
   review: { partner: 6, 'site-info': 12 },
   structure: [
@@ -155,6 +174,7 @@ export default defineModule({
       items: [
         { type: 'site-info', label: 'Site info', singleton: true },
         { type: 'events-page', label: 'Events page', singleton: true },
+        { type: 'notice-band', label: 'Notice band', singleton: true },
       ],
     },
   ],
@@ -173,6 +193,13 @@ export default defineModule({
     'events-page': {
       checks(e, release) {
         const expect = release.entries('events-page').some((x) => x.id === e.id) ? 'present' : 'absent';
+        return [{ path: '/events', expect }];
+      },
+    },
+    // On every page, and proved on the one that holds its marker (see the type).
+    'notice-band': {
+      checks(e, release) {
+        const expect = release.entries('notice-band').some((x) => x.id === e.id) ? 'present' : 'absent';
         return [{ path: '/events', expect }];
       },
     },

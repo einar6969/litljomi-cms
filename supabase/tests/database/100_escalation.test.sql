@@ -99,10 +99,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- view image_use_list.
 -- People working together (20270101100000_people, 152) added eight functions for editors, worker_delete_stale_presence, worker_delete_ended_presence_windows, and the
 -- views entry_note_list and type_confirmation_list.
-select is((select count(*)::int from tests.api_functions()), 138, 'api holds 138 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 76,
-  '76 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 24, 'api holds 24 views');
+-- Timed withdrawal (20270102100000_timed_withdrawal, 153) added schedule_unpublish and unschedule_unpublish for editors,
+-- worker_fire_schedules, editor_mail_withdrawals_due (service_role only), and the views entry_schedule_list and scheduled_request_list.
+select is((select count(*)::int from tests.api_functions()), 142, 'api holds 142 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 77,
+  '77 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 26, 'api holds 26 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

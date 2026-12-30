@@ -51,7 +51,8 @@ select has_table('cms', 'sites', 'cms.sites exists');
 select has_table('cms', 'site_deliveries', 'cms.site_deliveries exists');
 
 select columns_are('cms', 'publish_requests', array['id', 'tenant_id', 'entry_id', 'action', 'draft_version',
-    'requested_by', 'requested_at', 'status', 'claimed_at', 'attempts', 'error', 'revision_id', 'release_id'],
+    'requested_by', 'requested_at', 'status', 'claimed_at', 'attempts', 'error', 'revision_id', 'release_id',
+    'scheduled_for'], -- the time a schedule asked for it (153_timed_withdrawal)
   'publish_requests columns');
 select columns_are('cms', 'releases', array['id', 'tenant_id', 'number', 'status', 'bundle_path', 'created_at',
     'delivered_at', 'error', 'next_attempt_at', 'public_assets', 'cleanup_claimed_at', 'cleanup_assets', 'cleaned_at',
@@ -188,8 +189,10 @@ select table_privs_are('cms', 'site_deliveries', 'service_role', array['SELECT',
 -- column_privs reports INSERT for every column where insert is table-level.
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.publish_requests') $$,
   $$ values ('status', 'UPDATE'), ('claimed_at', 'UPDATE'), ('attempts', 'UPDATE'), ('error', 'UPDATE'),
-            ('revision_id', 'UPDATE'), ('release_id', 'UPDATE') $$,
-  'service_role: update the worker-owned columns of publish_requests only');
+            ('revision_id', 'UPDATE'), ('release_id', 'UPDATE'),
+            -- What a schedule asks for, and nothing else: private.check_scheduled_request (153_timed_withdrawal).
+            ('tenant_id', 'INSERT'), ('entry_id', 'INSERT'), ('action', 'INSERT'), ('requested_by', 'INSERT'), ('scheduled_for', 'INSERT') $$,
+  'service_role: update the worker-owned columns of publish_requests, and insert what a schedule asks for, only');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.releases') where priv <> 'INSERT' $$,
   $$ values ('status', 'UPDATE'), ('bundle_path', 'UPDATE'), ('delivered_at', 'UPDATE'), ('error', 'UPDATE'),
             ('public_assets', 'UPDATE'), ('cleanup_claimed_at', 'UPDATE'), ('cleanup_assets', 'UPDATE'),
@@ -265,8 +268,8 @@ select is_empty($$ select tablename, policyname from pg_catalog.pg_policies
 
 select triggers_are('cms', 'publish_requests', array['publish_requests_force_actor', 'publish_requests_check_actor',
     'publish_requests_audit_insert', 'publish_requests_audit_update', 'publish_requests_bound_error',
-    'publish_requests_redeliver'],
-  'publish_requests triggers: force_actor and check_actor on requested_by (decision 11), the audit triggers (Task 10), the error bound (M5-02) and a send again''s refusals and date (133_send_again)');
+    'publish_requests_redeliver', 'publish_requests_check_scheduled'],
+  'publish_requests triggers: force_actor and check_actor on requested_by (decision 11), the audit triggers (Task 10), the error bound (M5-02) and a send again''s refusals and date (133_send_again), and that a schedule asked (153_timed_withdrawal)');
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (owner context: auth.uid() is null, so requested_by keeps the given value).

@@ -24,9 +24,10 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * list is a table, where the first jump is „Færa efst“; `orderedBoth`: one is also shown as cards,
  * where it is „Færa fremst“; `orderedCards`: none is a table. `autoReleases`: what a file's details
  * and a new order change reaches the site by itself (the switch `shared_releases`); `nextPublish`:
- * it waits for the next publication.
+ * it waits for the next publication. `schedules`: a time can be set for an entry to leave the site (the
+ * switch `scheduled_withdrawal`).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish';
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
 export type HelpTask = { readonly title: string; readonly lines: readonly HelpLine[] };
@@ -97,6 +98,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
     lines: [
       'Opnaðu færsluna, veldu „{entries.bar.more}“ og síðan „{publish.unpublishMenu}“.',
       'Staðfestu með „{publish.unpublishConfirmButton}“.',
+      // Phase V, Release 2 (decision 118).
+      { when: 'schedules', text: 'Ef færslan á að fara síðar velurðu „{publish.schedule.later}“ og síðan dag og tíma. Hún er á vefnum þangað til og fer sjálfkrafa. Tíminn sést í færslunni og undir „{publish.schedule.agenda}“ á síðunni „{tenant.home}“. Þar til hann kemur getur þú eða annar ritstjóri breytt honum eða hætt við.' },
       'Færslan er áfram hér og þú getur birt hana aftur hvenær sem er.',
       'Þegar kerfið hefur séð að færslan er farin af síðum vefsins stendur „{publish.removed}“ á línunni „{publish.controls.site}“.',
       'Eldri afrit geta enn verið til um tíma annars staðar, til dæmis í skyndiminni vafra og leitarvéla. Yfir þeim ræður vefstjórnin ekki.',

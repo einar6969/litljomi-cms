@@ -15,7 +15,7 @@ const rpc = vi.hoisted(() => vi.fn());
 const requestUnpublishAction = vi.hoisted(() => vi.fn(async () => ({ requestId: '00000000-0000-4000-8000-0000000000d7' })));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
@@ -82,6 +82,19 @@ async function type(text: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+
+describe('a set time that could not be read', () => {
+  const again = async (initialSchedule: 'unread' | null) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialSchedule={initialSchedule} />));
+    return container.querySelector('[data-testid="schedule-line"]')!.textContent;
+  };
+  it('is said, and never shown as nothing waiting', async () => {
+    expect(await again('unread')).toBe(t.publish.schedule.notRead);
+    expect(await again(null)).toBe('');
+  });
+});
 
 describe('the form and the publishing controls', () => {
   it('as published at first: „Engar óbirtar breytingar“ and „Opna á vef“', () => {

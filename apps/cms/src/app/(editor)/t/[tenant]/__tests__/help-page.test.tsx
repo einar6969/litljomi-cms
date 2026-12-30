@@ -74,9 +74,10 @@ describe('the help page', () => {
     expect(none).toContain('<section id="publishing"');
   });
 
-  it('asks once whether the tenant\'s automatic releases are on, and words the library\'s line by the answer', async () => {
+  it('asks once for each of the two switches a line depends on, and words those lines by the answers', async () => {
     expect(await render('dld')).toContain(t.library.detail.liveSoon);
-    expect(rpc.calls).toEqual([['feature_enabled', { p_feature: 'shared_releases', p_tenant_id: 'id-dld' }]]);
+    expect(rpc.calls).toEqual(['shared_releases', 'scheduled_withdrawal'].map((p_feature) => ['feature_enabled', { p_feature, p_tenant_id: 'id-dld' }]));
+    expect(await render('dld')).toContain('Ef færslan á að fara síðar');
     rpc.answer = { data: false, error: null };
     expect(await render('dld')).toContain(t.library.detail.nextPublish);
     // A read that fails is "off": the page never says that a change reaches the site by itself unless it is known to.
@@ -84,5 +85,6 @@ describe('the help page', () => {
     const failed = await render('dld');
     expect(failed).toContain(t.library.detail.nextPublish);
     expect(failed).not.toContain(t.library.detail.liveSoon);
+    expect(failed).not.toContain('Ef færslan á að fara síðar');
   });
 });

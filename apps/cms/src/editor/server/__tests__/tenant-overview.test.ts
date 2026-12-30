@@ -373,8 +373,8 @@ describe("an entry's latest request, as the view picks it", () => {
     ['failed_validation', ENDED('failed_validation'), `${t.publish.invalid} ${t.publish.invalidGeneric}`],
     ['failed', ENDED('failed'), t.publish.failed],
     ['rejected', ENDED('rejected'), t.publish.rejected],
-    ['a failed unpublish', ENDED('failed', 'unpublish'), t.publish.failed],
-    ['a rejected unpublish', ENDED('rejected', 'unpublish'), t.publish.rejected],
+    ['a failed unpublish', ENDED('failed', 'unpublish'), t.publish.failedUnpublish],
+    ['a rejected unpublish', ENDED('rejected', 'unpublish'), t.publish.rejectedUnpublish],
   ])('%s: the entry waits, the tag goes, and its pill says what happened', async (_name, failure, label) => {
     const { client } = withAnswers(view([LIVE, failure]));
     const overview = await load(client);

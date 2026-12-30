@@ -281,13 +281,14 @@ describe('displayState: failures', () => {
   });
 
   it('rejected: "Ekki heimilt að birta"; failed: "Birting mistókst. Reyndu aftur síðar."', () => {
-    for (const action of ['publish', 'unpublish'] as const) {
-      expect(displayState(row({ action, status: 'rejected', error: { code: 'forbidden' } }))).toMatchObject({ label: 'Ekki heimilt að birta', tone: 'error' });
-      expect(displayState(row({ action, status: 'failed', error: { code: 'unexpected', attempts: 5 } }))).toMatchObject({
-        label: 'Birting mistókst. Reyndu aftur síðar.',
-        tone: 'error',
-      });
-    }
+    expect(displayState(row({ action: 'publish', status: 'rejected', error: { code: 'forbidden' } }))).toMatchObject({ label: 'Ekki heimilt að birta', tone: 'error' });
+    expect(displayState(row({ action: 'publish', status: 'failed', error: { code: 'unexpected', attempts: 5 } }))).toMatchObject({ label: 'Birting mistókst. Reyndu aftur síðar.', tone: 'error' });
+  });
+
+  // Decision 113.1: a withdrawal the clock asked for ends where nobody looks, so its words say which it was.
+  it('a withdrawal rejected or failed says that it was the withdrawal', () => {
+    expect(displayState(row({ action: 'unpublish', status: 'rejected', error: { code: 'forbidden' } }))).toMatchObject({ label: t.publish.rejectedUnpublish, tone: 'error' });
+    expect(displayState(row({ action: 'unpublish', status: 'failed', error: { code: 'unexpected', attempts: 5 } }))).toMatchObject({ label: t.publish.failedUnpublish, tone: 'error' });
   });
 
   it('a status the display does not know is an error, never a success', () => {

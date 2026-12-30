@@ -12,7 +12,11 @@ const bundle = JSON.parse(readFileSync(join(FIXTURES_ROOT, 'delivery', 'demo', '
 const x = (bundle.entries['event'] ?? []).find((e) => e.slug === 'x')!;
 const PUBLISHED = String((x.data as { title: string }).title);
 const DRAFT = 'Uppkast sem enginn annar sér';
-const draftBundle = { ...bundle, entries: { ...bundle.entries, event: bundle.entries['event']!.map((e) => (e.id === x.id ? { ...e, title: DRAFT, data: { ...(e.data as object), title: DRAFT } } : e)) } };
+const ENTRY_URL = `https://cms.example/t/demo/event/${x.id}`;
+/** What the SDK's marks are made of: the two characters, many in a row. */
+const MARK = /[\u200c\u200d]{41}/;
+const preview = { entryId: x.id, draftVersion: 1, expiresAt: 0, entryUrl: ENTRY_URL, gaps: [], fields: [{ path: 'title', label: 'Title' }] };
+const draftBundle = { ...bundle, preview, entries: { ...bundle.entries, event: bundle.entries['event']!.map((e) => (e.id === x.id ? { ...e, title: DRAFT, data: { ...(e.data as object), title: DRAFT } } : e)) } };
 
 let cms: Server;
 let site: RunningSite;
@@ -40,7 +44,7 @@ async function previewing(): Promise<Browser> {
   const token = signPreviewToken({ tenant: 'demo', entry_id: '0b1c2d3e-4f50-4617-8899-aabbccddeeff', draft_version: 1, exp: Math.floor(Date.now() / 1000) + 600 }, PREVIEW_SECRET);
   const browser = new Browser();
   expect((await browser.get(`/api/cms/preview?token=${token}&path=%2Fevents%2Fx`)).status).toBe(307);
-  expect([...browser.cookies.keys()].sort()).toEqual(['__prerender_bypass', 'cms-preview']);
+  expect([...browser.cookies.keys()].sort()).toEqual(['__prerender_bypass', 'cms-preview', 'cms-preview-open']);
   expect(await (await browser.get('/events/x')).text()).toContain(DRAFT);
   return browser;
 }
@@ -113,7 +117,7 @@ describe('preview on the built demo site', () => {
     const browser = await previewing();
     answer = { status: 500, body: { error: 'error' } };
     expect((await browser.get('/events/x')).status).toBe(500);
-    expect(browser.cookies.size).toBe(2);
+    expect(browser.cookies.size).toBe(3);
     answer = { status: 200, body: draftBundle };
     expect(await (await browser.get('/events/x')).text()).toContain(DRAFT);
   });
@@ -141,9 +145,31 @@ describe('preview on the built demo site', () => {
     expect((await new Browser().get(path)).status).toBe(404);
   });
 
-  it('a visitor sees the published page whatever the CMS answers', async () => {
+  it('a preview marks the entry\'s texts and tells the page where to edit them, on every page of the site', async () => {
+    const browser = await previewing();
+    const html = await (await browser.get('/events/x')).text();
+    expect(html).toMatch(new RegExp(`<h1>${DRAFT}${MARK.source}</h1>`));
+    // A page that is not there too: were it served as it was built, `CmsPreview` would end a preview that is open.
+    for (const path of ['/events', '/partners', '/events/none', '/none/at/all']) expect([path, (await (await browser.get(path)).text()).includes(ENTRY_URL)]).toEqual([path, true]);
+  });
+
+  it('after a deploy the browser has only the cookies the site did not make: pages are the published ones, and say nothing of the draft', async () => {
+    const browser = await previewing();
+    browser.cookies.set('__prerender_bypass', 'of-the-build-before');
+    const html = await (await browser.get('/events/x')).text();
+    expect(html).toContain(PUBLISHED);
+    expect(html).not.toContain(DRAFT);
+    // What `CmsPreview` goes by there, in the browser (apps/cms/e2e/click-to-field.spec.ts).
+    expect(browser.cookies.get('cms-preview-open')).toBe('1');
+  });
+
+  it('a visitor sees the published page whatever the CMS answers, with no mark and nothing of the preview in it', async () => {
     const res = await new Browser().get('/events/x');
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain(PUBLISHED);
+    const html = await res.text();
+    expect(html).toContain(PUBLISHED);
+    expect(html).not.toMatch(MARK);
+    expect(html).not.toContain('data-cms-preview');
+    expect(res.headers.get('x-nextjs-cache')).toBe('HIT');
   });
 });

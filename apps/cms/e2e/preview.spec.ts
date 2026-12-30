@@ -129,7 +129,8 @@ test('an event without a title is previewed at a temporary address, its gap mark
   const mark = t.preview.gap.replace('{reitur}', TITLE);
   const path = `/events/${temporarySlug(entryId)}`;
   const own = await previewAt(page, forskoda(page), path);
-  await expect(own.getByRole('heading', { level: 1, name: mark, exact: true })).toBeVisible();
+  // Not `exact`: a preview's texts end with the invisible mark of their field (click-to-field.spec.ts).
+  await expect(own.getByRole('heading', { level: 1, name: mark })).toBeVisible();
   await expect(own.getByText(place)).toBeVisible();
   await own.close();
   // To a visitor there is no such page.
@@ -138,7 +139,7 @@ test('an event without a title is previewed at a temporary address, its gap mark
   // The other page it is shown on, from the menu beside „Forskoða“.
   await page.getByRole('button', { name: t.preview.otherPages }).click();
   const list = await previewAt(page, () => page.getByRole('menuitem', { name: '/events' }).click(), '/events');
-  await expect(list.getByRole('link', { name: mark, exact: true }).and(list.locator(`[href="${path}"]`))).toBeVisible();
+  await expect(list.getByRole('link', { name: mark }).and(list.locator(`[href="${path}"]`))).toBeVisible();
   await list.close();
   expect((await visitorPage('/events')).html).not.toContain(mark);
 

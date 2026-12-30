@@ -93,6 +93,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   handlers = {
     worker_fail_stale_releases: () => ({ data: STALE }),
+    worker_fire_schedules: () => ({ data: [] }),
     worker_unconfirmed_withdrawals: () => ({ data: [] }),
     worker_tenants_to_release_v3: () => ({ data: [{ tenant_id: 't1' }] }),
     worker_deliveries_to_retry: () => ({ data: [] }),
@@ -150,6 +151,7 @@ describe('runSweep', () => {
 
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
+      'worker_fire_schedules',
       'processPendingRequests',
       'worker_unconfirmed_withdrawals',
       'worker_tenants_to_release_v3',
@@ -191,6 +193,7 @@ describe('runSweep', () => {
     // Steps 2 to 5 still ran after the failures before them.
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
+      'worker_fire_schedules',
       'processPendingRequests',
       'worker_unconfirmed_withdrawals',
       'worker_tenants_to_release_v3',
@@ -222,6 +225,27 @@ describe('runSweep', () => {
       ['worker.step_failed', { step: 'stale_releases', code: '57014', failures: 1, bucket: '2026-11-03T12' }],
       ['worker.step_failed', { step: 'release', code: 'unknown', failures: 2, bucket: '2026-11-03T12' }],
     ]);
+  });
+
+  // Decision 113.1: what is not made into a request now still waits, so the rest of the sweep goes on.
+  it('makes the requests whose set time has come before it processes requests, no more than those take, and a failure there is a failed step', async () => {
+    handlers.worker_fail_stale_releases = () => ({ data: [] });
+    await runSweep(clock);
+    expect(order.indexOf('worker_fire_schedules')).toBe(order.indexOf('processPendingRequests') - 1);
+    expect(args.find((a) => a.fn === 'worker_fire_schedules')).toEqual({ fn: 'worker_fire_schedules', args: { p_limit: 10 } });
+
+    // Set by somebody who has lost access since: refused as it was made, and only the operator can be told.
+    const fired = { request_id: 'q1', tenant_id: 't1', entry_id: 'e1', action: 'unpublish', scheduled_for: '2026-11-03T12:00:00Z' };
+    handlers.worker_fire_schedules = () => ({ data: [{ ...fired, rejected: false }, { ...fired, request_id: 'q2', rejected: true }] });
+    alertMock.mockClear();
+    await runSweep(clock);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'publish_request.schedule_rejected').map((c) => (c[1] as { requestId: string }).requestId)).toEqual(['q2']);
+
+    order.length = 0;
+    handlers.worker_fire_schedules = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    await expect(runSweep(clock)).rejects.toThrow(AggregateError);
+    expect(order).toContain('processPendingRequests');
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([['worker.step_failed', { step: 'schedules', code: '57014', failures: 1, bucket: '2026-11-03T12' }]]);
   });
 
   // Mail can take the rest of the run, and a run that is cut off raises nothing more (§8.4).

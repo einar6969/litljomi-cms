@@ -111,6 +111,29 @@ test('a singleton shown on a shared page: publish and withdrawal confirmed there
   expect(gone.html).not.toContain(published);
 });
 
+// TM-10: the layout draws the band, and a layout never holds an entry marker (§7.3); one page proves it for all.
+test('the notice band is on every page while it is published, proved on one, and gone from all when withdrawn', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await ensureDemoSite(page);
+  const entryId = await openSingleton(page, 'notice-band');
+  await startUnpublished(page, t.publish.removed);
+
+  const text = `Lokað í dag vegna veðurs ${randomBytes(3).toString('hex')}`;
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill(text);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+  const [events, partners] = [await sitePage('/events'), await sitePage('/partners')];
+  expect(events.html).toContain(text);
+  expect(events.ids).toContain(entryId);
+  expect(partners.html).toContain(text);
+  expect(partners.ids).not.toContain(entryId);
+
+  await unpublishFromBar(page);
+  await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
+  for (const path of ['/events', '/partners']) expect((await sitePage(path)).html).not.toContain(text);
+});
+
 test('a singleton with no site integration: published but not confirmed, in words, never the tick', async ({ page }) => {
   test.setTimeout(10 * 60_000);
   await ensureDemoSite(page);

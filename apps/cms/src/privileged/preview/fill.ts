@@ -1,6 +1,8 @@
 import 'server-only';
 import { image, projectEntry, text, type AnyFieldKind, type ContentType, type GroupField, type ImageField, type ListField, type ProjectionContext, type PublicAsset, type VideoField } from '@litljomi/cms-schema';
+import type { BundlePreview } from '@litljomi/cms-sdk';
 import { t } from '@/i18n/is';
+import { placeOf } from './site-places';
 
 /**
  * An unfinished draft, projected for its preview with its gaps marked (architecture §7.5; decisions
@@ -51,9 +53,12 @@ export function greyFrame(alt: string, shape: Shape): PublicAsset {
   return { id: NO_ASSET, url: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, width, height, mime: 'image/svg+xml', alt, focal: null, caption: null, credit: null };
 }
 
-/** The mark of a gap, as a site is given a value of its kind. The label is the module's, and only ever text. */
+/** The words that stand on the page where a gap is. The label is the module's, and only ever text. */
+const wordsOf = (gap: Gap): string => t.preview.gap.replace('{reitur}', () => gap.label);
+
+/** The mark of a gap, as a site is given a value of its kind. */
 function markOf(gap: Gap): unknown {
-  const words = t.preview.gap.replace('{reitur}', () => gap.label);
+  const words = wordsOf(gap);
   if (gap.kind === 'text') return words;
   if (gap.kind === 'image') return greyFrame(words, gap.shape);
   return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: words }] }] };
@@ -124,6 +129,8 @@ function put(data: Record<string, unknown>, path: Path, mark: unknown): void {
 export type FilledDraft = {
   /** The entry's title, or the mark of a missing one where its type requires it. */
   title: string | null;
+  /** The gaps, for the preview's own response and nothing else (`BundlePreview`). */
+  gaps: NonNullable<BundlePreview['gaps']>;
   /**
    * The draft as the site is given it, its gaps marked. Throws what `projectEntry` throws for whatever
    * else publishing refuses: a `ProjectionError` whose issues name it, or a `RangeError` (nested too deep).
@@ -138,6 +145,7 @@ export function fillDraft(type: ContentType, data: unknown): FilledDraft {
   const titleGap = gaps.find((gap) => gap.kind === 'text' && gap.path.length === 1 && gap.path[0] === type.preview.title);
   return {
     title: titleGap ? (markOf(titleGap) as string) : type.queryColumns(data).title,
+    gaps: gaps.map((gap) => ({ path: placeOf(gap.path, stored), label: gap.label, text: wordsOf(gap) })),
     project(ctx) {
       const projected = projectEntry(type, stored, ctx);
       for (const gap of gaps) put(projected, gap.path, markOf(gap));

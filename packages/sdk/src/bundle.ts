@@ -27,6 +27,28 @@ export interface Bundle {
   release: number;
   generatedAt: string;
   entries: Record<string, BundleEntry[]>;
+  /** Only in what the CMS's preview endpoint answers (spec §7.5), never in a release. */
+  preview?: BundlePreview;
+}
+
+/** A place in the previewed entry: keys with `/` between them, `@<_key>` for a list's item (`cv/@k1/heading`), and its name in the editor. */
+export interface PreviewField {
+  path: string;
+  label: string;
+}
+
+/** What a preview says of itself. The last three came with SDK 0.5.0: a CMS from before it leaves them out. */
+export interface BundlePreview {
+  entryId: string;
+  draftVersion: number;
+  /** Unix seconds. */
+  expiresAt: number;
+  /** The entry's page in the CMS. */
+  entryUrl?: string;
+  /** What publishing asks for and the draft lacks. `text` is what stands on the page in its place. */
+  gaps?: (PreviewField & { text: string })[];
+  /** The places whose values are text a visitor reads, which `CmsPreview` can lead to the CMS from. */
+  fields?: PreviewField[];
 }
 
 /** An image's focal point: fractions of its width and height, each in 0..1 from the top left. */
@@ -75,4 +97,17 @@ export interface PublicVideo {
   url: string;
   title: string;
   still: PublicAsset | null;
+}
+
+/**
+ * A document of the library, such as a PDF: what a document field will deliver. No field gives one yet
+ * (a PDF reaches a site as a link in a rich text). `bytes` and `pages` are null when they aren't known.
+ */
+export interface PublicFile {
+  id: string;
+  url: string;
+  filename: string;
+  mime: string;
+  bytes: number | null;
+  pages: number | null;
 }

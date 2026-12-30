@@ -340,6 +340,18 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByTestId('unpublish-dialog').locator('[aria-live]')).not.toBeEmpty();
     },
   },
+  // Decision 113.1: a time set for the entry to leave the site: under the site line (at 1100 px behind the pill), in „Birting“, in the
+  // question with „Síðar“, and „Á dagskrá“ on the start page.
+  leaves: { path: ({ leaving }) => `/project/${leaving}`, widths: [[1440, 900], [1100, 900], [375, 812]] },
+  'leaves-publication': { path: ({ leaving }) => `/project/${leaving}`, widths: [[1100, 900], [375, 812]], open: openPublication },
+  'unpublish-later': {
+    path: ({ leaving }) => `/project/${leaving}`,
+    open: async (page) => {
+      await chooseFromMenu(page, t.publish.unpublishMenu);
+      await expect(page.getByTestId('unpublish-dialog').getByLabel(t.publish.schedule.at)).toBeVisible();
+    },
+  },
+  agenda: { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
   // SV-02: the help page (its top, down to 2400 px), a task as a screen's link lands on it, and the
   // page's foot: whom to contact and what is included.
   help: { path: '/help' },

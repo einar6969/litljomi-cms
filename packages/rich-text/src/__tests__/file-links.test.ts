@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { richTextDocSchema } from '../doc-schema.ts';
+import { fileFacts, fileSize } from '../file-facts.ts';
 import { fileLinkRefs } from '../plain-text.ts';
 import { projectRichText, type RichTextResolver } from '../project.ts';
 
@@ -29,5 +30,32 @@ describe('file links', () => {
     expect(marks(base)).toEqual([]);
     expect(marks({ ...base, file: () => ({ url: 'javascript:alert(1)' }) })).toEqual([]);
     expect(marks({ ...base, file: () => ({ url: 'http://x.is/a.pdf' }) })).toEqual([]);
+  });
+
+  it('with what is known of the file, and exactly as before when nothing is', () => {
+    const doc = richTextDocSchema.parse(docWith({ asset: { _ref: F, _kind: 'asset' } }));
+    const attrs = (facts: object) => {
+      const text = JSON.stringify(projectRichText(doc, { ...base, file: () => ({ url: 'https://x.is/a.pdf', ...facts }) }));
+      return JSON.parse(/"attrs":(\{.*?\})\}\]/.exec(text)![1]!) as unknown;
+    };
+    expect(attrs({ bytes: 2_516_582, pages: 18 })).toEqual({ href: 'https://x.is/a.pdf', file: { bytes: 2_516_582, pages: 18 } });
+    expect(attrs({ bytes: 900 })).toEqual({ href: 'https://x.is/a.pdf', file: { bytes: 900, pages: null } });
+    for (const nothing of [{}, { bytes: null, pages: null }, { bytes: 0, pages: -1 }, { bytes: '900', pages: 1.5 }]) expect(attrs(nothing)).toEqual({ href: 'https://x.is/a.pdf' });
+  });
+});
+
+describe('what a visitor is told of a document', () => {
+  it.each([
+    [{ bytes: 2_516_582, pages: 18 }, 'PDF, 2,4 MB, 18 síður'],
+    [{ bytes: 61_952, pages: 1 }, 'PDF, 60,5 KB, 1 síða'],
+    [{ bytes: 2_097_152, pages: 21 }, 'PDF, 2 MB, 21 síða'],
+    [{ bytes: 512, pages: 11 }, 'PDF, 512 B, 11 síður'],
+    [{ bytes: null, pages: 111 }, 'PDF, 111 síður'],
+    [{ bytes: 1_048_575, pages: null }, 'PDF, 1 MB'],
+  ])('%j', (facts, words) => {
+    expect(fileFacts(facts).replaceAll('\u00a0', ' ')).toBe(words);
+  });
+  it('a number and its unit stay on one line', () => {
+    expect(fileSize(2048)).toBe('2\u00a0KB');
   });
 });

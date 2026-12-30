@@ -89,6 +89,9 @@ async function uploaded(client: SupabaseClient, tenantId: string, bytes: Uint8Ar
     const derived = await inspectPdf(bytes);
     if (!derived.ok) throw new Error(`inspectPdf: ${derived.reason}`);
     metadata = { p_mime: derived.mime, p_bytes: derived.bytes, p_width: null, p_height: null, p_sha256: derived.sha256 };
+    // As the CMS server registers an upload: with the page count it read (§5.6).
+    await rpcAs(client, 'register_upload', { p_asset_id: id, p_tenant_id: tenantId, p_original_path: path, p_filename: filename, ...metadata, p_display_name: null, p_default_alt: null, p_pages: 1, p_has_text: false });
+    return id;
   }
   await rpcAs(client, 'register_asset', { p_asset_id: id, p_tenant_id: tenantId, p_original_path: path, p_filename: filename, ...metadata });
   return id;
@@ -137,6 +140,9 @@ describe('PDF documents (LB-32)', () => {
     const entry = (result.bundle as Bundle).entries['news']!.find((e) => e.id === entryId)!;
     const href = JSON.stringify(entry.data).match(/"href":"([^"]+\.pdf)"/)?.[1];
     expect(href).toMatch(new RegExp(`/storage/v1/object/public/media-public/labak/${fileId}/leidbeiningar\\.pdf$`));
+
+    // What the link can say of the file (MD-12): the original's size and its pages, and the renderer says them.
+    expect(JSON.stringify(entry.data)).toContain(`"file":${JSON.stringify({ bytes: pdf.byteLength, pages: 1 })}`);
 
     const response = await fetch(href!);
     expect(response.status).toBe(200);

@@ -15,7 +15,7 @@ import type { PublicationStatusRow } from '../publish/status';
 import type { Publication, PublicationOptions } from '../publish/use-publication';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 
 const { EditorBar } = await import('../form/EditorBar');
 const { HelpPageProvider } = await import('@/ui/HelpLink');
@@ -162,6 +162,7 @@ function Harness(setup: Setup) {
         addressSure={setup.addressSure}
         column={setup.column}
         siteLink={siteLink}
+        scheduling={NO_TIME}
         unpublishQuestion={() => null}
         trashQuestion={null}
         notes={null}
@@ -170,6 +171,8 @@ function Harness(setup: Setup) {
     </HelpPageProvider>
   );
 }
+
+const NO_TIME = { offered: false, waiting: null, busy: false, set: async () => null, cancel: async () => undefined, problem: null, said: '' };
 
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 async function renderBar(setup: Setup) {
@@ -270,7 +273,7 @@ describe('while a request is on its way', () => {
     // site's confirmation, is empty until an address is copied.
     const regions = [...container.querySelectorAll('[aria-live]')];
     expect(regions.filter((region) => region.textContent !== '')).toEqual([spoken]);
-    expect(regions.filter((region) => region !== spoken).every((region) => region.closest('.pub-share') !== null)).toBe(true);
+    expect(regions.filter((region) => region !== spoken).every((region) => region.closest('.pub-share, .pub-when') !== null)).toBe(true);
   });
 });
 

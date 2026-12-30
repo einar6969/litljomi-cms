@@ -236,6 +236,48 @@ export async function requestUnpublishAction(entryIdArg: string): Promise<Reques
   return request(args.data, (client, entry) => client.rpc('request_unpublish', { p_entry_id: entry }));
 }
 
+/** Why a time could not be set or cancelled, for the words beside it. */
+export type ScheduleError = 'invalid' | 'past' | 'far' | 'off' | 'auth' | 'tenant_inactive' | 'not_published' | 'error';
+
+const SCHEDULE_ERRORS: Readonly<Record<string, ScheduleError>> = { due_past: 'past', due_far: 'far', feature_off: 'off', tenant_inactive: 'tenant_inactive', not_published: 'not_published' };
+
+/** The entry as the editor's own session has it, then the call: what both schedule actions share. Nothing is requested, so no worker is triggered. */
+async function schedule(id: string, call: (client: Client, entry: string) => PromiseLike<RpcAnswer>): Promise<{ data: unknown } | { error: ScheduleError }> {
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { error: 'auth' };
+    const context = await loadEntryContext(client, id);
+    if (!context) return { error: 'error' };
+    const { data, error, status } = await call(client, context.entryId);
+    if (!error) return { data };
+    return { error: (error.code === 'P0001' && error.message ? SCHEDULE_ERRORS[error.message] : undefined) ?? authOrError({ error, status }) };
+  } catch {
+    return { error: 'error' };
+  }
+}
+
+/**
+ * Sets when the entry leaves the tenant's sites (decision 113.1; `api.schedule_unpublish` in
+ * 20270102100000_timed_withdrawal.sql), or replaces the time there is. The database holds it, in the editor's
+ * name, and the sweep makes the ordinary request once it has come; nothing is requested here. The answer is
+ * the time as it was stored, to the minute. Refused while the switch `scheduled_withdrawal` is off.
+ */
+export async function scheduleUnpublishAction(entryIdArg: string, at: string): Promise<{ at: string } | { error: ScheduleError }> {
+  const args = z.object({ id: entryId, at: z.iso.datetime({ offset: true, precision: -1 }) }).safeParse({ id: entryIdArg, at });
+  if (!args.success) return { error: 'invalid' };
+  const result = await schedule(args.data.id, (client, entry) => client.rpc('schedule_unpublish', { p_entry_id: entry, p_due_at: args.data.at }));
+  if ('error' in result) return result;
+  return typeof result.data === 'string' ? { at: result.data } : { error: 'error' };
+}
+
+/** Cancels it. `cancelled` false: nothing waited, so its time had come, or somebody else had cancelled it. Works with the switch off too. */
+export async function unscheduleUnpublishAction(entryIdArg: string): Promise<{ cancelled: boolean } | { error: ScheduleError }> {
+  const args = entryId.safeParse(entryIdArg);
+  if (!args.success) return { error: 'invalid' };
+  const result = await schedule(args.data, (client, entry) => client.rpc('unschedule_unpublish', { p_entry_id: entry }));
+  return 'error' in result ? result : { cancelled: result.data === true };
+}
+
 /**
  * Asks for what is published of the entry to be delivered again and proven („Reyna aftur“ at the site
  * line; decision 107.4, `api.request_redeliver` in 20261220170200_send_again.sql): no revision, no new

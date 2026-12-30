@@ -65,6 +65,11 @@ export interface EventsPageEntry {
   featured: Array<{ _key: string; value: EntrySummary | null }> | null;
 }
 
+export interface NoticeBandEntry {
+  text: string | null;
+  link: { href: string } | { entry: EntrySummary | null } | null;
+}
+
 export interface PartnerEntry {
   title: string | null;
   website: { href: string } | { entry: EntrySummary | null } | null;

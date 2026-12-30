@@ -1,3 +1,4 @@
+import { previewOpenCookie } from './preview-cookie.ts';
 import { MIN_PREVIEW_SECRET_LENGTH, isUsablePreviewSecret, verifyPreviewToken } from './preview-token.ts';
 
 /**
@@ -22,12 +23,6 @@ export const PREVIEW_COOKIE = 'cms-preview';
 export const PREVIEW_PATH_PARAM = 'path';
 /** The query parameter with the preview token. */
 export const PREVIEW_TOKEN_PARAM = 'token';
-
-/**
- * Where the client sends a preview that can't be shown: the site's preview route, which every site has
- * at `/api/cms/preview`. The site passes it to its own `redirect()` (`CmsPreviewOptions.ended`).
- */
-export const PREVIEW_ENDED_PATH = '/api/cms/preview?ended=1';
 
 const MAX_PATH_LENGTH = 2048;
 const NO_STORE = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' } as const;
@@ -77,7 +72,13 @@ export function safePreviewPath(path: string | null): string | null {
 
 const answer = (status: number) => Response.json({ preview: false }, { status, headers: NO_STORE });
 
-/** The page that says a preview has ended, the same on every site. */
+function leaveFor(location: string, cookies: string[]): Response {
+  const headers = new Headers({ location, ...NO_STORE });
+  for (const cookie of cookies) headers.append('set-cookie', cookie);
+  return new Response(null, { status: 307, headers });
+}
+
+/** The page that says a preview has ended, the same on every site, to an editor and to whoever was sent a preview. */
 const endedPage = () =>
   new Response(
     `<!doctype html>
@@ -99,7 +100,7 @@ a { color: inherit; text-underline-offset: .2em }
 <body>
 <main>
 <h1>Forskoðuninni er lokið</h1>
-<p>Forskoðun er opin í tíu mínútur og lokast líka ef ekki er hægt að birta drögin eins og þau eru. Veldu „Forskoða“ aftur í vefstjórninni til að opna nýja.</p>
+<p>Forskoðun er aðeins opin í stuttan tíma í senn. Þú getur opnað hana aftur á sama hátt og áður.</p>
 <p><a href="?end=1">Skoða vefinn eins og hann er birtur</a></p>
 </main>
 </body>
@@ -114,10 +115,11 @@ a { color: inherit; text-underline-offset: .2em }
  * a path on this site; a plain 500 when `secrets()` throws or returns an empty entry or one shorter
  * than 32 characters. Draft mode
  * is enabled only after all of that has passed. Then 307 to the path, with the token in an
- * HttpOnly, SameSite=Lax cookie that expires with the token (Secure on https). Never cached.
+ * HttpOnly, SameSite=Lax cookie that expires with the token (Secure on https), and beside it the cookie
+ * that says only that a preview is open (`previewOpenCookie`). Never cached.
  *
  * `?ended` (PREVIEW_ENDED_PATH) only says that the preview has ended: it changes nothing, so a tab
- * left on it never ends a newer preview. Its link, `?end`, leaves: draft mode off, the token cookie
+ * left on it never ends a newer preview. Its link, `?end`, leaves: draft mode off, both cookies
  * deleted, and on to the site's home page. Neither needs a token: all they can do is end the
  * browser's own preview.
  */
@@ -135,12 +137,14 @@ export function createPreviewHandler(o: {
   const now = o.now ?? Date.now;
   return async (req) => {
     const url = new URL(req.url);
+    const secure = url.protocol === 'https:' ? '; Secure' : '';
+    const open = previewOpenCookie(secure !== '');
     if (url.searchParams.has('ended')) return endedPage();
     if (url.searchParams.has('end')) {
       await o.disableDraftMode();
       // A past date, not `Max-Age=0`: Next.js drops that when it merges its own cookies in, and the cookie stays.
-      const cookie = `${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`;
-      return new Response(null, { status: 307, headers: { location: '/', 'set-cookie': cookie, ...NO_STORE } });
+      const gone = 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      return leaveFor('/', [`${PREVIEW_COOKIE}=; ${gone}; HttpOnly; SameSite=Lax`, `${open}=; ${gone}; SameSite=Lax${secure}`]);
     }
     const token = url.searchParams.get(PREVIEW_TOKEN_PARAM) ?? '';
     let secrets: string[];
@@ -157,16 +161,11 @@ export function createPreviewHandler(o: {
     if (path === null) return answer(400);
 
     await o.enableDraftMode();
-    const cookie = [
-      `${PREVIEW_COOKIE}=${token}`,
-      'Path=/',
-      `Max-Age=${Math.max(0, claims.exp - nowSeconds)}`,
-      'HttpOnly',
-      'SameSite=Lax',
-      ...(url.protocol === 'https:' ? ['Secure'] : []),
-    ].join('; ');
     // A relative Location: the site's own origin, whatever host the request reached it on.
-    return new Response(null, { status: 307, headers: { location: path, 'set-cookie': cookie, ...NO_STORE } });
+    return leaveFor(path, [
+      `${PREVIEW_COOKIE}=${token}; Path=/; Max-Age=${Math.max(0, claims.exp - nowSeconds)}; HttpOnly; SameSite=Lax${secure}`,
+      `${open}=1; Path=/; SameSite=Lax${secure}`,
+    ]);
   };
 }
 

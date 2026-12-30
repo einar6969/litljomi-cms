@@ -378,7 +378,7 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 
 **Site 6. The two routes.** Copy `apps/demo-site/src/app/api/cms/revalidate/route.ts` and `apps/demo-site/src/app/api/cms/preview/route.ts`, to the same paths. 11c and 11d register `/api/cms/revalidate` and `/api/cms/preview`. The preview route has to be at that path: the SDK sends an ended preview there (`PREVIEW_ENDED_PATH`).
 
-**Site 7. Markers.** `CmsEntryMarker` goes inside every component that renders an entry, given the same entry object, as in `apps/demo-site/src/app/events/event.tsx`. Never in a layout, and with no raw author-written markup around it (§7.3). `CmsReleaseMarker` goes in the root layout, as in `apps/demo-site/src/app/layout.tsx`.
+**Site 7. Markers.** `CmsEntryMarker` goes inside every component that renders an entry, given the same entry object, as in `apps/demo-site/src/app/events/event.tsx`. Never in a layout, and with no raw author-written markup around it (§7.3). `CmsReleaseMarker` goes in the root layout, and `CmsPreview` last in its `<body>`, as in `apps/demo-site/src/app/layout.tsx`.
 
 **Site 8. A removed entry answers 404.** An entry's own route calls `notFound()` when the release doesn't hold the entry, as in `apps/demo-site/src/app/events/[slug]/page.tsx`. No redirect, and no page that says "not found" with status 200: an unpublish is confirmed only when the entry's own address answers 404 with no marker for it (§7.4). The reference route leaves `dynamicParams` at its default. What that costs, and what the other setting costs, is the first open question below.
 
@@ -433,6 +433,12 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
 3. Generate the types again (Site 4) if the module changed. Then, in the site, run the checks under **Verify** and commit everything together.
 
 **From 0.3.0 to 0.4.0** a site adds two lines, as in `apps/demo-site`, and its build fails without them: `ended: () => redirect(PREVIEW_ENDED_PATH)` in the client's `preview` (`redirect` from `next/navigation`), and `disableDraftMode: async () => (await draftMode()).disable()` in the preview route.
+
+**From 0.4.0 to 0.5.0** a site builds as it is. A site on 0.3.0 makes the two changes above first. Then:
+
+- **`<CmsPreview preview={preview} />` last in `<body>` of the root layout,** with `preview` from the same `getBundle()` as the release marker's `release` (`apps/demo-site/src/app/layout.tsx`). It gives a preview its bar, the way from a text to its field in the CMS and the way from gap to gap, and it alone notices that the site was deployed under an open preview (architecture §7.5). A visitor's page gets a small script from it that looks at one cookie. A site with a content security policy needs nothing new for it: no inline script, no inline style.
+- **Look for text of the CMS that the site computes with.** In a preview the entry's texts end with invisible characters. They show nowhere and survive `trim()`, a split into words and a change of case, but they don't belong in an address or a comparison. Where a text goes into one (a street address in a map's `src`), pass it through `withoutPreviewMarks`, in server code. Fields with a `format`, links, choices, dates and numbers are never marked, nor a text that is only an address or a number.
+- **A link to a PDF** says „(PDF, 2,4 MB, 18 síður)“ after its words with the renderer 0.2.8, in `<span class="cms-file-facts">`. Turn it off with `<RichText fileFacts={false}>`. A site that draws such links itself reads `attrs.file` on the link's mark and says it with `fileFacts`.
 
 **The renderer 0.2.5** needs nothing changed to be taken: links to other sites in rich text open in a new tab at once. The site then passes `siteUrls` and looks at the links it renders itself (Site 8e).
 
@@ -2161,7 +2167,7 @@ A client site in its own repository (DLD's, LABAK's) isn't affected: it deploys 
 
 **HOSTED.** A rollback, and the promotion that ends it, need Einar's authorization, as every change of what production serves (`CLAUDE.md`). The session puts the target, the checks below and its recommendation to him in one message, then runs it on his word. The commands are Vercel's documented ones (read 2026-12-16). They haven't been run on the Hub yet.
 
-**What it is.** Vercel's Instant Rollback points the project's address at an earlier production deployment, within seconds and without a build. **The database stays as it is, and the `production` branch doesn't move:** it is never forced back. After a rollback to code from before migration `20261230111000_replaced_drafts`, nothing deletes expired replaced drafts: they are hidden at seven days, but stay stored until the newer code's sweep runs again. After one to code from before migration `20270101100000_people`, the same goes for who had an entry open and what an editor had just asked of it at that moment (`entry_presence`, `presence_windows`): nothing shows them, and nothing deletes them until the newer code is back. When the fault can be corrected about as fast, or the target fails a check below, correct it forward with an ordinary release instead.
+**What it is.** Vercel's Instant Rollback points the project's address at an earlier production deployment, within seconds and without a build. **The database stays as it is, and the `production` branch doesn't move:** it is never forced back. After a rollback to code from before migration `20261230111000_replaced_drafts`, nothing deletes expired replaced drafts: they are hidden at seven days, but stay stored until the newer code's sweep runs again. After one to code from before migration `20270102100000_timed_withdrawal`, **no time set for an entry to leave the site fires** until the newer code is back, and then the late ones do: list what waits before the rollback (section 12, "Withdrawal at a chosen time"). After one to code from before migration `20270101100000_people`, the same goes for who had an entry open and what an editor had just asked of it at that moment (`entry_presence`, `presence_windows`): nothing shows them, and nothing deletes them until the newer code is back. When the fault can be corrected about as fast, or the target fails a check below, correct it forward with an ordinary release instead.
 
 **1. Choose the target.** Each line is an address, its commit and when it was made, newest first. The faulty one is normally the first, and the target the one after it:
 
@@ -2398,7 +2404,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last two, of decision 113.3, have no row: they are off,** and turning one on is below ("Editor mail").
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last three have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"), and `scheduled_withdrawal` after it.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2410,6 +2416,7 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `asset_undo` | „Afturkalla“ beside a changed field of a file's details, and `restore_asset_details` (§4.6) | Not shown, and refused (`feature_off`) |
 | `publish_mail` | The sweep mails an editor whose publish a site has still not confirmed an hour after its commit, and once more when the site confirms it (§7.4) | Nothing is listed or claimed (`feature_off`), so nothing is sent. Mails already sent stay sent; a first mail whose second was still to come gets none |
 | `help_request` | The form in „Hjálp“: a request to Litljómi's help address with its context, and a receipt to the editor (§4.4) | The form is not offered and the dialog is the address alone; a request from a page still open is refused (`feature_off`), and the form says that it could not be sent |
+| `scheduled_withdrawal` | „Síðar“ in „Taka af vef“: an editor sets when an entry leaves the site (architecture §6.1) | „Síðar“ is not offered, and `schedule_unpublish` refuses (`feature_off`). **Times already set still fire**, and can be cancelled: see "Withdrawal at a chosen time" |
 
 What is on, read-only:
 
@@ -2615,3 +2622,29 @@ cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli friction --since '<Y
 ```
 
 It prints a line per day, kind and reason, then the totals, the greatest first. **It succeeded only if it printed `RESULT: <n> counted since <day>`.** The numbers rank work and prove nothing by themselves: a search is counted at each pause in the typing, and a count that failed is missing.
+
+### Withdrawal at a chosen time: its switch, and stopping what waits
+
+**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270102100000_timed_withdrawal`). It needs nothing set beforehand. `demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'scheduled_withdrawal', id from cms.tenants where slug = 'demo';
+```
+
+For every tenant:
+
+```sql
+insert into cms.feature_switches (feature) values ('scheduled_withdrawal');
+```
+
+**Verify:** the query under the table lists the row. After a reload „Taka af vef“ on a published entry asks „Hvenær?“. On `demo`, set a time ten minutes ahead on a published event: „Fer af vef“ stands on the entry and „Á dagskrá“ on the start page, and within a few minutes of the time the entry reads „Tekið af vef“.
+
+What waits, and what is late, read-only (ids and times, no content):
+
+```sql
+select t.slug, t.status, s.entry_id, s.due_at, s.due_at < now() - interval '10 minutes' as late from cms.entry_schedules s join cms.tenants t on t.id = s.tenant_id order by s.due_at;
+```
+
+A late one in an active tenant means that the sweep's step fails (`schedules`, in the alerts and the server log). In a suspended tenant it waits, and fires at the first sweep after the tenant is active again: **read this list before reactivating one.**
+
+**To stop what waits,** taking the switch back is not enough: it only stops new times. An editor cancels a time with „Hætta við“. All of a tenant's at once is a deletion of production data, so Einar's word on the exact statement: `delete from cms.entry_schedules where tenant_id = (select id from cms.tenants where slug = '<slug>');`. The entries stay on the site, and nothing tells the editors.

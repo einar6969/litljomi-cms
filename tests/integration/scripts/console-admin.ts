@@ -166,12 +166,12 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // three, and never a row for all tenants.
   async 'set-switch'(arg = '') {
     const [slug, feature, state] = arg.split(':');
-    if (!slug || (feature !== 'shared_releases' && feature !== 'asset_undo' && feature !== 'help_request') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request>:<on|off>');
+    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal>:<on|off>');
     const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     if (!tenant) throw new Error(`no tenant ${slug}`);
     await ownerQuery('delete from cms.feature_switches where tenant_id = $1 and feature = $2', [tenant.id, feature]);
     if (state === 'on') await ownerQuery('insert into cms.feature_switches (feature, tenant_id) values ($1, $2)', [feature, tenant.id]);
-    return { [feature]: state === 'on' };
+    return { [feature!]: state === 'on' };
   },
 
   // The record of a tenant's requests for help and their receipts (cms.editor_mails), on the local stack:
@@ -372,13 +372,13 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
       await note(birkir, 1, 'Bíður eftir myndum frá ljósmyndara.');
       await note(me, 0, 'Athuga hvort nýju bekkirnir séu komnir.', { due: true });
       await c.query(`update cms.drafts set updated_by = $2, updated_at = (current_date - 1) + time '16:20' where entry_id = $1`, [entry, birkir]);
-      await c.query('insert into cms.editor_visits (tenant_id, user_id) values ($1, $2) on conflict do nothing', [tenant, birkir]);
+      await c.query('insert into cms.editor_visits (tenant_id, user_id) values ($1, $2), ($1, $3) on conflict do nothing', [tenant, birkir, me]);
       await c.query(`insert into cms.entry_presence (tenant_id, user_id, entry_id, seen_at) values ($1, $2, $3, now() + interval '1 day') on conflict (tenant_id, user_id, entry_id) do update set seen_at = excluded.seen_at`, [tenant, birkir, entry]);
       // An editor hears who has an entry open for 10 entries in ten minutes, and the pictures open more: this one is
       // among them, in a window that outlasts the run.
       await c.query(
-        `insert into cms.editor_visits (tenant_id, user_id, asked_from, asked) values ($1, $2, now() + interval '1 hour', array[$3::uuid])
-         on conflict (tenant_id, user_id) do update set asked_from = excluded.asked_from, asked = excluded.asked`,
+        `insert into cms.presence_windows (tenant_id, user_id, began_at, asked) values ($1, $2, now() + interval '1 hour', array[$3::uuid])
+         on conflict (tenant_id, user_id) do update set began_at = excluded.began_at, asked = excluded.asked`,
         [tenant, me, entry],
       );
       return { noted: true };

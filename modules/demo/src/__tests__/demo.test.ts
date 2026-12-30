@@ -8,10 +8,10 @@ const e: SiteEntry = { id: '00000000-0000-4000-8000-000000000001', type: 'event'
 const release = (present: boolean): ReleaseView => ({ entries: (t) => (t === 'event' && present ? [e] : []) });
 
 describe('demo module', () => {
-  it('declares the tenant and five types, event, the schema-evolution test type notice, the singletons site-info and events-page and the manually ordered partner; there is no news type', () => {
+  it('declares the tenant and six types, event, the schema-evolution test type notice, the singletons site-info, events-page and notice-band and the manually ordered partner; there is no news type', () => {
     expect(demo.tenant).toBe('demo');
-    expect(demo.types.map((t) => t.name)).toEqual(['event', 'notice', 'site-info', 'events-page', 'partner']);
-    expect(structureItems(demo).map((s) => s.type)).toEqual(['event', 'partner', 'site-info', 'events-page']);
+    expect(demo.types.map((t) => t.name)).toEqual(['event', 'notice', 'site-info', 'events-page', 'notice-band', 'partner']);
+    expect(structureItems(demo).map((s) => s.type)).toEqual(['event', 'partner', 'site-info', 'events-page', 'notice-band']);
     expect(demo.structure).toMatchObject([{ group: 'Content' }, { group: 'Website' }]);
     expect(isSingleton(demo, 'site-info')).toBe(true);
     expect(isSingleton(demo, 'event')).toBe(false);
@@ -155,6 +155,27 @@ describe('demo events-page singleton', () => {
     expect(type.queryColumns({ intro: 'Velkomin', featured: [] })).toEqual({ title: null, sortAt: null, detail: null });
     const r = type.publishValidator().safeParse({});
     expect(r.success ? [] : r.error.issues.map((i) => i.path[0])).toEqual(['intro']);
+  });
+});
+
+// TM-10: a band on every page, drawn by the layout, which never holds an entry marker (architecture §7.3).
+describe('demo notice band', () => {
+  const type = demo.types.find((t) => t.name === 'notice-band')!;
+  const b: SiteEntry = { id: '00000000-0000-4000-8000-000000000003', type: 'notice-band', slug: null, sortAt: null };
+  const view = (present: boolean): ReleaseView => ({ entries: (t) => (t === 'notice-band' && present ? [b] : []) });
+
+  it('is one or none, and is proved on the one page that holds its marker', () => {
+    expect(isSingleton(demo, 'notice-band')).toBe(true);
+    const s = demo.site['notice-band']!;
+    expect(s.path).toBeUndefined();
+    expect(s.checks(b, view(true), null)).toEqual([{ path: '/events', expect: 'present' }]);
+    expect(s.checks(b, view(false), view(true))).toEqual([{ path: '/events', expect: 'absent' }]);
+  });
+
+  it('requires only its text, and no more of it than a band holds', () => {
+    expect(type.publishValidator().safeParse({ text: 'Lokað í dag vegna veðurs.' }).success).toBe(true);
+    expect(type.publishValidator().safeParse({}).success).toBe(false);
+    expect(type.publishValidator().safeParse({ text: 'a'.repeat(201) }).success).toBe(false);
   });
 });
 
