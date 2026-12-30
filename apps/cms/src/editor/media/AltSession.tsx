@@ -27,6 +27,8 @@ type Problem = 'gone' | 'outdated' | 'failed' | 'auth' | 'loadFailed';
 /** The entries of a session are read this many at a time (`altEntriesAction`'s limit). */
 const ENTRIES_AT_ONCE = ROUND_SIZE * 2;
 
+const leftKey = (use: AltItem) => `${keyOf(use)} ${use.assetId}`;
+
 /**
  * The alt-text session (MD-01; decision 116.4): one image at a time, large, in the place it is used, with
  * one question. Ten make a round, so a large backlog is never faced whole; the round's end says how many
@@ -50,12 +52,12 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   /** The words of a text that found no place: the image is gone from there, or somebody else has answered. */
   const [unsaved, setUnsaved] = useState<string | null>(null);
   /**
-   * Every answer of the session that is not saved, by its use: the text, or null for a decoration. Kept
-   * whatever the editor does next, and dropped only once that use is answered, so that the end says
-   * „Allt er vistað“ only where it is so.
+   * Every answer of the session that is not saved, by its image: the text, or null for a decoration. Kept
+   * whatever the editor does next, and dropped only once that image is answered, so that the end says
+   * „Allt er vistað“ only where it is so. The file is part of the key: in a list another may take its place.
    */
   const [left, setLeft] = useState<ReadonlyMap<string, string | null>>(new Map());
-  const leave = (use: AltItem, text: string | null) => setLeft((before) => new Map(before).set(keyOf(use), text));
+  const leave = (use: AltItem, text: string | null) => setLeft((before) => new Map(before).set(leftKey(use), text));
   const heading = useRef<HTMLDivElement>(null);
   const router = useRouter();
   /** What is typed at the image shown and not saved yet, for „Hætta í bili“. */
@@ -77,7 +79,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
     const result = await answerAltAction(tenantSlug, { entryId: use.entryId, path: use.path, assetId: use.assetId }, said).catch(() => ({ ok: false, code: 'error' }) as const);
     setBusy(false);
     if (result.ok) {
-      setLeft((before) => new Map([...before].filter(([key]) => key !== keyOf(use))));
+      setLeft((before) => new Map([...before].filter(([key]) => key !== leftKey(use))));
       setAnswered((before) => {
         const was = before.get(use.entryId) ?? { texts: 0, decorative: 0, thumb: use.thumbUrl };
         return new Map(before).set(use.entryId, 'alt' in said ? { ...was, texts: was.texts + 1 } : { ...was, decorative: was.decorative + 1 });
@@ -128,7 +130,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   const stop = async (use: AltItem) => {
     const text = typed.current;
     if (text !== null && !(await answer(use, { alt: text }))) return;
-    if (text === null && answered.size === 0) router.push(libraryHref);
+    if (text === null && answered.size === 0 && left.size === 0) router.push(libraryHref);
     else {
       if (text === null) setProblem(null);
       setEnded(true);
@@ -151,10 +153,12 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
   );
   // What an answer came to is told at once, with its words; the end tells the words of every one that is not saved.
   const words = ended ? [...left.values()].filter((text) => text !== null) : problem === 'gone' && unsaved !== null ? [unsaved] : [];
+  // At the end „gone“ is said only of the text it was: the others were not saved for reasons of their own.
+  const why = ended && problem === 'gone' && words.some((text) => text !== unsaved) ? null : problem;
   const told =
     problem === null && words.length === 0 ? null : (
       <Notice as="div" tone={problem === null || problem === 'gone' ? 'info' : 'error'} role={problem === null || problem === 'gone' ? 'status' : 'alert'}>
-        {problem === null ? null : problem === 'auth' ? t.editor.signedOut : problem === 'gone' && !ended ? `${s.gone} ${s.goneNext}` : s[problem]}
+        {why === null ? null : why === 'auth' ? t.editor.signedOut : why === 'gone' && !ended ? `${s.gone} ${s.goneNext}` : s[why]}
         {words.map((text, i) => (
           <p key={i}>
             {t.editor.notSaved}: „{text}“

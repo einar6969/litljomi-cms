@@ -191,6 +191,42 @@ describe('AltSession', () => {
     expect(shown()).not.toContain(t.editor.notSaved);
   });
 
+  // An image before it was removed: it stands one place nearer, and another where it stood.
+  it("keeps an image's unsaved text when another that took its place in the list is saved", async () => {
+    const inList = (n: number, at: number) => item(n, { entryId: 'e1', path: `$."images"[${at}]` });
+    actions.answerAltAction.mockResolvedValueOnce({ ok: false, code: 'gone', waiting: 2 });
+    await open({ items: [inList(1, 2)], waiting: 2 });
+    await type('Ofn');
+    await press(s.saveLast);
+    actions.altRoundAction.mockResolvedValue({ ok: true, round: { items: [inList(1, 1), inList(2, 2)], waiting: 2 } });
+    await press(s.nextFew);
+    await press(s.skip);
+    await type('Borð');
+    await press(s.saveLast);
+    expect(lede()).toBe('1 bíður enn.');
+    expect(shown()).toContain('Ekki vistað: „Ofn“');
+    expect(shown()).not.toContain('Ekki vistað: „Borð“');
+  });
+
+  it('„Hætta í bili“ with nothing saved still ends with what was not', async () => {
+    await open({ items: [item(1), item(2)], waiting: 2 });
+    await type('Ofn');
+    await press(s.skip);
+    await press(s.stop);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(shown()).toContain('Ekki vistað: „Ofn“');
+  });
+
+  it('gives no text the reason of another answer', async () => {
+    actions.answerAltAction.mockResolvedValue(gone);
+    await open({ items: [item(1), item(2)], waiting: 2 });
+    await type('Stóll');
+    await press(s.skip);
+    await press(s.decorative);
+    expect(shown()).toContain('Ekki vistað: „Stóll“');
+    expect(shown()).not.toContain(s.gone);
+  });
+
   it('says that all is saved when it is: after a retry, and with an image let pass untouched', async () => {
     actions.answerAltAction.mockResolvedValueOnce({ ok: false, code: 'error' });
     await open({ items: [item(1), item(2)], waiting: 2 });
