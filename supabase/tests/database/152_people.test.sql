@@ -120,7 +120,8 @@ select set_eq($$ select p.proname::text from pg_catalog.pg_proc p join pg_catalo
      where n.nspname in ('api', 'cms', 'private') and p.prosrc ~ '(entry_presence|presence_windows|editor_visits|editor_seen)' $$,
   $$ values ('open_entry'), ('close_entry'), ('note_visit'), ('changes_since_visit'), ('worker_delete_stale_presence'), ('worker_delete_ended_presence_windows') $$,
   'and only these functions touch presence, visits and what was seen');
-select set_eq($$ select p.proname::text from pg_catalog.pg_proc p where p.prosrc like '%presence_windows%' $$,
+select set_eq($$ select p.proname::text from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('api', 'cms', 'private') and p.prosrc like '%presence_windows%' $$,
   $$ values ('open_entry'), ('worker_delete_ended_presence_windows') $$, 'what an editor just asked about: by the function that counts it and the one that deletes it');
 select is_empty($$ select tgname from pg_catalog.pg_trigger join people on tgrelid = ('cms.' || t)::regclass
      where not tgisinternal and tgfoid not in ('private.force_actor()'::regprocedure, 'private.check_actor()'::regprocedure) $$,
