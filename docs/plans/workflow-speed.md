@@ -40,6 +40,8 @@ The rules are applied to the next two initiatives of several parts and to one sm
 
 **Release 3** kept to one full run and one rehearsal. Both halves were over the target of 9 minutes again. The trial has ten runs, so its figures go to Einar.
 
+**What the trial says, after eleven runs (2026-12-30), for Einar to decide.** GitHub took 9 to 12 minutes a run, and the slower local half 10 to 15 in the same period. Every run there failed on one test, the list that is 2 to 6 px too wide in Linux's fonts, which is a small fault of ours and not the runner's ([status.md](../status.md), open issues). Its other failures were tests too quick for a slower machine, each corrected, and two that failed locally as well. No failure was the runner's own. **Recommended:** correct the list, split the run in five parts instead of four, since it has grown to the limit of 12 minutes, and then let GitHub's run take the place of the local one. That frees both local stacks while a release is checked. Until he decides, the local run counts, as before.
+
 ## The trial: the browser suite on GitHub
 
 `.github/workflows/browser-trial.yml`. **It is evidence for nothing:** the local run decides (architecture §8.5). It answers one question: could GitHub's runners replace the local run?
@@ -60,3 +62,4 @@ The rules are applied to the next two initiatives of several parts and to one sm
 | 2026-12-30 | `bb32b048` | Failed: 1 test. 9 min 57 s | 9 min 49 s | Passed: 259 tests | 7 min 57 s and 10 min 6 s, the first half after the rehearsal on the same slot | The list a few pixels too wide in Linux's fonts, as before |
 | 2026-12-30 | `1bcdf5ba` | Failed: 1 test. 11 min 49 s | 11 min 39 s | Passed: 266 tests | 10 min 48 s and 15 min, both halves at once, with another branch being built beside them | The list a few pixels too wide in Linux's fonts, as before |
 | 2026-12-30 | `9a51a909` | Failed: 1 test. 12 min | 11 min 51 s | Passed: 272 tests | 10 min 28 s and 12 min 57 s, begun apart, with another branch being built beside them | The list a few pixels too wide in Linux's fonts, as before |
+| 2026-12-30 | `9eab1394` | Failed: 1 test. 11 min 27 s | 11 min 18 s | Passed: 280 tests, on `361d36b9` | 10 min 36 s and 13 min 17 s, one after the other on one stack, with reviews on the other | The list a few pixels too wide in Linux's fonts, as before |
