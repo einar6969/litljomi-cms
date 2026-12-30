@@ -86,6 +86,14 @@ describe('„Ritstjórar“', () => {
     expect(html).not.toContain(t.home.litljomi);
   });
 
+  it('calls a reader without a name „Þú“ alone, never „Annar ritstjóri“', async () => {
+    const people = PEOPLE as Extract<People, { ok: true }>;
+    const html = await renderEditors({ ...people, people: [{ id: 'me', name: null, litljomi: false }, people.people[1]!] });
+    expect(html).toContain(`<span>${t.home.you}</span>`);
+    expect(html).not.toContain(t.home.otherEditor);
+    expect(html).not.toContain(t.home.youSuffix);
+  });
+
   // „One editor“: Litljómi's account does not count as a second (PP-10).
   const alone = () => ({ ...(PEOPLE as Extract<People, { ok: true }>), people: [(PEOPLE as Extract<People, { ok: true }>).people[0]!, (PEOPLE as Extract<People, { ok: true }>).people[2]!] });
   const element = (people: People) => Editors({ peoplePromise: Promise.resolve(people), tenantSlug: 'acme' });

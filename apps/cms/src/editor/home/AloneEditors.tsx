@@ -47,8 +47,9 @@ export function AloneEditors({ tenantSlug, name }: { tenantSlug: string; name: s
         <li className="home-person">
           <Avatar who={{ initials: initialsOf(name), tone: 'you' }} />
           <span>
-            {name ?? t.home.otherEditor}
-            <span className="home-muted"> {t.home.youSuffix}</span>
+            {/* Without a name, „Þú“ says who: „Annar ritstjóri“ would be someone else. */}
+            {name ?? t.home.you}
+            {name ? <span className="home-muted"> {t.home.youSuffix}</span> : null}
           </span>
         </li>
       </ul>

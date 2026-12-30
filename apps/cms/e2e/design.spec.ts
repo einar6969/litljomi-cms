@@ -599,9 +599,20 @@ test.describe('the tenant overview', () => {
   /** Every link and button of the start page at phone width: 44 px or taller. */
   async function expectTapTargets(page: Page): Promise<void> {
     await page.setViewportSize({ width: 375, height: 900 });
-    // The layout height (offsetHeight), not a transformed box.
+    // The layout height (offsetHeight), not a transformed box. A start-page line with one action is itself
+    // the link on a phone (its ::before covers the line), so there what a finger hits is measured: the
+    // link's own words are not its target.
     const short = await page.locator('main a, main button').evaluateAll((els) =>
-      els.filter((el) => (el as HTMLElement).offsetHeight < 44).map((el) => el.textContent),
+      els
+        .filter((el) => {
+          if ((el as HTMLElement).offsetHeight >= 44) return false;
+          if (!el.matches('.home-line-one .home-go')) return true;
+          el.scrollIntoView({ block: 'center' });
+          const line = el.closest('li')!.getBoundingClientRect();
+          const middle = line.top + line.height / 2;
+          return ![line.left + 1, line.left + line.width / 2, line.right - 1].every((x) => [middle - 21.5, middle, middle + 21.5].every((y) => el.contains(document.elementFromPoint(x, y))));
+        })
+        .map((el) => el.textContent),
     );
     expect(short, 'tap targets under 44 px').toEqual([]);
     await page.setViewportSize({ width: 1280, height: 720 });

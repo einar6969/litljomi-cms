@@ -86,9 +86,11 @@ export function isStale(reviewed: Reviewed, months: number, now: Date): boolean 
 export const SHOWN = { notes: 3, stale: 3, changes: 3 } as const;
 /** The most it ever lists of a kind. */
 export const LISTED = 50;
+/** Due notes are read and listed this far, since none of them may go missing (117.10, 117.12). */
+export const DUE_LISTED = 200;
 
 /** The lines to show of a kind, and how many are left out. */
-export function shownOf<T>(all: readonly T[], limit: number, showAll: boolean): { shown: T[]; hidden: number } {
-  const shown = all.slice(0, showAll ? LISTED : limit);
+export function shownOf<T>(all: readonly T[], limit: number, showAll: boolean, listed: number = LISTED): { shown: T[]; hidden: number } {
+  const shown = all.slice(0, showAll ? listed : limit);
   return { shown, hidden: all.length - shown.length };
 }

@@ -210,7 +210,16 @@ export async function loadTenantOverview(
     showWaiting,
     mediaPathOf = () => null,
     now = new Date(),
-  }: { tenantId: string; structure: StructureNode[]; showWaiting: boolean; mediaPathOf?: (type: string) => string | null; now?: Date },
+    onListed,
+  }: {
+    tenantId: string;
+    structure: StructureNode[];
+    showWaiting: boolean;
+    mediaPathOf?: (type: string) => string | null;
+    now?: Date;
+    /** Told the entries the page's rows are of as soon as they are known, so that what else is read of them waits for nothing more. */
+    onListed?: (entryIds: string[]) => void;
+  },
 ): Promise<TenantOverviewData> {
   const known = knownTypes(structure);
   const entries = () => client.from('entry_list');
@@ -250,6 +259,8 @@ export async function loadTenantOverview(
   // The rows first: the read of pictures is bounded.
   const rowsDrafted = drafts.ok ? drafts.value.map((row) => row.id) : [];
   const pictured = [...new Set([...listed, ...rowsDrafted, ...types.keys()])].filter((id) => !types.has(id) || mediaPathOf(types.get(id)!) !== null);
+
+  onListed?.([...listed, ...rowsDrafted]);
 
   const needsCounts = needsPublishedCount(bandReads);
   const [waitingRows, refs, files, published, currentlyPublished] = await Promise.all([

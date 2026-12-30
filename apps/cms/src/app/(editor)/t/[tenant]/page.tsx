@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { givenNameOf, previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -8,6 +9,7 @@ import { Activity, Editors, type People } from '@/editor/home/People';
 import { parseChangesParam } from '@/editor/overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { NoteVisit } from '@/editor/here';
+import { KeptPage } from '@/editor/KeptPage';
 import { countWaitingAlts } from '@/editor/server/alt-round';
 import { loadHomePeople } from '@/editor/server/home-people';
 import { readNewestNotes } from '@/editor/server/people';
@@ -65,16 +67,17 @@ export default async function TenantHome({ params, searchParams }: Props) {
     const found = getType(tenant.slug, type);
     return found ? previewMediaPath(found) : null;
   };
+  // The newest note on each row: started as soon as the overview knows its rows.
+  let noted: ReturnType<typeof readNewestNotes> = Promise.resolve({ ok: true as const, value: new Map() });
   // The images in drafts that wait for an alt text, as a head count; null if unread.
   const [{ id: userId, name }, overview, missingAlt, together] = await Promise.all([
     currentUser(),
-    loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now }),
+    loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now, onListed: (ids) => (noted = readNewestNotes(client, tenant.id, ids)) }),
     countWaitingAlts(client, tenant).catch(() => null),
     // With what others changed: read here, before `<NoteVisit>` below says that the reader came.
     loadHomePeople(client, { tenantId: tenant.id, structure, review: manifest?.review ?? {}, mediaPathOf, now }),
   ]);
-  const listed = [...(overview.waiting.ok ? overview.waiting.value : []), ...(overview.drafts.ok ? overview.drafts.value : [])];
-  const notes = await readNewestNotes(client, tenant.id, listed.map((entry) => entry.id));
+  const notes = await noted;
   // A waiting entry can be of a type outside the structure, so the module has the last word.
   const typeLabel = (type: string) => structureLabel(structure, type) ?? getType(tenant.slug, type)?.label;
   const newTypes = homeEntryTypes(structure);
@@ -84,6 +87,8 @@ export default async function TenantHome({ params, searchParams }: Props) {
       <TopBar title={t.app.title} />
       <main className="page page-home">
         <NoteVisit tenantSlug={tenant.slug} userId={userId} />
+        {/* A stamp for this drawing: after „back“ a page Next kept is read again. */}
+        <KeptPage stamp={randomUUID()} />
         <HomeView
           together={together}
           notes={notes}

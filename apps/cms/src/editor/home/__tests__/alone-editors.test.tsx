@@ -39,3 +39,12 @@ it('stays closed on this device once closed, for that site alone', async () => {
   await open('other');
   expect(container.textContent).toContain(t.people.alone.text);
 });
+
+it('calls a reader without a name „Þú“ alone', async () => {
+  await act(async () => {
+    root = createRoot((container = document.body.appendChild(document.createElement('div'))));
+    root.render(<AloneEditors tenantSlug="acme" name={null} />);
+  });
+  const who = container.querySelector('.home-person')!;
+  expect(who.textContent).toBe(t.home.you);
+});

@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { OverviewEntry, Read } from '../overview';
-import { isStale, lastReviewed, LISTED, todayOf, type Note, type Reviewed } from '../people';
+import { DUE_LISTED, isStale, lastReviewed, LISTED, todayOf, type Note, type Reviewed } from '../people';
 import { rows, settle } from './tenant-overview';
 
 // What the database keeps of people working together (20270101100000_people.sql; decision 117), read with the
@@ -63,7 +63,7 @@ export type DueNote = { item: Note; entry: OverviewEntry };
 
 /** The dated notes whose day has come, the longest due first (117.12). */
 export const readDueNotes = async (client: SupabaseClient, tenantId: string, now: Date): Promise<Read<DueNote[]>> =>
-  withEntries(client, tenantId, await rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).lte('remind_on', todayOf(now)).order('remind_on').order('id').limit(LISTED)));
+  withEntries(client, tenantId, await rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).lte('remind_on', todayOf(now)).order('remind_on').order('id').limit(DUE_LISTED)));
 
 export type Change = { entry_id: string; saved_by: string; saved_at: string };
 export type ChangedEntry = { item: Change; entry: OverviewEntry };

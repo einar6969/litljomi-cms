@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { entryViews, isManuallyOrdered, isSingleton, listWorkspaceOf, previewMediaPath, structureItems } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import Form from 'next/form';
@@ -7,6 +8,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ChangedDot, ChangedMark } from '@/editor/ChangedMark';
 import { NoteVisit } from '@/editor/here';
+import { KeptPage } from '@/editor/KeptPage';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { namedAs } from '@/editor/people';
 import { readChanges } from '@/editor/server/people';
@@ -56,7 +58,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { SearchField } from '@/ui/SearchField';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
-import { requireUserId } from '@/lib/auth/session';
+import { currentUser, requireUserId } from '@/lib/auth/session';
 import { formatDate, formatDateTime } from '@/lib/icelandic-date';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
@@ -168,7 +170,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const intro = item?.intro;
   const introType = intro && getType(tenant.slug, intro.type);
   // Auth's check of the editor, once: for the introduction's form and for noting the visit.
-  const userRead = requireUserId(client);
+  const userRead = currentUser().then((user) => user.id);
   userRead.catch(() => undefined);
   const introRead =
     intro && introType ? userRead.then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] })) : null;
@@ -309,6 +311,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       {bar}
       <main className="page">
         <NoteVisit tenantSlug={tenant.slug} userId={userId} />
+        {/* A stamp for this drawing: after „back“ a page Next kept is read again. */}
+        <KeptPage stamp={randomUUID()} />
         <SearchShortcut inputId="entry-search" />
         <ReturnMark />
         {placeTabs}

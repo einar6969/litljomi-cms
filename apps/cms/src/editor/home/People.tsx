@@ -55,8 +55,8 @@ export async function Editors({ peoplePromise, tenantSlug }: { peoplePromise: Pr
           <li key={p.id} className="home-person">
             <Avatar who={{ initials: initialsOf(p.name), tone: p.id === people.you ? 'you' : 'other' }} />
             <span>
-              {p.name ?? t.home.otherEditor}
-              {p.id === people.you ? <span className="home-muted"> {t.home.youSuffix}</span> : null}
+              {p.name ?? (p.id === people.you ? t.home.you : t.home.otherEditor)}
+              {p.name && p.id === people.you ? <span className="home-muted"> {t.home.youSuffix}</span> : null}
             </span>
           </li>
         ))}
