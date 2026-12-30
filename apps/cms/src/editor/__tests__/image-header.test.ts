@@ -117,12 +117,12 @@ const u32 = (n: number, littleEndian = false) => {
 };
 const repeated = (part: Uint8Array, times: number) => joined(...Array.from({ length: times }, () => part));
 
-/** Every maker of a small picture decodes `readable`'s bytes and no others, and reads the header of the same. */
+/** The header is read of `readable`'s bytes, and every maker of a small picture decodes those and no others. */
 async function expectDecodedFrom(bytes: Uint8Array, readableBytes: Uint8Array) {
-  for (const make of [makeThumbnail, makeShareImage]) {
+  for (const [read, times] of [[readImageHeader, 1], [makeThumbnail, 2], [makeShareImage, 2]] as const) {
     given.bytes = [];
-    await expect(make(bytes)).resolves.not.toBeNull();
-    expect(given.bytes).toHaveLength(2);
+    await expect(read(bytes)).resolves.not.toBeNull();
+    expect(given.bytes).toHaveLength(times);
     for (const each of given.bytes) expect(Buffer.from(readableBytes).equals(each)).toBe(true);
   }
 }
@@ -235,7 +235,7 @@ describe('a PNG', () => {
     const end = types(plain).indexOf('IEND');
     expect(types(plain).slice(0, end)).toEqual(expect.arrayContaining(['pHYs', 'IDAT']));
     const extra = [chunk('pHYs', new Uint8Array(9)), chunk('PLTE', new Uint8Array(3)), chunk('PLTE', new Uint8Array(6)), chunk('gAMA', u32(45_455)), chunk('gAMA', u32(1))];
-    const many = types(readable(joined(withChunks(plain, ...extra, ...extra), chunk('pHYs', new Uint8Array(9))))!);
+    const many = types(readable(joined(withChunks(plain, ...extra, ...extra), chunk('cHRM', new Uint8Array(32)), chunk('IDAT', new Uint8Array(0))))!);
     for (const type of ['IHDR', 'pHYs', 'PLTE', 'gAMA', 'IEND']) expect(many.filter((t) => t === type), type).toHaveLength(1);
     expect(many.at(-1)).toBe('IEND');
     // The data itself may be in any number of chunks.
