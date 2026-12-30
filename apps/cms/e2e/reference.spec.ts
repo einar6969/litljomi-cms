@@ -70,6 +70,8 @@ test('an entry shows the entries that refer to it, with a way there, and says so
   const picker = page.getByTestId('entry-picker');
   await picker.getByRole('searchbox').fill(run);
   await picker.getByRole('option', { name: target }).dblclick();
+  // Gone with its own status: past 200 entries it is still asking the server as it closes.
+  await expect(picker).toHaveCount(0);
   await expect(referenceButton(page, RELATED)).toContainText(target);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
 

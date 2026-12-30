@@ -51,7 +51,9 @@ test('untouched, a new entry is nothing: nothing is said to be saved, nothing ca
 
   const sent: string[] = [];
   page.on('request', (r) => {
-    if (r.method() === 'POST') sent.push(r.url());
+    // The list notes the editor's own visit (decision 117), in a message with nothing else in it. One that named an entry would count.
+    const visit = r.url() === `${CMS_URL}/t/labak/here` && Object.keys(r.postDataJSON() as object).join() === 'user';
+    if (r.method() === 'POST' && !visit) sent.push(r.url());
   });
   await openNew(page);
   await untilHydrated(page);

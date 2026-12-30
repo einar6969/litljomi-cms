@@ -73,6 +73,9 @@ describe('on the start page', () => {
 
 it('says under a list, where the button was, that it is recorded', async () => {
   await render(<TypeReviewLine tenantSlug="acme" userId="u1" type="staff" label="Starfsfólk" text="Síðast yfirfarið fyrir 6 mánuðum" />);
+  // On a single page it stands with a form, whose save line is the page's one status.
+  expect(document.querySelector('[role="status"]')).toBeNull();
+  expect(document.querySelector('.type-review [aria-live="polite"]')!.textContent).toBe('Síðast yfirfarið fyrir 6 mánuðum');
   expect(container.textContent).toContain('Síðast yfirfarið fyrir 6 mánuðum');
   await press(button('Starfsfólk'));
   expect(actions.confirmTypeAction.mock.calls).toEqual([[{ tenant: 'acme', userId: 'u1', type: 'staff' }]]);
