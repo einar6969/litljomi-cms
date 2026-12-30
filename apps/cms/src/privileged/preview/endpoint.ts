@@ -6,6 +6,7 @@ import type { ReleaseStorage } from '../worker/build-release';
 import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
 import { callRpc } from '../worker/rpc';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
+import { withPreviewed } from '@/lib/preview-pages';
 import { deliveredBundle, judgeDraft, readDraft, type DraftAsset } from './draft';
 
 /**
@@ -148,10 +149,7 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   // 6. The overlay: the draft replaces its published record in place, or is added to its type.
   const entries: Record<string, BundleEntry[]> = {};
   for (const [t, list] of Object.entries(bundle?.entries ?? {})) entries[t] = [...list];
-  const list = (entries[read.entry.type] ??= []);
-  const at = list.findIndex((e) => e.id === overlaid.id);
-  if (at === -1) list.push(overlaid);
-  else list[at] = overlaid;
+  entries[read.entry.type] = withPreviewed(entries[read.entry.type] ?? [], overlaid);
 
   return {
     ok: true,

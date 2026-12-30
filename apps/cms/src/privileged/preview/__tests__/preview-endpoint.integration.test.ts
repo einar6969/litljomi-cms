@@ -20,6 +20,8 @@ import { buildRelease } from '../../worker/build-release';
 import { processRequestById } from '../../worker/process-request';
 import { prepareLabak } from '../../worker/__tests__/labak-setup';
 import { TEST_JPEG, TEST_JPEG_METADATA } from '../../worker/__tests__/test-image';
+import { pagesBeside } from '@/editor/server/preview-pages';
+import { getType } from '@/modules/registry';
 import { handlePreviewRequest, type PreviewBundle, type PreviewDeps } from '../endpoint';
 import { mintPreviewToken } from '../token';
 
@@ -279,6 +281,25 @@ describe('preview endpoint: the overlay (§7.5)', () => {
     expect(shown.data.image).toMatchObject({ url: expect.stringMatching(/^data:image\/svg\+xml;base64,/), alt: '[Vantar: Aðalmynd]' });
     const [row] = await ownerQuery<{ stored: string }>('select d.data::text || coalesce(d.title, \'\') || coalesce(e.slug, \'\') as stored from cms.drafts d join cms.entries e on e.id = d.entry_id where e.id = $1', [b]);
     expect(row!.stored).not.toContain('Vantar');
+  });
+
+  // The editor's side by its own views and session, the route's by the release: the same pages for every entry.
+  it('the pages offered by the editor’s own reads are those the token route accepts, for each published entry and a new one', async () => {
+    const tenant = { id: TENANT.labak, slug: 'labak' };
+    const type = getType('labak', 'news')!;
+    const { data: detail } = await editor.schema('api').rpc('entry_detail_by_id', { p_entry_id: b });
+    const saved = (detail as { data: Record<string, unknown> }).data;
+    const fresh = await newEntry(editor, 'labak', { date: '1999-01-01' });
+    const bundle = (await (await get('labak', await token(editor, 'labak', b))).json()) as PreviewBundle;
+    expect(bundle.entries.news!.length).toBeGreaterThan(1);
+    for (const [entryId, data] of [[b, saved], [fresh, { date: '1999-01-01' }]] as const) {
+      const [row] = await ownerQuery<{ slug: string | null }>('select slug from cms.entries where id = $1', [entryId]);
+      const offered = (await pagesBeside(asApp(editor.schema('api')), tenant, type, { id: entryId, slug: row!.slug, data })) ?? [];
+      expect(offered.length).toBeGreaterThan(0);
+      const mint = (path: string) => mintPreviewToken({ editor: asApp(editor), admin: admin(), nowSeconds: () => Date.now() / 1000 }, { entryId, siteId: siteIds.labak, path });
+      for (const path of offered) expect((await mint(path)).ok, path).toBe(true);
+      expect(await mint('/enginn')).toEqual({ ok: false, failure: 'path_unknown', pages: offered });
+    }
   });
 
   it('a later save that no mark can finish is refused (422), though the token is valid', async () => {

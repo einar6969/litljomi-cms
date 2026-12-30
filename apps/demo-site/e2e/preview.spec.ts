@@ -119,12 +119,13 @@ describe('preview on the built demo site', () => {
   });
 
   // What the CMS makes of an unfinished draft (decision 117.8, its privileged/preview/fill.ts): an address no
-  // release has, and a grey frame that is its own address. The site as it stands shows both.
+  // release has, a marked title, and a grey frame that is its own address, here for the still a video lacks
+  // (where its field requires one, which the demo's own does not). The site as it stands shows them all.
   it('an unfinished draft is shown at its temporary address, with a frame next/image takes as it is, to the preview alone', async () => {
     const browser = await previewing();
     const path = `/events/forskodun--${x.id}`;
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><rect width="100%" height="100%" fill="#c9c9c9"/></svg>';
-    const still = { id: '00000000-0000-0000-0000-000000000000', url: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, width: 1600, height: 900, mime: 'image/svg+xml', alt: '[Vantar: Mynd]', focal: null, caption: null, credit: null };
+    const still = { id: '00000000-0000-0000-0000-000000000000', url: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, width: 1600, height: 900, mime: 'image/svg+xml', alt: '[Vantar: Kyrrmynd]', focal: null, caption: null, credit: null };
     const video = { provider: 'youtube', id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Myndband', still };
     const unfinished = { ...x, slug: path.slice('/events/'.length), title: '[Vantar: Title]', data: { ...(x.data as object), title: '[Vantar: Title]', program: { videos: [{ _key: 'a', value: video }] } } };
     answer = { status: 200, body: { ...bundle, entries: { ...bundle.entries, event: [...bundle.entries['event']!, unfinished] } } };
@@ -132,7 +133,7 @@ describe('preview on the built demo site', () => {
     expect(shown.status).toBe(200);
     const html = await shown.text();
     expect(html).toContain('<h1>[Vantar: Title]</h1>');
-    const img = /<img[^>]*alt="\[Vantar: Mynd\]"[^>]*>/.exec(html)?.[0];
+    const img = /<img[^>]*alt="\[Vantar: Kyrrmynd\]"[^>]*>/.exec(html)?.[0];
     expect(img).toContain(`src="${still.url}"`);
     expect(img).not.toContain('srcSet');
     expect(html).not.toContain('/_next/image?url=data');

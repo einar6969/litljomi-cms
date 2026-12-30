@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -41,6 +41,8 @@ type Props = {
   version?: number;
   /** The other pages of the site the entry's module shows it on, after the one „Forskoða“ opens (`previewPages`), for `PreviewPages`. */
   pages?: readonly string[];
+  /** Takes the pages a refusal answers with: the entry was not on the one chosen. */
+  onPages?: (pages: readonly string[]) => void;
   /** Asks for a token; `path` is one of `pages`, or absent for the first page. */
   request?: (entryId: string, path?: string) => Promise<PreviewTokenAnswer>;
   /** Opens the new tab; called synchronously in the click. Null when the browser blocked it. */
@@ -76,6 +78,7 @@ const failureNotice = (a: PreviewTokenAnswer, labels: Readonly<Record<string, st
     return previewRefusal(Array.isArray(fields) ? fields.filter((f): f is string => typeof f === 'string') : [], labels);
   }
   const code = (a.body as { error?: unknown } | null)?.error;
+  if (a.status === 400 && code === 'path_unknown') return t.preview.pageLeft;
   if (a.status === 409 && (code === 'preview_unavailable' || code === 'site_required')) return t.preview.unavailable;
   return t.preview.failed;
 };
@@ -95,13 +98,17 @@ const NO_PAGES: readonly string[] = [];
  * names the fields, as a refused publish does. Shared by
  * the entry's "Forskoða" button and the list's row action (RowActions).
  */
-export function usePreview({ entryId, unsaved, fieldLabels = {}, version, pages = NO_PAGES, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: PreviewOptions) {
+export function usePreview({ entryId, unsaved, fieldLabels = {}, version, pages = NO_PAGES, onPages, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: PreviewOptions) {
   const [busy, setBusy] = useState(false);
+  // „Forskoða“ itself, which takes the focus when the menu beside it goes.
+  const first = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // What the notice says is about the draft as it was: a changed draft clears it.
   useEffect(() => setNotice(null), [version]);
 
   const open = async (path?: string) => {
+    // The buttons stay where the focus is while a preview opens, and do nothing.
+    if (busy) return;
     setNotice(null);
     if (entryId === null) return;
     if (unsaved()) {
@@ -127,9 +134,30 @@ export function usePreview({ entryId, unsaved, fieldLabels = {}, version, pages 
     tab?.close();
     setBusy(false);
     setNotice(failureNotice(answer, fieldLabels));
+    const now = (answer.body as { pages?: unknown } | null)?.pages;
+    if (path === undefined || answer.status !== 400 || !Array.isArray(now)) return;
+    if (now.length === 0) first.current?.focus();
+    onPages?.(now.filter((page): page is string => typeof page === 'string'));
   };
 
-  return { busy, notice, open, pages };
+  return { busy, notice, open, pages, first };
+}
+
+type Preview = ReturnType<typeof usePreview>;
+
+/**
+ * „Forskoða“, which opens the entry's first page. While a preview opens it keeps the focus and does nothing
+ * (`aria-disabled`), as the menu beside it does; its words are the short ones where that menu is, or
+ * another button more (`tight`), so that all have room in their row.
+ */
+export function PreviewOpen({ preview, disabled, name, size = 'default', tight = false, buttonRef }: { preview: Preview; disabled: boolean; name?: string; size?: 'default' | 'sm'; tight?: boolean; buttonRef?: RefObject<HTMLButtonElement | null> }) {
+  const label = preview.busy ? t.preview.openingLabel : t.preview.openLabel;
+  return (
+    <Button ref={buttonRef} variant="secondary" size={size} disabled={disabled} aria-disabled={preview.busy || undefined} aria-label={name === undefined ? label : `${label}: ${name}`} onClick={() => void preview.open()}>
+      {preview.busy ? (tight || preview.pages.length > 0 ? t.preview.openingShort : t.preview.opening) : t.preview.open}
+      <Icon name="arrowUpRight" />
+    </Button>
+  );
 }
 
 /**
@@ -137,12 +165,13 @@ export function usePreview({ entryId, unsaved, fieldLabels = {}, version, pages 
  * (decision 117.8). Nothing where there is no other page. A page is named by its address on the site; the
  * home page by its name. Not for a modal dialog's inside, which a menu would open behind.
  */
-export function PreviewPages({ preview, disabled, name, size = 'default' }: { preview: ReturnType<typeof usePreview>; disabled: boolean; /** What is previewed, where the page has several previews. */ name?: string; size?: 'default' | 'sm' }) {
+export function PreviewPages({ preview, disabled, name, size = 'default' }: { preview: Preview; disabled: boolean; /** What is previewed, where the page has several previews. */ name?: string; size?: 'default' | 'sm' }) {
   if (preview.pages.length === 0) return null;
   return (
     <Menu
       label={t.preview.otherPages}
-      disabled={disabled || preview.busy}
+      disabled={disabled}
+      waiting={preview.busy}
       triggerClassName={`${buttonClasses('secondary', size)} btn-pages`}
       trigger={
         <>
@@ -154,6 +183,7 @@ export function PreviewPages({ preview, disabled, name, size = 'default' }: { pr
       {preview.pages.map((path) => (
         <MenuItem key={path} icon="arrowUpRight" onSelect={() => void preview.open(path)}>
           {path === '/' ? t.home.frontPage : path}
+          <span className="sr-only">{t.preview.newTab}</span>
         </MenuItem>
       ))}
     </Menu>
@@ -162,14 +192,12 @@ export function PreviewPages({ preview, disabled, name, size = 'default' }: { pr
 
 /** "Forskoða" on the entry's page: `usePreview` as a button, its failure as a notice under it. */
 export function PreviewButton({ disabled = false, ...options }: Props) {
-  const { busy, notice, open } = usePreview(options);
+  const preview = usePreview(options);
+  const { notice } = preview;
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="secondary" disabled={disabled || busy} aria-label={busy ? t.preview.openingLabel : t.preview.openLabel} onClick={() => void open()}>
-        {busy ? t.preview.opening : t.preview.open}
-        <Icon name="arrowUpRight" />
-      </Button>
+      <PreviewOpen preview={preview} disabled={disabled} />
       {notice ? (
         <Notice tone="error" role="alert">
           {notice}

@@ -14,7 +14,7 @@ import { StatusBadge } from '@/ui/StatusBadge';
 import { useMedia } from '@/ui/use-media';
 import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
-import { PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import type { HistoryFrame } from './RevisionHistory';
 import { SiteShare } from './SiteShare';
@@ -390,13 +390,6 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
 
   // A new entry until its first save: no preview and no history, which are of an entry.
   const unmade = preview.entryId === null;
-  const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
-  const previewButton = (
-    <Button variant="secondary" disabled={blocked || unmade || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
-      {preview_.busy ? t.preview.opening : t.preview.open}
-      <Icon name="arrowUpRight" />
-    </Button>
-  );
   const openSite = (className: string) =>
     siteLink ? (
       <a href={siteLink} target="_blank" rel="noopener noreferrer" className={`${buttonClasses('secondary')} ${className}`.trim()}>
@@ -405,7 +398,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       </a>
     ) : null;
   /** The one action: „Birta“, „Birtir…“ until its commit, a green „Reyna aftur“ after a publish that failed before its commit, or „Opna á vef“. */
-  const action = (className = '', previewPages: ReactNode = null) => {
+  const action = (className = '', docked = false) => {
+    const previewButton = <PreviewOpen preview={preview_} disabled={blocked || unmade} tight={docked && controls.site.retry} buttonRef={docked ? preview_.first : undefined} />;
+    // Only in the bar: „Birting“ is a modal dialog, which a menu would open behind.
+    const previewPages = docked ? <PreviewPages preview={preview_} disabled={blocked || unmade} /> : null;
     // Nothing to open without a site: the preview stays the way to see it.
     if (controls.action === 'open')
       return (
@@ -478,10 +474,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     if (!held.current || (open !== null && open !== 'publication')) return;
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (!lost) return;
-    // The new primary action, the last in its row (after „Forskoða“); on a phone with nothing to do,
-    // the row's „Opna á vef“ icon. Never the line that opens „Birting“.
+    // The new primary action, the last in its row (after „Forskoða“); on a phone with nothing to do, the
+    // row's „Opna á vef“ icon. Never the menu of other pages, nor the line that opens „Birting“.
     const within = open === 'publication' ? sheetActs.current : dock.current;
-    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button:not(.bar-sum)') ?? [])];
+    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button:not(.bar-sum, .btn-pages)') ?? [])];
     const seen = candidates.filter((el) => el.getClientRects().length > 0);
     (seen.at(-1) ?? candidates.at(-1))?.focus();
   }, [actionKey, open]);
@@ -595,8 +591,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               ) : null}
               <span className="bar-acts">
                 {site.retry ? <span className="bar-retry">{retry}</span> : null}
-                {/* Only here: „Birting“ is a modal dialog, which a menu would open behind. */}
-                {action('bar-open-btn', <PreviewPages preview={preview_} disabled={blocked || unmade} />)}
+                {action('bar-open-btn', true)}
               </span>
             </div>
           </div>

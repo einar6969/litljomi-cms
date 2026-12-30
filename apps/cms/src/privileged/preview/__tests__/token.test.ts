@@ -27,6 +27,8 @@ type State = {
   /** The draft `api.worker_preview_draft` answers with, of the entry above; null when there is none. */
   draft: { data: { draft: unknown } | null; error: { code: string } | null };
   archived: boolean;
+  /** The delivered release's bundle; null before the first release. */
+  bundle: unknown;
   calls: string[];
 };
 
@@ -59,7 +61,7 @@ function fakes(): MintDeps {
   } as unknown as SupabaseClient;
   const rpc = async (fn: string, args: Record<string, unknown>) => {
     state.calls.push(`${fn}:${String(args.p_tenant_id)}`);
-    if (fn === 'worker_previous_release') return { data: { id: null, number: null, bundle_path: null }, error: null };
+    if (fn === 'worker_previous_release') return { data: state.bundle === null ? { id: null, number: null, bundle_path: null } : { id: 'r1', number: 7, bundle_path: 'demo/releases/7.json' }, error: null };
     if (fn !== 'worker_preview_draft') return state.sites;
     const { id, type, slug } = (state.entry.data ?? {}) as Record<string, unknown>;
     const entry = { id, type, slug, archived: state.archived, first_published_at: null, last_published_at: null };
@@ -72,7 +74,7 @@ function fakes(): MintDeps {
       return { rpc };
     },
   } as unknown as SupabaseClient;
-  return { editor, admin, nowSeconds: () => NOW + 0.7 };
+  return { editor, admin, nowSeconds: () => NOW + 0.7, storage: { download: async () => new TextEncoder().encode(JSON.stringify(state.bundle)) } };
 }
 
 beforeEach(() => {
@@ -84,6 +86,7 @@ beforeEach(() => {
     sites: { data: [{ id: SITE, preview_url: 'https://demo.example/api/cms/preview', preview_secret: SECRET }], error: null },
     draft: draftOf(VALID_EVENT),
     archived: false,
+    bundle: null,
     calls: [],
   };
 });
@@ -146,12 +149,12 @@ describe('mintPreviewToken', () => {
     });
 
     it.each(['', '/', '/partners', '/events/', '/events/annar', '/events?x=1', 'events', '//evil.example', 'https://evil.example/events', '/\\evil.example', '/events\n'])('is refused when it is %j', async (path) => {
-      expect(await mintPreviewToken(fakes(), { entryId: ENTRY, path })).toEqual({ ok: false, failure: 'path_unknown' });
+      expect(await mintPreviewToken(fakes(), { entryId: ENTRY, path })).toEqual({ ok: false, failure: 'path_unknown', pages: ['/events'] });
     });
 
     it('is refused for a type the site shows nowhere, the home page too', async () => {
       state.entry.data = { ...state.entry.data, type: 'site-info', slug: null };
-      expect(await mintPreviewToken(fakes(), { entryId: ENTRY, path: '/' })).toEqual({ ok: false, failure: 'path_unknown' });
+      expect(await mintPreviewToken(fakes(), { entryId: ENTRY, path: '/' })).toEqual({ ok: false, failure: 'path_unknown', pages: [] });
     });
   });
 
@@ -352,9 +355,20 @@ describe('handlePreviewTokenRequest', () => {
     expect([res.status, await res.json(), res.headers.get('cache-control')]).toEqual([422, { error: 'draft_invalid', fields: ['startDate'] }, 'private, no-store']);
   });
 
-  it('answers 400 path_unknown for a page that is not the entry\'s, naming none', async () => {
+  it('answers 400 path_unknown for a page the entry is not on, with the ones it is on beside the first', async () => {
     const res = await send(post({ entryId: ENTRY, path: '/partners' }));
-    expect([res.status, await res.json(), res.headers.get('cache-control')]).toEqual([400, { error: 'path_unknown' }, 'private, no-store']);
+    expect([res.status, await res.json(), res.headers.get('cache-control')]).toEqual([400, { error: 'path_unknown', pages: ['/events'] }, 'private, no-store']);
+  });
+
+  // The stored bundle is held to the tenant and the release before anything of it is used.
+  it.each([
+    ['another tenant', { format: 1, tenant: 'labak', release: 7, entries: { event: [] } }],
+    ['another release', { format: 1, tenant: 'demo', release: 6, entries: { event: [] } }],
+  ])('answers 500, with no token, when the stored bundle names %s', async (_name, bundle) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.bundle = bundle;
+    const res = await send(post({ entryId: ENTRY }));
+    expect([res.status, await res.json()]).toEqual([500, { error: 'error' }]);
   });
 
   it('answers 500 on a database error and logs no secret', async () => {

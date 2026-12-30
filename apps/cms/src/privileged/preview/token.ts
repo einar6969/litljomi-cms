@@ -56,12 +56,15 @@ export type MintFailure =
    * when the draft cannot be upcast or the cause is not a field.
    */
   | 'draft_invalid'
-  /** The page asked for is not one the module declares for the entry. */
+  /**
+   * The page asked for is not one the module declares for the entry in this preview. `pages` are those it
+   * may ask for beside the first, so that an editor's page that offered another can put its offer right.
+   */
   | 'path_unknown';
 
 export type MintResult =
   | { ok: true; token: string; expiresAt: number; url: string }
-  | { ok: false; failure: MintFailure; fields?: string[] };
+  | { ok: false; failure: MintFailure; fields?: string[]; pages?: string[] };
 
 type PreviewSite = { id: string; preview_url: string; preview_secret: string };
 type EntryRow = { tenant_id: string; draft_version: number };
@@ -137,12 +140,14 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
   // answer is the editor's own draft's field keys.
   const read = await readDraft(deps.admin, tenantId, input.entryId);
   if (!read || read.entry.archived) return fail('not_found');
-  const judged = judgeDraft(slug, read, await deliveredBundle(deps.admin, deps.storage, tenantId, slug));
+  const bundle = await deliveredBundle(deps.admin, deps.storage, tenantId, slug);
+  const judged = judgeDraft(slug, read, bundle);
   if (!judged.ok) return { ok: false, failure: 'draft_invalid', fields: judged.fields };
 
+  // As the entry stands in the preview, which is this release with the draft in it.
   // The site's home page for a type the site shows nowhere. The site checks the path again.
-  const pages = previewPages(getModule(slug)!, { id: read.entry.id, type: read.entry.type, slug: judged.slug, sortAt: judged.sortAt });
-  if (input.path !== undefined && !pages.includes(input.path)) return fail('path_unknown');
+  const pages = previewPages(getModule(slug)!, { id: read.entry.id, type: read.entry.type, slug: judged.slug, sortAt: judged.sortAt }, bundle);
+  if (input.path !== undefined && !pages.includes(input.path)) return { ok: false, failure: 'path_unknown', pages: pages.slice(1) };
   const path = input.path ?? pages[0] ?? '/';
 
   const exp = Math.floor(deps.nowSeconds()) + PREVIEW_TOKEN_TTL_SECONDS;
@@ -167,7 +172,8 @@ const json = (status: number, value: unknown) =>
 
 /**
  * POST /api/preview-token with `{ entryId, siteId?, path? }` as JSON. 200 `{ token, expiresAt, url }`;
- * 400 for another body, and `path_unknown` for a page that is not the entry's; 401 without a valid session; 403 for a cross-origin request; 404 when the
+ * 400 for another body, and `path_unknown` for a page the entry is not on, with `pages`, the ones there
+ * are beside the first; 401 without a valid session; 403 for a cross-origin request; 404 when the
  * editor cannot read the entry or names a site that is not one of its tenant's preview sites; 409
  * when the tenant has no preview site, or several and none named; 422 `draft_invalid` when the
  * draft cannot be previewed (`judgeDraft`). The body of a failure is `{ error: <code> }`,
@@ -192,10 +198,11 @@ export async function handlePreviewTokenRequest(req: Request, deps: () => Promis
   if (!parsed.success) return json(400, { error: 'bad_request' });
   try {
     const result = await mintPreviewToken(await deps(), parsed.data);
-    if (!result.ok) return json(STATUS[result.failure], result.fields ? { error: result.failure, fields: result.fields } : { error: result.failure });
+    if (!result.ok) return json(STATUS[result.failure], { error: result.failure, ...(result.fields && { fields: result.fields }), ...(result.pages && { pages: result.pages }) });
     return json(200, { token: result.token, expiresAt: result.expiresAt, url: result.url });
   } catch (error) {
-    // The error carries codes only, never a secret or the token.
+    // The error carries codes, and the database's own message where a function answered with one: never a
+    // secret, the token or a value of the draft.
     console.error('[cms-preview] preview token failed', error instanceof Error ? error.message : 'unknown error');
     return json(500, { error: 'error' });
   }

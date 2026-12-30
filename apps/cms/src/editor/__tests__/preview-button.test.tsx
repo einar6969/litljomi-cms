@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // The editor's "Forskoða" (spec §7.5, plan M3-12).
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
-import { PreviewButton, PreviewPages, usePreview, type PreviewOptions, type PreviewTab, type PreviewTokenAnswer } from '../publish/PreviewButton';
+import { PreviewButton, PreviewOpen, PreviewPages, usePreview, type PreviewOptions, type PreviewTab, type PreviewTokenAnswer } from '../publish/PreviewButton';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -209,15 +209,93 @@ describe('PreviewPages', () => {
     const { request, navigate, openTab } = await mount({ pages: ['/', '/um-okkur'] });
     expect(button().textContent).toBe(t.preview.otherPages);
     const [home, about] = await items();
-    expect([home!.textContent, about!.textContent]).toEqual([t.home.frontPage, '/um-okkur']);
+    expect([home!.textContent, about!.textContent]).toEqual([`${t.home.frontPage}${t.preview.newTab}`, `/um-okkur${t.preview.newTab}`]);
     await act(async () => about!.click());
     expect(openTab.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[0]!);
     expect(request).toHaveBeenCalledWith(ENTRY, '/um-okkur');
     expect(navigate).toHaveBeenCalledWith(URL_OK);
   });
 
+  it('says that it and each page open a new tab, as „Forskoða“ does', async () => {
+    await mount({ pages: ['/um-okkur'] });
+    expect(button().textContent).toContain('(opnast í nýjum flipa)');
+    expect((await items())[0]!.textContent).toBe('/um-okkur(opnast í nýjum flipa)');
+  });
+
   it('is disabled with the button beside it', async () => {
     await mount({ pages: ['/'], disabled: true });
     expect(button().disabled).toBe(true);
+  });
+
+  // The menu closes as the preview starts to open: the focus is on its button then, and has to stay.
+  describe('the focus', () => {
+    const waiting = () => {
+      let answer!: (a: PreviewTokenAnswer) => void;
+      const request = vi.fn(() => new Promise<PreviewTokenAnswer>((r) => (answer = r)));
+      return { request, answer: (a: PreviewTokenAnswer) => act(async () => answer(a)) };
+    };
+    const later = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+
+    it('stays on the menu’s button while the preview opens, when it has opened and when it is refused; pressed again it does nothing', async () => {
+      for (const last of [{ status: 200, body: { url: URL_OK } }, { status: 422, body: { error: 'draft_invalid', fields: ['title'] } }, { status: 500, body: null }]) {
+        const { request, answer } = waiting();
+        await mount({ pages: ['/', '/um-okkur'], request });
+        button().focus();
+        const [, about] = await items();
+        await act(async () => about!.click());
+        await later();
+        expect([document.activeElement, button().disabled, button().getAttribute('aria-disabled')]).toEqual([button(), false, 'true']);
+        expect(await items()).toEqual([]);
+        await answer(last);
+        await later();
+        expect([document.activeElement, button().getAttribute('aria-disabled')]).toEqual([button(), null]);
+        expect(request).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('stays on „Forskoða“ itself while it opens', async () => {
+      const { request, answer } = waiting();
+      await act(async () => root.render(<PreviewButton entryId={ENTRY} unsaved={() => false} request={request} openTab={() => ({ navigate: vi.fn(), close: vi.fn() })} />));
+      button().focus();
+      await act(async () => button().click());
+      await act(async () => button().click());
+      expect([document.activeElement, button().getAttribute('aria-disabled'), request.mock.calls.length]).toEqual([button(), 'true', 1]);
+      await answer({ status: 200, body: { url: URL_OK } });
+      expect(document.activeElement).toBe(button());
+    });
+
+    // A publish that was not delivered yet, or another editor's: the menu had a page the entry is not on.
+    it('a page the entry has left: said in words, the menu gets the pages there are, and with none the focus goes to „Forskoða“', async () => {
+      const refused = (pages: string[]): PreviewTokenAnswer => ({ status: 400, body: { error: 'path_unknown', pages } });
+      let given: PreviewTokenAnswer;
+      const close = vi.fn();
+      function Row() {
+        const [pages, setPages] = useState<readonly string[]>(['/', '/um-okkur']);
+        const preview = usePreview({ entryId: ENTRY, unsaved: () => false, pages, onPages: setPages, request: async () => given, openTab: () => ({ navigate: vi.fn(), close }) });
+        return (
+          <>
+            <PreviewOpen preview={preview} disabled={false} buttonRef={preview.first} />
+            <PreviewPages preview={preview} disabled={false} />
+            <p role="alert">{preview.notice}</p>
+          </>
+        );
+      }
+      await act(async () => root.render(<Row />));
+      const [first, menu] = [...container.querySelectorAll('button')];
+      const choose = async () => {
+        menu!.focus();
+        await act(async () => void menu!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+        const shown = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+        await act(async () => shown[0]!.click());
+        await later();
+        return shown.map((item) => item.firstChild?.nextSibling?.textContent);
+      };
+      given = refused(['/frettir']);
+      expect(await choose()).toEqual([t.home.frontPage, '/um-okkur']);
+      expect([alertText(), document.activeElement, close.mock.calls.length]).toEqual([t.preview.pageLeft, menu, 1]);
+      given = refused([]);
+      expect(await choose()).toEqual(['/frettir']);
+      expect([container.querySelectorAll('button').length, document.activeElement]).toEqual([1, first]);
+    });
   });
 });

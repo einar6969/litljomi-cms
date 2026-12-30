@@ -1,12 +1,13 @@
 import 'server-only';
-import { projectEntry, type AnyFieldKind, type ContentType, type GroupField, type ImageField, type ListField, type ProjectionContext, type PublicAsset } from '@litljomi/cms-schema';
+import { image, projectEntry, text, type AnyFieldKind, type ContentType, type GroupField, type ImageField, type ListField, type ProjectionContext, type PublicAsset, type VideoField } from '@litljomi/cms-schema';
 import { t } from '@/i18n/is';
 
 /**
  * An unfinished draft, projected for its preview with its gaps marked (architecture §7.5; decisions
  * 113.2 and 117.8). A gap is a text, a rich text or a picture that publishing requires and the draft
- * lacks, at any depth of groups and lists. Nothing else is filled: a missing date, number, choice, link,
- * reference or video, and any value that is there and wrong, is refused as publishing refuses it.
+ * lacks, at any depth of groups and lists, and the title and the still that a video which is there lacks.
+ * Nothing else is filled: a missing date, number, choice, link, reference or video, and any value that is
+ * there and wrong, is refused as publishing refuses it.
  *
  * **The publish validator has the last word.** Each gap gets the least value the validator takes, the
  * whole is validated and projected by `projectEntry`, as a release is, and only then is each of those
@@ -35,6 +36,7 @@ const isNothing = (v: unknown): v is null | undefined => v === null || v === und
 
 const LONG_SIDE = 1600;
 const DEFAULT_SHAPE: Shape = { width: 3, height: 2 };
+const STILL_FRAMES = [{ label: '16:9', width: 16, height: 9 }];
 
 /**
  * A plain grey picture of the given shape, in the form a site is given its images in. It is an SVG
@@ -66,6 +68,12 @@ function standIn(field: AnyFieldKind, value: unknown, path: Path, gaps: Gap[], l
       if (!field.required || !(isNothing(value) || (field.kind === 'text' && value === ''))) return value;
       gaps.push({ path, kind: field.kind, label, shape: (field as ImageField).frames?.[0] ?? DEFAULT_SHAPE });
       return STAND_IN[field.kind];
+    }
+    case 'video': {
+      // A video that is there may lack its title, and its still where the field asks for one. Its address can't be marked.
+      if (!isRecord(value)) return value;
+      const inside: Record<string, AnyFieldKind> = { title: text({ label: t.editor.video.title, required: true }), still: image({ label: t.editor.video.still, required: (field as VideoField).still === 'required', frames: STILL_FRAMES }) };
+      return standInFields(inside, value, path, gaps);
     }
     case 'group': {
       const { fields } = field as unknown as GroupField;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { copyEntryAction, createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
+import { previewPagesAction } from '@/app/(editor)/t/[tenant]/preview-actions';
 import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -23,6 +24,7 @@ import type { Gap } from '../publish/gaps';
 import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
 import { AskFirst } from '../publish/AskFirst';
+import { usePreviewPages } from '../publish/use-preview-pages';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
@@ -112,8 +114,12 @@ type Props = {
   siteUrl?: string | null;
   /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
   siteHome?: string | null;
-  /** The site's pages the entry is shown on, after the one „Forskoða“ opens (`previewPages`). */
+  /** The site's pages the entry's preview shows it on, after the one „Forskoða“ opens (`pagesBeside`). */
   previewPages?: readonly string[];
+  /** The field that places the entry among its type's; absent for a single page, whose pages never change. */
+  placedBy?: string;
+  /** Reads those pages again once the entry may have moved to others. */
+  loadPreviewPages?: typeof previewPagesAction;
   /** The type's fields side by side in so many columns, where there is room (`TypeDefinition.columns`). */
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
@@ -197,6 +203,8 @@ export function EntryForm({
   siteUrl = null,
   siteHome = null,
   previewPages,
+  placedBy,
+  loadPreviewPages = previewPagesAction,
   columns,
   workspace = null,
   frame = 'entry',
@@ -221,10 +229,10 @@ export function EntryForm({
   }, []);
   const [store] = useState(() => unsavedStore(userId));
   // The entry's name as this form last saved it, or took it from a newer version: what the browser
-  // title says from then on (`browserTitle`), and how many times that has happened. Null until then:
-  // the page's own title is right.
-  const [saved, setSaved] = useState<{ title: string; count: number } | null>(null);
-  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), count: (last?.count ?? 0) + 1 })), [titleKey]);
+  // title says from then on (`browserTitle`), what places it among the others (`placedBy`), and how many
+  // times that has happened. Null until then: the page's own title is right.
+  const [saved, setSaved] = useState<{ title: string; place: unknown; count: number } | null>(null);
+  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), place: placedBy === undefined ? null : values[placedBy], count: (last?.count ?? 0) + 1 })), [titleKey, placedBy]);
   // WR-05: what the last save said the draft still lacks. It is of the saved draft, a beat behind what
   // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
   const savedGaps = useSavedGaps(fresh ? 0 : initialVersion, initialGaps, initialData);
@@ -435,6 +443,14 @@ export function EntryForm({
     initialSite: initialHistory?.site,
     loadSite,
   });
+  // The pages „Forskoða“ offers beside the first: of the saved draft, whose date may have moved it.
+  const beside = usePreviewPages({
+    entryId,
+    initial: previewPages,
+    place: placedBy === undefined ? undefined : saved ? saved.place : initialData[placedBy],
+    publishedVersion: publication.publishedVersion,
+    load: placedBy === undefined ? undefined : loadPreviewPages,
+  });
   const { pages, afterLive } = useWorkspacePages({ workspace, tenantId: tenant.id, live: publication.check === 'draw' });
   const here = workspace?.pages.find((page) => page.type === workspace.current);
   // Whether this form holds what the site does not: typed and not yet saved, changed since it was
@@ -611,7 +627,7 @@ export function EntryForm({
     save: <SaveLine state={autosave.state} pending={pending} asked={saveAsked} nothing={untouched} />,
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
-    preview: { entryId, fieldLabels, version: autosave.version, pages: previewPages, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
+    preview: { entryId, fieldLabels, version: autosave.version, pages: beside.pages, onPages: beside.set, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
     history: (panel: HistoryFrame) => entryId === null ? null : (
       <RevisionHistory
         {...panel}

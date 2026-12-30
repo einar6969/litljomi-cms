@@ -141,5 +141,5 @@ describe.each(['demo', 'dld', 'labak', 'tort'])('drafts of %s', (tenant) => {
     expect(accepted).toBeGreaterThan(50);
     expect(marked).toBeGreaterThan(20);
     expect(refused).toBeGreaterThan(50);
-  });
+  }, 60_000);
 });

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ModuleManifest, SiteIntegration } from '@litljomi/cms-schema';
 import { safePreviewPath } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
-import { previewPages, previewSlug, temporarySlug } from '../preview-pages';
+import { previewPages, previewSlug, temporarySlug, withPreviewed } from '../preview-pages';
 
 const ID = '0b5d4c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e';
-const pages = (tenant: string, type: string, slug: string | null = null) => previewPages(getModule(tenant)!, { id: ID, type, slug, sortAt: null });
-const withSite = (site: Partial<SiteIntegration>) => previewPages({ site: { thing: { checks: () => [], ...site } } } as unknown as ModuleManifest, { id: ID, type: 'thing', slug: 'x', sortAt: null });
+const pages = (tenant: string, type: string, slug: string | null = null) => previewPages(getModule(tenant)!, { id: ID, type, slug, sortAt: null }, null);
+const withSite = (site: Partial<SiteIntegration>) => previewPages({ types: [], site: { thing: { checks: () => [], ...site } } } as unknown as ModuleManifest, { id: ID, type: 'thing', slug: 'x', sortAt: null }, null);
 
 describe('previewPages', () => {
   it("DLD's „Stakar myndir“, which have no page of their own: the home page first, then Um okkur", () => {
@@ -45,6 +45,13 @@ describe('previewPages', () => {
   it("no page after the first has the entry's address in it", () => {
     for (const tenant of ['demo', 'dld', 'labak', 'tort'])
       for (const type of getModule(tenant)!.types) expect(pages(tenant, type.name, 'annad').slice(1)).toEqual(pages(tenant, type.name).slice(1));
+  });
+
+  it('the previewed entry takes its place among the others, or stands last while it is not published', () => {
+    const list = [{ id: 'a', n: 1 }, { id: 'b', n: 1 }];
+    expect(withPreviewed(list, { id: 'a', n: 2 })).toEqual([{ id: 'a', n: 2 }, { id: 'b', n: 1 }]);
+    expect(withPreviewed(list, { id: 'c', n: 2 }).map((e) => e.id)).toEqual(['a', 'b', 'c']);
+    expect(list).toEqual([{ id: 'a', n: 1 }, { id: 'b', n: 1 }]);
   });
 
   it('only pages the entry is on, only paths on the site itself, each once', () => {

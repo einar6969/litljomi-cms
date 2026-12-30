@@ -2,6 +2,7 @@ import 'server-only';
 import { ProjectionError, UpcastError, type ContentType } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { previewSlug } from '@/lib/preview-pages';
+import { isoOrNull } from '@/lib/release-view';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { getModule } from '@/modules/registry';
 import { supabaseReleaseStorage, type ReleaseStorage } from '../worker/build-release';
@@ -114,10 +115,4 @@ function refusal(error: unknown): Judged {
     details: { code: 'projection_failed', issues: error.issues.slice(0, 20).map((i) => ({ code: i.code, path: i.path.map(step) })) },
     fields: [...new Set(fields)],
   };
-}
-
-function isoOrNull(s: string | null): string | null {
-  if (s === null) return null;
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }

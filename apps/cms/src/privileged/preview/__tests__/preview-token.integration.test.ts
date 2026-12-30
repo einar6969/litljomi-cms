@@ -123,7 +123,7 @@ describe('preview tokens: who can obtain one (§7.5, §8.5 Escalation)', () => {
     expect(r.ok && new URL(r.url).searchParams.get('path')).toMatch(new RegExp(`/${temporarySlug(entryId)}$`));
     // It is stored nowhere.
     expect(await ownerQuery('select e.slug, d.title from cms.entries e join cms.drafts d on d.entry_id = e.id where e.id = $1', [entryId])).toEqual([{ slug: null, title: null }]);
-    expect(await mintPreviewToken(deps(editor), { entryId, path: '/enginn' })).toEqual({ ok: false, failure: 'path_unknown' });
+    expect(await mintPreviewToken(deps(editor), { entryId, path: '/enginn' })).toMatchObject({ ok: false, failure: 'path_unknown' });
   });
 
   it('the token names the current draft version', async () => {

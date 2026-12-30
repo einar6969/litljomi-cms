@@ -353,6 +353,14 @@ describe('handlePreviewRequest', () => {
     await check(422, 'draft_invalid', token());
   });
 
+  it("500, and nothing of the content, when the stored bundle names another tenant", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.bundle = { ...(state.bundle as Bundle), tenant: 'demo' };
+    const res = await get(`Bearer ${token()}`);
+    expect([res.status, await res.json()]).toEqual([500, { error: 'error' }]);
+    error.mockRestore();
+  });
+
   it('500 with no detail when a read fails; the log names no secret or token', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const t = token();

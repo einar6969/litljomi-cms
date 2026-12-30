@@ -102,6 +102,14 @@ describe('a gap that is filled', () => {
     ]);
   });
 
+  it('a video that is there: its missing title, and its still where the field asks for one', () => {
+    const VIDEO = { url: 'https://youtu.be/dQw4w9WgXcQ', title: '', still: null };
+    const shown = { provider: 'youtube', id: 'dQw4w9WgXcQ', title: '[Vantar: Titill myndbandsins]' };
+    expect(fill(video({ label: 'F' }), { f: VIDEO })).toMatchObject({ ...shown, still: null });
+    expect(fill(video({ label: 'F', still: 'required' }), { f: VIDEO })).toMatchObject({ ...shown, still: frame('[Vantar: Kyrrmynd]', 1600, 900) });
+    expect(fill(list(video({ label: 'F' }), { label: 'Myndbönd' }), { f: [{ _key: 'a', value: VIDEO }] })).toMatchObject([{ _key: 'a', value: shown }]);
+  });
+
   it('a list of groups, to the bottom', () => {
     const facts = list(group({ label: 'Atriði', fields: { label: text({ label: 'Heiti', required: true }), photo: image({ label: 'Mynd', required: true }), note: text({ label: 'Nóta' }) } }), { label: 'Staðreyndir', required: true });
     expect(fill(facts, { f: [{ _key: 'a', value: { note: 'x' } }] })).toEqual([{ _key: 'a', value: { label: '[Vantar: Heiti]', photo: frame('[Vantar: Mynd]'), note: 'x' } }]);
@@ -120,8 +128,8 @@ describe('what is still refused, by its field', () => {
     ['a missing link', link({ label: 'F', required: true }), null],
     ['a missing reference', reference({ label: 'F', required: true, to: ['thing'] }), null],
     ['a missing video', video({ label: 'F', required: true }), null],
-    ['a video without its title', video({ label: 'F' }), { ...VIDEO, title: '' }],
-    ['a video without the still it needs', video({ label: 'F', still: 'required' }), VIDEO],
+    ['a video without an address', video({ label: 'F' }), { ...VIDEO, url: '' }],
+    ['a video with an address that is none, its title missing too', video({ label: 'F' }), { ...VIDEO, url: 'https://a.test/', title: '' }],
     ['a text that is too long', text({ label: 'F', required: true, max: 3 }), 'fjórir'],
     ['a text in the wrong form', text({ label: 'F' }), 'tvær\nlínur'],
     ['a number out of range', number({ label: 'F', max: 3 }), 4],

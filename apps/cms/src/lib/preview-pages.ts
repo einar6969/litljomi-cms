@@ -1,8 +1,11 @@
 // The pages of its site that an entry's preview may open (architecture §7.5; decision 117.8). Pure: the
-// token route judges a page asked for by it, and the editor's server offers the same pages, so what is
-// offered is what is accepted.
-import type { ModuleManifest, ReleaseView, SiteEntry } from '@litljomi/cms-schema';
+// token route judges a page asked for by it, over the delivered release the preview shows, and the
+// editor's server offers pages by it, over the published entries as the editor's session reads them
+// (editor/server/preview-pages.ts). The two differ only while a publish is not delivered yet, and then
+// the route's refusal carries the pages there are.
+import type { ModuleManifest, SiteEntry } from '@litljomi/cms-schema';
 import { safePreviewPath } from '@litljomi/cms-sdk';
+import { manualTypes, releaseView, type ReleaseEntries } from './release-view';
 
 /**
  * The address an entry without one has in its preview, and nowhere else: it is computed when it is
@@ -17,12 +20,19 @@ export function previewSlug(module: Pick<ModuleManifest, 'site'>, entry: Pick<Si
   return entry.slug === null && integration?.path ? temporarySlug(entry.id) : entry.slug;
 }
 
+/** A type's published entries with the previewed one among them: in the place it has, or last while it is not published. */
+export function withPreviewed<E extends { id: string }>(published: readonly E[], entry: E): E[] {
+  const at = published.findIndex((e) => e.id === entry.id);
+  return at === -1 ? [...published, entry] : published.with(at, entry);
+}
+
 /**
  * The pages the module declares for the entry, the one „Forskoða“ opens first: its own page, then every
- * page its checks show it on, given a release that holds it and nothing else. Each is a path on the site
- * itself (`safePreviewPath`), once. Empty for a type the site shows nowhere.
+ * page its checks show it on in the preview, which is `release` with the entry in it as the draft has it
+ * (its address and its place in the order). `release` is what the site has now, null when that is nothing.
+ * Each is a path on the site itself (`safePreviewPath`), once. Empty for a type the site shows nowhere.
  */
-export function previewPages(module: Pick<ModuleManifest, 'site'>, entry: SiteEntry): string[] {
+export function previewPages(module: Pick<ModuleManifest, 'site' | 'types'>, entry: SiteEntry, release: ReleaseEntries | null): string[] {
   const integration = Object.hasOwn(module.site, entry.type) ? module.site[entry.type] : undefined;
   if (!integration) return [];
   const shown = { ...entry, slug: previewSlug(module, entry) };
@@ -38,8 +48,9 @@ export function previewPages(module: Pick<ModuleManifest, 'site'>, entry: SiteEn
     // Its checks may still name the pages it shares.
   }
   try {
-    const release: ReleaseView = { entries: (type) => (type === entry.type ? [shown] : []) };
-    for (const check of integration.checks(shown, release, null)) if (check.expect === 'present') add(check.path);
+    const published = release?.entries ?? {};
+    const previewed = { entries: { ...published, [entry.type]: withPreviewed(Object.hasOwn(published, entry.type) ? published[entry.type]! : [], shown) } };
+    for (const check of integration.checks(shown, releaseView(previewed, manualTypes(module)), null)) if (check.expect === 'present') add(check.path);
   } catch {
     // What was named before stands.
   }
