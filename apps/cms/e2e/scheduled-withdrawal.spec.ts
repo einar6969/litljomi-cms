@@ -8,7 +8,7 @@ import { t } from '../src/i18n/is';
 import { toSiteInput } from '../src/lib/icelandic-date';
 import { setSwitch } from './support/console-admin';
 import { newDemoEvent } from './support/demo-release';
-import { chooseFromMenu, untilHydrated } from './support/entry-bar';
+import { chooseFromMenu, hasUnpublish, unpublishFromBar, untilHydrated } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -122,6 +122,40 @@ test('where the bar is over the form it is said under it, and changed and cancel
   // Empty, it takes no room, and the focus it had is not lost.
   await expect(under).toBeFocused();
   await expect(under).toHaveCSS('position', 'absolute');
+});
+
+test('a single page, which has no publishing column, says it under the bar at every width from 1024 px', async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  const state = page.getByTestId('publish-state');
+  // No site shows this page, so a publish and a withdrawal of it are never confirmed (shared-page.spec.ts).
+  const withdraw = async () => {
+    await unpublishFromBar(page);
+    await expect(state).toHaveText(t.publish.removedNothingChecked, PUBLISHED);
+  };
+  await page.goto('/t/demo/site-info');
+  await untilHydrated(page, t.entries.bar.more);
+  if (await hasUnpublish(page)) await withdraw();
+  await page.getByLabel('Site name').fill(`Demó ${randomBytes(3).toString('hex')}`);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(state).toHaveText(t.publish.liveNothingChecked, PUBLISHED);
+
+  await chooseFromMenu(page, t.publish.unpublishMenu);
+  await question(page).getByRole('radio', { name: s.later }).check();
+  await question(page).getByLabel(s.at).fill(at10(1));
+  await question(page).getByRole('button', { name: s.set }).click();
+  await expect(question(page)).toHaveCount(0);
+  const under = page.getByTestId('schedule-line-under');
+  for (const width of [1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(under).toBeInViewport();
+    await expect(under).toContainText('Fer af vef á morgun kl. 10:00');
+    await expect(line(page)).toHaveCount(0);
+  }
+  await under.getByRole('button', { name: /^Hætta við að taka/ }).click();
+  await expect(under.getByRole('button')).toHaveCount(0);
+  // As the other specs expect the demo tenant to be.
+  await withdraw();
 });
 
 test('on a phone it is said in the foot, and changed and cancelled in „Birting“', async ({ page }) => {
