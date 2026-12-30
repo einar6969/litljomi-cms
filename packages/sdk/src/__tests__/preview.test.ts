@@ -236,6 +236,7 @@ describe('createCmsClient in draft mode', () => {
     expect(shown!.data.slugLike).toBe('a');
     const c = createCmsClient({ deliveryBaseUrl: 'https://cdn.example/delivery', tenant: 'demo', fetch: (async (url: string) => (String(url).endsWith('current.json') ? json({ format: 1, tenant: 'demo', release: 4, bundle: 'releases/4.json' }) : json({ ...published, entries, preview }))) as unknown as typeof globalThis.fetch });
     expect((await c.getEntries('event'))[0]!.data).toEqual({ title: 'Titill', slugLike: 'a' });
+    expect(await c.getBundle()).not.toHaveProperty('preview');
   });
   it('accepts release 0 (nothing delivered yet)', async () => {
     const { c } = client('tok', () => json({ ...previewed, release: 0 }));

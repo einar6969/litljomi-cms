@@ -233,6 +233,8 @@ export function createCmsClient(o: {
     if (bundle?.format !== 1) throw new Error(`cms: unsupported bundle format ${String(bundle?.format)}`);
     if (bundle.tenant !== o.tenant) throw new Error('cms: bundle tenant does not match');
     if (bundle.release !== pointer.release) throw new Error('cms: bundle release does not match the pointer');
+    // Only the preview endpoint's answer has one: by it a page shows itself as a preview.
+    delete bundle.preview;
     return bundle;
   }
 
