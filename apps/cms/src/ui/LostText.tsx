@@ -53,6 +53,9 @@ export function useLostPaste(limit: number | undefined, oneLine = true, about = 
     }
     event.preventDefault();
     setLost(fit.lost === '' ? null : fit.lost);
+    // All of it fits: put in as the browser's own paste would, so the caret and the undo stay right.
+    const own = oneLine ? pasted.replace(/[\r\n]+/g, ' ') : pasted;
+    if (fit.lost === '' && document.execCommand?.('insertText', false, own)) return;
     onChange(fit.next);
   };
   return { taking, lost, forget: () => setLost(null) };

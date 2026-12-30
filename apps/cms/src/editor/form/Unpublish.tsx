@@ -140,11 +140,11 @@ function TimeField({ value, onChange, error }: { value: string | undefined; onCh
 /**
  * That a time waits for the entry to leave the site, at its site line and in an introduction's frame: „Fer
  * af vef 5. jan. kl. 10:00“, with the ways to change it and to cancel it. Cancelling asks nothing: it takes
- * nothing away, and the time can be set again. It is always there, empty while nothing waits, so that a
- * screen reader hears what was just set or cancelled, and the focus has somewhere to be once its button is gone.
+ * nothing away, and the time can be set again. It is always there, empty while nothing waits, so that the focus
+ * has somewhere to be once its button is gone. What was just done is read out by `ScheduleSaid`.
  */
 export function ScheduleLine({ scheduling, blocked, onChange }: { scheduling: Scheduling; blocked: boolean; /** Opens the question, from the button pressed. */ onChange: (from: HTMLElement) => void }) {
-  const { waiting, offered, busy, problem, said } = scheduling;
+  const { waiting, offered, busy, problem } = scheduling;
   const line = useRef<HTMLDivElement>(null);
   const cancel = async () => {
     if (busy) return;
@@ -156,9 +156,6 @@ export function ScheduleLine({ scheduling, blocked, onChange }: { scheduling: Sc
   };
   return (
     <div ref={line} className="pub-when" tabIndex={-1} data-testid="schedule-line" data-empty={waiting === null && problem === null ? '' : undefined}>
-      <span className="sr-only" aria-live="polite">
-        {said}
-      </span>
       {waiting === undefined ? <p className="pub-x">{s.notRead}</p> : null}
       {waiting ? (
         <>
@@ -183,5 +180,14 @@ export function ScheduleLine({ scheduling, blocked, onChange }: { scheduling: Sc
         </Notice>
       ) : null}
     </div>
+  );
+}
+
+/** What was just set or cancelled, for a screen reader. On the page and not in the line, which some widths hide. */
+export function ScheduleSaid({ scheduling }: { scheduling: Scheduling }) {
+  return (
+    <span className="sr-only" aria-live="polite" data-testid="schedule-said">
+      {scheduling.said}
+    </span>
   );
 }

@@ -2,10 +2,18 @@
 // said. A row waits, or it is gone: what became of it is the request's to say, like any other's (§7.4). So
 // nothing here says that an entry has left the site, only when it is set to.
 import { t } from '@/i18n/is';
-import { formatDate, formatDayMonth, formatTime, siteDay } from '@/lib/icelandic-date';
+import { formatDate, formatDayMonth, formatTime, fromSiteInput, siteDay, toSiteInput } from '@/lib/icelandic-date';
 
-/** The time that waits for an entry (`api.entry_schedule_list`), and who set it. */
-export type Schedule = { at: string; by: string };
+/** The time that waits for an entry (`api.entry_schedule_list`). Who set it is shown nowhere (decision 117.1 lists where a name is). */
+export type Schedule = { at: string };
+
+/** A time as the database wrote it, as a form holds and sends it: to the minute (`fromSiteInput`). */
+export const toTheMinute = (iso: string): string => fromSiteInput(toSiteInput(new Date(iso))) ?? iso;
+
+/** A row of `api.entry_schedule_list`. */
+export type ScheduleRow = { due_at: string };
+export const SCHEDULE_COLUMNS = 'due_at';
+export const scheduleOf = (row: ScheduleRow): Schedule => ({ at: toTheMinute(row.due_at) });
 
 const s = t.publish.schedule;
 

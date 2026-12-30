@@ -1109,8 +1109,8 @@ export const is = {
     // Phase C copy batch (DRAFT): Birta while a request is on its way.
     publishing: 'Birtir…',
     cancel: 'Hætta við',
-    // Phase V, Release 2 (decision 118): a set time to leave the site. The words promise minutes, never a
-    // moment, and nothing here says that the entry has left: that is the site's own proof (§7.4).
+    // Phase V, Release 2 (decision 118): a set time to leave the site. They name the time
+    // that was set, and promise minutes from it; nothing here says that the entry has left: that is the site's own proof (§7.4).
     schedule: {
       when: 'Hvenær?',
       now: 'Núna',
@@ -1161,7 +1161,7 @@ export const is = {
     failed: 'Birting mistókst. Reyndu aftur síðar.',
     // Release 2 of Phase V: the same two for a withdrawal, which nobody may be looking at when its time comes.
     rejectedUnpublish: 'Ekki heimilt að taka færsluna af vef',
-    failedUnpublish: 'Ekki tókst að taka færsluna af vef. Hún er þar enn.',
+    failedUnpublish: 'Ekki tókst að taka færsluna af vef.',
     deliveryFailed: 'Birting á vef mistókst',
     // Phase V, increment 1 (approved by Einar 2026-12-29), OB-05: said only once the system has
     // given up (24 hours of retries, privileged/worker/deliver.ts) or left the entry out of a release, so it

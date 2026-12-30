@@ -12,11 +12,11 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 8 and PP-03 are released, and nothing else of 9 to 11 is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. **Next is Release 2:** timed withdrawal, the notice band and SDK 0.5.0, once Einar authorizes it; he sees to SendGrid's requirements before it.
+**Increments 1 to 8 and PP-03 are released, and nothing else of 9 to 11 is begun.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. **Next is Release 2:** timed withdrawal, the notice band and SDK 0.5.0, authorized with the later releases on 2026-12-30 (decision 118). SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
 
 **Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), 7 (images and files), and 8 (people and the start page) with the preview of an unfinished draft; each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
-**Releases 2 to 5 (decision 117.9) are not authorized:** each starts at his word.
+**Releases 2 to 5 (decision 117.9) are authorized** (decision 118), each to be released with its switch off.
 
 **Left open by increments 0 to 8,** none of it begun:
 

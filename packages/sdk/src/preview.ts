@@ -1,4 +1,4 @@
-import { PREVIEW_OPEN_COOKIE } from './preview-cookie.ts';
+import { previewOpenCookie } from './preview-cookie.ts';
 import { MIN_PREVIEW_SECRET_LENGTH, isUsablePreviewSecret, verifyPreviewToken } from './preview-token.ts';
 
 /**
@@ -116,7 +116,7 @@ a { color: inherit; text-underline-offset: .2em }
  * than 32 characters. Draft mode
  * is enabled only after all of that has passed. Then 307 to the path, with the token in an
  * HttpOnly, SameSite=Lax cookie that expires with the token (Secure on https), and beside it the cookie
- * that says only that a preview is open (`PREVIEW_OPEN_COOKIE`). Never cached.
+ * that says only that a preview is open (`previewOpenCookie`). Never cached.
  *
  * `?ended` (PREVIEW_ENDED_PATH) only says that the preview has ended: it changes nothing, so a tab
  * left on it never ends a newer preview. Its link, `?end`, leaves: draft mode off, both cookies
@@ -137,12 +137,14 @@ export function createPreviewHandler(o: {
   const now = o.now ?? Date.now;
   return async (req) => {
     const url = new URL(req.url);
+    const secure = url.protocol === 'https:' ? '; Secure' : '';
+    const open = previewOpenCookie(secure !== '');
     if (url.searchParams.has('ended')) return endedPage();
     if (url.searchParams.has('end')) {
       await o.disableDraftMode();
       // A past date, not `Max-Age=0`: Next.js drops that when it merges its own cookies in, and the cookie stays.
       const gone = 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      return leaveFor('/', [`${PREVIEW_COOKIE}=; ${gone}; HttpOnly; SameSite=Lax`, `${PREVIEW_OPEN_COOKIE}=; ${gone}; SameSite=Lax`]);
+      return leaveFor('/', [`${PREVIEW_COOKIE}=; ${gone}; HttpOnly; SameSite=Lax`, `${open}=; ${gone}; SameSite=Lax${secure}`]);
     }
     const token = url.searchParams.get(PREVIEW_TOKEN_PARAM) ?? '';
     let secrets: string[];
@@ -159,11 +161,10 @@ export function createPreviewHandler(o: {
     if (path === null) return answer(400);
 
     await o.enableDraftMode();
-    const secure = url.protocol === 'https:' ? '; Secure' : '';
     // A relative Location: the site's own origin, whatever host the request reached it on.
     return leaveFor(path, [
       `${PREVIEW_COOKIE}=${token}; Path=/; Max-Age=${Math.max(0, claims.exp - nowSeconds)}; HttpOnly; SameSite=Lax${secure}`,
-      `${PREVIEW_OPEN_COOKIE}=1; Path=/; SameSite=Lax${secure}`,
+      `${open}=1; Path=/; SameSite=Lax${secure}`,
     ]);
   };
 }

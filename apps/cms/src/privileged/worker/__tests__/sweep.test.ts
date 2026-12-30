@@ -228,11 +228,11 @@ describe('runSweep', () => {
   });
 
   // Decision 113.1: what is not made into a request now still waits, so the rest of the sweep goes on.
-  it('makes the requests whose set time has come before it processes requests, 50 at most, and a failure there is a failed step', async () => {
+  it('makes the requests whose set time has come before it processes requests, no more than those take, and a failure there is a failed step', async () => {
     handlers.worker_fail_stale_releases = () => ({ data: [] });
     await runSweep(clock);
     expect(order.indexOf('worker_fire_schedules')).toBe(order.indexOf('processPendingRequests') - 1);
-    expect(args.find((a) => a.fn === 'worker_fire_schedules')).toEqual({ fn: 'worker_fire_schedules', args: { p_limit: 50 } });
+    expect(args.find((a) => a.fn === 'worker_fire_schedules')).toEqual({ fn: 'worker_fire_schedules', args: { p_limit: 10 } });
 
     order.length = 0;
     handlers.worker_fire_schedules = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });

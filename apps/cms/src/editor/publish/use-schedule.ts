@@ -5,7 +5,7 @@ import { scheduleUnpublishAction, unscheduleUnpublishAction, type ScheduleError 
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { usePolled } from '../media/use-polled';
-import { aheadTime, isDue, type Schedule } from './schedule';
+import { aheadTime, isDue, SCHEDULE_COLUMNS, scheduleOf, toTheMinute, type Schedule, type ScheduleRow } from './schedule';
 import type { Publication } from './use-publication';
 
 const s = t.publish.schedule;
@@ -39,10 +39,9 @@ export type Scheduling = {
 
 /** What waits for the entry now, read with the editor's own session (RLS). */
 async function loadSchedule(entryId: string, tenantId: string): Promise<Schedule | null> {
-  const { data, error } = await createBrowserEditorClient().from('entry_schedule_list').select('due_at, set_by').eq('tenant_id', tenantId).eq('entry_id', entryId).maybeSingle();
+  const { data, error } = await createBrowserEditorClient().from('entry_schedule_list').select(SCHEDULE_COLUMNS).eq('tenant_id', tenantId).eq('entry_id', entryId).eq('action', 'unpublish').maybeSingle();
   if (error) throw new Error(`entry_schedule_list: ${error.code}`);
-  const row = data as { due_at: string; set_by: string } | null;
-  return row ? { at: row.due_at, by: row.set_by } : null;
+  return data ? scheduleOf(data as ScheduleRow) : null;
 }
 
 /** The entry's requests the sweep made because their set time had come (`api.scheduled_request_list`), for the history. */
@@ -55,10 +54,10 @@ export async function loadSetAhead(entryId: string): Promise<ReadonlySet<string>
 /** The dialog the time was set in closes first: a region behind an open one is not read out. */
 const SAY_AFTER_MS = 400;
 
-/** A timer's longest wait; a time further ahead is looked at again then. */
-const LONGEST_WAIT_MS = 2_147_000_000;
+/** The site's day, which begins at midnight UTC all year (lib/icelandic-date.ts). */
+const DAY_MS = 86_400_000;
 
-/** Whether the time has come, by this browser's clock; it changes by itself when it does. */
+/** Whether the time has come, by this browser's clock. The page is drawn again when it does, and at each midnight on the way, for „á morgun“ is then „í dag“. */
 function useDue(at: string | null): boolean {
   const [, tick] = useState(0);
   const due = at !== null && isDue(at, new Date());
@@ -66,8 +65,11 @@ function useDue(at: string | null): boolean {
     if (at === null || due) return;
     let timer: ReturnType<typeof setTimeout>;
     const wait = () => {
-      const left = Date.parse(at) - Date.now();
-      timer = setTimeout(() => (left > LONGEST_WAIT_MS ? wait() : tick((n) => n + 1)), Math.min(Math.max(left, 0) + 1, LONGEST_WAIT_MS));
+      const left = Math.min(Date.parse(at) - Date.now(), DAY_MS - (Date.now() % DAY_MS));
+      timer = setTimeout(() => {
+        tick((n) => n + 1);
+        if (Date.now() < Date.parse(at)) wait();
+      }, Math.max(left, 0) + 1);
     };
     wait();
     return () => clearTimeout(timer);
@@ -86,7 +88,6 @@ function useDue(at: string | null): boolean {
 export function useSchedule({
   entryId,
   tenantId,
-  userId,
   offered,
   initial,
   publication,
@@ -96,7 +97,6 @@ export function useSchedule({
 }: {
   entryId: string | null;
   tenantId: string;
-  userId: string;
   offered: boolean;
   initial: Schedule | null | undefined;
   publication: Pick<Publication, 'published' | 'readAgain'>;
@@ -151,7 +151,7 @@ export function useSchedule({
       const result = await act(() => schedule(entryId, time));
       if (result === null) return s.failed;
       if ('error' in result) return WORDS[result.error];
-      setWaiting({ at: result.at, by: userId });
+      setWaiting({ at: toTheMinute(result.at) });
       setTimeout(() => setSaid(s.setSaid.replace('{when}', aheadTime(result.at, new Date()))), SAY_AFTER_MS);
       return null;
     } catch {
@@ -174,5 +174,7 @@ export function useSchedule({
     }
   };
 
-  return { offered, waiting: published ? waiting : null, busy, set, cancel, problem, said };
+  const shown = published ? waiting : null;
+  // Of the time that still waits: once it is gone, that it could not be cancelled says nothing.
+  return { offered, waiting: shown, busy, set, cancel, problem: shown === null ? null : problem, said };
 }

@@ -83,6 +83,19 @@ async function type(text: string) {
   });
 }
 
+describe('a set time that could not be read', () => {
+  const again = async (initialSchedule: 'unread' | null) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialSchedule={initialSchedule} />));
+    return container.querySelector('[data-testid="schedule-line"]')!.textContent;
+  };
+  it('is said, and never shown as nothing waiting', async () => {
+    expect(await again('unread')).toBe(t.publish.schedule.notRead);
+    expect(await again(null)).toBe('');
+  });
+});
+
 describe('the form and the publishing controls', () => {
   it('as published at first: „Engar óbirtar breytingar“ and „Opna á vef“', () => {
     expect(draft()).toBe(t.publish.controls.noChanges);

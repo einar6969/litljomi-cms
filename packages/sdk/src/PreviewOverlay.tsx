@@ -79,10 +79,13 @@ function useMarkedTexts(): MarkedText[] {
   const [texts, setTexts] = useState<MarkedText[]>([]);
   useEffect(() => {
     let timer: number | undefined;
-    const read = () => setTexts(markedTexts(document.body));
+    const read = () => {
+      timer = undefined;
+      setTexts(markedTexts(document.body));
+    };
+    // Not put off by the next change: a page that is always moving is read too.
     const later = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(read, 150);
+      timer ??= window.setTimeout(read, 150);
     };
     const observer = new MutationObserver(later);
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -250,6 +253,16 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
   const gap = gapAt ? gaps[gapAt.index] : undefined;
   const gapAddress = gap ? fieldAddress(preview.entryUrl, gap.path) : null;
 
+  const links = useMemo(
+    () =>
+      texts.map((text) => {
+        const field = names.get(text.field);
+        // A text the page doesn't show (a closed part, the other of two for two widths) is no stop for the keyboard.
+        return { text, field, href: fieldAddress(preview.entryUrl, field?.path), visible: shown(text.element) };
+      }),
+    [texts, names, preview.entryUrl],
+  );
+
   /** The control above the outline's end, where it covers least; under a small one that has no room above; at the window's top in one that began above it. */
   const editAt = (at: Box) => {
     const height = window.matchMedia('(pointer: coarse)').matches ? 40 : 28;
@@ -285,9 +298,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
         </a>
       </div>
       {/* One for each text, in the page's order: hidden until its text is pointed at, or until the keyboard reaches it here. */}
-      {texts.map((text, i) => {
-        const field = names.get(text.field);
-        const href = fieldAddress(preview.entryUrl, field?.path);
+      {links.map(({ text, field, href, visible }, i) => {
         if (!href) return null;
         const on = current?.text === text && box !== null && current.by !== 'gap';
         return (
@@ -299,6 +310,8 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
             target="_blank"
             rel="noopener noreferrer"
             aria-label={field ? WORDS.editField(field.label) : WORDS.editEntry}
+            tabIndex={visible || on ? undefined : -1}
+            aria-hidden={visible || on ? undefined : true}
             onFocus={() => {
               setActive({ text, element: text.element, by: 'focus' });
               bringIntoView(text.element, false);

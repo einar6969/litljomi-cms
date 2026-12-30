@@ -25,6 +25,8 @@
 -- api.worker_commit_unpublish does with it what it does with one asked for by hand (§6.2): it re-checks that
 -- the tenant is active and that this editor is still a member, and the newest request wins. An editor who has
 -- lost access withdraws nothing: the request ends `rejected`, which the editors see and the operator is told of.
+-- While any request of the entry is undecided the row waits, so that firing cancels nobody's publication and
+-- leaves nothing to a withdrawal that may yet be refused.
 -- A tenant that is suspended when the time comes keeps the row, and it fires once the tenant is active again:
 -- a withdrawal is never dropped for being late.
 --
@@ -249,10 +251,12 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 5. The sweep, before it processes the pending requests. Each schedule whose time has come, by the
--- database's clock, in an active tenant, at most p_limit (1 to 200) in one call and the tenants in turn, so that
--- one with many due keeps no other waiting: makes the request and deletes the row, both or neither. An
--- entry that something else holds is left for the next run (skip locked), so this waits for nobody.
--- No request is made where there is nothing to withdraw, or a withdrawal is on its way already.
+-- database's clock, in an active tenant: makes the request and deletes the row, both or neither.
+-- At most p_limit (1 to 200) in one call and three a tenant, the tenants in turn. That is what
+-- api.worker_claim_requests takes in one: a request not taken within the hour fails, and a row waits as long as it must.
+-- Left for the next run: an entry that something else holds (skip locked), so this waits for nobody, and one with
+-- a request undecided, which has an hour at most itself.
+-- No request is made where there is nothing to withdraw.
 create function api.worker_fire_schedules(p_limit int default 50)
 returns table (request_id uuid, tenant_id uuid, entry_id uuid)
 language plpgsql
@@ -263,8 +267,6 @@ as $$
 declare
   v_next record;
   v_schedule cms.entry_schedules;
-  v_withdrawable boolean;
-  v_unpublishing boolean;
 begin
   for v_next in
     select d.tenant_id, d.entry_id
@@ -274,7 +276,10 @@ begin
       from cms.entry_schedules s
       join cms.tenants t on t.id = s.tenant_id
       where s.due_at <= pg_catalog.now() and t.status = 'active'
+        and not exists (select 1 from cms.publish_requests r
+                        where r.tenant_id = s.tenant_id and r.entry_id = s.entry_id and r.status in ('pending', 'validating'))
     ) d
+    where d.turn <= 3
     order by d.turn, d.due_at, d.entry_id
     limit least(greatest(coalesce(p_limit, 50), 1), 200)
   loop
@@ -287,20 +292,12 @@ begin
     where s.tenant_id = v_next.tenant_id and s.entry_id = v_next.entry_id and s.action = 'unpublish'
       and s.due_at <= pg_catalog.now();
     continue when not found;
-    -- The withdrawable test is api.request_unpublish's, the other api.trash_entry's.
-    select e.published_rev_id is not null or exists (
-             select 1 from cms.publish_requests r
-             where r.tenant_id = e.tenant_id and r.entry_id = e.id
-               and r.action = 'publish' and r.status in ('pending', 'validating')),
-           coalesce((select l.action = 'unpublish' and l.status in ('pending', 'validating')
-                     from cms.publish_requests l
-                     where l.tenant_id = e.tenant_id and l.entry_id = e.id
-                     order by l.requested_at desc, l.id desc
-                     limit 1), false)
-      into v_withdrawable, v_unpublishing
-    from cms.entries e
-    where e.tenant_id = v_next.tenant_id and e.id = v_next.entry_id;
-    if v_withdrawable and not v_unpublishing then
+    -- Asked for while this waited its turn: asked again now.
+    continue when exists (select 1 from cms.publish_requests r
+                          where r.tenant_id = v_next.tenant_id and r.entry_id = v_next.entry_id
+                            and r.status in ('pending', 'validating'));
+    if exists (select 1 from cms.entries e
+               where e.tenant_id = v_next.tenant_id and e.id = v_next.entry_id and e.published_rev_id is not null) then
       tenant_id := v_schedule.tenant_id;
       entry_id := v_schedule.entry_id;
       insert into cms.publish_requests (tenant_id, entry_id, action, requested_by, scheduled_for)

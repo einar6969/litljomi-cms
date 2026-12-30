@@ -132,8 +132,8 @@ export const SHARED_STATE_QUIET_SECONDS = 30;
 export const SHARED_STATE_MAX_WAIT_SECONDS = 120;
 export const SHARED_STATE_MIN_INTERVAL_SECONDS = 60;
 
-/** Set times made into requests per sweep at most (step 0b); the database allows 1 to 200. */
-export const SCHEDULES_PER_SWEEP = 50;
+/** Set times made into requests per sweep at most (step 0b): as many as step 1 takes, so that none is left to age as a request. */
+export const SCHEDULES_PER_SWEEP = 10;
 
 /** Trash items purged per sweep at most (step 6); the database allows 1 to 100. */
 export const TRASH_PURGE_PER_SWEEP = 50;

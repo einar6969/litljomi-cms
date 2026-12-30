@@ -18,8 +18,13 @@ export const PREVIEW_END_PATH = '/api/cms/preview?end=1';
  * they stand in a preview's place. It lasts as Next.js's own draft-mode cookie does, until the browser
  * closes, and not only as long as the token: a preview that has expired must not turn into the published
  * site by a deploy either.
+ *
+ * On https its name begins with `__Host-`, which a browser takes only from the site's own host: no other host
+ * under the same domain can say for it that a preview is open.
  */
 export const PREVIEW_OPEN_COOKIE = 'cms-preview-open';
+/** The cookie's name on a site served over https, or not. */
+export const previewOpenCookie = (secure: boolean): string => (secure ? `__Host-${PREVIEW_OPEN_COOKIE}` : PREVIEW_OPEN_COOKIE);
 
-/** Whether a `document.cookie` says that a preview is open. */
-export const previewIsOpen = (cookies: string): boolean => cookies.split(/;\s*/).includes(`${PREVIEW_OPEN_COOKIE}=1`);
+/** Whether a `document.cookie` says that a preview is open, on a page served over https or not. */
+export const previewIsOpen = (cookies: string, secure: boolean): boolean => cookies.split(/;\s*/).includes(`${previewOpenCookie(secure)}=1`);
