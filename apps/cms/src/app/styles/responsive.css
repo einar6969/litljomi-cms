@@ -114,6 +114,15 @@
       padding: 8px 12px 156px;
     }
 
+    /* A foot with two sentences or more (what went wrong, a time that waits, what is missing) is taller. */
+    .page.page-ed:has(.bar-note ~ .bar-note) {
+      padding-bottom: 220px;
+    }
+
+    html:has(.bar-dock .bar-note ~ .bar-note) {
+      scroll-padding-bottom: 200px;
+    }
+
     .page-ed > .head,
     .page-ed > div > .head {
       padding-inline: 8px;

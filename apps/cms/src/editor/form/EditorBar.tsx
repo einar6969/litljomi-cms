@@ -664,7 +664,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   </p>
                 ) : null}
                 {/* A time that waits is said beside what went wrong, not instead of it: it comes all the same. */}
-              {[appearing, scheduling].map(({ action: what, waiting }) =>
+                {[appearing, scheduling].map(({ action: what, waiting }) =>
                   waiting ? (
                     <p key={what} className="bar-note" suppressHydrationWarning>
                       {aheadLine(what, waiting.at, new Date())}
