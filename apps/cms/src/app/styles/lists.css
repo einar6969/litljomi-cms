@@ -505,7 +505,7 @@
     font: 500 13px/18px var(--body);
   }
 
-  [data-refused] > .as-one > .fld .refc {
+  :is([data-refused]:not([data-kind='list'], [data-kind='group']) > .as-one > .fld, [data-refused][data-kind='group'] .fld:has(> [data-refused-here])) .refc {
     border-color: var(--danger);
     background: var(--danger-bg);
   }

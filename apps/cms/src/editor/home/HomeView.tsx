@@ -168,8 +168,10 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const brokenLinks = broken > 0 ? counted(broken, t.links.brokenCount) : null;
   const repairedLinks = repaired > 0 ? counted(repaired, t.links.repairedCount) : null;
   const hasWork =
-    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
+    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || draftsHeld || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
   const waits = waitingTotal > 0;
+  // The site's own state counts a change that is set to be published by itself, which waits for nobody here.
+  const unpublished = band.viewChanges;
   // SI-02: nothing waits, and everything that could say otherwise was read.
   const { publishing } = overview;
   const { linksCheckedAt } = together;
@@ -197,10 +199,10 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
           <h1 className="kicker home-kicker">{tenantName}</h1>
           <p className="greet home-greet" tabIndex={-1}>{greeting(givenName, now)}</p>
           <p className="home-status">
-            <span className={`home-dot home-dot-${waits ? 'wait' : band.tag ? 'live' : 'none'}`} aria-hidden="true" />
+            <span className={`home-dot home-dot-${unpublished ? 'wait' : band.tag ? 'live' : 'none'}`} aria-hidden="true" />
             <span>
               {band.heading}
-              {band.lastPublished && !waits ? (
+              {band.lastPublished && !unpublished ? (
                 <span className="home-muted">
                   {' '}
                   {t.overview.lastPublished} <time dateTime={band.lastPublished}>{formatOverviewTime(band.lastPublished, now)}</time>.

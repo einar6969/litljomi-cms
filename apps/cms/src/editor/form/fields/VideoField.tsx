@@ -102,6 +102,8 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
   const titlePaste = useLostPaste(TITLE_BOUND);
   const titleOver = overLimit(current.title.length, MAX_VIDEO_TITLE_LENGTH);
   const titleRefused = useRefused(titleId);
+  const urlNotices = useRefused(urlId).described;
+  const stillNotices = useRefused(`${id}-still`).described;
   const titleNotices = [...(titleOver && !titleRefused.excess ? [titleOver] : []), ...titleRefused.described];
   const titleHelp = isNearLimit(current.title.length, MAX_VIDEO_TITLE_LENGTH) ? (
     <span className="help-line help-count num" data-count="">
@@ -112,7 +114,7 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
   return (
     <FieldGroup id={id} label={label} required={required} help={help} notices={notices} error={groupError} describedBy={describedByOf(id, { help, notices, error: groupError })}>
       <div className="grp">
-        <Field label={v.url} htmlFor={urlId} required={needed} help={urlHelp} error={urlError}>
+        <Field label={v.url} htmlFor={urlId} required={needed} help={urlHelp} notices={urlNotices} error={urlError}>
           <input
             type="text"
             inputMode="url"
@@ -121,7 +123,7 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
             required={needed}
             value={text}
             aria-invalid={urlError !== null}
-            aria-describedby={describedByOf(urlId, { help: urlHelp, error: urlError })}
+            aria-describedby={describedByOf(urlId, { help: urlHelp, notices: urlNotices, error: urlError })}
             onChange={(e) => changeUrl(e.target.value)}
           />
         </Field>
@@ -142,6 +144,7 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
           id={`${id}-still`}
           label={v.still}
           required={needed && stillOption === 'required'}
+          notices={stillNotices}
           value={current.still ?? undefined}
           onChange={(next) => change({ still: next === undefined ? null : (next as VideoValue['still']) })}
         />

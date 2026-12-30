@@ -280,6 +280,7 @@ describe('the quiet day (SI-02)', () => {
   it.each<[string, Over]>([
     ['an entry waits', { overview: { waiting: { ok: true, value: [entry('a')] }, waitingTotal: 1 } }],
     ['a change waits that could not be listed', { overview: { waitingTotal: 1 } }],
+    ['a draft was held back', { overview: { draftsHeld: true } }],
     ['a draft', { overview: { drafts: { ok: true, value: [{ ...entry('d'), status: 'draft' }] } } }],
     ['a note is due', { together: { due: { ok: true, value: [due('a')] } } }],
     ['a type is stale', { together: { stale: { ok: true, value: [stale('staff')] } } }],
@@ -302,6 +303,14 @@ describe('the quiet day (SI-02)', () => {
     ['what others changed could not be read', { together: { changes: { ok: false, code: 'x' } } }],
   ])('says nothing of a quiet day when %s', async (_name, over) => {
     expect(quiet(await render(over))).toBeNull();
+  });
+
+  it('says so beside a change that is set to be published by itself, which the site\'s state still counts', async () => {
+    const page = await render({ overview: { band: { heading: '1 breyting bíður birtingar.', tag: true, lastPublished: '2026-12-28T10:00:00Z', viewChanges: true, siteUrl: null } } });
+    expect(quiet(page)).toBe(said(...all));
+    expect(page.querySelector('.home-work')).toBeNull();
+    expect(page.querySelector('.home-dot-wait')).not.toBeNull();
+    expect(page.querySelector('.home-status')!.textContent).not.toContain(t.overview.lastPublished);
   });
 
   it('stays quiet beside what others changed, which asks nothing of the reader', async () => {

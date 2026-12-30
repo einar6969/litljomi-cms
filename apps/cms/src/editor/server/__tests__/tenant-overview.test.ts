@@ -155,6 +155,7 @@ const isActivity = (c: Call) => c.table === 'tenant_activity';
 const isFiles = (c: Call) => c.table === 'asset_list';
 const isDrafts = (c: Call) => c.table === 'entry_list' && c.eq.status === 'draft';
 const isTrashSoon = (c: Call) => c.table === 'trash_list' && c.lte.purge_after !== undefined;
+const isSet = (c: Call) => c.table === 'entry_schedule_list';
 const isRefs = (c: Call) => c.table === 'draft_asset_refs';
 const isById = (c: Call) => c.table === 'entry_list' && c.in.id !== undefined;
 
@@ -168,6 +169,7 @@ const healthy = (c: Call): Answer => {
   if (isActivity(c)) return { data: [SAVE, PUBLICATION] };
   if (isDrafts(c)) return { data: [DRAFT] };
   if (isTrashSoon(c)) return { data: [], count: 0 };
+  if (isSet(c)) return { data: [], count: 0 };
   if (isById(c)) return { data: [ENTRY] };
   if (isRefs(c)) return { data: [] };
   throw new Error(`unexpected query on ${c.table}`);
@@ -249,11 +251,11 @@ describe('the reads', () => {
     expect(overview.activity).toMatchObject({ ok: true, value: { next: null } });
   });
 
-  it('read the newest unfinished drafts: never published, not in the trash, a few', async () => {
+  it('read the newest unfinished drafts: never published, not in the trash, as many as may have to be taken out', async () => {
     const { client, calls } = fakeClient(healthy);
     const overview = await load(client);
     const drafts = calls.find(isDrafts)!;
-    expect(drafts).toMatchObject({ columns: ENTRY_ROW_COLUMNS, eq: { tenant_id: TENANT, status: 'draft' }, is: { first_published_at: null, archived_at: null }, limit: DRAFTS_SHOWN + 1 });
+    expect(drafts).toMatchObject({ columns: ENTRY_ROW_COLUMNS, eq: { tenant_id: TENANT, status: 'draft' }, is: { first_published_at: null, archived_at: null }, limit: 50 });
     expect(drafts.order).toEqual([['updated_at', { ascending: false }]]);
     expect(overview.drafts).toEqual({ ok: true, value: [DRAFT] });
   });
@@ -269,7 +271,7 @@ describe('the reads', () => {
     await load(client);
     expect(calls.filter((c) => c.options?.head === true)).toEqual([]);
     expect(calls.filter((c) => c.table === 'entry_list' && c.in.type !== undefined && c.limit === undefined)).toEqual([]);
-    expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'publication_status', 'tenant_activity', 'tenant_sites', 'trash_list']);
+    expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'entry_schedule_list', 'publication_status', 'tenant_activity', 'tenant_sites', 'trash_list']);
   });
 
   it('read the changed ids with an exact count', async () => {
@@ -674,7 +676,7 @@ describe("the shown entries' pictures", () => {
 describe('the drafts held back', () => {
   const drafts = (n: number) => (c: Call) => (isDrafts(c) ? { data: Array.from({ length: n }, (_, i) => ({ ...DRAFT, id: `d${i}` })) } : undefined);
 
-  it('are told of by one row more than is shown', async () => {
+  it('are told of when more were read than are shown', async () => {
     const overview = await load(withAnswers(drafts(DRAFTS_SHOWN + 1)).client);
     expect(overview.drafts.ok && overview.drafts.value).toHaveLength(DRAFTS_SHOWN);
     expect(overview.draftsHeld).toBe(true);
@@ -687,6 +689,46 @@ describe('the drafts held back', () => {
     expect(calls.find(isDrafts)!.limit).toBe(50);
     expect(overview.drafts.ok && overview.drafts.value).toHaveLength(9);
     expect(overview.draftsHeld).toBe(true);
+  });
+});
+
+describe('an entry with a time set for its publication', () => {
+  const set = (...ids: string[]): Answer => ({ data: ids.map((entry_id) => ({ entry_id, action: 'publish' })), count: ids.length });
+  const changed = (...ids: string[]): Answer => ({ data: ids.map((id) => ({ id })), count: ids.length });
+
+  it('is read by its action, so a set withdrawal takes nothing out, and no further than „Á dagskrá“ lists', async () => {
+    const { client, calls } = withAnswers((c) => (isChanged(c) ? changed('e9') : isSet(c) ? { data: [{ entry_id: 'e9', action: 'unpublish' }], count: 1 } : undefined));
+    expect((await load(client)).waitingTotal).toBe(1);
+    expect(calls.find(isSet)).toMatchObject({ columns: 'entry_id, action', options: { count: 'exact' }, eq: { tenant_id: TENANT }, limit: 49 });
+  });
+
+  it('is not listed as a change that waits, and the band still counts it', async () => {
+    const { client, calls } = withAnswers((c) => (isChanged(c) ? changed('e8', 'e9') : isSet(c) ? set('e8') : undefined));
+    const overview = await load(client);
+    expect(calls.find(isById)!.in.id).toEqual(['e9']);
+    expect(overview.waitingTotal).toBe(1);
+    expect(overview.band).toMatchObject({ heading: waitingHeading(2), viewChanges: true });
+  });
+
+  it('is not listed as a draft, however many stand before one that is', async () => {
+    const ids = Array.from({ length: 6 }, (_, i) => `d${i}`);
+    const { client } = withAnswers((c) => (isDrafts(c) ? { data: ids.map((id) => ({ ...DRAFT, id })) } : isSet(c) ? set(...ids.slice(0, 5)) : undefined));
+    const overview = await load(client);
+    expect(overview.drafts.ok && overview.drafts.value.map((row) => row.id)).toEqual(['d5']);
+    expect(overview.draftsHeld).toBe(false);
+  });
+
+  it('is listed when its latest request went wrong', async () => {
+    const { client } = withAnswers((c) => (isStatus(c) ? { data: [ENDED('failed_validation')], count: 1 } : isChanged(c) ? changed('e2') : isSet(c) ? set('e2') : undefined));
+    expect((await load(client)).waitingTotal).toBe(1);
+  });
+
+  it.each([
+    ['fails', DENIED],
+    ['is capped', { data: [{ entry_id: 'e9', action: 'publish' }], count: 50 }],
+  ])('takes nothing out when the read %s', async (_name, answer) => {
+    const { client } = withAnswers((c) => (isChanged(c) ? changed('e9') : isSet(c) ? answer : undefined));
+    expect((await load(client)).waitingTotal).toBe(1);
   });
 });
 
@@ -799,7 +841,7 @@ describe('„Virkni“', () => {
       const { client, calls } = fakeClient(healthy);
       expect(linesOf(await older(client))).toEqual(['saved:e5', 'published:e1']);
       expect(calls.find(isActivity)!.args).toMatchObject({ p_before_at: BEFORE.at, p_before_key: BEFORE.key });
-      expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'publication_status', 'tenant_activity']);
+      expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'entry_schedule_list', 'publication_status', 'tenant_activity']);
       for (const call of calls) expect(call.args?.p_tenant_id ?? call.eq.tenant_id, call.table).toBe(TENANT);
     });
 

@@ -61,6 +61,8 @@ test('a time is set, the entry is read until then, and cancelling opens it again
   await page.goto('/t/demo?breytingar=1');
   const row = page.getByRole('region', { name: s.agenda }).getByRole('link', { name: title });
   await expect(row).toHaveAccessibleDescription(/Birtist á morgun kl\. 10:00/);
+  // It waits for nobody, so „Bíður þín“ doesn't list it.
+  await expect(page.locator('.home-work').getByRole('link', { name: title })).toHaveCount(0);
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/event/${entryId}$`));
 
