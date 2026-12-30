@@ -246,7 +246,7 @@ test('content on demo', async ({ page }) => {
     const preview = page.waitForEvent('popup');
     await page.getByRole('button', { name: r.open }).click();
     await (await preview).close();
-    await page.getByText(verdict, { exact: true }).click();
+    await page.getByRole('radio', { name: verdict }).check();
     await page.getByLabel(r.name).fill(name);
     await page.getByLabel(field).fill(comment);
     await page.getByRole('button', { name: r.send }).click();

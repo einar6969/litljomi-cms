@@ -87,7 +87,7 @@ test('a link shows the draft that was shared, takes an answer, follows a newer d
   // The draft goes on, and the link stays.
   await page.getByLabel(TITLE).fill(second);
   await expect(card(page)).toContainText(s.older);
-  await outside.getByText(r.change, { exact: true }).click();
+  await outside.getByRole('radio', { name: r.change }).check();
   await outside.getByLabel(r.name).fill('Jóna Jónsdóttir');
   await outside.getByRole('button', { name: r.send }).click();
   await expect(outside.getByText(r.needComment)).toBeVisible();
@@ -108,7 +108,7 @@ test('a link shows the draft that was shared, takes an answer, follows a newer d
   await chooseFromMenu(page, s.menu);
   await dialog(page).getByRole('button', { name: s.update }).click();
   await expect(dialog(page).getByText(s.updated)).toBeVisible();
-  await late.getByText(r.ok, { exact: true }).click();
+  await late.getByRole('radio', { name: r.ok }).check();
   await late.getByLabel(r.name).fill('Páll');
   await late.getByRole('button', { name: r.send }).click();
   await expect(late.getByText(r.changed)).toBeVisible();
@@ -141,7 +141,7 @@ test('an answer is to the version that was seen: none before the preview is open
   outside.on('request', (request) => (answers += request.url().endsWith('/api/shared-preview/answer') ? 1 : 0));
   const send = outside.getByRole('button', { name: r.send });
   const fill = async () => {
-    await outside.getByText(r.ok, { exact: true }).click();
+    await outside.getByRole('radio', { name: r.ok }).check();
     await outside.getByLabel(r.name).fill('Jóna');
   };
 

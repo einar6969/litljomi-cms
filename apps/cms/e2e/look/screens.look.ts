@@ -795,7 +795,7 @@ test.describe('a shared preview', () => {
     missing: {
       at: 'sharedAt',
       open: async (page) => {
-        await page.getByText(r.change, { exact: true }).click();
+        await page.getByRole('radio', { name: r.change }).check();
         await page.getByRole('button', { name: r.send }).click();
         await expect(page.getByText(r.needName)).toBeVisible();
       },
@@ -809,7 +809,7 @@ test.describe('a shared preview', () => {
         const preview = page.waitForEvent('popup');
         await page.getByRole('button', { name: r.open }).click();
         await (await preview).close();
-        await page.getByText(r.ok, { exact: true }).click();
+        await page.getByRole('radio', { name: r.ok }).check();
         await page.getByLabel(r.name).fill('Jóna Jónsdóttir');
         await page.getByRole('button', { name: r.send }).click();
         await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
