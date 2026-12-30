@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, SHARED_PREVIEW_KEY, type SharedPreviewInfo } from '@/lib/shared-preview';
+import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, SHARED_PREVIEW_KEY, showsSomething, type SharedPreviewInfo } from '@/lib/shared-preview';
 import { sharedPreviewKeyHash } from '@/lib/shared-preview-key';
 import { previewPages } from '@/lib/preview-pages';
 import type { SupabaseClient } from '@/lib/supabase/types';
@@ -157,13 +157,15 @@ async function handle<T extends { key: string }>(req: Request, shape: z.ZodType<
 const answered = (result: { ok: true } | Refused, value: () => unknown): Response => (result.ok ? json(200, value()) : json(STATUS[result.failure], { error: result.failure }));
 
 // Letters that show as nothing or turn the text round them about, and the halves of a letter, which the
-// database refuses. A new line is kept where there can be one.
-const UNSEEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]|\p{Surrogate}/gu;
+// database refuses. A new line is kept where there can be one. The joiners inside an emoji stay, so a text with nothing
+// else in it is no text.
+const UNSEEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]|\p{Surrogate}/gu;
 const typed = (max: number) =>
   z
     .string()
     .max(max * 4)
-    .transform((text) => text.replace(/\r\n?/g, '\n').replace(UNSEEN, '').trim());
+    .transform((text) => text.replace(/\r\n?/g, '\n').replace(UNSEEN, '').trim())
+    .transform((text) => (showsSomething(text) ? text : ''));
 
 const keyed = z.strictObject({ key: z.string().max(200) });
 const answerShape = z

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { openBlankTab, type PreviewTab } from '@/lib/blank-tab';
-import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, type SharedPreviewInfo, type Verdict } from '@/lib/shared-preview';
+import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, showsSomething, type SharedPreviewInfo, type Verdict } from '@/lib/shared-preview';
 import { Button } from '@/ui/Button';
 import { Field, fieldErrorId } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
@@ -155,8 +155,8 @@ function Open({ linkKey: key, link, kept, request, openTab, navigateHere, onEnde
 
   const missing = {
     verdict: verdict === null ? r.choose : undefined,
-    name: name.trim() === '' ? r.needName : undefined,
-    comment: verdict === 'change' && comment.trim() === '' ? r.needComment : undefined,
+    name: !showsSomething(name) ? r.needName : undefined,
+    comment: verdict === 'change' && !showsSomething(comment) ? r.needComment : undefined,
   };
   const errors: Partial<typeof missing> = asked ? missing : {};
   const send = async (event: FormEvent) => {
@@ -169,7 +169,7 @@ function Open({ linkKey: key, link, kept, request, openTab, navigateHere, onEnde
     // The button that opens the preview is described by what the answer waits for.
     if (waits) return opener.current?.focus();
     setBusy('sending');
-    const answer = await request('answer', { key, copy: opened, name: name.trim(), verdict, ...(comment.trim() === '' ? {} : { comment: comment.trim() }) });
+    const answer = await request('answer', { key, copy: opened, name: name.trim(), verdict, ...(!showsSomething(comment) ? {} : { comment: comment.trim() }) });
     setBusy(null);
     if (answer.status === 200) return setSent(true);
     const trouble = troubleOf(answer);

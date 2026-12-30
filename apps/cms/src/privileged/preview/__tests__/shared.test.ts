@@ -170,6 +170,20 @@ describe('answering', () => {
     await handleSharedAnswer(post(answer({ name: ' Jóna\u202E \n Jóns\u0000 ', comment: '  ' })), deps);
     expect(sent()).toMatchObject({ p_name: 'Jóna Jóns', p_comment: null });
   });
+  it.each(['👩‍👩‍👧 Fjölskyldan', '❤️', '🏳️‍🌈', '1️⃣', '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'می‌خواهم', 'Ég'])('keeps %s whole', async (text) => {
+    expect((await handleSharedAnswer(post(answer({ name: text, verdict: 'change', comment: text })), deps)).status).toBe(200);
+    expect(sent()).toMatchObject({ p_name: text, p_comment: text });
+  });
+  it('a comment that shows nothing is none', async () => {
+    await handleSharedAnswer(post(answer({ comment: '\u200B' })), deps);
+    expect(sent()).toMatchObject({ p_comment: null });
+  });
+  // Zero width space and joiner, word joiner, soft hyphen, Hangul filler, braille blank, a variation selector, a tag, a mark on nothing.
+  it.each(['\u200B', '\u200D', '\u2060', '\u00AD', '\u3164', '\u2800', '\uFE0F', '\u{E0061}', '\u061C', '\uFEFF', '\u0301', '\u200B \u2060'].map((text) => [text.codePointAt(0)!.toString(16), text]))('refuses a name, and what is to change, of nothing but U+%s', async (_code, text) => {
+    expect((await handleSharedAnswer(post(answer({ name: text })), deps)).status).toBe(400);
+    expect((await handleSharedAnswer(post(answer({ verdict: 'change', comment: text })), deps)).status).toBe(400);
+    expect(state.calls).toEqual([]);
+  });
   it.each([
     ['no name', { name: ' \u200E ' }],
     ['a name of 81 letters', { name: 'x'.repeat(81) }],

@@ -201,6 +201,11 @@ describe('answering', () => {
     await click(button(r.send));
     expect([...container.querySelectorAll('.err')].map((e) => e.textContent)).toEqual([r.choose, r.needName]);
     await click(radio('change'));
+    // Letters that show as nothing are no name and no comment.
+    await type('input[type="text"]', '\u200B');
+    await type('textarea', '\u2060');
+    await click(button(r.send));
+    expect([...container.querySelectorAll('.err')].map((e) => e.textContent)).toEqual([r.needName, r.needComment]);
     await type('input[type="text"]', ' Jóna ');
     await click(button(r.send));
     expect([...container.querySelectorAll('.err')].map((e) => e.textContent)).toEqual([r.needComment]);
