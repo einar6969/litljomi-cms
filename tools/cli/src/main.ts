@@ -120,10 +120,10 @@ const importDeps: Omit<ImportDeps, 'loadModule'> = {
         return readSync(tty, buf, 0, 1, null) === 0 ? null : (buf[0] as number);
       },
     }),
-  // sharp is loaded only when `import` inspects a file.
+  // The header is read by the CMS's own code (no copy), loaded with sharp only when `import` inspects a file.
   inspectImage: imageInspector(async (bytes) => {
-    const { default: sharp } = await import('sharp');
-    return sharp(bytes).metadata();
+    const { readImageHeader } = await import('../../../apps/cms/src/editor/server/image-header.ts');
+    return readImageHeader(bytes);
   }),
   // L2's thumbnail maker, the very code an editor's upload runs (no copy), loaded with sharp only
   // when `import` makes a thumbnail.

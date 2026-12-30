@@ -707,6 +707,8 @@ What is left: a save that landed unheard is known only by its exact text, so the
 
 **How the copy is made.** `apps/cms/src/lib/public-image.ts` follows the file's own structure and copies the parts on its list, in time and memory linear in the file's size. Before a commit, sharp must read the copy as the same picture (`privileged/worker/public-copy.ts`). It isn't a library's because the candidates looked at in December 2026 keep what they don't recognise. A wide-gamut profile is kept; an HDR gain map, which is a second image, is not, so such a photo shows as it does on an ordinary screen. Photographers are credited by the library's credit field, not by the file.
 
+**How an image is read.** The upload, the worker and the import command read an image's header with one piece of code, `apps/cms/src/editor/server/image-header.ts`: only a file that opens as a JPEG, PNG or WebP reaches sharp, WebP files are read one at a time, and a WebP of more than 100 megapixels is refused as a file that can't be used.
+
 **Thumbnails.** One per file, at most 480 px, WebP, upright and without metadata, made by the CMS server from a file it has already identified, one at a time and within limits on pixels, memory and time (`apps/cms/src/editor/server/thumbnail-maker.ts`). A file registers whether or not its thumbnail can be made. Thumbnails are never published.
 
 **In the editor and in preview** files are shown through short-lived signed addresses.
