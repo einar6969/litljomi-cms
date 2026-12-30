@@ -354,6 +354,16 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByTestId('unpublish-dialog').getByLabel(t.publish.schedule.at)).toBeVisible();
     },
   },
+  // A time set to be published: the locked form with its notice, its foot and „Birting“, and the question.
+  locked: { path: ({ locked }) => `/project/${locked}`, widths: [[1440, 900], [1100, 900], [375, 812]] },
+  'locked-publication': { path: ({ locked }) => `/project/${locked}`, widths: [[1100, 900], [375, 812]], open: openPublication },
+  'publish-later': {
+    path: ({ draft }) => `/project/${draft}`,
+    open: async (page) => {
+      await chooseFromMenu(page, t.publish.schedule.publish.menu);
+      await expect(page.getByTestId('publish-later-dialog').getByLabel(t.publish.schedule.at)).toBeVisible();
+    },
+  },
   agenda: { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
   // SV-02: the help page (its top, down to 2400 px), a task as a screen's link lands on it, and the
   // page's foot: whom to contact and what is included.

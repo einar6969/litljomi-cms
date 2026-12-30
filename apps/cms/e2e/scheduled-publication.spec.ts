@@ -40,7 +40,7 @@ async function set(page: Page, days: number): Promise<void> {
 test('a time is set, the entry is read until then, and cancelling opens it again', async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const title = `Birtist síðar ${randomBytes(3).toString('hex')}`;
-  const { slug } = await newDemoEvent(page, title);
+  const { entryId } = await newDemoEvent(page, title);
 
   await chooseFromMenu(page, p.menu);
   await expect(dialog(page)).toContainText(p.body);
@@ -62,7 +62,7 @@ test('a time is set, the entry is read until then, and cancelling opens it again
   const row = page.getByRole('region', { name: s.agenda }).getByRole('link', { name: title });
   await expect(row).toHaveAccessibleDescription(/Birtist á morgun kl\. 10:00/);
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`/event/${slug}$`));
+  await expect(page).toHaveURL(new RegExp(`/event/${entryId}$`));
 
   await locked(page).getByRole('button', { name: p.cancel }).click();
   await expect(locked(page)).toHaveCount(0);

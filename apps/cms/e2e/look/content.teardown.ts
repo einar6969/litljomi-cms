@@ -9,6 +9,7 @@ test('content off', async () => {
   await lookStage6(false);
   await setSwitch('dld', 'help_request', false);
   await setSwitch('dld', 'scheduled_withdrawal', false);
+  await setSwitch('dld', 'scheduled_publishing', false);
   await arrangeLinks('dld', []);
   await setSwitch('dld', 'link_check', false);
 });
