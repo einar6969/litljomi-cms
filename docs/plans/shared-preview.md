@@ -43,7 +43,7 @@ Einar's disposition says the first two in his own words; nothing further is deci
 | A program that opens links answers or ends something | A GET does nothing. Every act is a POST with a JSON body from the page's own origin |
 | A token from a link shows something else | The id is a link's, looked up first, and never falls through |
 | A closed link goes on showing the draft | The link is asked on every request to the endpoint, not only when a token is made. What the browser has already drawn stays drawn |
-| An expired preview shows the published page in its place | SDK 0.5.0 sends the browser to the page that says it has ended, and 0.5.1 also a tab that is loaded again after another preview was opened in the same browser. The switch goes on for a tenant only when its site runs 0.5.1 |
+| An expired preview shows the published page in its place | SDK 0.5.0 sends the browser to the page that says it has ended, and 0.5.1 also a tab that is loaded again, or draws another page in itself, after another preview was opened in the same browser. The switch goes on for a tenant only when its site runs 0.5.1 |
 | A caption written after the link was made reaches the reader | The files' details are frozen with the draft. Other entries are read as published, never as drafts |
 | Pictures of the draft | Signed addresses that live no longer than the token, as in every preview. One already handed out works until then, at most ten minutes after a link is closed |
 | Somebody fills an editor's inbox or entry | 20 answers to a link; one mail to an answer; no text of theirs in a mail |

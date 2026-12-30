@@ -2,8 +2,8 @@
 
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { BundlePreview } from './bundle.ts';
-import { PREVIEW_ENDED_PATH, previewIsOpen } from './preview-cookie.ts';
-import { forgetPreview, isOfAnotherPreview } from './preview-tab.ts';
+import { PREVIEW_ENDED_PATH } from './preview-cookie.ts';
+import { forgetPreview, holdToPreview, isPreviewOpen, type WayOut } from './preview-tab.ts';
 
 // Its own file, loaded only by a page that shows a preview: a visitor's page never fetches it.
 const PreviewOverlay = lazy(() => import('./PreviewOverlay.tsx'));
@@ -19,6 +19,19 @@ class WithoutTheBar extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+/** The page goes, and what it holds is not seen until it has: that may be published text already. */
+const hide = () => void (document.documentElement.style.visibility = 'hidden');
+const OUT: WayOut = {
+  ended: () => {
+    hide();
+    window.location.replace(PREVIEW_ENDED_PATH);
+  },
+  again: () => {
+    hide();
+    window.location.reload();
+  },
+};
+
 /**
  * For a site's root layout, last in `<body>` (0.5.0): `<CmsPreview preview={(await cms().getBundle()).preview} />`.
  *
@@ -28,8 +41,9 @@ class WithoutTheBar extends Component<{ children: ReactNode }, { failed: boolean
  * browser goes to the page that says the preview has ended. The server reads no cookie for it, so pages
  * stay static.
  *
- * A tab goes there too when it is loaded again after another preview was opened in another tab (0.5.1): the
- * browser holds that one now, and this tab would show its own entry as it is published, under the preview's bar.
+ * A tab goes there too when it is loaded again, or draws another page in itself, after another preview was opened in
+ * another tab (0.5.1): the browser holds that one now, and this tab would show its own entry as it is published,
+ * under the preview's bar (`holdToPreview`).
  */
 export function CmsPreview({ preview }: { preview: BundlePreview | null | undefined }) {
   const shown = Boolean(preview);
@@ -38,13 +52,11 @@ export function CmsPreview({ preview }: { preview: BundlePreview | null | undefi
 
   useEffect(() => {
     setMounted(true);
-    const open = previewIsOpen(document.cookie, window.location.protocol === 'https:');
-    if (shown ? openedFor !== undefined && isOfAnotherPreview(openedFor) : open) window.location.replace(PREVIEW_ENDED_PATH);
-    else if (!shown) forgetPreview();
-    // A page the browser had kept, from before a preview was opened or from before it was left.
-    const kept = (event: PageTransitionEvent) => {
-      if (event.persisted && previewIsOpen(document.cookie, window.location.protocol === 'https:') !== shown) window.location.reload();
-    };
+    if (shown) return holdToPreview(openedFor, OUT);
+    if (isPreviewOpen()) OUT.ended();
+    else forgetPreview();
+    // A page the browser had kept, from before a preview was opened.
+    const kept = (event: PageTransitionEvent) => void (event.persisted && isPreviewOpen() && OUT.again());
     window.addEventListener('pageshow', kept);
     return () => window.removeEventListener('pageshow', kept);
   }, [shown, openedFor]);

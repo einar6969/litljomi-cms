@@ -13,7 +13,7 @@ import {
   type PreviewClaims,
 } from '../index.ts';
 import { marksIn } from '../marks.ts';
-import { PREVIEW_OPEN_COOKIE, previewIsOpen, previewOpenCookie, readPreviewMark, withPreviewMark } from '../preview-cookie.ts';
+import { PREVIEW_OPEN_COOKIE, isPreviewId, openedPreview, previewOpenCookie, readPreviewMark, withPreviewMark } from '../preview-cookie.ts';
 
 const NOW = 1_800_000_000;
 // Test values only, each 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
@@ -41,10 +41,10 @@ describe('createPreviewHandler', () => {
     // With what was opened, for the tab alone (`preview-tab.ts`).
     expect(res.headers.get('location')).toBe(`/events/x#cms-preview=${ENTRY}`);
     expect(enableDraftMode).toHaveBeenCalledTimes(1);
-    // The second only says that a preview is open: the page's script may read it, so it holds nothing else.
+    // The second says which preview is open: the page's script may read it, so it holds nothing else.
     expect(res.headers.getSetCookie()).toEqual([
       `${PREVIEW_COOKIE}=${t}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure`,
-      `__Host-${PREVIEW_OPEN_COOKIE}=1; Path=/; SameSite=Lax; Secure`,
+      `__Host-${PREVIEW_OPEN_COOKIE}=${ENTRY}; Path=/; SameSite=Lax; Secure`,
     ]);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
@@ -145,13 +145,15 @@ describe('a preview that has ended', () => {
   });
 });
 
-describe('previewIsOpen', () => {
-  it('only by its own cookie', () => {
-    expect(previewIsOpen(`a=b; ${PREVIEW_OPEN_COOKIE}=1`, false)).toBe(true);
-    expect(previewIsOpen(`a=b; ${previewOpenCookie(true)}=1`, true)).toBe(true);
+describe('openedPreview', () => {
+  it('only by its own cookie, whatever version of the SDK set it', () => {
+    expect(openedPreview(`a=b; ${PREVIEW_OPEN_COOKIE}=${ENTRY}`, false)).toBe(ENTRY);
+    expect(openedPreview(`${previewOpenCookie(true)}=${ENTRY}; a=b`, true)).toBe(ENTRY);
+    expect(openedPreview(`a=b; ${PREVIEW_OPEN_COOKIE}=1`, false)).toBe('1');
+    expect([isPreviewId(ENTRY), isPreviewId('1'), isPreviewId('')]).toEqual([true, false, false]);
     // The plain name can be set for the site by any other host under its domain.
-    expect(previewIsOpen(`${PREVIEW_OPEN_COOKIE}=1`, true)).toBe(false);
-    for (const cookies of ['', `${PREVIEW_OPEN_COOKIE}=`, `x${PREVIEW_OPEN_COOKIE}=1`, `a=${PREVIEW_OPEN_COOKIE}=1`, `${PREVIEW_COOKIE}=1`]) expect(previewIsOpen(cookies, false), cookies).toBe(false);
+    expect(openedPreview(`${PREVIEW_OPEN_COOKIE}=${ENTRY}`, true)).toBeNull();
+    for (const cookies of ['', `${PREVIEW_OPEN_COOKIE}=`, `x${PREVIEW_OPEN_COOKIE}=1`, `a=${PREVIEW_OPEN_COOKIE}=1`, `${PREVIEW_COOKIE}=1`]) expect(openedPreview(cookies, false), cookies).toBeNull();
   });
 });
 

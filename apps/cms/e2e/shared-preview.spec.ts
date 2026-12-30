@@ -194,11 +194,22 @@ test('two links to one site: the tab with the older preview says that it has end
   await older.reload();
   await expect(older.getByRole('heading', { name: first })).toBeVisible();
 
+  // Away and back by the site's own links, which load no page: the preview is the same, and its mark doesn't come back.
+  const list = 'Allir viðburðir';
+  await older.evaluate(() => void ((window as { stands?: boolean }).stands = true));
+  await older.getByRole('link', { name: list }).click();
+  await older.getByRole('link', { name: first }).click();
+  await expect(older.getByRole('heading', { level: 1, name: first })).toBeVisible();
+  await expect(older).toHaveURL(/\/events\/[^#/]+$/);
+  expect(await older.evaluate(() => (window as { stands?: boolean }).stands)).toBe(true);
+
   const other = await context.newPage();
   await other.goto(secondLink);
   const newer = await openIn(other);
   await expect(newer.getByRole('heading', { name: second })).toBeVisible();
   const ended = (tab: Page) => expect(tab.getByRole('heading', { name: 'Forskoðuninni er lokið' })).toBeVisible();
+  // What stands there is what was opened, until it is used: a link in it would show what is published.
+  await expect(older.getByRole('heading', { level: 1, name: first })).toBeVisible();
   await older.reload();
   await ended(older);
   await newer.reload();
@@ -215,6 +226,85 @@ test('two links to one site: the tab with the older preview says that it has end
   await expect(newer).not.toHaveURL(/#/);
   await newer.reload();
   await expect(newer.getByRole('heading', { name: first })).toBeVisible();
+});
+
+test('on a site that moves between its pages without loading them, the older of two previews ends as it draws anything', async ({ page, browser }) => {
+  test.setTimeout(8 * 60_000);
+  await ensureDemoSite(page);
+  const tag = randomBytes(3).toString('hex');
+  // Published under one name and shared under another: the published one must never be seen in a preview's tab.
+  const [published, first, second] = [`Birtur ${tag}`, `Fyrra uppkast ${tag}`, `Seinna uppkast ${tag}`];
+  await newDemoEvent(page, published);
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  // The worker's whole run, and the site's proof of it.
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, { timeout: 120_000 });
+  await page.getByLabel(TITLE).fill(first);
+  const firstLink = await share(page);
+  await newDemoEvent(page, second);
+  const secondLink = await share(page);
+
+  const outside = await reader(browser, firstLink);
+  const context = outside.context();
+  const openIn = async (from: Page) => {
+    const opens = context.waitForEvent('page');
+    await from.getByRole('button', { name: r.open }).click();
+    return opens;
+  };
+  const list = (tab: Page) => tab.getByRole('link', { name: 'Allir viðburðir' });
+  /** Every text the tab paints from now on is written down, by the frame. */
+  const watch = (tab: Page) =>
+    tab.evaluate((name) => {
+      const seen = window as { published?: boolean };
+      const look = () => {
+        if (document.body.innerText.includes(name)) seen.published = true;
+        console.log(`frame ${Boolean(seen.published)}`);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, published);
+
+  const byLink = await openIn(outside);
+  await expect(byLink.getByRole('heading', { level: 1, name: first })).toBeVisible();
+  const byRouter = await openIn(outside);
+  await expect(byRouter.getByRole('heading', { level: 1, name: first })).toBeVisible();
+  const path = new URL(byRouter.url()).pathname;
+  // Loaded there, so that Next.js has nothing of the entry's own page and asks the site for it.
+  await byRouter.goto(`${DEMO_SITE_URL}/events`);
+  await expect(byRouter.getByRole('link', { name: first })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(secondLink);
+  const newer = await openIn(other);
+  await expect(newer.getByRole('heading', { level: 1, name: second })).toBeVisible();
+  const ended = (tab: Page) => expect(tab.getByRole('heading', { name: 'Forskoðuninni er lokið' })).toBeVisible();
+
+  const frames: string[] = [];
+  for (const tab of [byLink, byRouter]) {
+    tab.on('console', (line) => frames.push(line.text()));
+    await watch(tab);
+  }
+  // A link of the site's opens nothing. A move that no link announced, as by a site's own button, is drawn in the page.
+  await list(byLink).click();
+  await ended(byLink);
+  let drawn = '';
+  await byRouter.route((url) => url.pathname === path && url.searchParams.has('_rsc'), async (route) => {
+    const response = await route.fetch();
+    drawn = await response.text();
+    await route.fulfill({ response, body: drawn });
+  });
+  await expect(byRouter.getByRole('link', { name: first })).toBeVisible();
+  await byRouter.evaluate((to) => (window as unknown as { next: { router: { push: (path: string) => void } } }).next.router.push(to), path);
+  await ended(byRouter);
+  // The site did answer with the published page, and none of it was painted.
+  expect(drawn).toContain(published);
+  expect(frames).toContain('frame false');
+  expect(frames).not.toContain('frame true');
+
+  // The newer one goes on, by the same links.
+  await list(newer).click();
+  await newer.getByRole('link', { name: second }).click();
+  await expect(newer.getByRole('heading', { level: 1, name: second })).toBeVisible();
+  await expect(newer.locator('[data-cms-preview]')).toHaveCount(1);
 });
 
 test('on a phone the page fits, and all of it is reached by the keyboard', async ({ page, browser }) => {
