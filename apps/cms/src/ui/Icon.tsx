@@ -171,6 +171,8 @@ const LINES = {
   reorder: <path d="M7.5 19.5v-15M3.5 8.5l4-4 4 4M16.5 4.5v15M12.5 15.5l4 4 4-4" />,
   // A note on an entry or a field („Minnispunktar“): a sheet with its corner folded.
   note: <path d="M20 14V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8zM20 14h-4a2 2 0 0 0-2 2v4M8 9h8M8 13h4" />,
+  // To write one: the same sheet, with a plus.
+  noteAdd: <path d="M20 14V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8zM20 14h-4a2 2 0 0 0-2 2v4M8 10.5h6M11 7.5v6" />,
   orderedList: <path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />,
 } satisfies Record<string, ReactNode>;
 

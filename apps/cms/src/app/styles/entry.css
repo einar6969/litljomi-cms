@@ -241,6 +241,7 @@
         'site site'
         'dlab dmark'
         'dval dflag'
+        'dlast dlast'
         'dx dx'
         'steps steps'
         'acts acts'
@@ -272,6 +273,7 @@
         'site site'
         'dlab dmark'
         'dval dval'
+        'dlast dlast'
         'dx dx'
         'steps steps'
         'acts acts'
@@ -303,6 +305,11 @@
 
     .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-val {
       grid-area: dval;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-last {
+      grid-area: dlast;
+      margin-top: 3px;
     }
 
     .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-x {

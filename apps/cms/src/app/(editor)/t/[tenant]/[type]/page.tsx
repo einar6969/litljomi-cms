@@ -17,7 +17,7 @@ import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
 import { ListWorkspaceTabs } from '@/editor/ListWorkspaceTabs';
-import { entryEditor, introEditor, liveSingletonId, loadEntry } from '@/editor/server/entry-page';
+import { entryEditor, introEditor, liveSingletonId, loadEntry, namesOf } from '@/editor/server/entry-page';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
@@ -55,6 +55,7 @@ import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
+import { tenantPeopleAsEditor } from '@/privileged/editors/people-route';
 import { featureEnabled } from '@/editor/server/feature-switch';
 
 type Props = {
@@ -135,12 +136,14 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     userRead.catch(() => undefined);
     const entryId = await liveSingletonId(client, tenant.id, type.name);
     if (entryId !== null) {
+      // The names, for its notes and who has it open. Nothing waits for them.
+      const names = namesOf(tenantPeopleAsEditor(tenant.slug));
       const userId = await userRead;
       const loaded = await loadEntry(slug, type.name, entryId);
       // Gone, or in the trash, between the two reads: as when there is none. And only an entry marked
       // a singleton is the type's page: for a lone ordinary entry the action answers, as it always has.
       if (loaded && loaded.entry.status !== 'archived' && loaded.entry.singleton === true) {
-        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] });
+        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM], names });
       }
     }
     return (

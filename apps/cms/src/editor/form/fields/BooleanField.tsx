@@ -2,6 +2,7 @@
 
 import { t } from '@/i18n/is';
 import { describedByOf, FieldGroup, FieldNotices, fieldErrorId, fieldHelpId } from '@/ui/Field';
+import { LabelEnd } from '@/ui/LabelEnd';
 import type { FieldProps } from '../field-registry';
 
 type Choice = { key: string; label: string; value: boolean | undefined };
@@ -29,6 +30,7 @@ function Switch({ id, label, help, notices, value, onChange }: FieldProps) {
           <label id={labelId} htmlFor={id} className="lab">
             {label}
           </label>
+          <LabelEnd id={id} />
           {help ? (
             <span id={fieldHelpId(id)} className="help">
               {help}

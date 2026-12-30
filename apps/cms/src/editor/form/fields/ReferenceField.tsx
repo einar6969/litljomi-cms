@@ -6,6 +6,7 @@ import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { describedByOf, fieldErrorId, FieldUnder, RequiredMarker } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
+import { LabelEnd } from '@/ui/LabelEnd';
 import { withHelp } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 import { CARD_RATIO, EntryName, EntryPicker } from '../lists/EntryPicker';
@@ -101,6 +102,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [], 
           </button>
         )}
       </div>
+      <LabelEnd id={id} />
       <FieldUnder id={id} help={help} notices={notices} />
       <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => button.current?.focus()} />
       {error ? (

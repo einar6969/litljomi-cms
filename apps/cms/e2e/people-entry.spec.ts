@@ -1,0 +1,219 @@
+// Decision 117: two editors of one site at one entry. Each sees that the other has it open and who saved it last,
+// and notes go between them, while the draft stays as it is. As two throwaway editors: an editor hears who has an
+// entry open for 10 entries in ten minutes, which the suite's own editors have often used up.
+import { randomBytes } from 'node:crypto';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import { t } from '../src/i18n/is';
+import { arrangeDemoAccount, removeUser } from './support/console-admin';
+import { createEvent } from './support/editor';
+import { editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
+import { chooseFromMenu, untilHydrated } from './support/entry-bar';
+import { pressTab } from './support/keyboard';
+import { SUPABASE_URL } from './support/local';
+import { signIn } from './support/sign-in';
+import { expect, newLoopbackContext, test } from './support/test';
+
+const n = t.people.notes;
+const NAME = 'Birkir Valsson';
+const SAVED = { timeout: 10_000 };
+const PHONE = { width: 375, height: 812 };
+
+type Editor = { id: string; context: BrowserContext; page: Page };
+async function editorNamed(browser: Browser, name: string): Promise<Editor> {
+  const { id, email } = await arrangeDemoAccount(name);
+  const context = await newLoopbackContext(browser);
+  const page = await context.newPage();
+  await signIn(page, email);
+  return { id, context, page };
+}
+const editors: Editor[] = [];
+let page: Page;
+let birkir: Page;
+test.beforeAll(async ({ browser }) => {
+  for (const name of ['Sara Jónsdóttir', NAME]) editors.push(await editorNamed(browser, name));
+  birkir = editors[1]!.page;
+});
+test.beforeEach(async () => {
+  page = await editors[0]!.context.newPage();
+});
+test.afterEach(() => page.close());
+test.afterAll(async () => {
+  for (const { id, context } of editors) {
+    await context.close();
+    await removeUser(id);
+  }
+});
+
+const card = (page: Page) => page.getByTestId('entry-notes');
+const form = (page: Page) => page.getByTestId('note-form');
+const text = (page: Page) => form(page).getByRole('textbox', { name: n.text });
+const noteWith = (page: Page, words: string) => page.getByTestId('note').filter({ hasText: words });
+const location = (page: Page) => page.locator('#field-location');
+const said = (page: Page) => page.getByTestId('here');
+const chooseOn = async (page: Page, note: Locator, item: string) => {
+  await note.getByRole('button', { name: n.menu }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+};
+/** As a tab that is shown again: the page says and asks at once, not at its next half-minute. */
+const askAgain = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+const session = (page: Page): Promise<EditorHeaders> => page.waitForRequest((r) => r.url().startsWith(`${SUPABASE_URL}/rest/`)).then(editorHeadersOf);
+const versionOf = async (editor: EditorHeaders, id: string) => (await entryDetail<{ draft_version: number }>(editor, id)).draft_version;
+
+test('one sees that the other has the entry open and saved it last, and a note written by one is removed by the other; the draft stays as it is', async () => {
+  const api = session(page);
+  const id = await createEvent(page);
+  const address = `/t/demo/event/${id}`;
+
+  // The other opens it, writes in it and saves.
+  await birkir.goto(address);
+  await location(birkir).fill('Harpa');
+  await expect(birkir.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await expect(birkir.getByTestId('last-saved')).toHaveCount(0);
+
+  await page.goto(address);
+  await untilHydrated(page);
+  await expect(said(page)).toHaveText(`${NAME} er með þessa færslu opna`);
+  await expect(page.getByTestId('last-saved')).toContainText(t.people.lastSaved.replace('{name}', NAME).split('{time}')[0]!);
+  await expect(page.getByRole('status')).toHaveCount(1);
+  const editor = await api;
+  const before = await versionOf(editor, id);
+
+  // A note on the entry, due today, and one on a field.
+  const [bench, place] = [`Bekkirnir ${randomBytes(4).toString('hex')}`, `Salurinn ${randomBytes(4).toString('hex')}`];
+  await card(page).getByRole('button', { name: n.addNamed }).click();
+  await expect(text(page)).toBeFocused();
+  await text(page).fill(`${bench}\n<b>önnur lína</b>`);
+  await form(page).getByLabel(n.remindOn).fill(new Date().toISOString().slice(0, 10));
+  await form(page).getByRole('button', { name: n.save }).click();
+  await expect(noteWith(page, bench)).toContainText('<b>önnur lína</b>');
+  await expect(noteWith(page, bench).locator('[data-due]')).toBeVisible();
+  await expect(card(page).getByRole('button', { name: n.addNamed })).toBeFocused();
+  await page.locator('[data-field="location"]').hover();
+  await page.locator('[data-field="location"]').getByRole('button', { name: n.addToField }).click();
+  await text(page).fill(place);
+  await form(page).getByRole('button', { name: n.save }).click();
+  await expect(card(page).getByRole('link', { name: 'Location' })).toBeVisible();
+
+  // The other finds both, and may remove what is not theirs, but not change it.
+  await birkir.goto(address);
+  await untilHydrated(birkir);
+  await expect(noteWith(birkir, bench)).toBeVisible();
+  await expect(noteWith(birkir, place)).toHaveCount(0);
+  await location(birkir).click();
+  await expect(birkir.getByTestId('field-notes')).toContainText(place);
+  await noteWith(birkir, bench).getByRole('button', { name: n.menu }).click();
+  await expect(birkir.getByRole('menuitem', { name: n.change, exact: true })).toHaveCount(0);
+  await birkir.getByRole('menuitem', { name: n.remove, exact: true }).click();
+  await expect(noteWith(birkir, bench)).toHaveCount(0);
+
+  await page.reload();
+  await untilHydrated(page);
+  await expect(card(page).getByRole('link', { name: 'Location' })).toBeVisible();
+  await expect(noteWith(page, bench)).toHaveCount(0);
+  expect(await versionOf(editor, id)).toBe(before);
+
+  // The reader's own save: the line of the other's goes.
+  await location(page).fill('Harpa, Norðurljós');
+  await expect(page.getByTestId('last-saved')).toHaveCount(0, SAVED);
+  expect(await versionOf(editor, id)).toBe(before + 1);
+});
+
+test('nothing moves as the other comes and goes, wide or on a phone, and there a press on the face says who', async () => {
+  const id = await createEvent(page);
+  const address = `/t/demo/event/${id}`;
+  for (const size of [{ width: 1440, height: 900 }, PHONE]) {
+    await page.setViewportSize(size);
+    await birkir.goto('/t/demo');
+    await page.goto(address);
+    await untilHydrated(page);
+    await expect(said(page)).toHaveText('');
+    const places = () => page.evaluate(() => ['.bar-back', '.bar-icon', '.bar-status', '.ed-head', '.ed-sec'].map((s) => document.querySelector(s)!.getBoundingClientRect()).map(({ x, y, height }) => [x, y, height].map(Math.round).join()));
+    const before = await places();
+    await birkir.goto(address);
+    await untilHydrated(birkir);
+    await expect(async () => {
+      await askAgain(page);
+      await expect(said(page)).toHaveText(/\S/, { timeout: 1_000 });
+    }).toPass(SAVED);
+    expect(await places()).toEqual(before);
+    const sentence = `${NAME} er með þessa færslu opna`;
+    const face = page.getByRole('button', { name: sentence });
+    if (size === PHONE) {
+      await face.click();
+      await expect(page.getByRole('tooltip').filter({ hasText: sentence })).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(face).toBeHidden();
+      await expect(page.locator('.here-words')).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
+test('by keyboard: a note on a field, changed and removed, with the focus never lost', async () => {
+  await createEvent(page);
+  await untilHydrated(page);
+  const field = page.locator('[data-field="location"]');
+  const add = field.getByRole('button', { name: n.addToField });
+  await location(page).focus();
+  await pressTab(page);
+  await expect(add).toBeFocused();
+  await expect(add).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Enter');
+  await expect(text(page)).toBeFocused();
+  await page.keyboard.type('Stóri salurinn');
+  await form(page).getByRole('button', { name: n.save }).focus();
+  await page.keyboard.press('Enter');
+  // Back at the field's label: the mark of what is there now.
+  await expect(field.getByRole('button', { name: n.hasNote })).toBeFocused();
+  const menu = field.getByRole('button', { name: n.menu });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: n.change, exact: true }).press('Enter');
+  await expect(text(page)).toBeFocused();
+  await expect(text(page)).toHaveValue('Stóri salurinn');
+  await text(page).fill('Litli salurinn');
+  await form(page).getByRole('button', { name: n.save }).press('Enter');
+  await expect(menu).toBeFocused();
+  await expect(page.getByTestId('field-notes')).toContainText('Litli salurinn');
+  await menu.press('Enter');
+  await page.getByRole('menuitem', { name: n.remove, exact: true }).press('Enter');
+  await expect(page.getByTestId('field-notes')).toHaveCount(0);
+  await expect(add).toBeFocused();
+});
+
+test('on a phone: the first note is written from „Meira“ and then stands under the title, and everything there is 44 px to a finger', async () => {
+  await page.setViewportSize(PHONE);
+  await createEvent(page);
+  await untilHydrated(page);
+  await expect(card(page)).toHaveCount(0);
+  await chooseFromMenu(page, n.addNamed);
+  await expect(text(page)).toBeFocused();
+  await text(page).fill('Athuga gjaldið');
+  for (const name of [n.save, n.cancel]) expect((await form(page).getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await form(page).getByRole('button', { name: n.save }).click();
+  const note = noteWith(page, 'Athuga gjaldið');
+  await expect(note).toBeVisible();
+  const menu = (await note.getByRole('button', { name: n.menu }).boundingBox())!;
+  expect(Math.min(menu.width, menu.height)).toBeGreaterThanOrEqual(44);
+  await chooseOn(page, note, n.remove);
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: t.entries.bar.more })).toBeFocused();
+
+  // At a field's label, the mark and the button beside it: a finger's 44 px each, which the other doesn't take from.
+  const field = page.locator('[data-field="location"]');
+  await field.getByRole('button', { name: n.addToField }).click();
+  await text(page).fill('Stóri salurinn');
+  await form(page).getByRole('button', { name: n.save }).click();
+  const mark = field.getByRole('button', { name: n.hasNote });
+  await mark.hover();
+  await expect(mark).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const [first, second] = [(await mark.boundingBox())!, (await field.getByRole('button', { name: n.addToField }).boundingBox())!];
+  expect(Math.min(first.width, second.width)).toBeGreaterThanOrEqual(44);
+  expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+  // In height the two are drawn smaller than they are pressed.
+  const reaches = (y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('.memo-mark') !== null, [first.x + first.width / 2, y]);
+  const middle = first.y + first.height / 2;
+  let height = 0;
+  for (let y = middle - 40; y < middle + 40; y += 1) if (await reaches(y)) height += 1;
+  expect(height).toBeGreaterThanOrEqual(44);
+});

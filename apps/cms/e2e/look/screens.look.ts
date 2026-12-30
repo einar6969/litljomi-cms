@@ -52,6 +52,9 @@ const openCompared = async (page: Page, row: number, end = false) => {
   if (end) await panel.locator('.dlg-body').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 };
 
+/** The page has heard who else has the entry open, and the names have come. */
+const othersHere = (page: Page) => expect(page.getByTestId('here')).toHaveText(/Birkir Valsson/);
+
 /** Opens the order menu of the third row or card of a hand-ordered list (its controls wait for the page to be ready). */
 const openJump = async (page: Page) => {
   const menu = page.locator('[data-order-more]').nth(2);
@@ -488,6 +491,36 @@ const SCREENS: Record<string, Screen> = {
       };
       await leftInAnotherTab(page, { sends: true, meanwhile });
       await expect(leftNotice(page)).toContainText(t.editor.leftUnsavedUnsure.split('{when}')[0]!.trim());
+    },
+  },
+  // Decision 117: notes on an entry, one of them due, somebody else who has it open and saved it last; the form of a
+  // new note; a field's note, open under it as the field has the focus; and on a phone who has it open, in words.
+  'entry-notes': { path: ({ noted }) => `/project/${noted}`, open: othersHere },
+  'entry-notes-write': {
+    path: ({ noted }) => `/project/${noted}`,
+    open: async (page) => {
+      await othersHere(page);
+      await page.getByTestId('entry-notes').getByRole('button', { name: t.people.notes.addNamed }).click();
+      const form = page.getByTestId('note-form');
+      await form.getByRole('textbox', { name: t.people.notes.text }).fill('Athuga gjaldið eftir aðalfund');
+      await form.getByLabel(t.people.notes.remindOn).fill('2027-04-01');
+      await form.getByRole('textbox', { name: t.people.notes.text }).focus();
+    },
+  },
+  'field-note': {
+    path: ({ noted }) => `/project/${noted}`,
+    open: async (page) => {
+      await othersHere(page);
+      await page.locator('#field-lead').click();
+      await expect(page.getByTestId('field-notes')).toBeVisible();
+    },
+  },
+  'entry-here': {
+    path: ({ noted }) => `/project/${noted}`,
+    open: async (page) => {
+      await othersHere(page);
+      const face = page.getByRole('button', { name: 'Birkir Valsson er með þessa færslu opna' });
+      if (await face.isVisible()) await face.click();
     },
   },
   // WR-12: a new entry before anything is written in it.

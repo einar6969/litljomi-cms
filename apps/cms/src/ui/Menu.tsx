@@ -23,6 +23,8 @@ type MenuProps = {
   sideOffset?: number;
   /** Attributes for the trigger button, such as a test id. */
   triggerProps?: Record<string, string | undefined>;
+  /** What takes the focus as the menu closes, in place of its trigger: something an item has just opened in the page. Null: the trigger does. */
+  returnFocus?: () => HTMLElement | null;
   /** The trigger is there and does nothing (a control that waits for the page to be ready). */
   disabled?: boolean;
 };
@@ -32,7 +34,7 @@ type MenuProps = {
  * primitive (docs/design-system.md, "Interaction principles"). Radix gives the menu its roles, the arrow keys,
  * typeahead, Escape and focus back to the trigger.
  */
-export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps, disabled }: MenuProps) {
+export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps, returnFocus, disabled }: MenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
@@ -50,7 +52,7 @@ export function Menu({ label, open, onOpenChange, children, triggerClassName = '
           // While an item's dialog is open the trigger is inert, so the dialog keeps the focus.
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            trigger.current?.focus();
+            (returnFocus?.() ?? trigger.current)?.focus();
           }}
         >
           {children}

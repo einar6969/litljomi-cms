@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, fieldErrorId, fieldHelpId, FieldNotices, type FieldNotice } from '@/ui/Field';
+import { LabelEnd } from '@/ui/LabelEnd';
 import type { FieldProps } from '../field-registry';
 import { UndoLine } from '../UndoLine';
 import { fill, listHelp, type ListItems } from './list-items';
@@ -55,6 +56,7 @@ export function ListFrame({ id, label, required, min, max, help: guide, notices,
             {fill(t.editor.list.count, count)}
           </span>
         ) : null}
+        <LabelEnd id={id} />
         {aside}
         {removed ? (
           <UndoLine

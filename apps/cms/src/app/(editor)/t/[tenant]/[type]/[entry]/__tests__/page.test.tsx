@@ -14,9 +14,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+const form = vi.hoisted(() => ({ together: null as { notes: unknown; names: Promise<unknown> } | null }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; back: { href: string } }) => (
-    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
+  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; back: { href: string }; together: { notes: unknown; names: Promise<unknown> } }) => (
+    ((form.together = p.together), null),
+    <div data-notes={JSON.stringify(p.together.notes)} data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
   ),
 }));
 vi.mock('@/editor/form/NewEntryForm', () => ({
@@ -57,6 +59,7 @@ const state = vi.hoisted(() => ({
   replaced: [] as unknown[],
   replacedError: null as { code: string } | null,
   status: null as unknown,
+  notes: [] as unknown[] | null,
   /** api.feature_enabled for `shared_releases`: its answer, or a failure. */
   feature: { data: false, error: null } as { data: unknown; error: { code: string } | null } | 'throw',
   singleton: false,
@@ -67,6 +70,8 @@ const state = vi.hoisted(() => ({
   log: [] as string[],
 }));
 
+const people = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock('@/privileged/editors/people-route', () => ({ tenantPeopleAsEditor: people.read }));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => ({
     auth: {
@@ -94,7 +99,8 @@ vi.mock('@/lib/supabase/server', () => ({
         eq: (...a: unknown[]) => (filters.push(['eq', ...a]), chain),
         is: (...a: unknown[]) => (filters.push(['is', ...a]), chain),
         not: (...a: unknown[]) => (filters.push(['not', ...a]), chain),
-        order: () => chain,
+        in: (...a: unknown[]) => (filters.push(['in', ...a]), chain),
+        order: () => (table === 'entry_note_list' && filters.push(['order']) && filters.filter((f) => f[0] === 'order').length === 2 ? (Promise.resolve({ data: state.notes, error: state.notes === null ? { code: '57014' } : null }) as never) : chain),
         limit: (n: number) => {
           filters.push(['limit', n]);
           if (table === 'copy_check_list') return Promise.resolve({ data: [], error: null }) as never;
@@ -151,9 +157,10 @@ const render = async (entry = ENTRY_ID, searchParams: Record<string, string> = {
 };
 
 beforeEach(() => {
+  people.read.mockReset().mockResolvedValue({ ok: true, you: USER, people: [], invitations: 0 });
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
-    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, history: HISTORY, historyError: null, status: null, feature: { data: false, error: null }, singleton: false, introduces: false, typeKnown: true, log: [],
+    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, history: HISTORY, historyError: null, status: null, notes: [], feature: { data: false, error: null }, singleton: false, introduces: false, typeKnown: true, log: [],
   });
 });
 
@@ -249,7 +256,7 @@ describe('the entry page', () => {
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     // Then the history, the publishing state, the replaced drafts, the switches and the entries that refer to this one, and nothing else.
-    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:copy_check_list', 'from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
+    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:copy_check_list', 'from:entry_note_list', 'from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
       `rpc:entry_detail_by_id:${ENTRY_ID}`,
       `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,
@@ -331,6 +338,26 @@ describe('the entry page', () => {
     await expect(render('jolabakstur')).rejects.toThrow('NOT_FOUND');
     state.tenant = { ...TENANT };
     await expect(render('jolabakstur', {}, 'other')).rejects.toThrow('NOT_FOUND');
+  });
+
+  // Decision 117: the notes come with the form and the names after it, however long they take.
+  it('gives the form the entry\u2019s notes, or that they could not be read, and never waits for the names', async () => {
+    people.read.mockReturnValue(new Promise(() => undefined));
+    expect(await render()).toContain('data-notes="{&quot;ok&quot;:true,&quot;value&quot;:[]}"');
+    expect(people.read).toHaveBeenCalledExactlyOnceWith('acme');
+    state.notes = null;
+    expect(await render()).toContain('data-notes="{&quot;ok&quot;:false');
+  });
+
+  it('names that could not be read are said to be that, and take nothing from the form', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    people.read.mockRejectedValue(new Error('getUserById: 500'));
+    expect(await render()).toContain(`data-form="${ENTRY_ID}"`);
+    await expect(form.together!.names).resolves.toEqual({ ok: false });
+    people.read.mockResolvedValue({ ok: false, code: 'auth' });
+    await render();
+    await expect(form.together!.names).resolves.toEqual({ ok: false });
+    logged.mockRestore();
   });
 
   it('passes the publishing state to the form', async () => {

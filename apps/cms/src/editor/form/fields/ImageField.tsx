@@ -29,6 +29,7 @@ import { describedByOf, fieldHelpId, FieldNotices } from '@/ui/Field';
 import { tooSmall } from '../guide';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice as NoticeBox, type NoticeTone } from '@/ui/Notice';
+import { LabelEnd } from '@/ui/LabelEnd';
 
 type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null; width: number | null; height: number | null };
 
@@ -426,6 +427,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
   return (
     <fieldset ref={root} className={panel ? 'fld imgp-set' : 'fld'} aria-describedby={describedByOf(id, { help, notices })}>
       <legend className={panel ? 'sr-only' : 'lab mb-1.5'}>{label}</legend>
+      <LabelEnd id={id} />
       {/* The module's help text (FieldKind.help), in Field's help slot and style, under the label. */}
       {help ? (
         <span id={fieldHelpId(id)} className="help mb-1.5">

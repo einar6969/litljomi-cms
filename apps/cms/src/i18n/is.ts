@@ -293,7 +293,8 @@ export const is = {
       title: 'Minnispunktar',
       add: 'Nýr',
       addNamed: 'Nýr minnispunktur',
-      addToField: 'Skrifa minnispunkt við „{field}“',
+      // The field itself is the button's description, not part of its name.
+      addToField: 'Skrifa minnispunkt við reitinn',
       hasNote: 'Minnispunktur við reitinn',
       edit: 'Breyta minnispunkti',
       menu: 'Fleiri aðgerðir á minnispunkti',
@@ -314,6 +315,7 @@ export const is = {
       gone: 'Þessi minnispunktur er ekki lengur til.',
       failed: 'Ekki tókst að vista minnispunktinn. Reyndu aftur.',
       removeFailed: 'Ekki tókst að fjarlægja minnispunktinn. Reyndu aftur.',
+      signedOut: 'Innskráningin er útrunnin. Skráðu þig inn aftur í nýjum flipa og reyndu svo aftur hér.',
       notRead: 'Ekki tókst að sækja minnispunkta.',
     },
     review: {

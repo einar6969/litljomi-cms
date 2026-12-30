@@ -49,6 +49,7 @@ const rows = vi.hoisted(() => ({
   media: [] as { entry_id: string; asset_id: string }[],
   mediaCalls: [] as unknown[][],
 }));
+vi.mock('@/privileged/editors/people-route', () => ({ tenantPeopleAsEditor: vi.fn(async () => ({ ok: true, you: 'u1', people: [], invitations: 0 })) }));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => {
     // Records every filter call, so the tests see what the page asked api.entry_list for.
@@ -88,7 +89,7 @@ vi.mock('@/lib/supabase/server', () => ({
     // The site's address (tenant_sites), for a row's "Afrita slóð": none here, and not recorded.
     const sites = { select: () => sites, eq: () => sites, order: () => sites, limit: async () => ({ data: [], error: null }) };
     // An entry's history and publishing state, read for its form: none here, and not recorded.
-    const none = { select: () => none, eq: () => none, order: () => none, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
+    const none = { select: () => none, eq: () => none, in: () => none, order: () => none, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
     return {
       auth: {
         getUser: async () => {

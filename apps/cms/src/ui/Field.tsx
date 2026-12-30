@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
+import { LabelEnd } from './LabelEnd';
 
 /**
  * A notice under a field: a quiet line that informs and never refuses. It is no part of validation,
@@ -82,6 +83,7 @@ export function Field({ label, htmlFor, children, help, notices, error, after, r
       ) : (
         labelled
       )}
+      <LabelEnd id={htmlFor} />
       {labelAside ? <span className="fld-aside-l">{labelAside}</span> : null}
       <FieldUnder id={htmlFor} help={help} notices={notices} error={error} after={after} />
     </div>
@@ -100,6 +102,7 @@ export function FieldGroup({ id, label, children, help, notices, error, required
         <legend className="mb-1.5">
           <LabelText label={label} required={required} />
         </legend>
+        <LabelEnd id={id} />
         {children}
       </fieldset>
       <FieldUnder id={id} help={help} notices={notices} error={error} />

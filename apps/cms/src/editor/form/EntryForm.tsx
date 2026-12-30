@@ -14,6 +14,8 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
+import { COLUMN, useMedia } from '@/ui/use-media';
+import { useHydrated } from '@/ui/useHydrated';
 import { useAutosave, type AutosaveState, type CreateDraft, type SaveDraft, type TheirVersion } from '../autosave';
 import { entryHref } from '../entry-url';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
@@ -56,10 +58,15 @@ import { useFieldSets } from './undo';
 import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
 import { TitleInput } from './TitleInput';
+import { EntryNotes, NotedField, NotesProvider, NotesSaid } from './together/Notes';
+import { present } from './together/Present';
+import { NEW_ON_ENTRY } from './together/use-notes';
+import { useTogether, type TogetherRead } from './together/use-together';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
+const NO_READ: TogetherRead = {};
 
 /** A new entry's page (new-entry.ts): its own id, the type, where the tab keeps the copy, its address, and what is done when the entry is made after the form was left. */
 type Fresh = { pageId: string; type: string; slot: string; href: string; madeAway: () => void };
@@ -130,6 +137,8 @@ type Props = {
   outOfDate?: () => boolean;
   /** The entries that refer to this one, as the page read them (ST-06). Null: the read failed. Absent: not asked. */
   uses?: readonly EntryUse[] | null;
+  /** The entry's notes, and the names of the tenant's people (decision 117). Absent: an introduction, which shows neither. */
+  together?: TogetherRead;
   /** Reads the history again after a request this page saw committed, and each „Sýna eldri“. */
   loadHistory?: typeof loadHistoryPage;
   /** Reads the last committed request again after one that ended before its commit. */
@@ -203,6 +212,7 @@ export function EntryForm({
   openPage = (href) => window.location.assign(href),
   outOfDate,
   uses,
+  together: togetherRead = NO_READ,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const latest = useRef(data);
@@ -442,6 +452,9 @@ export function EntryForm({
   const toPublish = !publication.published || publication.publishing || publication.changed || publication.state?.tone === 'error' || pendingData() !== null;
   const stuck = blocked || autosave.state === 'error';
   const leaving = useMemo(() => ({ settle, stuck }), [settle, stuck]);
+  // Which side the notes' card is on; null until the page knows its width, when the stylesheet decides.
+  const wide = useMedia(COLUMN);
+  const side = !useHydrated() ? null : wide && frame === 'entry' ? 'column' : 'under';
   const heading = useRef<HTMLDivElement>(null);
   // The history as the page read it, and again each time this page sees a publish or a withdrawal
   // committed (the new version is then in it, on its way) and settled: it shows without a reload. The
@@ -474,6 +487,10 @@ export function EntryForm({
   }, [settled, loadHistory, tenant.id, entryId]);
   // R16: the fields a refused publish names, in the form's order, until another request answers.
   const order = useMemo(() => [...(titleField ? [titleField.key] : []), ...sections.flatMap((p) => p.keys)], [titleField, sections]);
+  // Decision 117: the notes, who else has the entry open, and who saved it last. The title typed as the heading
+  // has no label for a note to stand at, so a note on it shows with the entry's own.
+  const labelled = useMemo(() => new Set(order.filter((key) => key !== titleField?.key && fieldsByKey.has(key))), [order, titleField, fieldsByKey]);
+  const together = useTogether({ tenantSlug: tenant.slug, userId, entryId: inline ? null : entryId, version: autosave.version, draft: history.draft, read: togetherRead, onForm: labelled });
   // The fields as the form has them, for the history and what a version is compared by.
   const inOrder = useMemo(() => [...order.flatMap((key) => fieldsByKey.get(key) ?? []), ...fields.filter((f) => !order.includes(f.key))], [order, fieldsByKey, fields]);
   const { answering, titles } = publication;
@@ -529,7 +546,9 @@ export function EntryForm({
         key={`${f.key}:${generation}:${outside.mark(f.key)}`}
         // A card with a fixed place takes its share of the row by its picture's shape.
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
+        onFocus={(e) => together.notes.focused(f.key, e)}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
+        <NotedField field={f.key} label={f.label}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
           <Refused.Provider value={refusedAtControl(f.key, problems)}>
             <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
@@ -545,6 +564,7 @@ export function EntryForm({
         {shortcuts.filter((s) => s.after === f.key).map((s) => (
           <ImageShortcut key={s.href} shortcut={s} />
         ))}
+        </NotedField>
       </div>
     );
   };
@@ -715,6 +735,9 @@ export function EntryForm({
       </EditorTenantProvider>
     );
 
+  // One card, in the column where the window has it, else under the title, where it stands only with something in it.
+  const memos = (place: 'column' | 'under') => (place === side || side === null ? <EntryNotes notes={together.notes} place={place} labels={fieldLabels} /> : null);
+  const under = together.notes.any || !together.notes.read || together.notes.writing.has(NEW_ON_ENTRY) ? memos('under') : null;
   const refusedTitle = titleField && refusedByKey.get(titleField.key);
   const header = workspace ? (
     <>
@@ -736,6 +759,7 @@ export function EntryForm({
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
         <CopiedProvider value={copied}>
+        <NotesProvider value={together.notes}>
         {browserTitle}
         <FormKeys onSave={askSave} />
         {/* WR-17, WR-10: what a publish asks first, whichever of this entry's controls it was pressed in. */}
@@ -779,10 +803,16 @@ export function EntryForm({
                 }
               : undefined
           }
+          here={present(together.present)}
+          lastSaved={together.lastSaved}
+          memos={frame === 'entry' ? memos('column') : null}
+          // The column has the card's own button, and so has the card under the title.
+          note={{ offered: side !== 'column' && under === null, write: () => together.notes.start({ field: null }), made: together.notes.made, returnFocus: together.notes.returnFocus }}
           sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
         {/* WR-05: under the bar, not in it, so the bar over the form stays one row (entry.css says which of the two shows). */}
         {ready ? <ReadinessLine readiness={ready} place="under" open={readyOpen} onOpenChange={setReadyOpen} /> : null}
+        <NotesSaid notes={together.notes} />
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />
@@ -814,6 +844,7 @@ export function EntryForm({
                 ) : null}
               </div>
             )}
+            {under}
             {sections.map((part, i) => (
               <FormPart key={i} part={part} index={i} columns={columns} lists={part.keys.length === 1 && isListNamed(fieldsByKey.get(part.keys[0]!), part.label)}>
                 {part.keys.map((key) => field(key, part))}
@@ -822,6 +853,7 @@ export function EntryForm({
           </form>
           {uses === undefined ? null : <EntryUses uses={uses} />}
         </div>
+        </NotesProvider>
         </CopiedProvider>
       </LeavingProvider>
     </EditorTenantProvider>
