@@ -15,7 +15,7 @@ const rpc = vi.hoisted(() => vi.fn());
 const requestUnpublishAction = vi.hoisted(() => vi.fn(async () => ({ requestId: '00000000-0000-4000-8000-0000000000d7' })));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },

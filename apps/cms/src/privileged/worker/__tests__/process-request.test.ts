@@ -285,6 +285,27 @@ describe('processRequestById', () => {
     expect(console.error).toHaveBeenCalledWith('[cms-alert] publish_request.failed', expect.objectContaining({ requestId: 'r1' }));
   });
 
+  // Decision 113.1: the sweep asked in the name of an editor who has since lost access. Nobody is looking.
+  it('alerts when a request a set time made is refused, and only then', async () => {
+    const at = '2027-01-05T10:00:00+00:00';
+    const refuse = (row: Record<string, unknown>) => {
+      handlers = {
+        worker_claim_request: () => ({ data: { ...claimed({ action: 'unpublish' }), ...row } }),
+        worker_read_request: () => ({ data: read({ action: 'unpublish' }) }),
+        worker_commit_unpublish: () => ({ data: 'rejected' }),
+        worker_record_alert: () => ({}),
+        worker_request_error: () => ({ data: { code: 'forbidden' } }),
+      };
+    };
+    refuse({ scheduled_for: null });
+    expect((await processRequestById('r1')).status).toBe('rejected');
+    expect(called('worker_record_alert')).toEqual([]);
+
+    refuse({ scheduled_for: at });
+    expect((await processRequestById('r1')).status).toBe('rejected');
+    expect(called('worker_record_alert')).toEqual([{ fn: 'worker_record_alert', args: expect.objectContaining({ p_event: 'publish_request.schedule_rejected', p_details: expect.objectContaining({ entryId: 'e1', scheduledFor: at }) }) }]);
+  });
+
   it('still returns failed when the alert cannot be recorded', async () => {
     handlers = {
       worker_claim_request: () => ({ data: claimed({ attempts: 5 }) }),

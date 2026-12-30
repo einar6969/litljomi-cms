@@ -9,6 +9,7 @@ import { callRpc } from '../worker/rpc';
 import { claimMail, mailCanBeSent, sendEditorMail, type MailDeps, type MailOutcome } from './editor-mail';
 import { helpReceiptMail } from './help-mail';
 import { mailIsDue, publishMail, publishMailState, type PublishMailKind } from './publish-mail';
+import { withdrawalMail } from './withdrawal-mail';
 
 /** Mails the step sends in one sweep at most; it also stops at the first the mail service does not take. */
 export const MAILS_PER_SWEEP = 5;
@@ -61,11 +62,15 @@ const dueRows = z.object({
   receipts: z.array(z.object({ subject_id: z.uuid() })),
 });
 
+/** Withdrawals an editor had set a time for, that did not go through (decision 113.1). */
+const withdrawalRows = z.array(z.object({ request_id: z.uuid(), outcome: z.enum(['failed', 'unconfirmed']) }));
+
 export type DueMailOptions = Partial<Pick<MailDeps, 'now' | 'send' | 'config' | 'raise'>> & { runDeadline?: number };
 
 /**
  * The sweep's mail step (decision 113, point 3; architecture §8.4): sends the publish mails that are due
- * (publish-mail.ts), and tries again the mails whose sending failed, the receipts of requests for help
+ * (publish-mail.ts), those about a withdrawal set in advance that did not go through (withdrawal-mail.ts),
+ * and tries again the mails whose sending failed, the receipts of requests for help
  * among them. **Never throws,** and nothing here is a failed step of the sweep: a failure is logged, and a
  * mail given up on raises its own alert (editor-mail.ts).
  *
@@ -114,8 +119,17 @@ export async function sendDueMails(db: SupabaseClient, options: DueMailOptions =
       tried += 1;
       if (!goOn(await sendEditorMail(deps, claim, () => helpReceiptMail(claim.tenantName)))) return;
     }
+    if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+    const withdrawals = withdrawalRows.parse(await callRpc(db, 'editor_mail_withdrawals_due', { p_now: new Date(deps.now()).toISOString(), p_limit: MAILS_LISTED }));
+    for (const { request_id, outcome } of withdrawals) {
+      if (tried >= MAILS_PER_SWEEP || outOfTime()) return;
+      const claim = await claimMail(deps, 'withdrawal_failed', request_id);
+      if (claim === null) continue;
+      tried += 1;
+      if (!goOn(await sendEditorMail(deps, claim, () => withdrawalMail(outcome, claim, origin)))) return;
+    }
   } catch (error) {
-    if (isMissingFunction(error)) console.warn('[editor-mail] skipped, the database has no api.editor_mail_due yet');
+    if (isMissingFunction(error)) console.warn('[editor-mail] skipped, the database lacks a function it reads');
     else console.error('[editor-mail] the step failed:', error instanceof Error ? error.name : 'unknown error', failureCodeOf(error));
   }
 }

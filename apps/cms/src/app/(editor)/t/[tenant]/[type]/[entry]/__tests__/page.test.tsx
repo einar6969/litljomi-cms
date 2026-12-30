@@ -230,7 +230,7 @@ describe('the entry page', () => {
   it("asks the tenant's switches for automatic releases and for sending again once each, with the form, and gives the form their answers", async () => {
     state.feature = { data: true, error: null };
     let html = await render();
-    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`, `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`]);
     expect(html).toContain('data-auto-releases="true"');
     // „Reyna aftur“ at the site line only where the switch `send_again` is on (stage 6).
     expect(html).toContain('data-send-again="true"');
@@ -240,7 +240,7 @@ describe('the entry page', () => {
       state.feature = feature;
       state.log = [];
       html = await render();
-      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(2);
+      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(3);
       expect(html).toContain('data-auto-releases="false"');
       expect(html).toContain('data-send-again="false"');
     }
@@ -256,12 +256,13 @@ describe('the entry page', () => {
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     // Then the history, the publishing state, the replaced drafts, the switches and the entries that refer to this one, and nothing else.
-    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:copy_check_list', 'from:entry_note_list', 'from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
+    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:copy_check_list', 'from:entry_note_list', 'from:entry_schedule_list', 'from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
       `rpc:entry_detail_by_id:${ENTRY_ID}`,
       `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,
       `rpc:feature_enabled:shared_releases,${TENANT.id}`,
       `rpc:feature_enabled:send_again,${TENANT.id}`,
+      `rpc:feature_enabled:scheduled_withdrawal,${TENANT.id}`,
       `rpc:entry_uses:${ENTRY_ID}`,
     ]);
   });

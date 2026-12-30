@@ -619,7 +619,7 @@ describe('the pills', () => {
     ['failed validation', ended('y', { status: 'failed_validation' }), invalid],
     ['failed', ended('y', { status: 'failed' }), t.publish.failed],
     ['rejected', ended('y', { status: 'rejected' }), t.publish.rejected],
-    ['an unpublish that failed', ended('y', { action: 'unpublish', status: 'failed' }), t.publish.failed],
+    ['an unpublish that failed', ended('y', { action: 'unpublish', status: 'failed' }), t.publish.failedUnpublish],
   ])('shows a published entry whose latest request %s as that failure, never green', (_name, failure, label) => {
     const status = ok(summarizeStatus([row({ entry_id: 'x' }), failure]));
     expect(entryPill({ id: 'y', status: 'published' }, status)).toEqual({ label, tone: 'error' });

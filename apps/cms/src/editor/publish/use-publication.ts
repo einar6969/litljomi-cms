@@ -207,6 +207,8 @@ export type Publication = {
   unpublishNow: () => Promise<void>;
   /** Asks for what is published to be delivered again and proven, at the published version this page knows. */
   redeliverNow: () => Promise<void>;
+  /** Reads the entry's state again: something this page did not ask for may have changed it (a set time that came). */
+  readAgain: () => void;
 };
 
 /**
@@ -589,6 +591,13 @@ export function usePublication({
     setSeen({ label: shownLabel, draw: shownLabel === t.publish.live && seen.label !== null });
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
+  const readAgain = useCallback(() => {
+    // Whatever request the view has now is the one to show, not only this page's own last one.
+    awaitingRef.current = null;
+    setAwaiting(null);
+    setAwaitingAction(null);
+    setPollRun((n) => n + 1);
+  }, []);
   const unpublishNow = useCallback(async () => {
     if (entryId !== null) await send(() => unpublish(entryId), null, null, 'unpublish');
   }, [send, unpublish, entryId]);
@@ -637,5 +646,6 @@ export function usePublication({
     dismissQuestion,
     unpublishNow,
     redeliverNow,
+    readAgain,
   };
 }

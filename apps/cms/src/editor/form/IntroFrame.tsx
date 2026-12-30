@@ -9,8 +9,10 @@ import { Notice } from '@/ui/Notice';
 import type { Controls } from '../publish/controls';
 import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
+import type { Scheduling } from '../publish/use-schedule';
 import { PublicationState } from './EditorBar';
 import type { HistoryFrame } from './RevisionHistory';
+import { ScheduleLine } from './Unpublish';
 
 type Props = {
   /** The heading's id, which names the section. */
@@ -34,7 +36,8 @@ type Props = {
   toPublish: boolean;
   preview: PreviewOptions;
   history: (frame: HistoryFrame) => ReactNode;
-  unpublishQuestion: (close: () => void) => ReactNode;
+  scheduling: Scheduling;
+  unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   notes: ReactNode;
   entryId: string;
   /** The form, and what it has to say. */
@@ -47,7 +50,7 @@ type Props = {
  * something to publish (`toPublish`), in room that is already there, and the rest is behind „Meira“.
  * „Birta …“ and „Taka af vef…“ wait only while a request is being sent or not yet committed.
  */
-export function IntroFrame({ id, name, publish, publication, settled, save, blocked, toPublish, preview, history, unpublishQuestion, notes, entryId, children }: Props) {
+export function IntroFrame({ id, name, publish, publication, settled, save, blocked, toPublish, preview, history, scheduling, unpublishQuestion, notes, entryId, children }: Props) {
   const [open, setOpen] = useState<'history' | 'unpublish' | null>(null);
   const menuWrap = useRef<HTMLSpanElement>(null);
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
@@ -79,6 +82,7 @@ export function IntroFrame({ id, name, publish, publication, settled, save, bloc
           {notes}
         </div>
       ) : null}
+      <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={() => setOpen('unpublish')} />
       {children}
       {/* After the text, so Tab goes from what was written to what sends it, and to „Meira“ last, as they stand. */}
       {toPublish ? (

@@ -46,7 +46,7 @@ vi.mock('@/lib/worker-trigger', () => ({
 }));
 
 const { contentHash } = await import('@litljomi/cms-schema');
-const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction } = await import('../publish-actions');
+const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction, scheduleUnpublishAction, unscheduleUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REQUEST = '00000000-0000-4000-8000-0000000000d1';
@@ -381,6 +381,53 @@ describe('requestUnpublishAction', () => {
     state.rpc.request_unpublish = { error: { code: 'P0001', message: 'not_published' } };
     await expect(requestUnpublishAction(ENTRY)).resolves.toEqual({ error: 'not_published' });
     expect(state.after).toEqual([]);
+  });
+});
+
+// Decision 113.1: the database holds the time and the sweep acts on it; here nothing is requested.
+describe('a set time to leave the site', () => {
+  const AT = '2027-01-05T10:00+00:00';
+
+  it('sets it with the editor\'s session, answers the time as it was stored, and triggers nothing', async () => {
+    state.rpc.schedule_unpublish = { data: '2027-01-05T10:00:00+00:00' };
+    await expect(scheduleUnpublishAction(ENTRY, AT)).resolves.toEqual({ at: '2027-01-05T10:00:00+00:00' });
+    expect(state.calls).toEqual([{ name: 'schedule_unpublish', args: { p_entry_id: ENTRY, p_due_at: AT } }]);
+    expect(state.after).toEqual([]);
+  });
+
+  it('refuses anything but an entry\'s id and a time to the minute with its offset, before any call', async () => {
+    for (const [id, at] of [['x', AT], [ENTRY, ''], [ENTRY, '2027-01-05'], [ENTRY, '2027-01-05T10:00'], [ENTRY, 'infinity'], [ENTRY, null]] as const) {
+      await expect(scheduleUnpublishAction(id as string, at as string)).resolves.toEqual({ error: 'invalid' });
+    }
+    await expect(unscheduleUnpublishAction('x')).resolves.toEqual({ error: 'invalid' });
+    expect(state.calls).toEqual([]);
+  });
+
+  it('says why the database refused', async () => {
+    const cases: [Answer, string][] = [
+      [{ error: { code: 'P0001', message: 'due_past' } }, 'past'],
+      [{ error: { code: 'P0001', message: 'due_far' } }, 'far'],
+      [{ error: { code: 'P0001', message: 'feature_off' } }, 'off'],
+      [{ error: { code: 'P0001', message: 'not_published' } }, 'not_published'],
+      [{ error: { code: 'P0001', message: 'tenant_inactive' } }, 'tenant_inactive'],
+      [{ error: { code: 'P0001', message: 'not_found' } }, 'error'],
+      [{ error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 }, 'auth'],
+    ];
+    for (const [answer, code] of cases) {
+      state.rpc.schedule_unpublish = answer;
+      await expect(scheduleUnpublishAction(ENTRY, AT)).resolves.toEqual({ error: code });
+    }
+  });
+
+  it('cancels it, and tells a cancelling from nothing having waited', async () => {
+    state.rpc.unschedule_unpublish = { data: true };
+    await expect(unscheduleUnpublishAction(ENTRY)).resolves.toEqual({ cancelled: true });
+    state.rpc.unschedule_unpublish = { data: false };
+    await expect(unscheduleUnpublishAction(ENTRY)).resolves.toEqual({ cancelled: false });
+    expect(state.calls.map((call) => call.name)).toEqual(['unschedule_unpublish', 'unschedule_unpublish']);
+    state.user = null;
+    await expect(unscheduleUnpublishAction(ENTRY)).resolves.toEqual({ error: 'auth' });
+    await expect(scheduleUnpublishAction(ENTRY, AT)).resolves.toEqual({ error: 'auth' });
   });
 });
 

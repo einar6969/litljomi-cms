@@ -317,7 +317,7 @@ export const is = {
       removeFailed: 'Ekki tókst að fjarlægja minnispunktinn. Reyndu aftur.',
       signedOut: 'Innskráningin er útrunnin. Skráðu þig inn aftur í nýjum flipa og reyndu svo aftur hér.',
       notRead: 'Ekki tókst að sækja minnispunkta.',
-      // After the last of the 200 due notes the start page lists. Not yet approved: Einar reads it with the release.
+      // After the last of the 200 due notes the start page lists. Approved by Einar with Release 1 (2026-12-30).
       more: 'Hér komast ekki allir minnispunktar fyrir. Fleiri birtast þegar þú fjarlægir minnispunkt eða færir dagsetningu hans.',
     },
     review: {
@@ -1109,6 +1109,34 @@ export const is = {
     // Phase C copy batch (DRAFT): Birta while a request is on its way.
     publishing: 'Birtir…',
     cancel: 'Hætta við',
+    // Phase V, Release 2 (decision 118): a set time to leave the site. The words promise minutes, never a
+    // moment, and nothing here says that the entry has left: that is the site's own proof (§7.4).
+    schedule: {
+      when: 'Hvenær?',
+      now: 'Núna',
+      later: 'Síðar',
+      at: 'Dagur og tími',
+      help: 'Íslenskur tími. Færslan fer af vefnum innan nokkurra mínútna frá þessum tíma.',
+      set: 'Vista tímann',
+      leaves: 'Fer af vef {when}',
+      leaving: 'Fer af vef á næstu mínútum',
+      change: 'Breyta tíma',
+      cancel: 'Hætta við',
+      cancelNamed: 'Hætta við að taka færsluna af vef {when}',
+      setSaid: 'Færslan fer af vef {when}.',
+      cancelledSaid: 'Hætt var við. Færslan verður áfram á vefnum.',
+      empty: 'Veldu dag og tíma.',
+      past: 'Þessi tími er liðinn. Veldu tíma sem er fram undan.',
+      far: 'Veldu tíma innan fimm ára.',
+      off: 'Ekki er hægt að velja tíma eins og er.',
+      failed: 'Ekki tókst að vista tímann. Reyndu aftur.',
+      cancelFailed: 'Ekki tókst að hætta við. Reyndu aftur.',
+      notRead: 'Ekki tókst að sækja hvort færslan á að fara af vef síðar.',
+      // The start page's list of what waits, and in the history beside a withdrawal that was set.
+      agenda: 'Á dagskrá',
+      agendaNotRead: 'Ekki tókst að sækja hvað er á dagskrá.',
+      ahead: 'tími valinn fyrir fram',
+    },
     none: 'Ekki birt',
     inProgress: 'Í birtingu…',
     revalidated: 'Bíður eftir vefnum',
@@ -1131,6 +1159,9 @@ export const is = {
     superseded: 'Færslunni var breytt eftir að þú ýttir á Birta. Birtu aftur.',
     rejected: 'Ekki heimilt að birta',
     failed: 'Birting mistókst. Reyndu aftur síðar.',
+    // Release 2 of Phase V: the same two for a withdrawal, which nobody may be looking at when its time comes.
+    rejectedUnpublish: 'Ekki heimilt að taka færsluna af vef',
+    failedUnpublish: 'Ekki tókst að taka færsluna af vef. Hún er þar enn.',
     deliveryFailed: 'Birting á vef mistókst',
     // Phase V, increment 1 (approved by Einar 2026-12-29), OB-05: said only once the system has
     // given up (24 hours of retries, privileged/worker/deliver.ts) or left the entry out of a release, so it

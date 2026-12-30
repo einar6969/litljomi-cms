@@ -88,7 +88,7 @@ export function isStale(reviewed: Reviewed, months: number, now: Date): boolean 
 }
 
 /** The most „Bíður þín“ opens with of each kind (117.10); all of it is behind the card's one „Sýna allar“. */
-export const SHOWN = { notes: 3, stale: 3, changes: 3 } as const;
+export const SHOWN = { notes: 3, stale: 3, changes: 3, agenda: 3 } as const;
 /** The most it ever lists of a kind. */
 export const LISTED = 50;
 /** Due notes are read and listed further, since they are to stay until resolved (117.12). Past this the longest due stand, and a line says that more are waiting. */

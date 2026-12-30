@@ -16,6 +16,7 @@ import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
+import { Agenda } from './Agenda';
 import { Changes } from './Changes';
 import { UnreadLine, WaitingLine } from './WaitingLine';
 import { WhoAndWhen } from './Who';
@@ -133,7 +134,8 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
 
 /**
  * The start page of I.2 (Einar, 2026-12-18): the greeting and the site's state in one sentence, „Ný
- * færsla“; then everything that waits for the editor, when anything does, and what others have changed
+ * færsla“; then everything that waits for the editor, when anything does, what is set to happen by itself
+ * (decision 113.1), and what others have changed
  * since their last visit (decision 117); then the figures and the most visited pages (where the module
  * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
@@ -269,6 +271,8 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
           )}
         </section>
       ) : null}
+
+      <Agenda agenda={together.agenda} peoplePromise={peoplePromise} tenantSlug={tenantSlug} structure={structure} showAll={showAll} now={now} />
 
       <Changes changes={together.changes} thumbs={together.changeThumbs} status={overview.status} peoplePromise={peoplePromise} tenantSlug={tenantSlug} structure={structure} typeLabel={typeLabel} showAll={showAll} now={now} />
 

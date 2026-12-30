@@ -60,8 +60,10 @@ async function entriesById(client: SupabaseClient, tenantId: string, ids: readon
   return { ok: true, value: found };
 }
 
+export type WithEntry<T> = { item: T; entry: OverviewEntry };
+
 /** What `items` are about, beside each; one whose entry is gone meanwhile is left out. */
-async function withEntries<T extends { entry_id: string }>(client: SupabaseClient, tenantId: string, items: Read<T[]>): Promise<Read<{ item: T; entry: OverviewEntry }[]>> {
+export async function withEntries<T extends { entry_id: string }>(client: SupabaseClient, tenantId: string, items: Read<T[]>): Promise<Read<WithEntry<T>[]>> {
   if (!items.ok) return items;
   const entries = await entriesById(client, tenantId, items.value.map((item) => item.entry_id));
   if (!entries.ok) return entries;

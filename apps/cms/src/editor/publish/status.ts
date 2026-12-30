@@ -173,11 +173,11 @@ export function displayState(row: PublicationStatusRow, options: DisplayOptions 
       if (row.action === 'publish' && row.latest_action === 'unpublish') return { label: t.publish.cancelled, tone: 'neutral' };
       return { label: t.publish.superseded, tone: 'error' };
     case 'rejected':
-      return { label: t.publish.rejected, tone: 'error' };
+      return { label: row.action === 'unpublish' ? t.publish.rejectedUnpublish : t.publish.rejected, tone: 'error' };
     case 'failed':
     default:
       // Fail closed: a status this display does not know is shown as failed, never as success.
-      return { label: t.publish.failed, tone: 'error' };
+      return { label: row.action === 'unpublish' ? t.publish.failedUnpublish : t.publish.failed, tone: 'error' };
   }
 }
 

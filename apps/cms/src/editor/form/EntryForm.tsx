@@ -27,7 +27,9 @@ import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
 import { AskFirst } from '../publish/AskFirst';
 import { usePreviewPages } from '../publish/use-preview-pages';
+import type { Schedule } from '../publish/schedule';
 import { usePublication, type Publication } from '../publish/use-publication';
+import { useSchedule } from '../publish/use-schedule';
 import { noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
 import { historyPlace, moveAddress, noteMade } from '../new-entry';
@@ -56,7 +58,7 @@ import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { NOBODY_YET, RevisionHistory, type HistoryFrame } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
-import { EntryUses, UsesLine } from './EntryUses';
+import { EntryUses } from './EntryUses';
 import { useFieldSets } from './undo';
 import { UndoLine } from './UndoLine';
 import { SaveLine, SaveWord } from './SaveLine';
@@ -67,6 +69,7 @@ import { present } from './together/Present';
 import { NEW_ON_ENTRY } from './together/use-notes';
 import { useTogether, type TogetherRead } from './together/use-together';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
+import { UnpublishQuestion } from './Unpublish';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
@@ -110,6 +113,8 @@ type Props = {
   taken?: string | null;
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
+  /** The time that waits for the entry to leave the site (decision 113.1); null for none, undefined when it was not read. */
+  initialSchedule?: Schedule | null;
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
   back?: { href: string; label: string; name: string; home?: boolean };
   /**
@@ -210,6 +215,7 @@ export function EntryForm({
   readSiteLink = entrySiteLinkAction,
   restored = null,
   initialStatus,
+  initialSchedule = null,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
   review,
@@ -458,6 +464,7 @@ export function EntryForm({
     initialSite: initialHistory?.site,
     loadSite,
   });
+  const scheduling = useSchedule({ entryId, tenantId: tenant.id, userId, offered: tenant.schedules === true, initial: initialSchedule, publication });
   // The pages „Forskoða“ offers beside the first: of the saved draft, whose date may have moved it.
   const beside = usePreviewPages({
     entryId,
@@ -677,7 +684,10 @@ export function EntryForm({
         onReadReplaced={() => void readReplaced(entryId)}
       />
     ),
-    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} />,
+    scheduling,
+    unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => (
+      <UnpublishQuestion publication={publication} scheduling={scheduling} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} lock={lock} />
+    ),
     notes: (
       <>
         <PublicationNotes publication={publication} refusal={refusalStrip} />
@@ -954,41 +964,6 @@ function PublicationNotes({ publication, refusal, lined = false, noted = false }
         </Notice>
       ) : null}
     </>
-  );
-}
-
-/**
- * „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus.
- * `usesOf`: the entry whose references it counts (ST-06), or null where the page doesn't show them.
- * `usesKnown`: the page's card has some.
- */
-function UnpublishQuestion({ publication, usesOf, usesKnown, blocked, close }: { publication: Publication; usesOf: string | null; usesKnown: boolean; blocked: boolean; close: () => void }) {
-  const questionId = useId();
-  // As the inline question did: it closes once the entry is no longer published.
-  const { published } = publication;
-  useEffect(() => {
-    if (!published) close();
-  }, [published, close]);
-  return (
-    <div className="dlg-ask" role="group" aria-labelledby={questionId}>
-      <p id={questionId}>{t.publish.unpublishConfirm}</p>
-      {usesOf === null ? null : <UsesLine entryId={usesOf} known={usesKnown} />}
-      <div className="dlg-acts">
-        <Button onClick={close} data-autofocus="">
-          {t.publish.cancel}
-        </Button>
-        <Button
-          variant="danger"
-          disabled={blocked || publication.publishing}
-          onClick={() => {
-            void publication.unpublishNow();
-            close();
-          }}
-        >
-          {t.publish.unpublishConfirmButton}
-        </Button>
-      </div>
-    </div>
   );
 }
 

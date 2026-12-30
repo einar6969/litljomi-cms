@@ -82,6 +82,8 @@ type ClaimedRow = {
   error: unknown;
   draft_version: number | null;
   attempts: number;
+  /** When the sweep made the request for an editor who had set the time (decision 113.1); null when one asked. */
+  scheduled_for?: string | null;
 };
 
 /** A row the claim returned: its id is set. */
@@ -192,6 +194,11 @@ async function processClaimed(db: SupabaseClient, row: ClaimedRequest, originals
     read = await callRpc<WorkerRead>(db, 'worker_read_request', { p_request_id: row.id });
     const result = await commitAs(db, row, read, originals);
     if (result.status !== 'committed' && result.errors === undefined) await addRecordedErrors(db, row.id, result);
+    // Nobody is there to see a refusal of what the clock asked for: the editor who set the time has lost
+    // access, or the tenant was suspended just then. The entry is still on the site, so the operator is told.
+    if (result.status === 'rejected' && row.scheduled_for) {
+      await alert('publish_request.schedule_rejected', { tenantId: row.tenant_id, requestId: row.id, entryId: row.entry_id, action: row.action, scheduledFor: row.scheduled_for, errors: result.errors });
+    }
     return { ...outcomeOf(read), ...result };
   } catch (error) {
     // forbidden or not_found from a commit or a rejection: another run re-claimed the request and

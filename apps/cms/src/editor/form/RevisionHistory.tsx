@@ -13,6 +13,7 @@ import type { HistoryCursor, HistoryItem, HistoryPage } from '../history';
 import { isSingular } from '../overview';
 import { siteTime, versionTime } from '../publish/controls';
 import type { PublicationStatusRow } from '../publish/status';
+import { loadSetAhead } from '../publish/use-schedule';
 import type { ReplacedDraft } from '../replaced';
 import type { FieldDescriptor } from './descriptors';
 import { foldHistory, lastConfirmed, newestState, onSiteLines, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
@@ -54,6 +55,7 @@ type Props = HistoryFrame &
     loadOlder: (before: HistoryCursor) => Promise<HistoryPage>;
     onOlder: (before: HistoryCursor, page: HistoryPage) => void;
     readPublishers?: typeof loadPublishers;
+    readSetAhead?: typeof loadSetAhead;
     /** The drafts that something else replaced and that are still kept, the latest first (§5.5). */
     replaced?: readonly ReplacedDraft[];
     /** Reads them again, as the panel opens: a colleague may have replaced one since the page was read. */
@@ -63,6 +65,23 @@ type Props = HistoryFrame &
 
 const h = t.editor.history;
 const NONE: readonly ReplacedDraft[] = [];
+
+/** The entry's requests that were set beforehand, read once there is a withdrawal to say it of. A read that fails says nothing. */
+function useSetAhead(entryId: string, asked: boolean, load: typeof loadSetAhead): ReadonlySet<string> {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!asked) return;
+    let live = true;
+    load(entryId).then(
+      (found) => live && setIds(found),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [entryId, asked, load]);
+  return ids;
+}
 
 /**
  * „Fyrri útgáfur“ (decision 111; spec §5.5): the entry's versions and withdrawals, newest first, by what
@@ -79,7 +98,7 @@ const NONE: readonly ReplacedDraft[] = [];
  */
 export function RevisionHistory({
   sub, onClosed, returnFocus, tenantSlug, entryId, fields, settle, unsaved, blocked, publishing, onRestored, onFetchField,
-  userId, history, request, siteRow, version, people, onPeople, loadOlder, onOlder, readPublishers = loadPublishers, replaced = NONE, onReadReplaced, onTaken,
+  userId, history, request, siteRow, version, people, onPeople, loadOlder, onOlder, readPublishers = loadPublishers, readSetAhead = loadSetAhead, replaced = NONE, onReadReplaced, onTaken,
 }: Props) {
   const now = new Date();
   const items = history.pages.flatMap((page) => page.items);
@@ -116,6 +135,9 @@ export function RevisionHistory({
     if (name === null) return '\u00a0';
     return item.action === 'publish' ? h.publishedBy.replace('{name}', () => name) : name;
   };
+  // A withdrawal the clock asked for, in the name of whoever had set the time: they may not have been here then.
+  const setAhead = useSetAhead(entryId, items.some((item) => item.action === 'unpublish'), readSetAhead);
+  const whoAndHow = (item: HistoryItem): string => (setAhead.has(item.id) ? `${who(item)}, ${t.publish.schedule.ahead}` : who(item));
 
   const list = useRef<HTMLElement>(null);
   /** A row's own control; a withdrawal's row, which has none, takes the focus itself. */
@@ -226,7 +248,7 @@ export function RevisionHistory({
                         key={row.item.id}
                         row={row}
                         fields={fields}
-                        who={who}
+                        who={whoAndHow}
                         state={row === rows[0] ? state : null}
                         confirmed={row === rows[1] ? confirmedBefore : null}
                         onSite={onSite.get(row.item.id) ?? null}

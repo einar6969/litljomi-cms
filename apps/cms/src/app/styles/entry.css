@@ -1447,6 +1447,27 @@
     margin-top: 8px;
   }
 
+  /* „Fer af vef 5. jan. kl. 10:00“ (Unpublish.tsx): a set time, under what the site shows now. Empty, it
+     holds only what a screen reader is told, and takes no room. */
+  .pub-when {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+
+  .pub-when:focus {
+    outline: none;
+  }
+
+  .pub-when[data-empty] {
+    position: absolute;
+  }
+
+  .pub-when-t {
+    margin: 0;
+    color: var(--ink);
+    font: 500 13px/18px var(--body);
+  }
+
   /* „Afrita slóð“ and „Deila“ under a confirmed site line (SiteShare): quiet, their words in line with
      the line's own. */
   .pub-share {

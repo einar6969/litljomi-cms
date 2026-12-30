@@ -5,6 +5,10 @@
 //      one alert each (api.worker_fail_stale_releases), so they no longer block their tenant's
 //      builds; their requests are in no release, so step 2 builds them once the tenant's next build
 //      attempt is due (M3-02).
+//   0b. Withdrawals whose set time has come (decision 113.1; api.worker_fire_schedules) each become an
+//      ordinary request in the name of the editor who set the time, at most SCHEDULES_PER_SWEEP per
+//      sweep, by the database's clock. Just before step 1, which processes them like any other. What is
+//      not made in one sweep still waits for the next: nothing is dropped for being late.
 //   1. Pending requests (and validating ones whose claim is older than 5 minutes) are processed.
 //   1b. The alert of §7.4: one `delivery.withdrawal_unconfirmed` per release and site that has not
 //      confirmed a withdrawing release, the tenant's latest, an hour after it
@@ -127,6 +131,9 @@ export const STALE_RELEASE_SECONDS = 420;
 export const SHARED_STATE_QUIET_SECONDS = 30;
 export const SHARED_STATE_MAX_WAIT_SECONDS = 120;
 export const SHARED_STATE_MIN_INTERVAL_SECONDS = 60;
+
+/** Set times made into requests per sweep at most (step 0b); the database allows 1 to 200. */
+export const SCHEDULES_PER_SWEEP = 50;
 
 /** Trash items purged per sweep at most (step 6); the database allows 1 to 100. */
 export const TRASH_PURGE_PER_SWEEP = 50;
@@ -263,6 +270,7 @@ export async function alertUnconfirmedWithdrawals(db: SupabaseClient, options: D
 /** The sweep's steps as `worker.step_failed` names them, with the wording of the log line. */
 const STEP_LABELS = {
   stale_releases: 'failing stale releases',
+  schedules: 'making the requests whose set time has come',
   pending_requests: 'processing pending requests',
   unconfirmed_withdrawals: 'listing unconfirmed withdrawals',
   tenants_to_release: 'listing tenants to release',
@@ -297,6 +305,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 0. Stale building releases, before anything is built.
   await failStaleReleases(db).catch(failed('stale_releases'));
+
+  // 0b. What was set to happen by now, asked for as an editor asks.
+  await callRpc(db, 'worker_fire_schedules', { p_limit: SCHEDULES_PER_SWEEP }).catch(failed('schedules'));
 
   // 1. Requests the fast path never processed (or left validating).
   await processPendingRequests().catch(failed('pending_requests'));

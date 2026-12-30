@@ -8,7 +8,7 @@ import { displayState, type PublicationStatusRow } from '../publish/status';
 const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
 vi.mock('../report-friction', () => reports);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 
 const { PublishPanel, POLL_MS } = await import('../publish/PublishPanel');
 const { FAILURE_BACKOFF_MS, FAST_FROM_MS, FAST_POLL_MS, FAST_UNTIL_MS, SLOW_FROM_MS, SLOW_POLL_MS } = await import('../publish/poll-schedule');

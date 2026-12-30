@@ -26,7 +26,7 @@ import { callRpc } from '../worker/rpc';
  * `sendEditorMail` never throws: a mail that fails must never fail what it reports. The record holds
  * no address, subject or text, and nothing here logs one.
  */
-export type MailKind = 'publish_unconfirmed' | 'publish_resolved' | 'help_request' | 'help_receipt';
+export type MailKind = 'publish_unconfirmed' | 'publish_resolved' | 'withdrawal_failed' | 'help_request' | 'help_receipt';
 
 /** A mail the database has given out, and the attempt this is. */
 export type MailClaim = { id: string; attempt: number; kind: MailKind; tenantId: string; userId: string };
@@ -98,7 +98,7 @@ const helpRow = z.discriminatedUnion('result', [
 ]);
 
 /**
- * Claims a mail whose recipient the data names: a publish's (`subjectId`: the publish request) or a
+ * Claims a mail whose recipient the data names: a publish's or a set withdrawal's (`subjectId`: the request) or a
  * receipt's (the request for help). Null when the database gives none out: already claimed, the switch
  * off, the tenant suspended, the account no longer a member, a newer request, or no such subject.
  */
