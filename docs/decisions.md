@@ -1352,7 +1352,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 117
 
-*Active. Not built yet: until each part is, the earlier text binds as it stands (113.11).*
+*Active. Built and approved to be prepared for release; the release itself is Einar's to approve. Points 15 to 19 amend 94 (a name always with its address) and 111.7 (never given when it is Litljómi's).*
 
 117. **Phase V, release 1: people and the start page, and the preview of an unfinished draft (Einar, 2026-12-30).** Einar was given the state of increments 8 to 11, five questions on increment 8, three on the preview of an unfinished draft (PP-03, the first step of increment 10), and an order for the rest of the programme, each with a recommendation. Verbatim: "I approve the proposed execution sequence, including implementing Increment 8 and PP-03 concurrently and releasing them together." "All five recommendations for Increment 8 are approved." "Regarding decision 2, the stored editorial activity must serve the editorial experience exclusively. It must not become an activity-monitoring or employee-surveillance mechanism." "I also approve the proposed implementation of TM-04 as a dated note and all three remaining decisions for PP-03." "Bring me Increment 8's design before implementing its visual surfaces, as proposed." "Keep the remaining releases subject to separate authorization, and continue recording the workflow performance measurements." The points below are the session's wording of what he approved.
 
@@ -1375,6 +1375,15 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     12. **A dated note stays on the start page after its day** until someone removes it or moves its date.
     13. **The mark on an entry changed since you last opened it is neutral,** not blue.
     14. **Review intervals on `demo` only:** staff 6 months, contact details 12, a privacy policy 12; news, projects and the home page never. DLD and TORT get none until he says so.
+
+    *Addendum, 2026-12-30 (Einar, in chat), on the built screens, the copy and five decisions put to him.* Verbatim: "I'm very happy with the built screens and the overall direction." "I approve all five decisions, with three clarifications: Confirm that the new functionality respects the existing suspension and authorization model. The 200-note limit is fine, but outstanding notes should not be silently hidden. The temporary presence rate-limiting data must not become a persistent or accessible editor activity history." On the copy: „Breytingar frá síðustu heimsókn“; "Use natural date and time phrasing, e.g. „Birkir Valsson breytti síðast í gær kl. 16:20“."; „Tenglar á færslur sem eru ekki á vefnum sjást ekki í forskoðun.“ "Otherwise, the design and copy are approved. Continue with the remaining verification and prepare the release for my approval. No additional scope is needed."
+
+    What this settles:
+    15. **A name alone,** without its email address, on a note, a last change and who has an entry open.
+    16. **„Litljómi breytti síðast“** is said where Litljómi saved a draft last.
+    17. **Whom an editor may ask about is limited** to 10 entries in ten minutes. The list this needs is temporary: deleted when its window is over, and shown to nobody.
+    18. **A suspended site's editor is closed** to notes, confirmations and visits as to everything else: its pages and every address they write through refuse. The database itself doesn't refuse them, as it doesn't refuse a draft (§4.6).
+    19. **At most 200 due notes are listed,** and the start page says so when more are waiting.
 
 ### 116
 
