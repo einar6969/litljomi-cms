@@ -3,7 +3,7 @@
 //
 // `safeFilename`, `slugBase` and `slugFits` are copies of the CMS's own (apps/cms/src/editor/upload.ts
 // and editor/server/auto-slug.ts); `inspectImage` is the CMS's (editor/server/image-metadata.ts), with
-// sharp passed in so that unit tests need no image library. A parity test in apps/cms
+// the header reader (editor/server/image-header.ts) passed in so that unit tests need no image library. A parity test in apps/cms
 // (src/editor/__tests__/import-parity.test.ts) runs both copies on the same input, so the copies must
 // not drift. The thumbnail maker is not copied: main.ts imports L2's own
 // (apps/cms/src/editor/server/thumbnail-maker.ts; import decision 2).
@@ -35,7 +35,7 @@ export interface ImageHeader {
 const MIME_BY_FORMAT: Record<string, AcceptedMime> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const isPositiveInt = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
 
-/** `inspectImage` over a header reader (sharp's `metadata()` in main.ts). */
+/** `inspectImage` over a header reader (`readImageHeader` in main.ts). */
 export function imageInspector(readHeader: (bytes: Uint8Array) => Promise<ImageHeader>): InspectImage {
   return async (bytes) => {
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES) return { ok: false, reason: 'size' };
