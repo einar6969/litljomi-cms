@@ -439,6 +439,25 @@ export const is = {
     helpLine: 'Vantar þig aðstoð?',
     helpLink: 'Hafa samband við Litljóma',
   },
+  // The weekly link check (ST-03; switch `link_check`). DRAFT, for Einar's approval, down to `checked`. The counts are
+  // said on the start page, the rest on their own page. {day}: „3. janúar“; {when}: „í gær“, „fyrir 4 dögum“.
+  links: {
+    title: 'Tenglar',
+    lede: 'Einu sinni í viku er athugað hvort tenglar í birtu efni virki.',
+    empty: 'Engir bilaðir tenglar hafa fundist.',
+    brokenCount: { one: '{n} tengill virkar ekki', many: '{n} tenglar virka ekki' },
+    repairedCount: { one: '{n} tengill er kominn í lag', many: '{n} tenglar eru komnir í lag' },
+    notRead: 'Ekki tókst að sækja stöðu tengla.',
+    broken: { title: 'Virka ekki', about: 'Það sem tengillinn vísar á finnst ekki lengur. Leiðréttu hann eða fjarlægðu í færslunni og birtu hana. Þá fer hann af listanum innan fárra mínútna.' },
+    repaired: { title: 'Komnir í lag', about: 'Þessir tenglar virka aftur. Þeir standa hér í viku.' },
+    uncertain: { title: 'Óvíst', about: 'Ekki fékkst skýrt svar og tengillinn getur vel virkað hjá gestum. Opnaðu hann til að athuga það.' },
+    inOne: 'Í færslunni',
+    inMany: 'Í færslunum',
+    since: 'Hefur ekki virkað síðan {day}',
+    videoSince: 'Myndbandið hefur ekki fundist síðan {day}',
+    worksSince: 'Komst í lag {day}',
+    checked: 'Athugað {when}',
+  },
   // A single page edited above the list it introduces (approved by Einar on 2026-12-16).
   intro: {
     none: 'Enginn inngangur enn.',

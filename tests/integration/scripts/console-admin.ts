@@ -26,7 +26,8 @@ import { closeAll, ownerQuery, withTx } from '../src/sql.ts';
 // look-history <json>, the pictures of stage 7 (e2e/look): a history and a diary with every kind of line;
 // age-review <type>, a demo type nobody has changed or confirmed for 300 days, and demo-writes, how many
 // publish requests and releases demo has, both for people.spec.ts; look-people <json|off>, the pictures of
-// increment 8: a colleague, notes, changes, stale types and the trash on demo.
+// increment 8: a colleague, notes, changes, stale types and the trash on demo; arrange-links <json>, what the weekly
+// link check would have found in a tenant (link-check.spec.ts and e2e/look): nothing is fetched.
 
 const { id } = PERSONAS.platform_admin;
 /** The workspace tenant's site for stage 6's pictures: a loopback address nothing listens at. */
@@ -162,16 +163,34 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     return { email };
   },
 
-  // A tenant's row of one of stage 6's switches, or of the form in the „Hjálp“ dialog (SV-01). Only these
-  // three, and never a row for all tenants.
+  // A tenant's row of one of stage 6's switches, or of the form in the „Hjálp“ dialog (SV-01). Only these,
+  // and never a row for all tenants.
   async 'set-switch'(arg = '') {
     const [slug, feature, state] = arg.split(':');
-    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal>:<on|off>');
+    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal', 'link_check'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal|link_check>:<on|off>');
     const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     if (!tenant) throw new Error(`no tenant ${slug}`);
     await ownerQuery('delete from cms.feature_switches where tenant_id = $1 and feature = $2', [tenant.id, feature]);
     if (state === 'on') await ownerQuery('insert into cms.feature_switches (feature, tenant_id) values ($1, $2)', [feature, tenant.id]);
     return { [feature!]: state === 'on' };
+  },
+
+  // What the link check holds of a tenant, in place of what it held: each address with its entries, its state and since how many days.
+  async 'arrange-links'(json = '') {
+    const { slug, links } = JSON.parse(json) as { slug: string; links: { address: string; state: 'broken' | 'uncertain' | 'repaired'; entries: string[]; days: number }[] };
+    const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
+    if (!tenant) throw new Error(`no tenant ${slug}`);
+    await ownerQuery('delete from cms.link_checks where tenant_id = $1', [tenant.id]);
+    for (const { address, state, entries, days } of links) {
+      await ownerQuery(
+        `insert into cms.link_checks (tenant_id, address, entry_ids, state, last_status, first_failed_at, broken_at, repaired_at, last_checked_at)
+         select $1, $2, $3::uuid[], case $4 when 'repaired' then 'works' else $4 end, case $4 when 'broken' then 404 when 'repaired' then 200 end,
+                case $4 when 'broken' then at end, case $4 when 'broken' then at + interval '20 hours' end, case $4 when 'repaired' then at end, at
+         from (select now() - make_interval(days => $5) as at) x`,
+        [tenant.id, address, entries, state, days],
+      );
+    }
+    return { arranged: links.length };
   },
 
   // The record of a tenant's requests for help and their receipts (cms.editor_mails), on the local stack:

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { Confirmations, HeldBack, StaleLines } from '@/editor/ConfirmType';
 import { EntryThumb } from '@/editor/EntryThumb';
-import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
+import { compactPillLabel, counted, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
 import { waitingLine } from '@/editor/media/alt-round';
 import { dayDistance, DUE_LISTED, LISTED, shownOf, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
@@ -154,8 +154,12 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const notesUnread = !together.due.ok || !notes.ok;
   const soon = trashSoon.ok && trashSoon.value.count > 0 && trashSoon.value.soonest ? trashLine(trashSoon.value.count, trashSoon.value.soonest, now) : null;
   const alt = missingAlt !== null && missingAlt > 0 ? waitingLine(missingAlt).replace(/\.$/, '') : null;
+  const linksUnread = !together.links.ok;
+  const { broken, repaired } = together.links.ok ? together.links.value : { broken: 0, repaired: 0 };
+  const brokenLinks = broken > 0 ? counted(broken, t.links.brokenCount) : null;
+  const repairedLinks = repaired > 0 ? counted(repaired, t.links.repairedCount) : null;
   const hasWork =
-    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null;
+    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
   const waits = waitingTotal > 0;
   // A note that has its own line below is not said twice.
   const dueShown = new Set(due.shown.map(({ item }) => item.id));
@@ -247,6 +251,13 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
             {alt ? (
               <WaitingLine id="home-alts" icon="images" href={`${base}/assets/alt`} action={p.writeAlts}>
                 <span className="home-line-title">{alt}</span>
+              </WaitingLine>
+            ) : null}
+            {linksUnread ? <UnreadLine id="home-links-unread" message={t.links.notRead} href={again} /> : null}
+            {brokenLinks || repairedLinks ? (
+              <WaitingLine id="home-links" icon="link" href={`${base}/links`} action={p.review.look}>
+                <span className="home-line-title">{brokenLinks ?? repairedLinks}</span>
+                {brokenLinks && repairedLinks ? <span className="home-line-meta">{repairedLinks}</span> : null}
               </WaitingLine>
             ) : null}
             {trashSoon.ok ? null : <UnreadLine id="home-trash-unread" message={p.trashNotRead} href={again} />}

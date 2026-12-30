@@ -2404,7 +2404,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last three have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"), and `scheduled_withdrawal` after it.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last four have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal` and `link_check` have a heading each, after section 13.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2417,6 +2417,7 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `publish_mail` | The sweep mails an editor whose publish a site has still not confirmed an hour after its commit, and once more when the site confirms it (§7.4) | Nothing is listed or claimed (`feature_off`), so nothing is sent. Mails already sent stay sent; a first mail whose second was still to come gets none |
 | `help_request` | The form in „Hjálp“: a request to Litljómi's help address with its context, and a receipt to the editor (§4.4) | The form is not offered and the dialog is the address alone; a request from a page still open is refused (`feature_off`), and the form says that it could not be sent |
 | `scheduled_withdrawal` | „Síðar“ in „Taka af vef“: an editor sets when an entry leaves the site (architecture §6.1) | „Síðar“ is not offered, and `schedule_unpublish` refuses (`feature_off`). **Times already set still fire**, and can be cancelled: see "Withdrawal at a chosen time" |
+| `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
 
 What is on, read-only:
 
@@ -2648,3 +2649,29 @@ select t.slug, t.status, s.entry_id, s.due_at, s.due_at < now() - interval '10 m
 A late one in an active tenant means that the sweep's step fails (`schedules`, in the alerts and the server log). In a suspended tenant it waits, and fires at the first sweep after the tenant is active again: **read this list before reactivating one.**
 
 **To stop what waits,** taking the switch back is not enough: it only stops new times. An editor cancels a time with „Hætta við“. All of a tenant's at once is a deletion of production data, so Einar's word on the exact statement: `delete from cms.entry_schedules where tenant_id = (select id from cms.tenants where slug = '<slug>');`. The entries stay on the site, and nothing tells the editors.
+
+### The weekly link check: its switch, and stopping it
+
+**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270103110000_link_check`). It needs nothing set beforehand. From then on the server asks the addresses in the tenant's published content, from the hosting service's own addresses. `demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'link_check', id from cms.tenants where slug = 'demo';
+```
+
+For every tenant:
+
+```sql
+insert into cms.feature_switches (feature) values ('link_check');
+```
+
+**Verify:** the query under the table in section 12 lists the row. Within a few minutes the query below has a row for the tenant, `unchecked` falls to 0 at up to five addresses a minute, and the server log has `[link-check]` lines with counts. **Nothing is called broken before the next day,** since that takes two answers 20 hours apart. `/t/<slug>/links` opens.
+
+How far it is, read-only (counts, no address):
+
+```sql
+select t.slug, c.state, count(*), min(c.last_checked_at) as asked_longest_ago, max(c.last_checked_at) as asked_last from cms.link_checks c join cms.tenants t on t.id = c.tenant_id group by 1, 2 order by 1, 2;
+```
+
+`uncertain` for nearly every address means that the server's requests don't get through, not that the links fail: many sites refuse a hosting service's addresses, and those stay uncertain.
+
+**To stop it,** delete the switch's row (section 12, "The switches"): `delete from cms.feature_switches where feature = 'link_check';` for all, or with `and tenant_id = (select id from cms.tenants where slug = '<slug>')` for one tenant that has a row of its own. A row for all covers every tenant: to stop one of them, delete it and add a row for each of the others. No address is given out after that; one that is being asked already is finished within 10 s, and its result changes nothing an editor sees. The next sweep deletes the tenant's rows. No deployment is needed.
