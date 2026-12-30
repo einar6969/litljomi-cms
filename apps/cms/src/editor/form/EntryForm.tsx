@@ -31,6 +31,7 @@ import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteSavedVersion, noteVersion } from '../seen-versions';
 import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
 import { historyPlace, moveAddress, noteMade } from '../new-entry';
+import { UntilSaved } from '../ConfirmType';
 import { leftStore, type LeftSaid } from '../left-unsaved';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
@@ -761,6 +762,8 @@ export function EntryForm({
   const memos = (place: 'column' | 'under') => (place === side || side === null ? <EntryNotes notes={together.notes} place={place} labels={fieldLabels} /> : null);
   const under = together.notes.any || !together.notes.read || together.notes.writing.has(NEW_ON_ENTRY) ? memos('under') : null;
   const refusedTitle = titleField && refusedByKey.get(titleField.key);
+  // „Síðast yfirfarið“ stands only until the draft is saved anew.
+  const reviewed = review ? <UntilSaved saved={saved !== null}>{review}</UntilSaved> : null;
   const header = workspace ? (
     <>
       <div ref={heading}>
@@ -770,11 +773,11 @@ export function EntryForm({
         </PageHeader>
       </div>
       <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />
-      {review}
+      {reviewed}
     </>
   ) : frame === 'page' ? (
     <div ref={heading}>
-      <PageHeader title={fixedHeading ?? title}>{review}</PageHeader>
+      <PageHeader title={fixedHeading ?? title}>{reviewed}</PageHeader>
     </div>
   ) : null;
 

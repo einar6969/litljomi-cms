@@ -9,7 +9,7 @@ import { t } from '@/i18n/is';
 vi.mock('next/link', () => ({ default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 const actions = vi.hoisted(() => ({ confirmTypeAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/people-actions', () => actions);
-const { Confirmations, StaleLine, TypeReviewLine } = await import('../ConfirmType');
+const { Confirmations, HeldBack, StaleLine, StaleLines, TypeReviewLine, UntilSaved } = await import('../ConfirmType');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const r = t.people.review;
@@ -78,4 +78,79 @@ it('says under a list, where the button was, that it is recorded', async () => {
   expect(actions.confirmTypeAction.mock.calls).toEqual([[{ tenant: 'acme', userId: 'u1', type: 'staff' }]]);
   expect(container.querySelector('button')).toBeNull();
   expect(document.activeElement?.textContent).toBe(r.done);
+});
+
+describe('more stale types than are shown', () => {
+  const types = ['a', 'b', 'c', 'd'].map((type) => ({ type, label: type, text: 'x', href: `/t/acme/${type}` }));
+  const card = () =>
+    render(
+      <Confirmations>
+        <ul>
+          <StaleLines tenantSlug="acme" userId="u1" types={types} limit={3} />
+        </ul>
+        <HeldBack other={false} types={types.map((item) => item.type)} limit={3}>
+          <a href="/all">allar</a>
+        </HeldBack>
+      </Confirmations>,
+    );
+  const shown = () => [...container.querySelectorAll('.home-line-title')].map((el) => el.textContent);
+  const more = () => container.querySelector('a[href="/all"]');
+
+  it('one held back moves up as a shown one is confirmed, and „Sýna allar“ goes when nothing is held back', async () => {
+    await card();
+    expect([shown(), more() !== null]).toEqual([['a', 'b', 'c'], true]);
+    await press(button('a'));
+    expect([shown(), more() !== null]).toEqual([['b', 'c', 'd'], false]);
+    for (const type of ['b', 'c', 'd']) await press(button(type));
+    expect([shown(), more()]).toEqual([[], null]);
+  });
+});
+
+describe('an editor who has moved on while the answer was coming', () => {
+  const elsewhere = () => container.querySelector<HTMLInputElement>('input')!;
+  it.each([
+    ['on the start page', <Confirmations key="s"><input /><ul>{line('staff', 'Starfsfólk')}{line('info', 'Upplýsingar')}</ul></Confirmations>],
+    ['under a heading', <div key="h"><input /><TypeReviewLine tenantSlug="acme" userId="u1" type="staff" label="Starfsfólk" text="x" /></div>],
+  ])('keeps the focus where they are, %s', async (_name, node) => {
+    let answer: (said: unknown) => void = () => undefined;
+    actions.confirmTypeAction.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await render(node);
+    button('Starfsfólk').focus();
+    await press(button('Starfsfólk'));
+    elsewhere().focus();
+    await act(async () => answer({ ok: true }));
+    expect(button('Starfsfólk')).toBeNull();
+    expect(document.activeElement).toBe(elsewhere());
+  });
+});
+
+describe('a single page’s line', () => {
+  const page = (saved: boolean) => (
+    <main>
+      <h1>Stjórn</h1>
+      <UntilSaved saved={saved}>
+        <TypeReviewLine tenantSlug="acme" userId="u1" type="staff" label="Stjórn" text="Síðast breytt fyrir 9 mánuðum" />
+      </UntilSaved>
+      <input />
+    </main>
+  );
+
+  it('stands until a save, then goes with its button and is not back', async () => {
+    await render(page(false));
+    expect(button('Stjórn')).not.toBeNull();
+    container.querySelector('input')!.focus();
+    await render(page(true));
+    expect(container.textContent).not.toContain('Síðast breytt');
+    expect(button('Stjórn')).toBeNull();
+    expect(document.activeElement?.tagName).toBe('INPUT');
+    await render(page(false));
+    expect(button('Stjórn')).toBeNull();
+  });
+
+  it('gives a focus on its button to the page’s heading', async () => {
+    await render(page(false));
+    button('Stjórn').focus();
+    await render(page(true));
+    expect(document.activeElement?.tagName).toBe('H1');
+  });
 });

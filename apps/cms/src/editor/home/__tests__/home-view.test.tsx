@@ -4,7 +4,7 @@
 // read as „nothing waits“.
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { LISTED, SHOWN, type Note, type People } from '@/editor/people';
+import { DUE_LISTED, LISTED, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
 import type { ChangedEntry, DueNote, TypeReview } from '@/editor/server/people';
 import { DRAFTS_SHOWN, WAITING_SHOWN, type TenantOverviewData } from '@/editor/server/tenant-overview';
@@ -117,9 +117,11 @@ describe('„Bíður þín“', () => {
     expect(link(page, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
   });
 
-  it(`never lists more than ${LISTED} of a kind`, async () => {
+  it(`lists due notes well past ${LISTED}, as far as ${DUE_LISTED}, since none may go missing`, async () => {
     const page = await render({ together: { due: { ok: true, value: many(LISTED + 5, (i) => due(`n${i}`)) } }, showAll: true });
-    expect(lines(page)).toHaveLength(LISTED);
+    expect(lines(page)).toHaveLength(LISTED + 5);
+    const full = await render({ together: { due: { ok: true, value: many(DUE_LISTED + 5, (i) => due(`n${i}`)) } }, showAll: true });
+    expect(lines(full)).toHaveLength(DUE_LISTED);
   });
 
   it('keeps a note that fell due long ago, with its day and author', async () => {

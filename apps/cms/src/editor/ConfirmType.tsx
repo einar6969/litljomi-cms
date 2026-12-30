@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { confirmTypeAction } from '@/app/(editor)/t/[tenant]/people-actions';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
@@ -47,25 +47,57 @@ function ConfirmButton({ label, busy, failed, confirm }: { label: string; busy: 
   );
 }
 
+/** Whether the focus is still where the button was pressed: in `line`, or nowhere. An editor who has moved on is left alone. */
+const holdsFocus = (line: HTMLElement | null) => !document.activeElement || document.activeElement === document.body || (line?.contains(document.activeElement) ?? false);
+
 /**
  * Under a list's heading: when the type was last known right, and the button, stale or not. Once confirmed it
  * says so where the button was, and takes the focus there.
  */
 export function TypeReviewLine({ tenantSlug, userId, type, label, text }: { tenantSlug: string; userId: string; type: string; label: string; text: string }) {
   const [done, setDone] = useState(false);
-  const { busy, failed, confirm } = useConfirm(tenantSlug, userId, type, () => setDone(true));
+  const line = useRef<HTMLDivElement>(null);
+  const takeFocus = useRef(false);
+  const { busy, failed, confirm } = useConfirm(tenantSlug, userId, type, () => {
+    takeFocus.current = holdsFocus(line.current);
+    setDone(true);
+  });
   const said = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (done) said.current?.focus();
+    if (done && takeFocus.current) said.current?.focus();
   }, [done]);
   return (
-    <div className="type-review">
+    <div ref={line} className="type-review">
       <Icon name="clock" />
       {/* There from the start, so that what it comes to say is announced. */}
       <span ref={said} role="status" tabIndex={-1}>
         {done ? r.done : text}
       </span>
       {done ? null : <ConfirmButton label={label} busy={busy} failed={failed} confirm={() => void confirm()} />}
+    </div>
+  );
+}
+
+/**
+ * The line of a single page, above its form: once a save has succeeded since the page was read, the content has
+ * just changed and there is nothing to confirm, so the line goes. A focus on it goes to the page's heading.
+ */
+export function UntilSaved({ saved, children }: { saved: boolean; children: ReactNode }) {
+  const line = useRef<HTMLDivElement>(null);
+  const [gone, setGone] = useState(false);
+  // While the line is still there to be asked about the focus.
+  useLayoutEffect(() => {
+    if (!saved) return;
+    if (line.current?.contains(document.activeElement)) {
+      const heading = document.querySelector<HTMLElement>('main h1');
+      heading?.setAttribute('tabindex', '-1');
+      heading?.focus();
+    }
+    setGone(true);
+  }, [saved]);
+  return gone ? null : (
+    <div ref={line} className="review-until">
+      {children}
     </div>
   );
 }
@@ -101,7 +133,7 @@ export function StaleLine({ tenantSlug, userId, type, label, text, href }: { ten
   const line = useRef<HTMLLIElement>(null);
   const { busy, failed, confirm } = useConfirm(tenantSlug, userId, type, () => {
     // Before the line goes, while its neighbours can still be found from it.
-    if (line.current) focusBeside(line.current);
+    if (line.current && holdsFocus(line.current)) focusBeside(line.current);
     confirmed(type);
   });
   if (done.has(type)) return null;
@@ -123,4 +155,21 @@ export function StaleLine({ tenantSlug, userId, type, label, text, href }: { ten
       </span>
     </li>
   );
+}
+
+export type StaleType = { type: string; label: string; text: string; href: string };
+
+/** The stale types' lines: at most `limit` of those not confirmed here, so that one held back moves up. */
+export function StaleLines({ tenantSlug, userId, types, limit }: { tenantSlug: string; userId: string; types: readonly StaleType[]; limit: number }) {
+  const { done } = useContext(Confirmed);
+  return types
+    .filter((item) => !done.has(item.type))
+    .slice(0, limit)
+    .map((item) => <StaleLine key={item.type} tenantSlug={tenantSlug} userId={userId} {...item} />);
+}
+
+/** The card's „Sýna allar“: there while something is held back, by the other kinds or by the stale types still unconfirmed. */
+export function HeldBack({ other, types, limit, children }: { other: boolean; types: readonly string[]; limit: number; children: ReactNode }) {
+  const { done } = useContext(Confirmed);
+  return other || types.filter((type) => !done.has(type)).length > limit ? children : null;
 }

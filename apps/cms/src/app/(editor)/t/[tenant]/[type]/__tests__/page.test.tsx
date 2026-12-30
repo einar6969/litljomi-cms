@@ -30,6 +30,8 @@ vi.mock('@/editor/form/EntryForm', () => ({
 vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 vi.mock('@/editor/NewEntryButton', () => ({ NewEntryButton: () => <button data-new-entry="" /> }));
 vi.mock('@/editor/OpenSingleton', () => ({ OpenSingleton: ({ type }: { type: string }) => <div data-open-singleton={type} /> }));
+vi.mock('@/editor/here', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/editor/here')>()), NoteVisit: ({ userId }: { userId: string }) => <i data-note-visit={userId} /> }));
+vi.mock('@/editor/KeptPage', () => ({ KeptPage: ({ stamp }: { stamp: string }) => <i data-kept={stamp} /> }));
 const HISTORY = { items: [{ id: 'q1', action: 'publish', revision_id: 'rev-1', at: '2026-12-21T16:31:00Z' }], next: null, site: null, draft: null };
 const rows = vi.hoisted(() => ({
   data: [] as unknown[],
@@ -160,6 +162,13 @@ beforeEach(() => {
 });
 
 describe('the entry list', () => {
+  // Decision 117.13: a list is a visit, or nothing would ever stop being new; and „back“ reads it again.
+  it('notes the reader’s visit, and has a stamp of its own at each drawing', async () => {
+    const [first, second] = [await render(), await render()];
+    expect(first).toContain('data-note-visit="u1"');
+    expect(/data-kept="([^"]+)"/.exec(first)![1]).not.toBe(/data-kept="([^"]+)"/.exec(second)![1]);
+  });
+
   // Task 31 spec-quality r1: below 768 px the table is restyled as stacked blocks (app/styles),
   // which makes some screen readers (Safari/VoiceOver) drop the table semantics. Explicit roles
   // keep them at every width.

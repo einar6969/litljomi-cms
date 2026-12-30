@@ -72,6 +72,7 @@ const load = vi.hoisted(() => ({ calls: [] as unknown[][], waiting: [] as Row[],
 vi.mock('@/editor/server/tenant-overview', () => ({
   loadTenantOverview: vi.fn(async (...args: unknown[]) => {
     load.calls.push(args);
+    (args[1] as { onListed?: (ids: string[]) => void }).onListed?.([...load.waiting, ...load.drafts].map((entry) => entry.id));
     return {
       band: { heading: 'Staðan', tag: false, lastPublished: null, viewChanges: false, siteUrl: null },
       waiting: { ok: true, value: load.waiting },
@@ -103,6 +104,7 @@ vi.mock('@/editor/server/people', () => ({
   }),
 }));
 vi.mock('@/editor/here', () => ({ NoteVisit: ({ userId }: { userId: string }) => <i data-note-visit={userId} /> }));
+vi.mock('@/editor/KeptPage', () => ({ KeptPage: ({ stamp }: { stamp: string }) => <i data-kept={stamp} /> }));
 
 const missingAlt = vi.hoisted(() => ({ calls: [] as unknown[][], answer: 2 as number | null | Error }));
 vi.mock('@/editor/server/alt-round', () => ({
@@ -174,7 +176,7 @@ describe('the tenant home', () => {
 
   it('loads under the editor client, for the resolved tenant, at one instant', async () => {
     await render();
-    expect(load.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], showWaiting: false, mediaPathOf: expect.any(Function), now: expect.any(Date) }]]);
+    expect(load.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], showWaiting: false, mediaPathOf: expect.any(Function), now: expect.any(Date), onListed: expect.any(Function) }]]);
   });
 
   it("counts the images in use that wait for an alt text, for the reminder, which opens the alt-text session", async () => {
@@ -198,6 +200,11 @@ describe('the tenant home', () => {
     expect(await render()).toContain('data-note-visit="u1"');
     expect(together.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], review: {}, mediaPathOf: expect.any(Function), now: expect.any(Date) }]]);
     expect(notes.calls).toEqual([[client, ACTIVE.id, ['e1', 'd1']]]);
+  });
+
+  it('has a stamp of its own at each drawing, by which a page Next kept is told from a new one', async () => {
+    const stamps = [await render(), await render()].map((html) => /data-kept="([^"]+)"/.exec(html!)![1]);
+    expect(stamps[0]).not.toBe(stamps[1]);
   });
 
   it('asks for the waiting entries only for the exact param', async () => {

@@ -1,11 +1,11 @@
 import type { StructureNode } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
-import { Confirmations, StaleLine } from '@/editor/ConfirmType';
+import { Confirmations, HeldBack, StaleLines } from '@/editor/ConfirmType';
 import { EntryThumb } from '@/editor/EntryThumb';
 import { compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry, type Read } from '@/editor/overview';
 import { waitingLine } from '@/editor/media/alt-round';
-import { dayDistance, namedAs, shownOf, SHOWN, type Note, type People } from '@/editor/people';
+import { dayDistance, DUE_LISTED, LISTED, namedAs, shownOf, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref, type NewEntryType } from '@/editor/structure';
@@ -141,7 +141,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const waitingRows = waiting.ok ? waiting.value : [];
   const draftRows = drafts.ok ? drafts.value : [];
   const entriesUnread = !waiting.ok || !drafts.ok;
-  const due = shownOf(together.due.ok ? together.due.value : [], SHOWN.notes, showAll);
+  const due = shownOf(together.due.ok ? together.due.value : [], SHOWN.notes, showAll, DUE_LISTED);
   const stale = shownOf(together.stale.ok ? together.stale.value : [], SHOWN.stale, showAll);
   const notesUnread = !together.due.ok || !notes.ok;
   const soon = trashSoon.ok && trashSoon.value.count > 0 && trashSoon.value.soonest ? trashLine(trashSoon.value.count, trashSoon.value.soonest, now) : null;
@@ -158,7 +158,8 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const row = (entry: OverviewEntry, draft: boolean) => (
     <WorkRow key={entry.id} row={entry} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={draft} note={noteOf(entry.id)} peoplePromise={peoplePromise} />
   );
-  const more = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0 || stale.hidden > 0);
+  const moreBesideStale = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0);
+  const staleTypes = together.stale.ok ? together.stale.value : [];
   const fewer = showAll && (showingWaiting || draftsHeld || due.shown.length > SHOWN.notes || stale.shown.length > SHOWN.stale);
   return (
     <Confirmations>
@@ -213,17 +214,17 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
               </WaitingLine>
             ))}
             {together.stale.ok ? null : <UnreadLine id="home-stale-unread" message={p.review.notRead} href={again} />}
-            {stale.shown.map(({ type, reviewed }) => (
-              <StaleLine
-                key={type}
-                tenantSlug={tenantSlug}
-                userId={userId}
-                type={type}
-                label={typeLabel(type) ?? type}
-                text={(reviewed.by === 'confirmation' ? p.review.confirmed : p.review.changed).replace('{when}', dayDistance(reviewed.on, now))}
-                href={`${base}/${encodeURIComponent(type)}`}
-              />
-            ))}
+            <StaleLines
+              tenantSlug={tenantSlug}
+              userId={userId}
+              limit={showAll ? LISTED : SHOWN.stale}
+              types={staleTypes.map(({ type, reviewed }) => ({
+                type,
+                label: typeLabel(type) ?? type,
+                text: (reviewed.by === 'confirmation' ? p.review.confirmed : p.review.changed).replace('{when}', dayDistance(reviewed.on, now)),
+                href: `${base}/${encodeURIComponent(type)}`,
+              }))}
+            />
             {missingAlt === null ? <UnreadLine id="home-alts-unread" message={p.altsNotRead} href={again} /> : null}
             {alt ? (
               <WaitingLine id="home-alts" icon="images" href={`${base}/assets/alt`} action={p.writeAlts}>
@@ -237,15 +238,19 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
               </WaitingLine>
             ) : null}
           </ul>
-          {more ? (
-            <Link href={`${base}?breytingar=1`} className="home-more">
-              {t.overview.showAll}
-            </Link>
-          ) : fewer ? (
-            <Link href={base} className="home-more">
-              {t.overview.showFewer}
-            </Link>
-          ) : null}
+          {showAll ? (
+            fewer ? (
+              <Link href={base} className="home-more">
+                {t.overview.showFewer}
+              </Link>
+            ) : null
+          ) : (
+            <HeldBack other={moreBesideStale} types={staleTypes.map(({ type }) => type)} limit={SHOWN.stale}>
+              <Link href={`${base}?breytingar=1`} className="home-more">
+                {t.overview.showAll}
+              </Link>
+            </HeldBack>
+          )}
         </section>
       ) : null}
 
