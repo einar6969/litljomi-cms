@@ -192,12 +192,12 @@ select is(tests.details('a803'), '3 true true', 'a detail changed by an earlier 
 drop trigger assets_a_probe on cms.assets;
 -- A second change while one is pending keeps the first change's time.
 select tests.act_as(tests.persona('editor_labak'));
-select lives_ok($$ select api.update_asset_text(tests.k('a802'), 'A', null, null) $$, 'a first change to a802');
+select lives_ok($$ select api.update_asset_text(tests.k('a802'), null, 'A', null) $$, 'a first change to a802');
 select tests.act_as_owner();
 create temp table first_change on commit drop as
   select details_changed_at, details_pending_since from cms.assets where id = tests.k('a802');
 select tests.act_as(tests.persona('editor_labak'));
-select lives_ok($$ select api.update_asset_text(tests.k('a802'), 'B', null, null) $$, 'a second change to a802');
+select lives_ok($$ select api.update_asset_text(tests.k('a802'), null, 'B', null) $$, 'a second change to a802');
 select tests.act_as_owner();
 select ok((select a.details_version = 3 and a.details_pending_since = f.details_pending_since
                   and a.details_changed_at > f.details_changed_at
@@ -458,7 +458,7 @@ select is(tests.outcome($$ select api.worker_settle_release_inputs(tests.k('a8f1
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.outcome($$ select api.worker_settle_release_inputs(tests.k('a8f0')) $$),
   '42501 permission denied for function worker_settle_release_inputs', 'an editor cannot settle');
-select lives_ok($$ select api.update_asset_text(tests.k('a801'), 'Aftur', 'Annar texti', 'Ljósmyndari') $$,
+select lives_ok($$ select api.update_asset_text(tests.k('a801'), 'Aftur', 'Enn annar texti', 'Ljósmyndari') $$,
   'a801 is changed again (version 8, pending)');
 select tests.act_as_owner();
 -- The release as it would be had its snapshot read a801 at 8; and a forged entry for demo's file,

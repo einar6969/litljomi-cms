@@ -1369,8 +1369,8 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     The same day Einar saw the first release's screens and copy and the second one's design, and approved both, with changes to the copy (`i18n/is.ts` holds the first release's). Verbatim: "I approve the architectural amendments to §4.5 and §4.6 and the overall visual and functional direction of both releases." "Otherwise, I approve the proposed designs and behaviour." "No further design exploration is necessary." For the second release:
     6. **What several publications came to is said as it is.** Verbatim: "Ensure that batch publication results clearly distinguish requested, pending and confirmed publications. An entry that is still „Á leiðinni“ must not be counted as confirmed published."
-    7. **Entries with only alt-text changes stand apart from those with other unpublished changes,** so nobody publishes another change by the way.
-    8. **An identical file and a file of the same name are two different things,** found and asked about separately.
+    7. **Entries with only accessibility changes** (alt text and „skrautmynd“) **stand apart from those with other unpublished changes,** so nobody publishes another change by the way. Verbatim: "Preserve the separation between entries containing only accessibility changes and entries containing other unpublished changes."
+    8. **An identical file and a file of the same name are two different things.** Verbatim: "Keep identical-file detection distinct from same-name file detection."
     9. **Copy:** „10 myndir yfirfarnar“ at the end of a round, and „Lýsing fyrir skjálesara“ over the text as it is read out.
 
 ### 115

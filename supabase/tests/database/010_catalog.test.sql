@@ -173,18 +173,19 @@ select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid
 -- (20261203100000_trash): trash_window and trash_uses for both roles,
 -- purge_refusal and purge_item for service_role only (pinned in 119_trash);
 -- and extract_text, which the text trigger calls as the invoking role, as
--- extract_refs (20261230102000_draft_text).
+-- extract_refs (20261230102000_draft_text); and image_alt_state, which the reference trigger calls
+-- in the same way (20261231110000_image_use_alts; pinned in 151).
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private'
     and p.oid not in ('private.extract_refs(jsonb)'::regprocedure, 'private.extract_text(jsonb)'::regprocedure,
-                      'private.trash_window()'::regprocedure,
+                      'private.image_alt_state(jsonb, text)'::regprocedure, 'private.trash_window()'::regprocedure,
                       'private.trash_uses(uuid, text, uuid)'::regprocedure,
                       'private.purge_refusal(text, uuid, uuid)'::regprocedure,
                       'private.purge_item(text, uuid, uuid)'::regprocedure)
     and (has_function_privilege('anon', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('service_role', p.oid, 'execute')) $$,
-  'anon, authenticated and service_role execute nothing in private except extract_refs, extract_text and the trash''s helpers');
+  'anon, authenticated and service_role execute nothing in private except extract_refs, extract_text, image_alt_state and the trash''s helpers');
 select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
      from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
      where p.oid = 'private.extract_refs(jsonb)'::regprocedure $$,

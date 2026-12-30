@@ -107,7 +107,8 @@ grant select, insert on tests.costs to authenticated, service_role;
 -- Tables, keys and grants.
 select has_table('cms', 'draft_refs', 'cms.draft_refs exists');
 select has_table('cms', 'revision_refs', 'cms.revision_refs exists');
-select columns_are('cms', 'draft_refs', array['tenant_id', 'entry_id', 'path', 'target_entry_id', 'target_asset_id'],
+select columns_are('cms', 'draft_refs', array['tenant_id', 'entry_id', 'path', 'target_entry_id', 'target_asset_id',
+    'alt_state'], -- 151_image_use_alts
   'draft_refs columns');
 select columns_are('cms', 'revision_refs', array['tenant_id', 'revision_id', 'path', 'target_entry_id', 'target_asset_id'],
   'revision_refs columns');

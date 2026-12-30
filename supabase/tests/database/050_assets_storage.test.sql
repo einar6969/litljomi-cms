@@ -46,7 +46,8 @@ select columns_are('cms', 'assets', array['id', 'tenant_id', 'original_path', 'f
     'archived_at', 'caption', 'credit', 'thumb_path', -- media library L1 (117_media_library)
     'trashed_by', -- the trash (119_trash)
     'details_version', 'details_changed_at', 'details_pending_since', -- the release record (128_release_record)
-    'display_name', 'pages', 'has_text'], -- names and PDFs' facts (150_asset_names)
+    'display_name', 'pages', 'has_text', -- names and PDFs' facts (150_asset_names)
+    'details_shown_version'], -- the version a site has reason to read (151_image_use_alts)
   'assets columns');
 select set_eq($$ select a.attname::text from pg_catalog.pg_attribute a
      where a.attrelid = 'cms.assets'::regclass and a.attnum > 0 and not a.attisdropped and a.attnotnull $$,

@@ -22,7 +22,7 @@
 --   release   #1 delivered an hour ago, read every file at version 1 and `news` at 1
 begin;
 \ir _helpers.sql
-select plan(73);
+select plan(74);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -208,6 +208,15 @@ select tests.act_as(tests.persona('editor_labak'));
 select is(tests.file_state(), '-', 'confirmed on one site, nothing checked on the other: on the site, by the one confirmation');
 select is((select p.confirmed_at from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p), tests.at(-10),
   'confirmed_at is the latest real confirmation, never a nothing_checked');
+-- The file's own alt text is on no site (20261231110000_image_use_alts): its version is not waited for.
+-- (The details' trigger is off in this file, so both numbers are set by hand; 151 has the trigger's side.)
+select tests.act_as_owner();
+update cms.assets set details_version = 3, details_shown_version = 2 where id = tests.k('a801');
+select tests.act_as(tests.persona('editor_labak'));
+select is((select p.version || '/' || coalesce(p.state, '-') || '/' || p.confirmed_at::text from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p),
+  '3/-/' || tests.at(-10)::text, 'the file''s own alt text changed since: a new version, and still on the site');
+select tests.act_as_owner();
+update cms.assets set details_version = 2, details_shown_version = null where id = tests.k('a801');
 select tests.act_as_owner();
 update cms.site_entry_proofs set status = 'nothing_checked' where site_id = tests.k('5b01');
 select tests.act_as(tests.persona('editor_labak'));
