@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
 import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
+import type { ShareCard } from '../../src/editor/share-card';
 import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
 import { expect, test } from '../support/test';
 import { LOOK_ALONE_SESSION, LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
@@ -575,6 +576,28 @@ const SCREENS: Record<string, Screen> = {
   },
 };
 
+/**
+ * „Svona birtist færslan“ (ST-01) with a card as the server would answer it: no demo site runs beside the pictures, so
+ * the answer is given here. `of` sets the picture's own size, or that there is none.
+ */
+const openShareCard = async (page: Page, of: { width: number; height: number } | null) => {
+  const src = `data:image/jpeg;base64,${(await picture(2, 'share')).toString('base64')}`;
+  const card: ShareCard = {
+    siteName: 'Kórinn',
+    title: 'Þjóðlagasmiðja í Hörpu',
+    description: 'Þrjú kvöld með kórnum og hljómsveitinni, þar sem gömul lög eru sungin og ný verða til. Allir sem vilja syngja eru velkomnir.',
+    picture: of ? { state: 'ok', ...of, src } : { state: 'none' },
+    search: {
+      title: 'Þjóðlagasmiðja í Hörpu',
+      description: of ? 'Þrjú kvöld með kórnum og hljómsveitinni, þar sem gömul lög eru sungin og ný verða til.' : null,
+      address: 'https://korinn.example/vidburdir/thjodlagasmidja',
+    },
+  };
+  await page.route('**/api/share-card', (route) => route.fulfill({ json: { card: of ? card : { ...card, description: null } } }));
+  await chooseFromMenu(page, t.shareCard.title);
+  await expect(page.getByTestId('share-card').getByRole('heading', { name: t.shareCard.searchHeading })).toBeVisible();
+};
+
 /** Brings a part of the form to the upper part of the window, clear of the bar at the top. */
 const toTop = (part: Locator) =>
   part.evaluate((el: HTMLElement) => {
@@ -644,6 +667,10 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
       await expect(page.getByTestId('ask-first')).toContainText(t.publish.askBoth);
     },
   },
+  // ST-01: the card with a picture, without one and with no description, and with a picture too small for a large card.
+  'share-card': { path: ({ help }) => `/event/${help}`, open: (page) => openShareCard(page, { width: 1600, height: 900 }) },
+  'share-card-no-picture': { path: ({ help }) => `/event/${help}`, open: (page) => openShareCard(page, null) },
+  'share-card-small-picture': { path: ({ help }) => `/event/${help}`, open: (page) => openShareCard(page, { width: 800, height: 450 }) },
   // WR-03: a video's title, the demo tenant's one text with a limit (200): near it, and past it.
   'field-limit-near': { path: ({ near }) => `/event/${near}`, open: videoTitle },
   'field-limit-over': { path: ({ over }) => `/event/${over}`, open: videoTitle },
@@ -716,6 +743,12 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   if (screen.serial) test.describe.serial(name, () => take(name, screen));
   else take(name, screen);
 }
+// SI-02: a start page where nothing waits, which says so and what was looked at. The seed's labak, which the content
+// here leaves alone.
+test.describe('quiet', () => {
+  test.use({ storageState: LOOK_ALONE_SESSION });
+  take('start-quiet', { path: '', open: (page) => expect(page.locator('.home-quiet')).toBeVisible() }, 'labak');
+});
 // Increment 8: the one editor of a site, with the word about it.
 test.describe('alone', () => {
   test.use({ storageState: LOOK_ALONE_SESSION });

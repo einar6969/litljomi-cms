@@ -2404,7 +2404,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last five have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing` and `link_check` have a heading each, after section 13.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last six have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing` and `link_check` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. No client's site has been tried: after turning one on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2419,6 +2419,7 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `scheduled_withdrawal` | „Síðar“ in „Taka af vef“: an editor sets when an entry leaves the site (architecture §6.1) | „Síðar“ is not offered, and `schedule_unpublish` refuses (`feature_off`). **Times already set still fire**, and can be cancelled: see "Withdrawal at a chosen time" |
 | `scheduled_publishing` | „Birta síðar…“ in an entry's „Meira“: an editor sets when a draft is published, and it is locked until then (architecture §6.1) | „Birta síðar…“ is not offered, and `schedule_publish` refuses (`feature_off`). **Times already set still fire,** and can be cancelled: see "Publication at a chosen time" |
 | `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
+| `share_card` | „Svona birtist færslan“ in an entry's „Meira“, where the site shows the type: the server reads the site's preview page and shows the shared link and the search result (architecture §7.5) | Not offered, and the route refuses (`feature_off`) |
 
 What is on, read-only:
 

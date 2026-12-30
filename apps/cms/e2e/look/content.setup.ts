@@ -216,6 +216,8 @@ test('content on demo', async ({ page }) => {
     alt: await event('alt', 'Þjóðdansakvöld', { program: photos() }),
   };
   writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
+  // ST-01: „Svona birtist færslan“ in an event's „Meira“.
+  await setSwitch('demo', 'share_card', true);
 
   // Increment 8: partners to go stale, events a colleague has changed and left notes on, and one for the trash.
   for (const [i, name] of ['Hljómahöllin', 'Bakaríið við höfnina', 'Vélsmiðjan'].entries()) {
