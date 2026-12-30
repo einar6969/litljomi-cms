@@ -13,7 +13,7 @@ import {
   type PreviewClaims,
 } from '../index.ts';
 import { marksIn } from '../marks.ts';
-import { PREVIEW_OPEN_COOKIE, previewIsOpen, previewOpenCookie } from '../preview-cookie.ts';
+import { PREVIEW_OPEN_COOKIE, previewIsOpen, previewOpenCookie, readPreviewMark, withPreviewMark } from '../preview-cookie.ts';
 
 const NOW = 1_800_000_000;
 // Test values only, each 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
@@ -38,7 +38,8 @@ describe('createPreviewHandler', () => {
     const t = token();
     const res = await get({ token: t, path: '/events/x' });
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe('/events/x');
+    // With what was opened, for the tab alone (`preview-tab.ts`).
+    expect(res.headers.get('location')).toBe(`/events/x#cms-preview=${ENTRY}`);
     expect(enableDraftMode).toHaveBeenCalledTimes(1);
     // The second only says that a preview is open: the page's script may read it, so it holds nothing else.
     expect(res.headers.getSetCookie()).toEqual([
@@ -154,6 +155,18 @@ describe('previewIsOpen', () => {
   });
 });
 
+describe('the mark of what was opened', () => {
+  it('stands after the fragment of the path itself, and is taken off alone', () => {
+    for (const [path, rest] of [['/events/x', ''], ['/events/x?y=1', ''], ['/events/x#dagskra', '#dagskra'], ['/x#a=1&b=2', '#a=1&b=2']] as const) {
+      const { hash } = new URL(withPreviewMark(path, ENTRY), 'https://site.example');
+      expect(readPreviewMark(hash), path).toEqual({ openedFor: ENTRY, rest });
+    }
+  });
+  it('is nothing else that a fragment may say', () => {
+    for (const hash of ['', '#', '#dagskra', '#cms-preview', '#cms-preview=', '#cms-preview=x', `#cms-preview=${ENTRY}x`, `#xcms-preview=${ENTRY}`, `#cms-preview=${ENTRY}&a=1`]) expect(readPreviewMark(hash), hash).toBeNull();
+  });
+});
+
 describe('safePreviewPath and parsePreviewSecrets', () => {
   it('keeps a path with its query and hash, normalised', () => {
     expect(safePreviewPath('/events/x?y=1#z')).toBe('/events/x?y=1#z');
@@ -230,6 +243,13 @@ describe('createCmsClient in draft mode', () => {
     expect((await c.getEntries('event')).map((e) => e.id)).toEqual([ENTRY]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('https://cms.example/api/preview/demo', { headers: { authorization: 'Bearer tok' }, cache: 'no-store', signal: expect.any(AbortSignal) });
+  });
+  it('says what the token opened, which for a link is not the entry the CMS answers with', async () => {
+    const link = '7a1c2d3e-4f50-4617-8899-aabbccddeeff';
+    const exp = Math.floor(Date.now() / 1000) + 600;
+    expect((await client(token({ entry_id: link, exp })).c.getBundle()).preview).toEqual({ ...previewed.preview, openedFor: link });
+    // Something it can't read says nothing, and no tab is ended by it.
+    expect((await client('tok').c.getBundle()).preview).toEqual(previewed.preview);
   });
   it('marks the texts the CMS names in a preview, and never in a release that has the same fields', async () => {
     const entries = { event: [{ id: ENTRY, data: { title: 'Titill', slugLike: 'a' } }] };

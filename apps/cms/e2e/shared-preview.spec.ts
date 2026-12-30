@@ -170,6 +170,53 @@ test('an answer is to the version that was seen: none before the preview is open
   expect(answers).toBe(1);
 });
 
+test('two links to one site: the tab with the older preview says that it has ended, and never shows the published page as a preview', async ({ page, browser }) => {
+  test.setTimeout(8 * 60_000);
+  await ensureDemoSite(page);
+  const tag = randomBytes(3).toString('hex');
+  const [first, second] = [`Fyrri deiling ${tag}`, `Seinni deiling ${tag}`];
+  await newDemoEvent(page, first);
+  const firstLink = await share(page);
+  await newDemoEvent(page, second);
+  const secondLink = await share(page);
+
+  const outside = await reader(browser, firstLink);
+  const context = outside.context();
+  const openIn = async (from: Page) => {
+    const opens = context.waitForEvent('page');
+    await from.getByRole('button', { name: r.open }).click();
+    return opens;
+  };
+  const older = await openIn(outside);
+  await expect(older.getByRole('heading', { name: first })).toBeVisible();
+  // What the site was told of the opening is gone from the address, and a reload is the same preview.
+  await expect(older).not.toHaveURL(/#/);
+  await older.reload();
+  await expect(older.getByRole('heading', { name: first })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(secondLink);
+  const newer = await openIn(other);
+  await expect(newer.getByRole('heading', { name: second })).toBeVisible();
+  const ended = (tab: Page) => expect(tab.getByRole('heading', { name: 'Forskoðuninni er lokið' })).toBeVisible();
+  await older.reload();
+  await ended(older);
+  await newer.reload();
+  await expect(newer.getByRole('heading', { name: second })).toBeVisible();
+  await expect(newer.locator('[data-cms-preview]')).toHaveCount(1);
+
+  // No tab could be opened, so the first is opened in the very tab that shows the second: it is what was asked for there.
+  await newer.goto(firstLink);
+  await newer.evaluate(() => {
+    window.open = () => null;
+  });
+  await newer.getByRole('button', { name: r.open }).click();
+  await expect(newer.getByRole('heading', { name: first })).toBeVisible();
+  await expect(newer).not.toHaveURL(/#/);
+  await newer.reload();
+  await expect(newer.getByRole('heading', { name: first })).toBeVisible();
+});
+
 test('on a phone the page fits, and all of it is reached by the keyboard', async ({ page, browser }) => {
   test.setTimeout(5 * 60_000);
   await ensureDemoSite(page);

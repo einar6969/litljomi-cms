@@ -1,4 +1,4 @@
-import { previewOpenCookie } from './preview-cookie.ts';
+import { previewOpenCookie, withPreviewMark } from './preview-cookie.ts';
 import { MIN_PREVIEW_SECRET_LENGTH, isUsablePreviewSecret, verifyPreviewToken } from './preview-token.ts';
 
 /**
@@ -116,7 +116,8 @@ a { color: inherit; text-underline-offset: .2em }
  * than 32 characters. Draft mode
  * is enabled only after all of that has passed. Then 307 to the path, with the token in an
  * HttpOnly, SameSite=Lax cookie that expires with the token (Secure on https), and beside it the cookie
- * that says only that a preview is open (`previewOpenCookie`). Never cached.
+ * that says only that a preview is open (`previewOpenCookie`). The path carries, as its fragment, what was
+ * opened (`withPreviewMark`, 0.5.1), which `CmsPreview` takes off again. Never cached.
  *
  * `?ended` (PREVIEW_ENDED_PATH) only says that the preview has ended: it changes nothing, so a tab
  * left on it never ends a newer preview. Its link, `?end`, leaves: draft mode off, both cookies
@@ -162,7 +163,7 @@ export function createPreviewHandler(o: {
 
     await o.enableDraftMode();
     // A relative Location: the site's own origin, whatever host the request reached it on.
-    return leaveFor(path, [
+    return leaveFor(withPreviewMark(path, claims.entry_id), [
       `${PREVIEW_COOKIE}=${token}; Path=/; Max-Age=${Math.max(0, claims.exp - nowSeconds)}; HttpOnly; SameSite=Lax${secure}`,
       `${open}=1; Path=/; SameSite=Lax${secure}`,
     ]);

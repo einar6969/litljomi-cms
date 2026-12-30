@@ -28,3 +28,22 @@ export const previewOpenCookie = (secure: boolean): string => (secure ? `__Host-
 
 /** Whether a `document.cookie` says that a preview is open, on a page served over https or not. */
 export const previewIsOpen = (cookies: string, secure: boolean): boolean => cookies.split(/;\s*/).includes(`${previewOpenCookie(secure)}=1`);
+
+/**
+ * A browser holds one preview of a site, the last one it opened, and every tab is served that one. A tab that showed
+ * another would then show that entry's published page as if it were the preview (0.5.1). So the preview route says in
+ * the address it leads to what was opened there, and the tab remembers it (`preview-tab.ts`).
+ *
+ * In the fragment: the tab that was opened is the only one that sees it, and no server, log or `Referer` is given it.
+ * A fragment the path has of its own is kept before it.
+ */
+const PREVIEW_MARK = 'cms-preview';
+const MARKED = new RegExp(`[#&]${PREVIEW_MARK}=([0-9a-f-]{36})$`);
+
+export const withPreviewMark = (path: string, openedFor: string): string => `${path}${path.includes('#') ? '&' : '#'}${PREVIEW_MARK}=${openedFor}`;
+
+/** What a `location.hash` says was opened, and the fragment without it; null when it says nothing. */
+export function readPreviewMark(hash: string): { openedFor: string; rest: string } | null {
+  const found = MARKED.exec(hash);
+  return found ? { openedFor: found[1]!, rest: hash.slice(0, found.index) } : null;
+}

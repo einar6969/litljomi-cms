@@ -1,5 +1,6 @@
 import type { Bundle, BundleEntry, Pointer } from './bundle.ts';
 import { withFieldMarks } from './marks.ts';
+import { readUnverifiedPreviewClaims } from './preview-token.ts';
 import { CmsPreviewError } from './preview.ts';
 
 export interface CmsClient {
@@ -175,6 +176,9 @@ export function createCmsClient(o: {
     if (bundle.tenant !== o.tenant) throw new Error('cms: preview tenant does not match');
     if (!Number.isSafeInteger(bundle.release) || bundle.release < 0) throw new Error('cms: preview release is not a release number');
     if (typeof bundle.entries !== 'object' || bundle.entries === null) throw new Error('cms: preview has no entries');
+    // The endpoint has accepted the token; this only reads what it names (`CmsPreview`).
+    const openedFor = readUnverifiedPreviewClaims({ token, nowSeconds: Math.floor(Date.now() / 1000) })?.entry_id;
+    if (bundle.preview && openedFor !== undefined) bundle.preview.openedFor = openedFor;
     return withFieldMarks(bundle);
   }
 

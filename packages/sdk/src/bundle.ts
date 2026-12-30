@@ -49,6 +49,11 @@ export interface BundlePreview {
   gaps?: (PreviewField & { text: string })[];
   /** The places whose values are text a visitor reads, which `CmsPreview` can lead to the CMS from. */
   fields?: PreviewField[];
+  /**
+   * What the browser's preview was opened for: the entry's id, or that of a link somebody was sent. Not from the CMS:
+   * the client reads it from the token (0.5.1), and `CmsPreview` knows by it a tab that showed another preview.
+   */
+  openedFor?: string;
 }
 
 /** An image's focal point: fractions of its width and height, each in 0..1 from the top left. */
