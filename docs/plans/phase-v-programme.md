@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** so was **8, with PP-03 from 10** (decision 117). The rest follows in four more releases (117.9), authorized together (decision 118); the first of them, release 2, is out. Where it resumes is the next section.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** so was **8, with PP-03 from 10** (decision 117). The rest follows in four more releases (117.9), authorized together (decision 118); the first two of them, releases 2 and 3, are out. Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -12,11 +12,11 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 8, PP-03 and release 2 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed. **Next is Release 3:** timed publication and the link check. SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
+**Increments 1 to 8, PP-03 and releases 2 and 3 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed. Release 3 (timed publication and the link check) followed the same day (`c1a68776`), with both its switches off, and is closed. **Next is Release 4:** the shared preview, the share card and the quiet day. SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
 
 **Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), 7 (images and files), and 8 (people and the start page) with the preview of an unfinished draft; each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
-**Releases 3 to 5 (decision 117.9) are authorized** (decision 118), each to be released with its switch off.
+**Releases 4 and 5 (decision 117.9) are authorized** (decision 118), each to be released with its switch off; for 5, the photo request, only a design is made until Einar has answered its questions ([294](https://github.com/einar6969/litljomi-cms/pull/294)).
 
 **Left open by increments 0 to 8,** none of it begun:
 
@@ -203,7 +203,7 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **Whether Release 2 starts** (decision 117.9), and any later one.
+1. **The switches of releases 2 and 3,** and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
 2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 3. **SV-11:** arrange the session at DLD.
 4. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
