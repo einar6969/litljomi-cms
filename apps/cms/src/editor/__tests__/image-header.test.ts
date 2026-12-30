@@ -243,14 +243,14 @@ describe('a PNG', () => {
     expect(readable(split)).toBe(split);
   });
 
-  it('is refused when it repeats a chunk it can\'t be drawn without', async () => {
+  it('is refused with an unknown or a repeated chunk among those it can\'t be drawn without', async () => {
     const palette = await bytesOf(solid(40, 30).png({ palette: true }));
     expect(types(palette)).toContain('PLTE');
     expect(readable(palette)).toBe(palette);
-    for (const twice of [withChunks(palette, chunk('PLTE', new Uint8Array(3))), withChunks(palette, palette.subarray(8, 33))]) {
-      expect(readable(twice)).toBeNull();
-      await expect(inspectImage(twice)).resolves.toEqual({ ok: false, reason: 'type' });
-      await expect(makeThumbnail(twice)).resolves.toBeNull();
+    for (const wrong of [withChunks(palette, chunk('PLTE', new Uint8Array(3))), withChunks(palette, palette.subarray(8, 33)), withChunks(palette, chunk('PRVT', new Uint8Array(3)))]) {
+      expect(readable(wrong)).toBeNull();
+      await expect(inspectImage(wrong)).resolves.toEqual({ ok: false, reason: 'type' });
+      await expect(makeThumbnail(wrong)).resolves.toBeNull();
     }
   });
 

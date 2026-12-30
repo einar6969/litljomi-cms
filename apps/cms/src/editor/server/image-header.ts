@@ -30,10 +30,10 @@ const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffse
 /**
  * The bytes of an image as sharp may be given them, or null for a file the server does not read:
  * anything but a JPEG, PNG or WebP, a WebP of more than MAX_WEBP_PIXELS, a JPEG or WebP of more than
- * MAX_IMAGE_PARTS segments or frames, and a PNG that repeats a chunk it can't be drawn without. A JPEG
- * ends where its picture does, and a PNG has one of each kind of optional chunk, and only those the
- * picture is drawn from, its EXIF and its XMP. The picture is the same. In time linear in the file's
- * size; a damaged file is left for sharp to judge.
+ * MAX_IMAGE_PARTS segments or frames, and a PNG with an unknown or a repeated chunk among those it
+ * can't be drawn without. A JPEG ends where its picture does, and a PNG has one of each kind of optional
+ * chunk, and only those the picture is drawn from, its EXIF and its XMP. The picture is the same. In time
+ * linear in the file's size; any other damage is left for sharp to judge.
  */
 export function readable(bytes: Uint8Array): Uint8Array | null {
   if (startsWith(bytes, [0xff, 0xd8])) return jpegToItsEnd(bytes);
@@ -77,11 +77,11 @@ const PNG_XMP = 'XML:com.adobe.xmp\0';
 
 /**
  * A PNG to its last chunk, with what the picture is drawn from, its EXIF and its XMP, and none of its
- * other optional chunks. Of each optional kind only the first is kept, but for an animation's data. A
- * chunk the picture can't be drawn without (its name starts with a capital) is kept whatever it is, and so
- * is what follows a chunk that is not whole. Null when such a chunk stands twice, but for the picture's
- * data: that is an error in the file, which the public copy has too (lib/public-image.ts), so it is
- * refused and not mended here.
+ * other optional chunks. Of each optional kind only the first is kept, but for an animation's data, and
+ * what follows a chunk that is not whole is kept as it is. Null for a file with an error in the chunks
+ * a picture can't be drawn without (their names start with a capital): one that isn't known, or one
+ * twice, but for the picture's data. Its public copy has none or the same error (lib/public-image.ts),
+ * so it is refused and not mended here.
  */
 function pngOfThePicture(bytes: Uint8Array): Uint8Array | null {
   const view = viewOf(bytes);
@@ -96,11 +96,10 @@ function pngOfThePicture(bytes: Uint8Array): Uint8Array | null {
     type = whole ? view.getUint32(position + 4) : 0;
     const xmp = PNG_TEXTS.has(type) && isAscii(bytes, position + 8, PNG_XMP);
     const kind = xmp ? 'xmp' : type;
-    const optional = (type & 0x20000000) !== 0;
-    if (optional && !xmp && type !== PNG_EXIF && !PNG_KEPT.has(type)) continue;
-    if (seen.has(kind) && !PNG_REPEATED.has(type)) {
-      if (optional) continue;
-      return null;
+    const known = xmp || type === PNG_EXIF || PNG_KEPT.has(type);
+    if (whole && (!known || (seen.has(kind) && !PNG_REPEATED.has(type)))) {
+      if ((type & 0x20000000) === 0) return null;
+      continue;
     }
     seen.add(kind);
     kept.set(bytes.subarray(position, end), length);
