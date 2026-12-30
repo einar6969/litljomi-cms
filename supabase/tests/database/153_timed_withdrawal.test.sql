@@ -192,10 +192,19 @@ select tests.act_as_owner();
 select tests.pass('5 minutes');
 delete from cms.memberships where user_id = tests.persona('outsider');
 select is(tests.fire(), 1, 'their request is made');
-select tests.work();
 select results_eq($$ select status, error ->> 'code' from cms.publish_requests where entry_id = tests.entry('c531') order by requested_at desc, id limit 1 $$,
-  $$ values ('rejected', 'forbidden') $$, 'and refused at the commit, as one made by hand is');
+  $$ values ('rejected', 'forbidden') $$, 'and refused as it is made: it is never on its way');
 select isnt((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'the entry stands');
+select tests.pass('1 second');
+select tests.act_as(tests.persona('editor_labak'));
+select api.trash_entry(tests.entry('c531'));
+select tests.act_as_owner();
+select tests.work();
+select is((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'so a colleague''s trashing just after asks for its own withdrawal');
+select tests.act_as(tests.persona('editor_labak'));
+select api.restore_entry(tests.entry('c531'));
+select tests.act_as_owner();
+select tests.publish('c531');
 insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('outsider'));
 
 -- And their time cancels nobody's publication: it waits until that is decided, and is refused then.
@@ -213,7 +222,6 @@ select results_eq($$ select action, status from cms.publish_requests where entry
   $$ values ('publish', 'committed') $$, 'the publication goes through');
 select tests.pass('1 minute');
 select is(tests.fire(), 1, 'and then their request is made');
-select tests.work();
 select isnt((select published_rev_id from cms.entries where id = tests.entry('c531')), null, 'and refused: the entry stands');
 insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('outsider'));
 
@@ -430,7 +438,8 @@ begin
             -- While anything of the entry is undecided its time waits.
             continue when exists (select 1 from unnest(queue) q where q like 'e' || k || '%');
             if live[k] then
-              queue := queue || pg_catalog.format('e%sau%s@%s', k, due_by[k], clock);
+              -- Set by somebody without access: refused as it is made, and never in the queue.
+              if due_by[k] = 1 or b_in then queue := queue || pg_catalog.format('e%sau%s@%s', k, due_by[k], clock); end if;
               made := made + 1; n := n - 1; fired := fired + 1;
             end if;
             due[k] := null; due_by[k] := null;

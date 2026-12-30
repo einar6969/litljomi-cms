@@ -24,7 +24,8 @@
 -- **Firing decides nothing.** It makes an `unpublish` request in the name of the editor who set the time, and
 -- api.worker_commit_unpublish does with it what it does with one asked for by hand (§6.2): it re-checks that
 -- the tenant is active and that this editor is still a member, and the newest request wins. An editor who has
--- lost access withdraws nothing: the request ends `rejected`, which the editors see and the operator is told of.
+-- lost access withdraws nothing: the request is `rejected` as it is made, so it is never one that the trash or
+-- anybody else takes to be on its way. The editors see it, and the operator is told of it.
 -- While any request of the entry is undecided the row waits, so that firing cancels nobody's publication and
 -- leaves nothing to a withdrawal that may yet be refused.
 -- A tenant that is suspended when the time comes keeps the row, and it fires once the tenant is active again:
@@ -256,9 +257,9 @@ $$;
 -- api.worker_claim_requests takes in one: a request not taken within the hour fails, and a row waits as long as it must.
 -- Left for the next run: an entry that something else holds (skip locked), so this waits for nobody, and one with
 -- a request undecided, which has an hour at most itself.
--- No request is made where there is nothing to withdraw.
+-- No request is made where there is nothing to withdraw. `rejected`: whoever set the time is no longer a member.
 create function api.worker_fire_schedules(p_limit int default 50)
-returns table (request_id uuid, tenant_id uuid, entry_id uuid)
+returns table (request_id uuid, tenant_id uuid, entry_id uuid, action text, scheduled_for timestamptz, rejected boolean)
 language plpgsql
 security invoker
 set search_path = ''
@@ -303,6 +304,16 @@ begin
       insert into cms.publish_requests (tenant_id, entry_id, action, requested_by, scheduled_for)
       values (v_schedule.tenant_id, v_schedule.entry_id, 'unpublish', v_schedule.set_by, v_schedule.due_at)
       returning id into request_id;
+      action := v_schedule.action;
+      scheduled_for := v_schedule.due_at;
+      -- As the commits ask it, and with their answer.
+      rejected := not exists (select 1 from cms.memberships m
+                              where m.tenant_id = v_schedule.tenant_id and m.user_id = v_schedule.set_by);
+      if rejected then
+        update cms.publish_requests r
+        set status = 'rejected', error = pg_catalog.jsonb_build_object('code', 'forbidden')
+        where r.id = request_id;
+      end if;
       return next;
     end if;
     delete from cms.entry_schedules s

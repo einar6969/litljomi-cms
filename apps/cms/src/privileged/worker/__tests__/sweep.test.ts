@@ -234,6 +234,13 @@ describe('runSweep', () => {
     expect(order.indexOf('worker_fire_schedules')).toBe(order.indexOf('processPendingRequests') - 1);
     expect(args.find((a) => a.fn === 'worker_fire_schedules')).toEqual({ fn: 'worker_fire_schedules', args: { p_limit: 10 } });
 
+    // Set by somebody who has lost access since: refused as it was made, and only the operator can be told.
+    const fired = { request_id: 'q1', tenant_id: 't1', entry_id: 'e1', action: 'unpublish', scheduled_for: '2026-11-03T12:00:00Z' };
+    handlers.worker_fire_schedules = () => ({ data: [{ ...fired, rejected: false }, { ...fired, request_id: 'q2', rejected: true }] });
+    alertMock.mockClear();
+    await runSweep(clock);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'publish_request.schedule_rejected').map((c) => (c[1] as { requestId: string }).requestId)).toEqual(['q2']);
+
     order.length = 0;
     handlers.worker_fire_schedules = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);

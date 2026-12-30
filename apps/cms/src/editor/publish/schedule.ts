@@ -4,7 +4,7 @@
 import { t } from '@/i18n/is';
 import { formatDate, formatDayMonth, formatTime, fromSiteInput, siteDay, toSiteInput } from '@/lib/icelandic-date';
 
-/** The time that waits for an entry (`api.entry_schedule_list`). Who set it is shown nowhere (decision 117.1 lists where a name is). */
+/** The time that waits for an entry (`api.entry_schedule_list`). Who set it is not shown while it waits (decision 117.1 lists where a name is). */
 export type Schedule = { at: string };
 
 /** A time as the database wrote it, as a form holds and sends it: to the minute (`fromSiteInput`). */
