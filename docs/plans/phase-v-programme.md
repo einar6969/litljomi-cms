@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** so was **8, with PP-03 from 10** (decision 117). The rest follows in four more releases (117.9), authorized together (decision 118); the first two of them, releases 2 and 3, are out. Where it resumes is the next section.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** **7 was authorized the same day** (decision 116) **and released on 2026-12-30;** so was **8, with PP-03 from 10** (decision 117). The rest follows in four more releases (117.9), authorized together (decision 118); all but the last, the photo request, are out. Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -12,11 +12,11 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 8, PP-03 and releases 2 and 3 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed. Release 3 (timed publication and the link check) followed the same day (`c1a68776`), with both its switches off, and is closed. **Next is Release 4:** the shared preview, the share card and the quiet day. It is built and waits, unmerged, for his ruling on §8.1 and §8.3 ("What needs Einar"). SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
+**Increments 1 to 8, PP-03 and releases 2 to 4 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed. Release 3 (timed publication and the link check) followed the same day (`c1a68776`), with both its switches off, and is closed. Release 4 (the shared preview, the share card, the quiet day and SDK 0.5.1) waited for his ruling on §8.1 and §8.3, got it (decision 119), and went out the same day (`ec761533`) with both its switches off. It is closed. **What is left is Release 5,** the photo request: a design with questions for Einar ([294](https://github.com/einar6969/litljomi-cms/pull/294)). SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
 
 **Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), 7 (images and files), and 8 (people and the start page) with the preview of an unfinished draft; each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
-**Releases 4 and 5 (decision 117.9) are authorized** (decision 118), each to be released with its switch off; for 5, the photo request, only a design is made until Einar has answered its questions ([294](https://github.com/einar6969/litljomi-cms/pull/294)).
+**Release 5 (decision 117.9), the photo request, is authorized** (decision 118), but only a design is made until Einar has answered its questions ([294](https://github.com/einar6969/litljomi-cms/pull/294)).
 
 **Left open by increments 0 to 8,** none of it begun:
 
@@ -203,15 +203,15 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **The ruling on §8.1 and §8.3, for PP-01, MD-10 and ST-03** (the last row of the next table). It was to come before the work. It didn't: **the link check (ST-03) went to production with Release 3 on 2026-12-30 without it,** by an oversight of the session's, switched off and never run; and „Deila forskoðun“ (PP-01) is built. So `link_check` stays off, and Release 4 ([293](https://github.com/einar6969/litljomi-cms/pull/293)) isn't merged, until he has ruled.
-2. **The switches of releases 2 and 3,** and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
+1. **Two cases of a shared preview** in which published text can stand in its place, the only ones not yet put to him (architecture §7.5; decision 119.4): the newer preview's own tab taken to the older entry's page, and a browser that keeps nothing for the tab. Before `shared_preview` goes on for anyone.
+2. **The switches of releases 2 to 4,** and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
 3. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 4. **SV-11:** arrange the session at DLD.
 5. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
 ### Five changes beyond what decision 113 named
 
-**The first two are settled by decision 114** (2026-12-29) and the third by decision 117, all built; the other two are unresolved, and each needs a ruling before the work it governs. The fourth has not been needed: the notice band went out with no marker in the layout.
+**The first two are settled by decision 114** (2026-12-29) and the third by decision 117, all built; the fifth by decision 119 for PP-01 and ST-03. For MD-10 it is open, and needs a ruling before that work. The fourth has not been needed: the notice band went out with no marker in the layout.
 
 | Where | What changes | Recommendation |
 |---|---|---|
@@ -219,7 +219,7 @@ The existing rules, applied by risk; nothing added.
 | §4.5 and §4.6, for SV-10 | The friction count is a new write by editors, outside "the complete set of an editor's writes" | **Settled (114.2):** enumerated kinds and reasons; no user, text, name or path, and as built no tenant |
 | §4.4 and decision 111.6, for increment 8 and PP-07 | Who may be named grows: a note's author, who confirmed, who has an entry open | **Settled (decision 117)** and built |
 | §7.3, for TM-10 | "An entry marker is never in a layout." A band on every page lives in one | Allow it for a band shown on every page; the home page proves it |
-| §8.1 and §8.3, for PP-01, MD-10 and ST-03 | A new outside actor; reviewers' names and comments as personal data; the first server fetch of addresses editors typed | Accept with each increment's security design. **Unresolved, and two of the three are built:** see "Now" above |
+| §8.1 and §8.3, for PP-01, MD-10 and ST-03 | A new outside actor; reviewers' names and comments as personal data; the first server fetch of addresses editors typed | Accept with each increment's security design. **Settled for PP-01 and ST-03 (decision 119),** which were built before it was asked for, by an oversight of the session's. **Open for MD-10** |
 
 ### With each increment
 
