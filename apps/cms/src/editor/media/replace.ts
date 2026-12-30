@@ -15,7 +15,7 @@ export type ReplacePlan = { from: ReplaceFileCard; to: ReplaceFileCard; uses: Re
 export type ReplaceUse = { entryId: string; title: string | null; typeLabel: string | null; href: string; state: { label: string; tone: BadgeTone } };
 
 /** An entry that still has the older file, and why. */
-export type ReplaceFailure = { entryId: string; reason: 'outdated' | 'conflict' | 'error' };
+export type ReplaceFailure = { entryId: string; reason: 'outdated' | 'conflict' | 'auth' | 'error' };
 
 /** `done`: the entries that have the new file now, as they can be published. One that no longer used the older file is in neither. */
 export type Replaced = { done: SeveralEntry[]; failed: ReplaceFailure[] };

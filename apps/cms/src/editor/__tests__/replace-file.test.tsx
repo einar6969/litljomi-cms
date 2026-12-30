@@ -66,7 +66,7 @@ describe('ReplaceFile', () => {
     expect([...document.querySelectorAll('[data-testid="replace-failed"] li b')].map((b) => b.textContent)).toEqual(['Frétt 2']);
     // No answer came for the last two: they may have the new file, so neither is claimed.
     const unknown = document.querySelector('[data-testid="replace-unknown"]')!;
-    expect(unknown.querySelector('h2')!.textContent).toBe(r.unknown);
+    expect([...unknown.querySelectorAll('li .err')].map((e) => e.textContent)).toEqual([t.publish.several.unknown, t.publish.several.unknown]);
     expect([...unknown.querySelectorAll('li b')].map((b) => b.textContent)).toEqual(['Frétt 10', 'Frétt 11']);
     expect(document.querySelectorAll('[data-testid="several-ready"] li')).toHaveLength(1);
     expect(publish.requestPublishSeveralAction).not.toHaveBeenCalled();
@@ -77,11 +77,19 @@ describe('ReplaceFile', () => {
     actions.replaceFileAction.mockRejectedValue(new Error('offline'));
     await open();
     await act(async () => button(r.confirm).click());
-    expect(document.querySelector('[data-testid="replace-result"]')!.textContent).toBe(r.unknown);
+    expect(document.querySelector('[data-testid="replace-result"]')!.textContent).toBe(t.publish.several.unknown);
     expect(text()).not.toContain(r.kept);
     expect(text()).not.toContain(r.none);
     await act(async () => button(r.close).click());
     expect(closed).toHaveBeenCalledWith(true);
+  });
+
+  it('says that the sign-in has expired, not only that nothing was saved', async () => {
+    actions.replacePlanAction.mockResolvedValue({ ok: true, plan: plan(1) });
+    actions.replaceFileAction.mockResolvedValue({ ok: false, code: 'auth' });
+    await open();
+    await act(async () => button(r.confirm).click());
+    expect(document.querySelector('[data-testid="replace-failed"] .err')!.textContent).toBe(t.editor.signedOut);
   });
 
   it('says so when no draft uses the file, and offers no replacement', async () => {

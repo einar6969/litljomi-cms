@@ -28,7 +28,9 @@ type Props = {
 /** `unknown`: no answer came for these, so they may have the new file and may not. */
 type Said = Replaced & { unknown: string[] };
 
-const REASONS: Record<ReplaceFailure['reason'], string> = { outdated: t.library.replace.outdated, conflict: t.library.replace.conflict, error: t.library.replace.failed };
+const REASONS: Record<ReplaceFailure['reason'], string> = { outdated: t.library.replace.outdated, conflict: t.library.replace.conflict, auth: t.editor.signedOut, error: t.library.replace.failed };
+/** Said of an entry whose answer was lost, as where several are published. */
+const LOST = t.publish.several.unknown;
 
 /**
  * „Skipta um skrá“ (MD-02): one file in another's place, in every entry whose draft uses it. It shows the
@@ -71,7 +73,10 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
         all.done.push(...answer.replaced.done);
         all.failed.push(...answer.replaced.failed);
       } else if (answer === null || answer.code === 'error') all.unknown.push(...ids);
-      else all.failed.push(...ids.map((entryId) => ({ entryId, reason: 'error' as const })));
+      else {
+        const reason = answer.code === 'auth' ? 'auth' : 'error';
+        all.failed.push(...ids.map((entryId) => ({ entryId, reason }) as const));
+      }
     }
     lock(false);
     setBusy(false);
@@ -112,7 +117,7 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
           </li>
         ) : null;
       };
-      const said = done.length > 0 ? counted(done.length, r.done) : unknown.length > 0 ? r.unknown : failed.length > 0 ? r.none : r.unused;
+      const said = done.length > 0 ? counted(done.length, r.done) : unknown.length > 0 ? LOST : failed.length > 0 ? r.none : r.unused;
       const thumb = plan.to.thumbUrl;
       return (
         <>
@@ -121,8 +126,7 @@ export function ReplaceFile({ tenantId, tenantSlug, from, to, onClosed, returnFo
           </h3>
           {unknown.length > 0 ? (
             <section className="card sev" data-testid="replace-unknown">
-              {said === r.unknown ? null : <h2>{r.unknown}</h2>}
-              <ul className="sev-list">{unknown.map((id) => listed(id))}</ul>
+              <ul className="sev-list">{unknown.map((id) => listed(id, said === LOST ? undefined : LOST))}</ul>
             </section>
           ) : null}
           {failed.length > 0 ? (

@@ -73,7 +73,7 @@ export async function replaceFile(client: SupabaseClient, tenant: MyTenant, from
   }));
   for (const { id, edited } of results) {
     if (!edited.ok) {
-      if (edited.code !== 'gone' && edited.code !== 'same') failed.push({ entryId: id, reason: edited.code === 'auth' ? 'error' : edited.code });
+      if (edited.code !== 'gone' && edited.code !== 'same') failed.push({ entryId: id, reason: edited.code });
       continue;
     }
     const { context, before, data, version } = edited;

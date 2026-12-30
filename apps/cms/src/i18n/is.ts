@@ -1415,7 +1415,6 @@ export const is = {
       // Why an answer was not saved.
       gone: 'Myndin er ekki lengur þar eða komin með alt-texta.',
       goneNext: 'Hér er sú næsta.',
-      unsaved: 'Þessi texti var ekki vistaður: „{alt}“', // DRAFT: the review's finding, 2026-12-30
       outdated: 'Uppfæra þarf uppkast færslunnar áður en hægt er að vista. Opnaðu færsluna eða slepptu myndinni.',
       failed: 'Ekki tókst að vista. Reyndu aftur.',
       loadFailed: 'Ekki tókst að sækja myndirnar. Reyndu aftur.',
@@ -1435,7 +1434,6 @@ export const is = {
       done: { one: 'Skipt var um skrá í {n} færslu', many: 'Skipt var um skrá í {n} færslum' },
       none: 'Ekki tókst að skipta um skrá. Reyndu aftur.',
       readyBody: 'Nýja skráin er í uppköstum og fer á vefinn þegar þú birtir færslurnar.',
-      unknown: 'Óvíst er hvort skipt var um skrá', // DRAFT: the review's finding, 2026-12-30; over the entries whose answer was lost
       kept: 'Hér er eldri skráin enn',
       outdated: 'Uppfæra þarf uppkastið fyrst.',
       conflict: 'Verið var að breyta færslunni.',

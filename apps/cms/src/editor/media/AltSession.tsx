@@ -143,7 +143,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
     problem === null ? null : (
       <Notice as="div" tone={problem === 'gone' ? 'info' : 'error'} role={problem === 'gone' ? 'status' : 'alert'}>
         {problem === 'auth' ? t.editor.signedOut : problem === 'gone' && !ended ? `${s.gone} ${s.goneNext}` : s[problem]}
-        {problem === 'gone' && unsaved !== null ? <p>{s.unsaved.replace('{alt}', () => unsaved)}</p> : null}
+        {problem === 'gone' && unsaved !== null ? <p>{t.editor.notSaved}: „{unsaved}“</p> : null}
         {problem === 'auth' ? (
           <div className="note-acts">
             <a href="/login" target="_blank" rel="noreferrer">
@@ -155,6 +155,9 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
     );
 
   if (item === undefined) {
+    // „Allt er vistað“ only where it is: the notice under it may show a text that was not.
+    const saved = unsaved !== null ? '' : waiting > 0 ? ` ${s.rest}` : ` ${s.allSaved}`;
+    const lede = reviewed > 0 ? `${stillWaitingLine(waiting)}${saved}` : waiting === 0 ? s.doneBody : waitingLine(waiting);
     const more = unseen > 0 ? 'next' : skipped.length > 0 && waiting > 0 ? 'again' : null;
     return (
       <>
@@ -170,7 +173,7 @@ export function AltSession({ tenantId, tenantSlug, libraryHref, initial }: Props
               )
             }
           >
-            <p className="lede">{reviewed > 0 ? `${stillWaitingLine(waiting)} ${waiting > 0 ? s.rest : s.allSaved}` : waiting === 0 ? s.doneBody : waitingLine(waiting)}</p>
+            <p className="lede">{lede}</p>
           </PageHeader>
         </div>
         <div className="alts">

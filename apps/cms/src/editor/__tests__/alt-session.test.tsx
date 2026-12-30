@@ -112,7 +112,7 @@ describe('AltSession', () => {
     await press(s.save);
     expect(shown()).toContain('Frétt 2');
     expect(shown()).toContain(`${s.gone} ${s.goneNext}`);
-    expect(shown()).toContain('Þessi texti var ekki vistaður: „Ofn“');
+    expect(shown()).toContain('Ekki vistað: „Ofn“');
     await type('Borð');
     await press(s.saveLast);
     expect(container.querySelector('h1')!.textContent).toBe('1 mynd yfirfarin');
@@ -127,9 +127,21 @@ describe('AltSession', () => {
     expect(shown()).toContain('1 mynd bíður alt-texta.');
     expect(shown()).toContain(s.gone);
     expect(shown()).not.toContain(s.goneNext);
-    expect(shown()).toContain('Þessi texti var ekki vistaður: „Ofn“');
+    expect(shown()).toContain('Ekki vistað: „Ofn“');
     expect(shown()).not.toContain(s.done);
     expect(button(s.nextFew)).toBeDefined();
+  });
+
+  it.each([0, 1])('does not say that all is saved over a text that was not, after one that was (%i waiting)', async (waiting) => {
+    actions.answerAltAction.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, code: 'gone', waiting });
+    await open({ items: [item(1), item(2)], waiting: 2 });
+    await type('Ofn');
+    await press(s.save);
+    await type('Borð');
+    await press(s.saveLast);
+    expect(container.querySelector('h1')!.textContent).toBe('1 mynd yfirfarin');
+    expect(container.querySelector('.lede')!.textContent).toBe(waiting === 0 ? s.noneWait : '1 bíður enn.');
+    expect(shown()).toContain('Ekki vistað: „Borð“');
   });
 
   it('does not answer the next image for a key held down or a double click', async () => {
