@@ -8,7 +8,7 @@ import { t } from '../../src/i18n/is';
 import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
 import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
 import { expect, test } from '../support/test';
-import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
+import { LOOK_ALONE_SESSION, LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
 
 /** `serial`: the screen saves something, so its widths are taken one after the other (stage 6). */
 type Screen<Ids = LookIds> = { path: string | ((ids: Ids) => string); open?: (page: Page) => Promise<unknown>; serial?: true; widths?: readonly (readonly [number, number])[] };
@@ -103,8 +103,6 @@ const leftNotice = (page: Page) => page.getByTestId('left-unsaved');
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
-  // Increment 8: the one editor of a site.
-  'start-alone': { path: '', open: async (page) => expect(page.getByText(t.people.alone.text)).toBeVisible() },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
   // stand-in on 127.0.0.1) it is the page's own "not set up" state.
   analytics: { path: '/analytics' },
@@ -659,6 +657,11 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   if (screen.serial) test.describe.serial(name, () => take(name, screen));
   else take(name, screen);
 }
+// Increment 8: the one editor of a site, with the word about it.
+test.describe('alone', () => {
+  test.use({ storageState: LOOK_ALONE_SESSION });
+  take('start-alone', { path: '', open: async (page) => expect(page.getByText(t.people.alone.text)).toBeVisible() }, 'labak');
+});
 test.describe('demo', () => {
   test.use({ storageState: LOOK_DEMO_SESSION });
   for (const [name, screen] of Object.entries(DEMO_SCREENS)) {

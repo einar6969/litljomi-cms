@@ -7,10 +7,15 @@ import { t } from '@/i18n/is';
 
 export function ChangedDot({ name, time }: { name: string; time: string }) {
   const text = t.people.changes.mark.replace('{name}', () => name).replace('{time}', () => time);
+  // A character after a no-break space, not a box: it stays beside the title's last word where the title wraps.
   return (
-    <span className="changed-dot" title={text}>
-      <span className="sr-only"> {text}</span>
-    </span>
+    <>
+      {'\u00a0'}
+      <span className="changed-dot" title={text}>
+        <span aria-hidden="true">•</span>
+        <span className="sr-only"> {text}</span>
+      </span>
+    </>
   );
 }
 

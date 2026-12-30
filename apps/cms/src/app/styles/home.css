@@ -328,26 +328,30 @@
     padding-bottom: 12px;
   }
 
-  .home-change {
-    position: relative;
+  .home-changed {
     display: flex;
     align-items: center;
     gap: 14px;
+    min-height: 44px;
     padding: 10px 0;
     border-top: 1px solid var(--border);
+    text-decoration: none;
   }
 
-  .home-change .row-thumb {
+  .home-changed .row-thumb {
     width: 48px;
     height: 36px;
     border-radius: 8px;
   }
 
-  /* The whole row opens the entry. */
-  .home-change .home-work-title::before {
-    content: '';
-    position: absolute;
-    inset: 0;
+  .home-changed-title {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+    font-size: 14px;
+  }
+
+  .home-changed:hover .home-changed-title {
+    text-decoration: underline;
   }
 
   .home-who {

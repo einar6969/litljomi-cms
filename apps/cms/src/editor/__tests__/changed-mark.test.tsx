@@ -27,7 +27,7 @@ describe('the mark on a changed entry', () => {
   it('stands after the title in the table and in the cards, and only where given', () => {
     const table = (r: ListRow) => renderToStaticMarkup(<table><tbody><tr><EntryCells row={r} fieldLabels={{}} pictures={pictures} /></tr></tbody></table>);
     const tiles = (r: ListRow) => renderToStaticMarkup(<EntryTiles view="cards" rows={[r]} pictures={pictures} icon="file" moves={null} />);
-    for (const html of [table(row), tiles(row)]) expect(html).toMatch(/Bryggjan<span class="changed-dot"/);
+    for (const html of [table(row), tiles(row)]) expect(html).toMatch(/Bryggjan(<!-- -->)?\u00a0(<!-- -->)?<span class="changed-dot"/);
     for (const html of [table({ ...row, mark: undefined }), tiles({ ...row, mark: undefined })]) expect(html).not.toContain('changed-dot');
   });
 });

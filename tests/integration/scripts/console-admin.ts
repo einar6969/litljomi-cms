@@ -400,7 +400,7 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     await ownerQuery('delete from cms.editor_visits where tenant_id = $1 and user_id = $2', [TENANT.demo, me]);
     await ownerQuery('delete from cms.memberships where tenant_id = $1 and user_id = $2', [TENANT.demo, by]);
     if (arg === 'off') return { on: false };
-    const { events, trash } = JSON.parse(arg) as { events: string[]; trash: string };
+    const { events, waiting, trash } = JSON.parse(arg) as { events: string[]; waiting: string[]; trash: string };
     await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.demo, by]);
     await steps['age-review']!('partner');
     await steps['age-review']!('site-info');
@@ -413,7 +413,17 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
         await c.query(`update cms.drafts set updated_by = $2, updated_at = now() - make_interval(hours => $3) where entry_id = $1`, [entry, by, i + 1]);
         await c.query(`insert into cms.entry_notes (tenant_id, entry_id, text, remind_on, author_id, written_at) values ($1, $2, $3, current_date - $4::int, $5, now() - interval '90 days')`, [TENANT.demo, entry, texts[(i + 1) % texts.length], i + 3, by]);
       }
-      await c.query(`insert into cms.entry_notes (tenant_id, entry_id, text, author_id, written_at) values ($1, $2, $3, $4, now() - interval '1 day')`, [TENANT.demo, events[0], texts[0], by]);
+      // `waiting`: published once and changed since by the reader, so they wait; the last of them, listed first, has a note.
+      for (const [i, entry] of waiting.entries()) {
+        const at = new Date(Date.now() - (waiting.length - i) * 60_000).toISOString();
+        const [rev] = (await c.query<{ id: string }>(
+          `insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at) select tenant_id, entry_id, version, schema_version, data, title, $2, $3 from cms.drafts where entry_id = $1 returning id`,
+          [entry, me, at],
+        )).rows;
+        await c.query('update cms.entries set published_rev_id = $2, published_draft_version = (select version from cms.drafts where entry_id = $1), first_published_at = $3, last_published_at = $3 where id = $1', [entry, rev!.id, at]);
+        await c.query('update cms.drafts set version = version + 1, updated_by = $2, updated_at = $3, same_as_published = false where entry_id = $1', [entry, me, at]);
+      }
+      await c.query(`insert into cms.entry_notes (tenant_id, entry_id, text, author_id, written_at) values ($1, $2, $3, $4, now() - interval '1 day')`, [TENANT.demo, waiting.at(-1), texts[0], by]);
       await c.query(`update cms.entries set archived_at = now() - interval '27 days' where id = $1`, [trash]);
       return { on: true };
     });

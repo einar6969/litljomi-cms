@@ -39,28 +39,32 @@ export function Changes({ changes, thumbs, status, peoplePromise, tenantSlug, st
         {shown.map(({ item, entry }) => {
           const thumb = thumbs.get(entry.id);
           const state = compactPillLabel(entryPill(entry, status).label).toLocaleLowerCase('is');
+          const id = `home-changed-${entry.id}`;
           return (
-            <li key={entry.id} className="home-change">
-              {thumb !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={thumb} /> : <span className="row-thumb home-thumb-none" aria-hidden="true" />}
-              <span className="home-work-main">
-                <Link href={editingHref(structure, tenantSlug, entry.type, entry)} prefetch={false} className="home-work-title">
-                  {entry.title || t.entries.untitled}
-                  <LinkPending />
-                </Link>
-                <span className="home-work-meta">
-                  {typeLabel(entry.type) ? `${typeLabel(entry.type)} · ` : ''}
-                  {state} · <time dateTime={item.saved_at}>{formatOverviewTime(item.saved_at, now)}</time>
-                </span>
-              </span>
-              <Suspense
-                fallback={
-                  <span className="home-who">
-                    <span className="home-who-n">{unknown.name}</span>
+            <li key={entry.id}>
+              {/* The whole row opens the entry, so it is the link; its name is the title alone. */}
+              <Link href={editingHref(structure, tenantSlug, entry.type, entry)} prefetch={false} className="home-changed" aria-labelledby={`${id}-t`} aria-describedby={`${id}-m`}>
+                {thumb !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={thumb} /> : <span className="row-thumb home-thumb-none" aria-hidden="true" />}
+                <span className="home-work-main">
+                  <span className="home-changed-title" id={`${id}-t`}>
+                    {entry.title || t.entries.untitled}
+                    <LinkPending />
                   </span>
-                }
-              >
-                <Changer peoplePromise={peoplePromise} id={item.saved_by} />
-              </Suspense>
+                  <span className="home-work-meta" id={`${id}-m`}>
+                    {typeLabel(entry.type) ? `${typeLabel(entry.type)} · ` : ''}
+                    {state} · <time dateTime={item.saved_at}>{formatOverviewTime(item.saved_at, now)}</time>
+                  </span>
+                </span>
+                <Suspense
+                  fallback={
+                    <span className="home-who">
+                      <span className="home-who-n">{unknown.name}</span>
+                    </span>
+                  }
+                >
+                  <Changer peoplePromise={peoplePromise} id={item.saved_by} />
+                </Suspense>
+              </Link>
             </li>
           );
         })}

@@ -24,6 +24,8 @@ export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
  * for its place beside one that is not; `alt`, another such gallery, for a paste into its alt text.
  */
 export type LookDemoIds = { help: string; near: string; over: string; target: string; gallery: string; alt: string };
+/** An editor who is the only one of their site: the seed's labak (the others' looks give their sites a second). */
+export const LOOK_ALONE_SESSION = join(SESSION_DIR, 'look-alone.json');
 export const LOOK_DEMO_SESSION = join(SESSION_DIR, 'look-demo.json');
 export const LOOK_DEMO_IDS = join(SESSION_DIR, 'look-demo-ids.json');
 export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');

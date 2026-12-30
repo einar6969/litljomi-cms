@@ -13,7 +13,7 @@ import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
 import { withComment } from '../support/pictures';
 import { submitSignIn } from '../support/sign-in';
 import { expect, test } from '../support/test';
-import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, picture, type LookDemoIds, type LookIds } from './look';
+import { LOOK_ALONE_SESSION, LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, picture, type LookDemoIds, type LookIds } from './look';
 
 const TITLES = ['Torgið við höfnina', 'Garður á þaki – svalir og skjól', 'Leiksvæði', 'Skipulagstillaga að nýju útivistarsvæði við ána', 'Stígar', 'Uppkast án myndar'];
 
@@ -127,6 +127,13 @@ test('content', async ({ page }) => {
   writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, lost, unsure, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
+test('the one editor of a site', async ({ page }) => {
+  await submitSignIn(page, PERSONA_EMAILS.editor_labak, PERSONA_PASSWORD);
+  await page.waitForURL('**/t/labak');
+  mkdirSync(dirname(LOOK_ALONE_SESSION), { recursive: true });
+  await page.context().storageState({ path: LOOK_ALONE_SESSION });
+});
+
 test('content on demo', async ({ page }) => {
   await submitSignIn(page, PERSONA_EMAILS.editor_demo, PERSONA_PASSWORD);
   await page.waitForURL('**/t/demo');
@@ -186,5 +193,14 @@ test('content on demo', async ({ page }) => {
   }
   const events: string[] = [];
   for (const [i, name] of ['Þakkargjörð', 'Þorláksmessa', 'Þrettándabrenna', 'Þorraþræll', 'Þjóðsagnakvöld', 'Þangskurðardagur', 'Þúfnaganga', 'Þvottadagur'].entries()) events.push(await event(`folk-${i}`, name, {}));
-  await lookPeople({ events, trash: await event('rusl', 'Þurrkdagur', {}) });
+  const waiting: string[] = [];
+  for (const [i, name] of ['Hafnardagar', 'Jólamarkaður', 'Kvöldganga', 'Sumarhátíð', 'Vetrarsund', 'Vorhreinsun'].entries()) waiting.push(await event(`bidur-${i}`, name, {}));
+  // A picture without an alt text, and the site's one „Site info“, so that every kind of line waits.
+  await event('an-alt', 'Ljósmyndasýning', { gallery: [{ _key: 'p0', value: { _ref: assets[0]!.id, _kind: 'asset', alt: '' } }] });
+  const info = await apiRows(editor, 'entry_list?select=id&type=eq.site-info&archived_at=is.null');
+  if (info.length === 0) {
+    const id = (await rpc('create_singleton_entry', { p_tenant_id: tenant!.id, p_type: 'site-info', p_schema_version: 1 })) as string;
+    await rpc('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: {}, p_schema_version: 1, p_title: null, p_sort_at: null, p_preview_detail: null });
+  }
+  await lookPeople({ events, waiting, trash: await event('rusl', 'Þurrkdagur', {}) });
 });

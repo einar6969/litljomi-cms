@@ -587,13 +587,11 @@
 
   /* Changed by somebody else since the reader opened it (decision 117.13): neutral, never a status's colour. */
   .changed-dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-left: 9px;
-    border-radius: 50%;
-    background: var(--ink-muted);
-    vertical-align: 1px;
+    margin-left: 4px;
+    color: var(--ink-muted);
+    font-size: 22px;
+    line-height: 0;
+    vertical-align: -2px;
   }
 
   /* When the type was last known right, under the list's heading (TM-04). */

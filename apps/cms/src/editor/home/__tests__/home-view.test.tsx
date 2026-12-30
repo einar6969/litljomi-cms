@@ -171,14 +171,14 @@ describe('„Breytt frá síðustu heimsókn“', () => {
   it(`lists ${SHOWN.changes} of the changes, naming who saved each, and the rest on request`, async () => {
     const together = { changes: { ok: true as const, value: [changed('a'), changed('b', 'staff'), changed('c', 'gone'), changed('d')] } };
     const page = await render({ together });
-    const rows = [...page.querySelectorAll('.home-change')];
+    const rows = [...page.querySelectorAll('.home-changed')];
     expect(rows).toHaveLength(SHOWN.changes);
     expect(rows[0]!.textContent).toContain('Fréttir · ');
     expect(text(page)).toContain('Birkir Valsson');
     expect(text(page)).toContain(t.home.litljomi);
     expect(text(page)).toContain(t.home.otherEditor);
     expect(link(page, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
-    expect((await render({ together, showAll: true })).querySelectorAll('.home-change')).toHaveLength(4);
+    expect((await render({ together, showAll: true })).querySelectorAll('.home-changed')).toHaveLength(4);
   });
 
   it('says so when they could not be read', async () => {
