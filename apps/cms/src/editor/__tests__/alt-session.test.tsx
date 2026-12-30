@@ -144,6 +144,16 @@ describe('AltSession', () => {
     expect(shown()).toContain('Ekki vistað: „Borð“');
   });
 
+  it('says as little of a decoration that found no place', async () => {
+    actions.answerAltAction.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, code: 'gone', waiting: 0 });
+    await open({ items: [item(1), item(2)], waiting: 2 });
+    await press(s.decorative);
+    await press(s.decorative);
+    expect(container.querySelector('.lede')!.textContent).toBe(s.noneWait);
+    expect(shown()).toContain(s.gone);
+    expect(shown()).not.toContain(t.editor.notSaved);
+  });
+
   it('does not answer the next image for a key held down or a double click', async () => {
     await open({ items: [item(1, { defaultAlt: 'Ofn' }), item(2, { defaultAlt: 'Borð' }), item(3)], waiting: 3 });
     const enter = (repeat: boolean) => act(async () => void area().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })));

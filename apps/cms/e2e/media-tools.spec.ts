@@ -128,11 +128,13 @@ test('a decoration is marked as one, reads as answered in the entry, and is aske
   const card = page.getByTestId('alt-card');
   // The focus comes with the page's own code: a click before it does nothing.
   await expect(page.getByLabel(s.question)).toBeFocused();
-  // What is on the site comes first, so on a used database this one may stand further back.
-  for (let i = 0; i < 9 && !(await card.textContent())!.includes(`Skraut ${token}`); i += 1) {
-    const at = await card.textContent();
-    await page.getByRole('button', { name: s.skip }).click();
-    await expect(card).not.toHaveText(at!);
+  // What is on the site comes first, so on a used database this one may stand further back, also in a later
+  // round. „3 af 10“ tells one image from the next: an entry's own images all read the same.
+  const place = page.locator('.alts-top [aria-live]');
+  for (let i = 0; i < 100 && !(await card.allTextContents()).join().includes(`Skraut ${token}`); i += 1) {
+    const at = await place.allTextContents();
+    await page.getByRole('button', { name: at.length > 0 ? s.skip : new RegExp(`^(?:${s.next}|${s.nextFew})$`) }).click();
+    await expect.poll(() => place.allTextContents()).not.toEqual(at);
   }
   await expect(card).toContainText(`Skraut ${token}`);
   await page.getByRole('button', { name: s.decorative }).click();
