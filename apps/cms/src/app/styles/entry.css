@@ -1010,6 +1010,18 @@
     background-color: var(--danger-bg);
   }
 
+  /* A text with its toolbar, and a link to an entry, which has no input. */
+  [data-refused][data-kind='group'] .fld:has(> [data-refused-here]) > :is(.rt-box, [role='note']) {
+    border-color: var(--danger);
+  }
+
+  /* A whole list in a group (too few items): the line stands under the group, so the list shows that it is meant. */
+  [data-refused][data-kind='group'] .lv:has(> [data-refused-here]) {
+    border-radius: 2px;
+    outline: 2px solid var(--danger);
+    outline-offset: 6px;
+  }
+
   .li[data-refused] {
     scroll-margin-top: 96px;
     outline: 2px solid var(--danger);

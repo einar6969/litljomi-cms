@@ -693,13 +693,13 @@ describe('the drafts held back', () => {
 });
 
 describe('an entry with a time set for its publication', () => {
-  const set = (...ids: string[]): Answer => ({ data: ids.map((entry_id) => ({ entry_id })), count: ids.length });
+  const set = (...ids: string[]): Answer => ({ data: ids.map((entry_id) => ({ entry_id, action: 'publish' })), count: ids.length });
   const changed = (...ids: string[]): Answer => ({ data: ids.map((id) => ({ id })), count: ids.length });
 
-  it('is read by its action, so a set withdrawal takes nothing out', async () => {
-    const { client, calls } = fakeClient(healthy);
-    await load(client);
-    expect(calls.find(isSet)).toMatchObject({ columns: 'entry_id', options: { count: 'exact' }, eq: { tenant_id: TENANT, action: 'publish' }, limit: 1000 });
+  it('is read by its action, so a set withdrawal takes nothing out, and no further than „Á dagskrá“ lists', async () => {
+    const { client, calls } = withAnswers((c) => (isChanged(c) ? changed('e9') : isSet(c) ? { data: [{ entry_id: 'e9', action: 'unpublish' }], count: 1 } : undefined));
+    expect((await load(client)).waitingTotal).toBe(1);
+    expect(calls.find(isSet)).toMatchObject({ columns: 'entry_id, action', options: { count: 'exact' }, eq: { tenant_id: TENANT }, limit: 49 });
   });
 
   it('is not listed as a change that waits, and the band still counts it', async () => {
@@ -725,7 +725,7 @@ describe('an entry with a time set for its publication', () => {
 
   it.each([
     ['fails', DENIED],
-    ['is capped', { data: [{ entry_id: 'e9' }], count: 2 }],
+    ['is capped', { data: [{ entry_id: 'e9', action: 'publish' }], count: 50 }],
   ])('takes nothing out when the read %s', async (_name, answer) => {
     const { client } = withAnswers((c) => (isChanged(c) ? changed('e9') : isSet(c) ? answer : undefined));
     expect((await load(client)).waitingTotal).toBe(1);

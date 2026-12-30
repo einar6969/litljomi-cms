@@ -2,6 +2,7 @@ import 'server-only';
 import type { StructureNode } from '@litljomi/cms-schema';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ActivityCursor } from '../history';
+import { LISTED } from '../people';
 import {
   deriveBand,
   needsPublishedCount,
@@ -130,11 +131,12 @@ export async function loadPublishProof(client: SupabaseClient, tenantId: string)
 }
 
 /**
- * The entries with a time set for them to be published (§6.1). A failed or capped read is a failure, and then
- * nothing is held out of „Bíður þín“ for it: an entry is listed there needlessly rather than left out.
+ * The times that are set, each beside its entry (§6.1), read only as far as „Á dagskrá“ is sure to list them
+ * all. A failed or capped read is a failure, and then nothing is held out of „Bíður þín“ for it: an entry is
+ * listed there needlessly rather than nowhere.
  */
-const readSet = (client: SupabaseClient, tenantId: string): Promise<Read<{ entry_id: string }[]>> =>
-  allRows<{ entry_id: string }>(client.from('entry_schedule_list').select('entry_id', { count: 'exact' }).eq('tenant_id', tenantId).eq('action', 'publish').limit(MAX_ROWS));
+const readSet = (client: SupabaseClient, tenantId: string): Promise<Read<{ entry_id: string; action: string }[]>> =>
+  allRows<{ entry_id: string; action: string }>(client.from('entry_schedule_list').select('entry_id, action', { count: 'exact' }).eq('tenant_id', tenantId).limit(LISTED - 1));
 
 /** What the page lists above „Virkni“, as read: the changed entries, the requests, the unfinished drafts of the known types, and which entries have a time set. */
 const readListed = (client: SupabaseClient, tenantId: string, known: readonly string[]) =>
@@ -171,7 +173,7 @@ const readListed = (client: SupabaseClient, tenantId: string, known: readonly st
 function listedBy([changed, status, abandoned, found, set]: Awaited<ReturnType<typeof readListed>>, showWaiting: boolean) {
   const summary = summarizeReads(status, abandoned);
   const changedIds = mapRead(changed, (rows) => rows.map((row) => row.id));
-  const setIds = new Set(set.ok ? set.value.map((row) => row.entry_id) : []);
+  const setIds = new Set(set.ok ? set.value.filter((row) => row.action === 'publish').map((row) => row.entry_id) : []);
   const waiting = changedIds.ok && summary.ok ? waitingIds(changedIds.value.filter((id) => !setIds.has(id)), summary.value) : [];
   const showingWaiting = showWaiting && waiting.length > WAITING_SHOWN;
   const listed = waiting.slice(0, showingWaiting ? WAITING_LIMIT : WAITING_SHOWN);

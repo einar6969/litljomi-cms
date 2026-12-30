@@ -8,8 +8,9 @@ export const OPEN_ITEM_EVENT = 'ritill:open-item';
 export const NONE: ReadonlySet<string> = new Set();
 
 /**
- * R16: the keys (`_key`) of the items a refused publish names in the top-level list field it wraps
- * (EntryForm), for the list to give them the error look, wherever they have moved. Nested lists see none.
+ * R16: the keys (`_key`) of the items a refused publish names in the top-level field it wraps, a list or a
+ * group that holds one (EntryForm), for the list to give them the error look, wherever they have moved. A
+ * list inside an item sees none.
  */
 export const RefusedItems = createContext<ReadonlySet<string>>(NONE);
 

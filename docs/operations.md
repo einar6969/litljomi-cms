@@ -2633,7 +2633,7 @@ It prints a line per day, kind and reason, then the totals, the greatest first. 
 
 ### Withdrawal at a chosen time: its switch, and stopping what waits
 
-**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270102100000_timed_withdrawal`). It needs nothing set beforehand. `demo` first:
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30, off elsewhere. It needs nothing set beforehand. `demo` first:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'scheduled_withdrawal', id from cms.tenants where slug = 'demo';
@@ -2659,7 +2659,7 @@ A late one in an active tenant means that the sweep's step fails (`schedules`, i
 
 ### Publication at a chosen time: its switch, and stopping what waits
 
-**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270103100000_timed_publication`). `demo` first:
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30, off elsewhere. `demo` first:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'scheduled_publishing', id from cms.tenants where slug = 'demo';

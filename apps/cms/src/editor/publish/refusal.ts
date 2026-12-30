@@ -28,8 +28,12 @@ export type RefusedField = {
    * text inside a group: the line stands under the group, and the notice says which text it is.
    */
   excess?: string;
-  /** In a group: the ids of the controls inside it that the refusal is about, so that they alone are marked, not the whole group. */
-  at?: readonly string[];
+  /**
+   * In a group: the control inside it that the line is about (its id), so that it alone is marked and not
+   * the whole group, and the outermost list item it is in (`_key`). `own`: the control's own notice says it
+   * already, so it is not described by the line too.
+   */
+  at?: { control: string; item?: string; own?: true };
 };
 
 export type Issue = { code: string; path: readonly (string | number)[] };
@@ -196,28 +200,25 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
   const found = new Map<string, RefusedField>();
   let unplaced = false;
   let settled = false;
-  /** The control inside a group that a path leads to, by its id in the form; none where an item on the way is gone. */
-  const inGroup = (path: Issue['path']): string | undefined => {
+  /** Where inside a group a path leads to in the form; nowhere when an item on the way is gone. */
+  const inGroup = (path: Issue['path'], own = false): RefusedField['at'] => {
     if (!data || !asRefused || byKey.get(path[0] as string)?.kind !== 'group') return undefined;
     const steps = anchor(path, asRefused);
     const place = steps && locate(fields, steps, data);
-    return place && place !== 'gone' ? place.controlId : undefined;
+    if (!place || place === 'gone') return undefined;
+    return { control: place.controlId, ...(place.itemKeys[0] === undefined ? {} : { item: place.itemKeys[0] }), ...(own ? { own: true as const } : {}) };
   };
-  const add = (key: string, item: number | undefined, line: string, { numbered = false, excess, at }: { numbered?: boolean; excess?: string | undefined; at?: string | undefined }) => {
+  const add = (key: string, item: number | undefined, line: string, { numbered = false, excess, at }: { numbered?: boolean; excess?: string | undefined; at?: RefusedField['at'] }) => {
     const field = byKey.get(key);
     if (!field) {
       unplaced = true;
       return;
     }
-    // One line per place: the first problem found there. In a group every control named is marked.
+    // One line per place: the first problem found there, and what is marked is what the line is about.
     const id = item === undefined ? key : `${key}:${item}`;
-    const before = found.get(id);
-    if (before) {
-      if (at !== undefined) found.set(id, { ...before, at: [...(before.at ?? []), at] });
-      return;
-    }
+    if (found.has(id)) return;
     const name = item === undefined ? field.label : t.editor.list.item.replace('{label}', field.label).replace('{n}', String(item + 1));
-    found.set(id, { key, ...(item === undefined ? {} : { item }), name, line, ...(numbered ? { numbered: true as const } : {}), ...(excess === undefined ? {} : { excess }), ...(at === undefined ? {} : { at: [at] }) });
+    found.set(id, { key, ...(item === undefined ? {} : { item }), name, line, ...(numbered ? { numbered: true as const } : {}), ...(excess === undefined ? {} : { excess }), ...(at === undefined ? {} : { at }) });
   };
   const issues = issuesOf(error);
   if (Array.isArray(error.issues) && issues.length < error.issues.length) unplaced = true;
@@ -234,7 +235,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
     }
     const item = field.kind === 'list' && typeof issue.path[1] === 'number' ? issue.path[1] : undefined;
     const problem = problemOf(field, issue, data);
-    add(key, item, problem.line, { numbered: isEmptyItem(field, issue), excess: problem.excess && field.kind !== 'group' ? `field-${issue.path.join('-')}` : undefined, at: inGroup(issue.path) });
+    add(key, item, problem.line, { numbered: isEmptyItem(field, issue), excess: problem.excess && field.kind !== 'group' ? `field-${issue.path.join('-')}` : undefined, at: inGroup(issue.path, problem.excess) });
   }
   for (const ref of refusedReferences(error)) {
     const match = REF_FIELD.exec(ref.path);

@@ -20,8 +20,8 @@ export type RefusedHere = {
   lines: string;
   /** The id of the control whose excess a line says now („Textinn er 12 stöfum of langur …“); null when none does. */
   excess: string | null;
-  /** The ids of the controls inside a group that the lines are about: each is marked where it stands. */
-  at: ReadonlySet<string>;
+  /** The control inside a group that the line is about, marked where it stands; `own`: its own notice says it already. */
+  at: { control: string; own?: true } | null;
 };
 
 /** The refusal's lines under the field it wraps; null when there are none. */
@@ -36,8 +36,8 @@ export const Refused = createContext<RefusedHere | null>(null);
 export function useRefused(id: string): { excess: boolean; described: readonly FieldNotice[] } {
   const here = useContext(Refused);
   const excess = here !== null && here.excess === id;
-  const marked = here !== null && here.at.has(id);
-  const lines = here !== null && (excess || marked || here.control === id) ? here.lines : null;
+  const marked = here !== null && here.at?.control === id;
+  const lines = here === null ? null : marked && here.at?.own ? '' : excess || marked || here.control === id ? here.lines : null;
   return useMemo(() => ({ excess, described: lines === null ? [] : [{ code: marked ? REFUSED_HERE : 'refused', text: '', elsewhere: lines }] }), [excess, marked, lines]);
 }
 

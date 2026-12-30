@@ -42,7 +42,7 @@ describe('refusedFields (R16)', () => {
     ]);
   });
 
-  it('names the controls inside a group that it is about, wherever their items stand now, and none that is gone', () => {
+  it('names the control inside a group that its line is about, wherever its item stands now, and none when the item is gone', () => {
     const video = (key: string) => ({ _key: key, value: { provider: 'youtube', url: '', title: '' } });
     const fields: FieldDescriptor[] = [
       { key: 'program', kind: 'group', label: 'Dagskrá', required: false, fields: [
@@ -55,11 +55,11 @@ describe('refusedFields (R16)', () => {
     const now = { program: { videos: [video('b'), video('a')], related: then.program.related } };
     const at = (refusal: PublicationStatusRow, data: Record<string, unknown>) => refusedFields(refusal, fields, ['program'], () => 'REF LINE', data, then)?.map((f) => [f.line, f.at]);
     const two = issues(['custom', ['program', 'videos', 1, 'value', 'url']], ['invalid_type', ['program', 'intro']]);
-    expect(at(two, now)).toEqual([[t.editor.video.unknown, ['field-program-videos-b-url', 'field-program-intro']]]);
-    expect(at(two, { program: { videos: [video('a')] } })).toEqual([[t.editor.video.unknown, ['field-program-intro']]]);
-    expect(at(issues(['invalid_type', ['program']]), now)).toEqual([[r.required, ['field-program']]]);
+    expect(at(two, now)).toEqual([[t.editor.video.unknown, { control: 'field-program-videos-b-url', item: 'b' }]]);
+    expect(at(two, { program: { videos: [video('a')] } })).toEqual([[t.editor.video.unknown, undefined]]);
+    expect(at(issues(['invalid_type', ['program']]), now)).toEqual([[r.required, { control: 'field-program' }]]);
     const reference = row({ code: 'invalid_reference', refs: [{ path: '$."program"."related"[0]."value"', kind: 'entry', id: '00000000-0000-4000-8000-0000000000a1', reason: 'unpublished' }] });
-    expect(at(reference, now)).toEqual([['REF LINE', ['field-program-related-r']]]);
+    expect(at(reference, now)).toEqual([['REF LINE', { control: 'field-program-related-r', item: 'r' }]]);
   });
 
   it('never shows an issue message or a value', () => {

@@ -612,7 +612,7 @@ export function EntryForm({
         onFocus={(e) => together.notes.focused(f.key, e)}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
         <NotedField field={f.key} label={f.label} locked={isLocked}>
-        <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
+        <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => [p.itemKey, p.at?.item].filter((key) => key !== undefined))) : NONE}>
           <Refused.Provider value={refusedAtControl(f.key, problems)}>
             <Locked locked={isLocked}>
               <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
@@ -953,7 +953,7 @@ const refusalId = (key: string, index: number) => `field-${key}-refusal-${index}
 
 /** What the field's own controls are told of the refusal's lines under it, or null when it has none. */
 const refusedAtControl = (key: string, problems: readonly RefusedField[] | undefined): RefusedHere | null =>
-  problems ? { control: `field-${key}`, lines: problems.map((_, i) => refusalId(key, i)).join(' '), excess: problems.find((p) => p.excess !== undefined)?.excess ?? null, at: new Set(problems.flatMap((p) => p.at ?? [])) } : null;
+  problems ? { control: `field-${key}`, lines: problems.map((_, i) => refusalId(key, i)).join(' '), excess: problems.find((p) => p.excess !== undefined)?.excess ?? null, at: problems.find((p) => p.at !== undefined)?.at ?? null } : null;
 
 const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
 

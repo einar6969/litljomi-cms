@@ -117,7 +117,7 @@ const isDrawn = (notice: FieldNotice): boolean => notice.elsewhere === undefined
 
 /** The `aria-describedby` value for a control with the given help, notices and error, or undefined for none. */
 export function describedByOf(id: string, { help, error, notices = [] }: { help?: unknown; error?: unknown; notices?: readonly FieldNotice[] }): string | undefined {
-  const ids = [help ? fieldHelpId(id) : null, notices.some(isDrawn) ? fieldNoticeId(id) : null, error ? fieldErrorId(id) : null, ...notices.map((notice) => notice.elsewhere ?? null)].filter((x) => x !== null);
+  const ids = [help ? fieldHelpId(id) : null, notices.some(isDrawn) ? fieldNoticeId(id) : null, error ? fieldErrorId(id) : null, ...notices.map((notice) => notice.elsewhere ?? null)].filter((x) => x !== null && x !== '');
   return ids.length > 0 ? ids.join(' ') : undefined;
 }
 
