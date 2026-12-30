@@ -644,7 +644,7 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
     },
   },
   'share-answers': { path: ({ shared }) => `/event/${shared}`, open: openShare },
-  'share-card': { path: ({ shared }) => `/event/${shared}`, open: (page) => page.getByTestId('shared-card').filter({ visible: true }).scrollIntoViewIfNeeded() },
+  'share-answered-card': { path: ({ shared }) => `/event/${shared}`, open: (page) => page.getByTestId('shared-card').filter({ visible: true }).scrollIntoViewIfNeeded() },
   // Increment 8: a great deal of every kind that waits, short and with „Sýna allar“ (also at 1024 px), what a colleague changed, and a list with
   // its dots and „Allt er rétt“. (A source that fails has no picture: it would fail for every screen at once.)
   'people-start': { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
