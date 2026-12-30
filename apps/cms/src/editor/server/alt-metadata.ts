@@ -1,7 +1,7 @@
 import 'server-only';
-import sharp from 'sharp';
 import { MAX_ALT_LENGTH } from '../media/asset-metadata';
 import { cleanLine } from '../upload';
+import { readImageHeader } from './image-header';
 
 // The alt text a picture's file carries, read at upload (MD-09, decision 116.2). One field only: IPTC's
 // "Alt Text (Accessibility)", which is made for it and lives in XMP. A caption, a title, a description, a
@@ -66,7 +66,7 @@ export function altTextOfXmp(xmp: string): string | null {
 /** The alt text the picture's own file carries, or null: none, or a file whose metadata can't be read. */
 export async function altTextOfImage(bytes: Uint8Array): Promise<string | null> {
   try {
-    const { xmp } = await sharp(bytes).metadata();
+    const { xmp } = await readImageHeader(bytes);
     return xmp === undefined || xmp.byteLength > MAX_XMP_BYTES ? null : altTextOfXmp(xmp.toString('utf8'));
   } catch {
     return null;

@@ -22,6 +22,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { runImport, type ImportDeps } from '../../../../../../tools/cli/src/import.ts';
 import { LOCAL_ORIGINS } from '../../../../../../tools/cli/src/local.ts';
 import { assetIdFor, imageInspector } from '../../../../../../tools/cli/src/import/media.ts';
+import { readImageHeader } from '@/editor/server/image-header';
 import { makeThumbnail, thumbnailPath } from '@/editor/server/thumbnail-maker';
 import { getModule } from '@/modules/registry';
 import { editorClient } from '../../../../../../tests/integration/src/clients.ts';
@@ -172,7 +173,7 @@ async function run(f: Fixture, hooks: Hooks = {}): Promise<Run> {
     read: async (p) => f.store.get(p) ?? null,
     write: async (p, text) => void f.store.set(p, text),
     readPassword: async () => PERSONA_PASSWORD,
-    inspectImage: imageInspector((bytes) => sharp(bytes).metadata()),
+    inspectImage: imageInspector(readImageHeader),
     thumbnail: async (bytes, tenantId, assetId) => {
       const made = await makeThumbnail(bytes);
       return made === null ? null : { bytes: made, path: thumbnailPath(tenantId, assetId) };

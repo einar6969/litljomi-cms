@@ -35,7 +35,8 @@ import { textPlaces } from './site-places';
  * open: it is asked for on every request, so closing one ends an open preview (`shared.ts`). Every
  * request judges the draft again, exactly as the token route did (`judgeDraft`): a missing text or
  * picture is marked in the page (decision 117.8), and anything else publishing would refuse the draft
- * for is refused here, whatever the token. The other entries are the release's records unchanged. The draft's
+ * for is refused here, whatever the token. The other entries are the release's records, less a preview's marks where
+ * one was pasted into them. The draft's
  * media are short-lived signed URLs of the private originals, since they may not be public yet,
  * valid no longer than the token.
  * Never cached (`private, no-store`).

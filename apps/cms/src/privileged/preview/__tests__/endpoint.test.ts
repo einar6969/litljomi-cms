@@ -379,6 +379,12 @@ describe('a shared link', () => {
     state.link = shared('');
     expect(await named()).toBe(getModule('labak')!.types.find((type) => type.name === 'news')!.label);
   });
+  it('to the only entry of its type is named as the CMS\'s list names it, not by one of its values', async () => {
+    const link = shared('');
+    state.link = { ...link, entry: { ...(state.draft!.entry as object), type: 'contact', slug: null }, draft: { data: { email: 'labak@example.is' }, version: 3, schema_version: 1 } };
+    const r = await read();
+    expect(r.ok && r.bundle.preview.name).toBe('Tengiliðaupplýsingar');
+  });
   it('that is not open shows nothing, and never the entry', async () => {
     state.link = { open: false };
     expect(await read()).toEqual({ ok: false, failure: 'not_found' });
