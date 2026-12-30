@@ -7,13 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { LISTED, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
 import type { ChangedEntry, DueNote, TypeReview } from '@/editor/server/people';
-import type { TenantOverviewData } from '@/editor/server/tenant-overview';
+import { DRAFTS_SHOWN, WAITING_SHOWN, type TenantOverviewData } from '@/editor/server/tenant-overview';
 import { t } from '@/i18n/is';
 
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/app/(editor)/t/[tenant]/people-actions', () => ({ confirmTypeAction: vi.fn() }));
 vi.mock('../NewEntryMenu', () => ({ NewEntryMenu: () => null }));
 vi.mock('../PendingActions', () => ({ PendingActions: () => null }));
+vi.mock('server-only', () => ({}));
 const { HomeView } = await import('../HomeView');
 
 const NOW = new Date('2026-12-30T12:00:00Z');
@@ -31,6 +32,7 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
   waitingTotal: 0,
   showingWaiting: false,
   drafts: { ok: true, value: [] },
+  draftsHeld: false,
   thumbs: new Map(),
   activity: { ok: false, code: 'x' },
   trashSoon: { ok: true, value: { count: 0, soonest: null } },
@@ -90,6 +92,28 @@ describe('„Bíður þín“', () => {
     expect(lines(all)).toHaveLength(25);
     expect(link(all, t.overview.showAll)).toBeUndefined();
     expect(link(all, t.overview.showFewer)?.getAttribute('href')).toBe('/t/acme');
+  });
+
+  it('shows 4 waiting, 2 drafts, 3 notes and 3 types of a great many of every kind, and the rest when open', async () => {
+    const changedRows = many(WAITING_SHOWN, (i) => entry(`w${i}`));
+    const draftRows = many(DRAFTS_SHOWN, (i) => ({ ...entry(`d${i}`), status: 'draft' as const }));
+    const together = { due: { ok: true as const, value: many(12, (i) => due(`n${i}`)) }, stale: { ok: true as const, value: many(6, (i) => stale(`type${i}`)) } };
+    const rest = { missingAlt: 40 };
+    const trashSoon = { ok: true as const, value: { count: 9, soonest: '2027-01-02T12:00:00Z' } };
+    const short = await render({ ...rest, together, overview: { waiting: { ok: true, value: changedRows }, waitingTotal: 30, drafts: { ok: true, value: draftRows }, draftsHeld: true, trashSoon } });
+    expect(short.querySelectorAll('.home-work-row')).toHaveLength(WAITING_SHOWN + DRAFTS_SHOWN);
+    expect(lines(short)).toHaveLength(SHOWN.notes + SHOWN.stale + 2);
+    expect(link(short, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
+
+    const open = await render({ ...rest, together, showAll: true, overview: { waiting: { ok: true, value: many(30, (i) => entry(`w${i}`)) }, waitingTotal: 30, showingWaiting: true, drafts: { ok: true, value: many(9, (i) => ({ ...entry(`d${i}`), status: 'draft' as const })) }, draftsHeld: true, trashSoon } });
+    expect(open.querySelectorAll('.home-work-row')).toHaveLength(39);
+    expect(lines(open)).toHaveLength(12 + 6 + 2);
+    expect(link(open, t.overview.showFewer)).toBeDefined();
+  });
+
+  it('offers „Sýna allar“ for drafts held back and nothing else', async () => {
+    const page = await render({ overview: { drafts: { ok: true, value: [{ ...entry('d1'), status: 'draft' }] }, draftsHeld: true } });
+    expect(link(page, t.overview.showAll)?.getAttribute('href')).toBe('/t/acme?breytingar=1');
   });
 
   it(`never lists more than ${LISTED} of a kind`, async () => {

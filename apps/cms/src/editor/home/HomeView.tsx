@@ -133,7 +133,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
  * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
 export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll }: Props) {
-  const { band, waiting, waitingTotal, showingWaiting, drafts, thumbs, trashSoon } = overview;
+  const { band, waiting, waitingTotal, showingWaiting, drafts, draftsHeld, thumbs, trashSoon } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const again = showAll ? `${base}?breytingar=1` : base;
   const p = t.people;
@@ -157,8 +157,8 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
   const row = (entry: OverviewEntry, draft: boolean) => (
     <WorkRow key={entry.id} row={entry} tenantSlug={tenantSlug} tenantId={tenantId} structure={structure} typeLabel={typeLabel} thumbs={thumbs} overview={overview} now={now} draft={draft} note={noteOf(entry.id)} peoplePromise={peoplePromise} />
   );
-  const more = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || due.hidden > 0 || stale.hidden > 0);
-  const fewer = showAll && (showingWaiting || due.shown.length > SHOWN.notes || stale.shown.length > SHOWN.stale);
+  const more = !showAll && ((waiting.ok && waitingTotal > waitingRows.length) || draftsHeld || due.hidden > 0 || stale.hidden > 0);
+  const fewer = showAll && (showingWaiting || draftsHeld || due.shown.length > SHOWN.notes || stale.shown.length > SHOWN.stale);
   return (
     <Confirmations>
       <header className="home-head">

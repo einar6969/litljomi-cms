@@ -11,7 +11,7 @@ import { expect, test } from '../support/test';
 import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
 
 /** `serial`: the screen saves something, so its widths are taken one after the other (stage 6). */
-type Screen<Ids = LookIds> = { path: string | ((ids: Ids) => string); open?: (page: Page) => Promise<unknown>; serial?: true };
+type Screen<Ids = LookIds> = { path: string | ((ids: Ids) => string); open?: (page: Page) => Promise<unknown>; serial?: true; widths?: readonly (readonly [number, number])[] };
 
 const project = ({ project }: LookIds) => `/project/${project}`;
 const picker = (page: Page) => page.getByTestId('library-picker');
@@ -544,10 +544,10 @@ const videoTitle = async (page: Page) => {
 
 /** What the form guides by (increment 3a), on the demo tenant, whose module has each of these. */
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
-  // Increment 8: everything that waits, short and with „Sýna allar“, what a colleague changed, and a list with
+  // Increment 8: a great deal of every kind that waits, short and with „Sýna allar“ (also at 1024 px), what a colleague changed, and a list with
   // its dots and „Allt er rétt“. (A source that fails has no picture: it would fail for every screen at once.)
-  'people-start': { path: '' },
-  'people-start-all': { path: '?breytingar=1' },
+  'people-start': { path: '', widths: [[1440, 900], [1024, 900], [375, 812]] },
+  'people-start-all': { path: '?breytingar=1', widths: [[1440, 900], [1024, 900], [375, 812]] },
   'people-list': { path: '/partner' },
   // WR-04, WR-06: help under „Location“, help under „End date“ for a workshop, and the rule that it is not before the start.
   'field-help': {
@@ -631,8 +631,8 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
 
 test.use({ storageState: LOOK_SESSION });
 
-const take = <Ids,>(name: string, { path, open }: Screen<Ids>, tenant = 'dld', idsFile = LOOK_IDS) => {
-  for (const [width, height] of [[1440, 900], [375, 812]] as const) {
+const take = <Ids,>(name: string, { path, open, widths }: Screen<Ids>, tenant = 'dld', idsFile = LOOK_IDS) => {
+  for (const [width, height] of widths ?? ([[1440, 900], [375, 812]] as const)) {
     test(`${name} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const ids = JSON.parse(readFileSync(idsFile, 'utf8')) as Ids;

@@ -244,7 +244,7 @@ describe('the reads', () => {
     const { client, calls } = fakeClient(healthy);
     const overview = await load(client);
     const drafts = calls.find(isDrafts)!;
-    expect(drafts).toMatchObject({ columns: ENTRY_ROW_COLUMNS, eq: { tenant_id: TENANT, status: 'draft' }, is: { first_published_at: null, archived_at: null }, limit: DRAFTS_SHOWN });
+    expect(drafts).toMatchObject({ columns: ENTRY_ROW_COLUMNS, eq: { tenant_id: TENANT, status: 'draft' }, is: { first_published_at: null, archived_at: null }, limit: DRAFTS_SHOWN + 1 });
     expect(drafts.order).toEqual([['updated_at', { ascending: false }]]);
     expect(overview.drafts).toEqual({ ok: true, value: [DRAFT] });
   });
@@ -553,15 +553,15 @@ describe('the waiting entries', () => {
     expect(calls.find(isById)!.in.id).toEqual(['e2', 'newest', 'older']);
   });
 
-  it('lists the first 8 on the start page, and offers the rest', async () => {
+  it('lists the first 4 on the start page, and offers the rest', async () => {
     const { client, calls } = withAnswers(many(20));
     const overview = await load(client);
-    expect(calls.find(isById)!.in.id).toHaveLength(8);
+    expect(calls.find(isById)!.in.id).toHaveLength(4);
     expect(overview.waitingTotal).toBe(20);
     expect(overview.showingWaiting).toBe(false);
   });
 
-  it('lists up to 50 with the param when more than 8 wait', async () => {
+  it('lists up to 50 with the param when more than 4 wait', async () => {
     const { client, calls } = withAnswers(many(70));
     const overview = await load(client, { showWaiting: true });
     expect(calls.find(isById)!.in.id).toHaveLength(50);
@@ -569,7 +569,7 @@ describe('the waiting entries', () => {
   });
 
   it('shows no "all" view when every waiting entry is already listed', async () => {
-    const { client } = withAnswers(many(5));
+    const { client } = withAnswers(many(4));
     expect((await load(client, { showWaiting: true })).showingWaiting).toBe(false);
   });
 
@@ -662,6 +662,25 @@ describe("the shown entries' pictures", () => {
   });
 });
 
+describe('the drafts held back', () => {
+  const drafts = (n: number) => (c: Call) => (isDrafts(c) ? { data: Array.from({ length: n }, (_, i) => ({ ...DRAFT, id: `d${i}` })) } : undefined);
+
+  it('are told of by one row more than is shown', async () => {
+    const overview = await load(withAnswers(drafts(DRAFTS_SHOWN + 1)).client);
+    expect(overview.drafts.ok && overview.drafts.value).toHaveLength(DRAFTS_SHOWN);
+    expect(overview.draftsHeld).toBe(true);
+    expect((await load(withAnswers(drafts(DRAFTS_SHOWN)).client)).draftsHeld).toBe(false);
+  });
+
+  it('are read and listed with the param, as far as the waiting entries are', async () => {
+    const { client, calls } = withAnswers(drafts(9));
+    const overview = await load(client, { showWaiting: true });
+    expect(calls.find(isDrafts)!.limit).toBe(50);
+    expect(overview.drafts.ok && overview.drafts.value).toHaveLength(9);
+    expect(overview.draftsHeld).toBe(true);
+  });
+});
+
 describe('the trash', () => {
   const soon = (answer: Answer) => (c: Call) => (isTrashSoon(c) ? answer : undefined);
 
@@ -701,8 +720,8 @@ describe('„Virkni“', () => {
 
   it('shows the save of an entry that waits but is not among those listed, until all are', async () => {
     const changed = Array.from({ length: 9 }, (_, i) => ({ id: `w${i}` }));
-    const answers = (c: Call) => (isChanged(c) ? { data: changed, count: 9 } : isDrafts(c) ? { data: [] } : activity(event('saved', 'w7', '2026-12-18T10:00:00Z'), event('saved', 'w8', '2026-12-18T09:59:00Z'))(c));
-    expect(linesOf((await load(withAnswers(answers).client)).activity)).toEqual(['saved:w8']);
+    const answers = (c: Call) => (isChanged(c) ? { data: changed, count: 9 } : isDrafts(c) ? { data: [] } : activity(event('saved', 'w3', '2026-12-18T10:00:00Z'), event('saved', 'w4', '2026-12-18T09:59:00Z'))(c));
+    expect(linesOf((await load(withAnswers(answers).client)).activity)).toEqual(['saved:w4']);
     expect(linesOf((await load(withAnswers(answers).client, { showWaiting: true })).activity)).toEqual([]);
   });
 

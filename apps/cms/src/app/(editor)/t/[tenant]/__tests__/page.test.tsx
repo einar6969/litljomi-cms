@@ -78,6 +78,7 @@ vi.mock('@/editor/server/tenant-overview', () => ({
       waitingTotal: load.total ?? load.waiting.length,
       showingWaiting: load.showing,
       drafts: { ok: true, value: load.drafts },
+      draftsHeld: false,
       thumbs: new Map(),
       activity: load.activity,
       trashSoon: { ok: true, value: { count: 0, soonest: null } },
