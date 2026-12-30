@@ -116,11 +116,11 @@
 
     /* A foot with two sentences or more (what went wrong, a time that waits, what is missing) is taller. */
     .page.page-ed:has(.bar-note ~ .bar-note) {
-      padding-bottom: 220px;
+      padding-bottom: calc(220px + var(--safe-b));
     }
 
     html:has(.bar-dock .bar-note ~ .bar-note) {
-      scroll-padding-bottom: 200px;
+      scroll-padding-bottom: calc(200px + var(--safe-b));
     }
 
     .page-ed > .head,
