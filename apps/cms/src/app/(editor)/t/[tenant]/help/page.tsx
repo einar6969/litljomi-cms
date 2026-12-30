@@ -4,6 +4,7 @@ import { buildHelp } from '@/editor/help/build';
 import { HelpView } from '@/editor/help/HelpView';
 import { tenantMetadata } from '@/editor/page-title';
 import { featureEnabled } from '@/editor/server/feature-switch';
+import { sharesPreview } from '@/editor/server/shared-preview';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
@@ -22,8 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // is not a member of answers 404, and a suspended one shows the layout's notice. The page is the same
 // for every tenant and holds no tenant's content: which tasks it shows is decided from the tenant's
 // module (`helpTopics`, `helpFacts`), the module's own notes come from its `help`, and the only things
-// read from the database are four switches: the tenant's automatic releases, which word two lines, and a
-// set time to leave the site, a set time to be published and the weekly link check, which have a line each. Those reads fail closed (off), as they do in the library. Rendering never writes. `help` is a static
+// read from the database are five switches: the tenant's automatic releases, which word two lines, and a
+// set time to leave the site, a set time to be published, the weekly link check and the shared preview, which have a line each. Those reads fail closed (off), as they do in the library. Rendering never writes. `help` is a static
 // segment beside [type], so no content type may have that name (RESERVED_TYPE_NAMES).
 export default async function HelpPage({ params }: Props) {
   const { tenant: slug } = await params;
@@ -31,12 +32,12 @@ export default async function HelpPage({ params }: Props) {
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
   const client = await createEditorClient();
-  const [autoReleases, schedules, publishLater, linkCheck] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id), featureEnabled(client, 'scheduled_publishing', tenant.id), featureEnabled(client, 'link_check', tenant.id)]);
+  const [autoReleases, schedules, publishLater, linkCheck, shares] = await Promise.all([featureEnabled(client, 'shared_releases', tenant.id), featureEnabled(client, 'scheduled_withdrawal', tenant.id), featureEnabled(client, 'scheduled_publishing', tenant.id), featureEnabled(client, 'link_check', tenant.id), sharesPreview(client, tenant.id)]);
   return (
     <>
       <TopBar title={tenant.name} />
       <main className="page page-help">
-        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules, publishLater, linkCheck })} />
+        <HelpView page={buildHelp(getModule(tenant.slug), { autoReleases, schedules, publishLater, linkCheck, sharesPreview: shares })} />
       </main>
     </>
   );

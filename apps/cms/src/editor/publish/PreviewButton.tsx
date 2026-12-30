@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
+import { openBlankTab, type PreviewTab } from '@/lib/blank-tab';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Menu, MenuItem } from '@/ui/Menu';
@@ -50,26 +51,6 @@ type Props = {
   /** Used only when the browser blocked the new tab: the old same-tab behaviour. */
   navigateHere?: (url: string) => void;
 };
-
-export type PreviewTab = { navigate: (url: string) => void; close: () => void };
-
-/**
- * A blank tab opened inside the click (so no popup blocker objects), cut loose from this page the
- * moment it exists: `opener = null` means the site that loads into it cannot script the editor.
- * (`noopener` in the features string would return no handle to navigate it later.)
- */
-function openBlankTab(): PreviewTab | null {
-  const w = window.open('about:blank', '_blank');
-  if (!w) return null;
-  try {
-    w.opener = null;
-  } catch {
-    // Read-only in no browser we support; if it ever is, close rather than keep a reference.
-    w.close();
-    return null;
-  }
-  return { navigate: (url) => w.location.replace(url), close: () => w.close() };
-}
 
 const failureNotice = (a: PreviewTokenAnswer, labels: Readonly<Record<string, string>>): string => {
   if (a.status === 401) return t.editor.signedOut;

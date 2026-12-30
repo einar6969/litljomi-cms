@@ -37,7 +37,7 @@ describe('safeRedirectPath (no open redirect)', () => {
 
 describe('isPublicPath', () => {
   // /auth/refresh: where the browser refreshes an expired session (R7).
-  it.each(['/login', '/login/forgot', '/auth/confirm', '/auth/refresh'])('%s is reachable without a session', (path) => {
+  it.each(['/login', '/login/forgot', '/auth/confirm', '/auth/refresh', '/shared-preview'])('%s is reachable without a session', (path) => {
     expect(isPublicPath(path)).toBe(true);
   });
   // The set-password page (PW-03) needs the session the link made.

@@ -89,8 +89,8 @@ describe('which tasks a tenant is shown', () => {
 
 describe('which lines of a task are said', () => {
   it('knows the facts of a module', () => {
-    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false });
-    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false });
+    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false });
+    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false });
     expect(helpFacts(page, ON)).toMatchObject({ lists: false, workspace: false, singletons: true });
   });
 

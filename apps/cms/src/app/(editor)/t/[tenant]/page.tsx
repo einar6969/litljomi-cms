@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { givenNameOf, previewMediaPath } from '@litljomi/cms-schema';
+import { givenNameOf, helpTopics, previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -97,6 +97,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
           peoplePromise={people}
           showAll={showWaiting}
           linksSeen={(await cookies()).get(LINKS_COOKIE)?.value}
+          has={{ alts: manifest ? helpTopics(manifest).includes('images') : false, review: Object.keys(manifest?.review ?? {}).length > 0 }}
           tenantSlug={tenant.slug}
           tenantId={tenant.id}
           userId={userId}

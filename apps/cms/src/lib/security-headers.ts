@@ -13,6 +13,15 @@ export const STATIC_SECURITY_HEADERS = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
 ];
 
+/**
+ * A shared preview's page (§7.5), over the headers above: its key is in the fragment, which no `Referer`
+ * carries, and no address of it is sent anywhere at all. No search engine lists it, and nothing keeps it.
+ */
+export const SHARED_PREVIEW_HEADERS = [
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+];
+
 /** 128 random bits for one response's policy. */
 export function newNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));

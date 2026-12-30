@@ -35,7 +35,7 @@ function sides(tenant: string, typeName: string, published: Published[], entry: 
     worker_preview_draft: { entry: { id: entry.id, type: typeName, slug: entry.slug, archived: false, first_published_at: null, last_published_at: null }, draft: { data: entry.data, version: 4, schema_version: type.version }, assets: [] },
     worker_previous_release: { id: 'r1', number: 1, bundle_path: `${tenant}/releases/1.json` },
   };
-  const rpc = async (fn: string) => ({ data: answers[fn], error: null });
+  const rpc = async (fn: string) => ({ data: answers[fn] ?? null, error: null });
   const reads: string[] = [];
   const one: Record<string, unknown> = { entry_list: { tenant_id: TENANT, draft_version: 4 }, my_tenants: { id: TENANT, slug: tenant, status: 'active' } };
   const from = (table: string) => {

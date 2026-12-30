@@ -1,6 +1,7 @@
 // Content for the screenshots: pictures, projects (one of them published) and the front page, in the
 // workspace tenant of console-admin's arrange-workspace, which retires what an earlier run left.
 // `--no-deps` skips this and uses what is there.
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
@@ -207,7 +208,22 @@ test('content on demo', async ({ page }) => {
   const video = (title: string) => ({ videos: [{ _key: 'v0', value: { url: 'https://vimeo.com/1', title, still: null } }] });
   const long = 'Upptaka frá vorhátíðinni í Hörpu þar sem kórinn og hljómsveitin fluttu saman ný og gömul lög fyrir fullum sal. ';
   const photos = () => ({ gallery: [assets[0]!, assets[1]!].map((asset, i) => ({ _key: `p${i}`, value: { _ref: asset.id, _kind: 'asset', alt: i ? 'Salurinn séður frá sviðinu' : 'Kórinn á sviðinu' } })) });
+  // „Deila forskoðun“ (PP-01): the key is made here, as the server makes it.
+  await setSwitch('demo', 'shared_preview', true);
+  const keyed = () => {
+    const key = randomBytes(32).toString('base64url');
+    return { hash: createHash('sha256').update(key).digest('hex'), path: `/shared-preview#${key}` };
+  };
+  const [link, ended] = [keyed(), keyed()];
+  const shared = await event('deilt', 'Þorláksmessutónleikar', { location: 'Harpa' });
+  const share = (hash: string) => rpc('share_preview', { p_entry_id: shared, p_expected_version: 2, p_question: 'Er dagsetningin rétt og er staðurinn réttur?', p_key_hash: hash });
+  await share(ended.hash);
+  await share(link.hash);
   const ids: LookDemoIds = {
+    share: await event('deila', 'Þrettándabrenna', { location: 'Harpa' }),
+    shared,
+    sharedAt: link.path,
+    endedAt: ended.path,
     help: await event('hjalp', 'Þjóðlagasmiðja', { endDate: '2027-05-01', category: 'workshop', location: 'Harpa' }),
     near: await event('nalaegt', 'Þjóðlagakvöld', { program: video(long.repeat(2).slice(0, 172)) }),
     over: await event('yfir', 'Þorrablót', { program: video(long.repeat(2).slice(0, 212)) }),
@@ -216,6 +232,29 @@ test('content on demo', async ({ page }) => {
     alt: await event('alt', 'Þjóðdansakvöld', { program: photos() }),
   };
   writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
+  // Two answers by the reader's own page, and the draft changed after them.
+  const r = t.sharedPreview.reader;
+  // An answer needs the preview opened first. No site is up here, so another page stands in for it.
+  await page.route('**/api/shared-preview/open', (route) => route.fulfill({ json: { url: new URL('/login', page.url()).href, copy: 1 } }));
+  for (const [name, verdict, field, comment] of [
+    ['Jóna Jónsdóttir', r.change, r.whatChange, 'Tónleikarnir byrja klukkan átta en ekki sjö. Annað er rétt.'],
+    ['Páll Pálsson', r.ok, r.comment, ''],
+  ] as const) {
+    // A new page each time: the same address with another fragment is no load.
+    await page.goto('about:blank');
+    await page.goto(link.path);
+    const preview = page.waitForEvent('popup');
+    await page.getByRole('button', { name: r.open }).click();
+    await (await preview).close();
+    await page.getByRole('radio', { name: verdict }).check();
+    await page.getByLabel(r.name).fill(name);
+    await page.getByLabel(field).fill(comment);
+    await page.getByRole('button', { name: r.send }).click();
+    await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
+  }
+  await rpc('save_draft', { p_entry_id: shared, p_expected_version: 2, p_data: { title: 'Þorláksmessutónleikar', startDate: '2027-05-11', location: 'Harpa' }, p_schema_version: 1, p_title: 'Þorláksmessutónleikar', p_sort_at: null, p_preview_detail: null });
+  // ST-01: „Svona birtist færslan“ in an event's „Meira“.
+  await setSwitch('demo', 'share_card', true);
 
   // Increment 8: partners to go stale, events a colleague has changed and left notes on, and one for the trash.
   for (const [i, name] of ['Hljómahöllin', 'Bakaríið við höfnina', 'Vélsmiðjan'].entries()) {

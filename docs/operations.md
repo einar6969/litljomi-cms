@@ -440,6 +440,8 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
 - **Look for text of the CMS that the site computes with.** In a preview the entry's texts end with invisible characters. They show nowhere and survive `trim()`, a split into words and a change of case, but they don't belong in an address or a comparison. Where a text goes into one (a street address in a map's `src`), pass it through `withoutPreviewMarks`, in server code. Fields with a `format`, links, choices, dates and numbers are never marked, nor a text that is only an address or a number.
 - **A link to a PDF** says „(PDF, 2,4 MB, 18 síður)“ after its words with the renderer 0.2.8, in `<span class="cms-file-facts">`. Turn it off with `<RichText fileFacts={false}>`. A site that draws such links itself reads `attrs.file` on the link's mark and says it with `fileFacts`.
 
+**From 0.5.0 to 0.5.1** nothing is changed in the site. With `CmsPreview` in the root layout, a tab whose preview has given way to another one, opened in another tab of the same browser, says that the preview has ended as soon as it is loaded again, a link in it is followed or the site draws another page in it (`next/link`), where it showed that entry's published page under the preview's bar (architecture §7.5). The cookie `cms-preview-open` now holds the id of what was opened, where it held `1`. „Forskoða“ now leads to an address that ends with `#cms-preview=<id>`, which `CmsPreview` takes off as the page starts; **a site without `CmsPreview` keeps it in the address,** where it does nothing. A site that compares the preview route's `Location` in a test of its own changes that. **`shared_preview` needs this version** ("Shared previews"). **Taken back to 0.5.0,** the site doesn't know the cookie's new value: a preview open over that deploy can show the published page in its place until a new one is opened.
+
 **The renderer 0.2.5** needs nothing changed to be taken: links to other sites in rich text open in a new tab at once. The site then passes `siteUrls` and looks at the links it renders itself (Site 8e).
 
 **The version rule.** A package's version names one set of shipped files.
@@ -2404,7 +2406,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last five have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing` and `link_check` have a heading each, after section 13.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last seven have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing`, `link_check` and `shared_preview` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. No client's site has been tried: after turning one on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2419,6 +2421,8 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `scheduled_withdrawal` | „Síðar“ in „Taka af vef“: an editor sets when an entry leaves the site (architecture §6.1) | „Síðar“ is not offered, and `schedule_unpublish` refuses (`feature_off`). **Times already set still fire**, and can be cancelled: see "Withdrawal at a chosen time" |
 | `scheduled_publishing` | „Birta síðar…“ in an entry's „Meira“: an editor sets when a draft is published, and it is locked until then (architecture §6.1) | „Birta síðar…“ is not offered, and `schedule_publish` refuses (`feature_off`). **Times already set still fire,** and can be cancelled: see "Publication at a chosen time" |
 | `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
+| `shared_preview` | „Deila forskoðun…“ in an entry's „Meira“: a link to one version of a draft, for somebody without an account, and their answers on the entry (architecture §7.5). **Only for a tenant whose site runs SDK 0.5.1** | Every link stops working at once, and the entry shows neither link nor answers. Nothing is deleted: turned on again, the answers show, and a link still within its seven days works. See "Shared previews" |
+| `share_card` | „Svona birtist færslan“ in an entry's „Meira“, where the site shows the type: the server reads the site's preview page and shows the shared link and the search result (architecture §7.5) | Not offered, and the route refuses (`feature_off`) |
 
 What is on, read-only:
 
@@ -2698,3 +2702,29 @@ select t.slug, c.state, count(*), min(c.last_checked_at) as asked_longest_ago, m
 `uncertain` for nearly every address means that the server's requests don't get through, not that the links fail: many sites refuse a hosting service's addresses, and those stay uncertain.
 
 **To stop it,** delete the switch's row (section 12, "The switches"): `delete from cms.feature_switches where feature = 'link_check';` for all, or with `and tenant_id = (select id from cms.tenants where slug = '<slug>')` for one tenant that has a row of its own. A row for all covers every tenant: to stop one of them, delete it and add a row for each of the others. No address is given out after that; one that is being asked already is finished within 10 s, and its result changes nothing an editor sees. The next sweep deletes the tenant's rows. No deployment is needed.
+
+### Shared previews: the switch, and ending what is open
+
+**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270104100000_shared_preview`). **There is no statement for every tenant: it goes on for one at a time, and only when that tenant's own site runs SDK 0.5.1 with `CmsPreview` in its root layout.** On an older one, a preview left open over a deploy, or while another one was opened, can show the published page in its place, and the reader can't tell. On this one it doesn't, except in the cases architecture §7.5 lists ("One preview to a browser"): above all a tab where the reader types or pastes an address of the site themselves. **Two of those Einar has yet to answer for** (decision 119.4), before the first row is written, `demo`'s too. Check it in the site's repository, at the commit that is deployed: its vendored SDK is 0.5.1 or later, and no link has `prefetch={true}`, which can draw a page that another preview read. The tenant also needs one active site with a preview address and a preview secret, as „Forskoða“ does.
+
+`demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'shared_preview', id from cms.tenants where slug = 'demo';
+```
+
+**Verify:** the query under the table in section 12 lists the row. On `demo`, after a reload, „Meira“ on an event has „Deila forskoðun…“. Make a link and open it in a private window: the question shows, and the preview opens on the site without „Breyta“. Answer it: the answer is on the entry after a reload. Then „Loka hlekknum“: the page says that the link is no longer open, and a reload of the preview that it has ended.
+
+The mail about an answer needs `publish_mail` too ("Editor mail").
+
+What is open, read-only (ids and times, no content):
+
+```sql
+select t.slug, l.entry_id, l.copy, l.ends_at, (select count(*) from cms.shared_preview_answers a where a.tenant_id = l.tenant_id and a.preview_id = l.id) as answers from cms.shared_previews l join cms.tenants t on t.id = l.tenant_id where l.closed_at is null order by l.ends_at;
+```
+
+One long past `ends_at` means that the sweep's step fails (`shared_previews`, in the alerts and the server log). No such link opens meanwhile.
+
+**To end links:** an editor closes one („Loka hlekknum“). All of a tenant's at once: take its switch back, `delete from cms.feature_switches where feature = 'shared_preview' and tenant_id = (select id from cms.tenants where slug = '<slug>');`, which stops them at the next request and is undone by the statement above. To end them for good is Einar's word on the exact statement: `update cms.shared_previews set closed_at = now() where closed_at is null and tenant_id = (select id from cms.tenants where slug = '<slug>');`. It deletes the frozen copies, and links without an answer with them.
+
+**Rolling the code back past this release while a link is open:** its page is gone and a preview made from it is refused. Nothing needs to be done first.
