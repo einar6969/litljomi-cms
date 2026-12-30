@@ -19,6 +19,7 @@ The rules are applied to the next two initiatives of several parts and to one sm
 |---|---|---|---|---|---|---|
 | The small change: a page read just before the last words landed (2026-12-29, [286](https://github.com/einar6969/litljomi-cms/pull/286)) | 1 | 6 min 39 s and 10 min 40 s for its halves, at once; 245 tests, none failed | 0, no migration | 4 min 22 s, its slowest part | 1 min 12 s from the start of the procedure, 49 s of it from the push; about 3 min with the checks | None so far |
 | Increment 7, release A: the upload and the library (2026-12-30, [287](https://github.com/einar6969/litljomi-cms/pull/287)) | 1 | 8 min 0 s and 12 min 18 s for its halves, not begun together; 246 tests, none failed | 1 | 4 min 36 s, its slowest part | 1 min 4 s from the start of the procedure, 53 s of it from the push; about 5 min with the checks | None in production so far. Two in tests after the full run, by the rehearsal and WebKit: an integration test that assumed its entry came first in a stored list, and a browser test that typed before the page was ready |
+| Increment 7, release B: the alt-text session, replacing a file, publishing several (merged 2026-12-30, not released; [288](https://github.com/einar6969/litljomi-cms/pull/288)) | 1 | 7 min 50 s and 11 min 51 s for its halves, begun together; 249 tests, one failed, by a fault in the test | 1 | 4 min 32 s, its slowest part | Not released yet | None so far |
 
 **The first readings, from the change that brought this file:** CI's database suites 4 min 47 s and 4 min 28 s, in three parts. The split browser run took 9 and 10 minutes for its halves, on used databases while reviews ran on the same machine; the target is still to be shown.
 
@@ -27,6 +28,8 @@ The rules are applied to the next two initiatives of several parts and to one sm
 **Einar confirmed on 2026-12-29** that decision 115 says what he meant.
 
 **Increment 7's release A** kept to one full run and one rehearsal. What came after the full run was copy, a test and documents; the specs of the changed screens were run again on them, not the suite. The slower half was again over the target of 9 minutes.
+
+**Increment 7's release B** kept to one full run and one rehearsal too. The run found what the spec by itself had not: a new test that told images apart by a text they can share, which only shows on a database other specs have used. The code review took four rounds, two of them failed; what it found, answers dropped or reported wrongly when a reply is lost, no browser run would have shown. The slower half was over the target for the third time, so the split by number of tests is what to change.
 
 ## The trial: the browser suite on GitHub
 
@@ -43,3 +46,4 @@ The rules are applied to the next two initiatives of several parts and to one sm
 | 2026-12-29 | `0bedaddb` | Failed: the same 2 tests. 10 min 13 s | 10 min 12 s | Not run in full on this commit, as above | | The same two again |
 | 2026-12-29 | `41805f2e` | Failed: 1 test. 9 min 48 s | 9 min 40 s | Passed: 245 tests | 10 min 40 s, both halves at once, on databases just reset | The list a few pixels too wide in Linux's fonts, as before. The reload that had failed in all three runs passes with its fix |
 | 2026-12-30 | `b24570fd` | Failed: 1 test. 9 min 41 s | 9 min 21 s | Passed: 246 tests | 8 min 0 s and 12 min 18 s, the halves not begun together | The list a few pixels too wide in Linux's fonts, as before |
+| 2026-12-30 | `c9fedd63` | Failed: 2 tests. 10 min 29 s | 10 min 19 s | Failed: 1 test | 7 min 50 s and 11 min 51 s, both halves at once, on databases just reset | The new decoration test failed on both, by its own fault, corrected in `c2c835cc`. GitHub also has the list a few pixels too wide in Linux's fonts, as before |
