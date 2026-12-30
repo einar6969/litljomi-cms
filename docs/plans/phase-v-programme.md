@@ -12,7 +12,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 8, PP-03 and releases 2 to 4 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed. Release 3 (timed publication and the link check) followed the same day (`c1a68776`), with both its switches off, and is closed. Release 4 (the shared preview, the share card, the quiet day and SDK 0.5.1) waited for his ruling on §8.1 and §8.3, got it (decision 119), and went out the same day (`ec761533`) with both its switches off. It is closed. **What is left is Release 5,** the photo request: a design with questions for Einar ([294](https://github.com/einar6969/litljomi-cms/pull/294)). SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
+**Increments 1 to 8, PP-03 and releases 2 to 4 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed. Release 3 (timed publication and the link check) followed the same day (`c1a68776`), with both its switches off, and is closed. Release 4 (the shared preview, the share card, the quiet day and SDK 0.5.1) waited for his ruling on §8.1 and §8.3, got it (decision 119), and went out the same day (`ec761533`) with both its switches off. It is closed, and the two cases Einar wanted fixed before `shared_preview` goes on for anyone are too (SDK 0.5.2, `2e2a7e37`, the same day). **What is left is Release 5,** the photo request: a design with questions for Einar ([294](https://github.com/einar6969/litljomi-cms/pull/294)). SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
 
 **Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), 7 (images and files), and 8 (people and the start page) with the preview of an unfinished draft; each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
@@ -203,11 +203,10 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **The bar of a preview, SDK 0.5.2:** his word for the deploy. The look, the words and the Guarantee's new text are approved (decision 119.4 and 119.6). It closes the two cases he wanted fixed first (decision 119.4), before `shared_preview` goes on for anyone.
-2. **The switches of releases 2 to 4,** and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
-3. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
-4. **SV-11:** arrange the session at DLD.
-5. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
+1. **The switches of releases 2 to 4,** and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
+2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
+3. **SV-11:** arrange the session at DLD.
+4. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
 ### Five changes beyond what decision 113 named
 
