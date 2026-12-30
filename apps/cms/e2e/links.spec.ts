@@ -137,6 +137,7 @@ test('⌘K in a text is „Tengill“ with words selected or the caret in a link
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
+    await expect.poll(() => held(text)).toBe('[j]');
     await page.keyboard.press('ControlOrMeta+k');
     await expect(address(page)).toBeFocused();
     await expect(address(page)).toHaveValue('https://www.example.com/');
