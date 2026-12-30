@@ -8,7 +8,7 @@ import { Field } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { aheadTime } from '../../publish/schedule';
-import { isBehind, type PreviewAnswer } from '../../shared-preview';
+import { isBehind, isOutdated, type PreviewAnswer } from '../../shared-preview';
 import { dayWords } from '../together/Notes';
 import type { SharedPreview } from './use-shared-preview';
 
@@ -41,7 +41,7 @@ function Answers({ sharing, answers, removed }: { sharing: SharedPreview; answer
             </p>
             {answer.question === sharing.shared.link?.question ? null : <p className="memo-by">{s.askedThen.replace('{question}', () => answer.question)}</p>}
             <p className="shp-foot">
-              {answer.draft_version === sharing.version ? null : <span className="shp-since">{s.changedSince}</span>}
+              {isOutdated(answer, sharing.shared.link, sharing.version) ? <span className="shp-since">{s.changedSince}</span> : null}
               <button type="button" className="lnk" aria-label={s.removeNamed.replace('{name}', () => answer.name)} aria-disabled={sharing.busy || undefined} onClick={() => void remove(answer)}>
                 {s.remove}
               </button>

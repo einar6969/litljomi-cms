@@ -592,8 +592,12 @@ where l.closed_at is null and l.ends_at > pg_catalog.now() and exists (
   where m.tenant_id = l.tenant_id and m.user_id = (select auth.uid())
 );
 
+-- `copy_replaced`: the answer was to a copy that its link shows no longer, also when only a file's details made it another
+-- and the draft's version is the same. `link_open`: the link it came by is the one in api.shared_preview_list.
 create view api.preview_answer_list with (security_invoker = true) as
 select a.id, a.tenant_id, a.entry_id, l.question, a.name, a.verdict, a.comment, a.draft_version,
+  a.copy <> l.copy as copy_replaced,
+  l.closed_at is null and l.ends_at > pg_catalog.now() as link_open,
   (a.answered_at at time zone 'UTC')::date as answered_on,
   pg_catalog.row_number() over (partition by a.tenant_id, a.entry_id order by a.answered_at, a.id)::int as place
 from cms.shared_preview_answers a

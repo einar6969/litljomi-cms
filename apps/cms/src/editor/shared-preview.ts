@@ -26,14 +26,22 @@ export type PreviewAnswer = {
   comment: string | null;
   /** The version of the draft that was answered. */
   draft_version: number;
+  /** Its link shows another copy now, also when only a file's details made it another. */
+  copy_replaced: boolean;
+  /** It came by the link that is open. */
+  link_open: boolean;
   answered_on: string;
   place: number;
 };
 
+/** What was answered is not what stands in the draft on the screen. Of a link that is closed only the draft's version is known. */
+export const isOutdated = (answer: PreviewAnswer, link: SharedLink | null, version: number): boolean =>
+  answer.draft_version !== version || answer.copy_replaced || (answer.link_open && link !== null && link.files_changed);
+
 export type Shared = { link: SharedLink | null; answers: PreviewAnswer[] };
 
 const LINK_COLUMNS = 'id, question, copy, draft_version, ends_at, files_changed';
-const ANSWER_COLUMNS = 'id, question, name, verdict, comment, draft_version, answered_on, place';
+const ANSWER_COLUMNS = 'id, question, name, verdict, comment, draft_version, copy_replaced, link_open, answered_on, place';
 /** Twenty to a link; the newest are read. */
 const ANSWERS_READ = 100;
 

@@ -20,7 +20,7 @@ const NOW = Date.parse('2027-01-04T12:00:00Z');
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const KEY = 'k'.repeat(43);
 const LINK = { id: '1', question: 'Er þetta rétt?', copy: 1, draft_version: 4, ends_at: '2027-01-11T10:00:00Z', files_changed: false };
-const answer = (o: Partial<PreviewAnswer> = {}): PreviewAnswer => ({ id: 'a1', question: LINK.question, name: 'Jóna', verdict: 'change', comment: 'Röng <b>dagsetning</b>', draft_version: 4, answered_on: '2027-01-04', place: 1, ...o });
+const answer = (o: Partial<PreviewAnswer> = {}): PreviewAnswer => ({ id: 'a1', question: LINK.question, name: 'Jóna', verdict: 'change', comment: 'Röng <b>dagsetning</b>', draft_version: 4, copy_replaced: false, link_open: true, answered_on: '2027-01-04', place: 1, ...o });
 const NOTHING: Shared = { link: null, answers: [] };
 
 let container: HTMLDivElement;
@@ -157,7 +157,7 @@ describe('what is known when it could not be read after a change', () => {
     await show({ link: LINK, answers: [answer()] }, true);
     actions.closeSharedPreviewAction.mockResolvedValue({ ok: true, shared: null });
     await act(async () => void (await state.close()));
-    expect(state.shared).toEqual({ link: null, answers: [answer()] });
+    expect(state.shared).toEqual({ link: null, answers: [answer({ link_open: false })] });
     expect(state.read).toBe(false);
     expect(container.textContent).not.toContain('Hlekkurinn er opinn til');
   });
@@ -228,8 +228,23 @@ describe('the answers', () => {
     await act(async () => setVersion(5));
     expect(item.textContent).toContain(s.changedSince);
   });
+  it.each<[string, Partial<PreviewAnswer>, Shared['link'], boolean]>([
+    ['the link shows another copy, of the same version of the draft', { copy_replaced: true }, LINK, true],
+    ['a caption has changed since the link was made', {}, { ...LINK, files_changed: true }, true],
+    ['so it has, and the answer came by an older link', { link_open: false }, { ...LINK, files_changed: true }, false],
+    ['the link is closed, and nothing has changed', { link_open: false }, null, false],
+  ])('say so by what was answered: %s', async (_what, o, link, since) => {
+    await show({ link, answers: [answer(o)] }, true);
+    expect(container.querySelector('[data-testid="preview-answer"]')!.textContent!.includes(s.changedSince)).toBe(since);
+  });
+  it('are to an older copy once the link has been updated, though it could not be read again', async () => {
+    await show({ link: { ...LINK, files_changed: true }, answers: [answer()] }, true);
+    actions.updateSharedPreviewAction.mockResolvedValue({ ok: true, shared: null });
+    await act(async () => void (await state.update()));
+    expect(state.shared).toEqual({ link: LINK, answers: [answer({ copy_replaced: true })] });
+  });
   it('to another question than the open link asks says which it was', async () => {
-    await show({ link: null, answers: [answer()] }, true);
+    await show({ link: null, answers: [answer({ link_open: false })] }, true);
     expect(container.textContent).toContain(s.askedThen.replace('{question}', LINK.question));
     expect(container.textContent).toContain(s.shut);
   });

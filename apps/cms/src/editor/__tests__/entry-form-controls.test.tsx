@@ -86,7 +86,7 @@ async function type(text: string) {
 }
 
 describe('„Deila forskoðun“ (architecture §7.5)', () => {
-  const shared = { link: null, answers: [{ id: 'a1', question: 'Rétt?', name: 'Jóna', verdict: 'ok' as const, comment: null, draft_version: 1, answered_on: '2026-12-27', place: 1 }] };
+  const shared = { link: null, answers: [{ id: 'a1', question: 'Rétt?', name: 'Jóna', verdict: 'ok' as const, comment: null, draft_version: 1, copy_replaced: false, link_open: false, answered_on: '2026-12-27', place: 1 }] };
   const form = async (over: object) => {
     await act(async () => root.unmount());
     root = createRoot(container);

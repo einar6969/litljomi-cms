@@ -131,8 +131,11 @@ export function useSharedPreview({
     }
   };
 
+  // The link they came by is closed, or shows another copy than theirs.
+  const answersOf = (before: Shared, now: Partial<PreviewAnswer>) => before.answers.map((answer) => (answer.link_open ? { ...answer, ...now } : answer));
+
   const make = async (question: string) => {
-    const result = await act((entry) => sharePreviewAction({ ...entry, version: savedVersion(), question }), '', (before) => ({ ...before, link: null }), true);
+    const result = await act((entry) => sharePreviewAction({ ...entry, version: savedVersion(), question }), '', (before) => ({ link: null, answers: answersOf(before, { link_open: false }) }), true);
     if (result === null) return false;
     setMade(sharedPreviewAddress(window.location.origin, result.key));
     return true;
@@ -168,8 +171,8 @@ export function useSharedPreview({
     said,
     made,
     make,
-    update: async () => (await act((entry) => updateSharedPreviewAction({ ...entry, version: savedVersion() }), s.updated, (before) => ({ ...before, link: before.link && { ...before.link, draft_version: savedVersion(), files_changed: false } }), true)) !== null,
-    close: async () => (await act(closeSharedPreviewAction, s.closed, (before) => ({ ...before, link: null }))) !== null,
+    update: async () => (await act((entry) => updateSharedPreviewAction({ ...entry, version: savedVersion() }), s.updated, (before) => ({ link: before.link && { ...before.link, draft_version: savedVersion(), files_changed: false }, answers: answersOf(before, { copy_replaced: true }) }), true)) !== null,
+    close: async () => (await act(closeSharedPreviewAction, s.closed, (before) => ({ link: null, answers: answersOf(before, { link_open: false }) }))) !== null,
     remove: async (answer) => (await act((entry) => removePreviewAnswerAction({ ...entry, answerId: answer.id }), s.removed, (before) => ({ ...before, answers: before.answers.filter((a) => a.id !== answer.id) }))) !== null,
     opened,
     forget,

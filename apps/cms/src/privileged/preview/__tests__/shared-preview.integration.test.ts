@@ -177,13 +177,17 @@ it("a file's caption is frozen with the draft it stands in, and another entry is
   };
   expect(await shown()).toMatchObject({ url: expect.stringContaining(photo), caption: 'Myndin sem deilt var', credit: 'Jóna' });
 
+  expect((await answer(key, 1)).status).toBe(200);
   await describe('Texti sem ekki átti að sjást', null);
   expect(await shown()).toMatchObject({ caption: 'Myndin sem deilt var', credit: 'Jóna' });
   expect((await seen(on, page)).link).toMatchObject({ copy: 1, draft_version: page.version, files_changed: true });
 
   expect(await rpc('update_shared_preview', { p_entry_id: page.id, p_expected_version: page.version })).toBe(2);
   expect(await shown()).toMatchObject({ caption: 'Texti sem ekki átti að sjást', credit: null });
-  expect((await seen(on, page)).link).toMatchObject({ copy: 2, files_changed: false });
+  const after = await seen(on, page);
+  expect(after.link).toMatchObject({ copy: 2, files_changed: false });
+  // „Í lagi“ was said of the older caption, and is not of this one, though the draft is at the same version.
+  expect(after.answers).toEqual([expect.objectContaining({ verdict: 'ok', draft_version: page.version, copy_replaced: true, link_open: true })]);
 });
 
 describe('a token opens what it was made for, and nothing else', () => {

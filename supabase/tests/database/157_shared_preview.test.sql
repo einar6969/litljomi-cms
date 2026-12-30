@@ -129,7 +129,7 @@ select is_empty($$ select p.proname from pg_catalog.pg_proc p
 select set_eq($$ select v, a.attname::text from unnest(array['shared_preview_list', 'preview_answer_list']) v, pg_catalog.pg_attribute a
      where a.attrelid = ('api.' || v)::regclass and a.attnum > 0 $$,
   $$ select 'shared_preview_list', c from unnest(array['id', 'tenant_id', 'entry_id', 'question', 'copy', 'draft_version', 'ends_at', 'files_changed']) c union all
-     select 'preview_answer_list', c from unnest(array['id', 'tenant_id', 'entry_id', 'question', 'name', 'verdict', 'comment', 'draft_version', 'answered_on', 'place']) c $$,
+     select 'preview_answer_list', c from unnest(array['id', 'tenant_id', 'entry_id', 'question', 'name', 'verdict', 'comment', 'draft_version', 'copy_replaced', 'link_open', 'answered_on', 'place']) c $$,
   'the views say neither who made a link nor the time of an answer');
 select is_empty($$ select 1 from cms.feature_switches where feature = 'shared_preview' $$, 'the migration leaves it off');
 
@@ -219,7 +219,7 @@ select is(tests.outcome($$ update cms.shared_previews set closed_at = null where
 select is(api.close_shared_preview(tests.entry('c571')), true, 'closed by hand');
 select is(api.close_shared_preview(tests.entry('c571')), false, 'once');
 select is_empty('select 1 from api.shared_preview_list', 'none is open');
-select results_eq('select name, question, place from api.preview_answer_list', $$ values ('Jóna', 'Er þetta rétt?', 1) $$, 'the answer stays, with its question');
+select results_eq('select name, question, place, copy_replaced, link_open from api.preview_answer_list', $$ values ('Jóna', 'Er þetta rétt?', 1, false, false) $$, 'the answer stays, with its question');
 select tests.act_as_owner();
 select is(tests.read('c'), null, 'and the link is gone');
 rollback to made;
@@ -257,8 +257,10 @@ select tests.save_file('with a file', 2);
 select is(tests.share('c571', 'a'), 'shared', 'a link to a draft that names a file twice');
 select is(tests.told('a'), '{"default_alt": "Brauð", "caption": "Fyrsti texti", "credit": "Jóna", "focal_x": 0.25, "focal_y": 0.5, "archived": false}'::jsonb, 'the file, once, with its details');
 select is(tests.read('a') -> 'assets' -> 0 ->> 'original_path', (select original_path from cms.assets where id = (select id from file)), 'and where it is stored');
+select is(tests.answer('a', 1), 'answered', 'it is answered');
 select tests.act_as(tests.persona('outsider'));
 select results_eq('select files_changed from api.shared_preview_list', $$ values (false) $$, 'nothing has changed');
+select results_eq('select copy_replaced, link_open from api.preview_answer_list', $$ values (false, true) $$, 'and the answer is to what the link shows');
 select api.update_asset_text((select id from file), 'Annað', 'Leyndur texti', null);
 select results_eq('select files_changed from api.shared_preview_list', $$ values (true) $$, 'the editor is told that a caption has');
 select tests.act_as_owner();
@@ -267,6 +269,11 @@ select tests.act_as(tests.persona('outsider'));
 select is(api.update_shared_preview(tests.entry('c571'), tests.version('c571')), 2, 'the link is updated, though the draft is the same');
 select is(api.update_shared_preview(tests.entry('c571'), tests.version('c571')), 2, 'and once is enough');
 select results_eq('select files_changed from api.shared_preview_list', $$ values (false) $$, 'it is told no more');
+select results_eq($$ select copy_replaced, link_open, draft_version = tests.version('c571') from api.preview_answer_list $$, $$ values (true, true, true) $$, 'and the answer is to an older copy, of the same version of the draft');
+select tests.act_as_owner();
+select is(tests.answer('a', 2), 'answered', 'another, to the new one');
+select tests.act_as(tests.persona('outsider'));
+select results_eq('select copy_replaced from api.preview_answer_list order by copy_replaced', $$ values (false), (true) $$, 'each says its own');
 select tests.act_as_owner();
 select is(tests.told('a'), '{"default_alt": "Annað", "caption": "Leyndur texti", "credit": null, "focal_x": 0.25, "focal_y": 0.5, "archived": false}'::jsonb, 'and the reader sees the new ones');
 select tests.act_as(tests.persona('editor_labak'));
