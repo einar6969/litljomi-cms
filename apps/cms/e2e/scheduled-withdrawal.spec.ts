@@ -18,7 +18,7 @@ test.beforeAll(() => setSwitch('demo', 'scheduled_withdrawal', true));
 test.afterAll(() => setSwitch('demo', 'scheduled_withdrawal', false));
 
 const s = t.publish.schedule;
-/** Committed: the entry is published, and a time can be set, whatever the demo site has shown by then. */
+/** The demo site has shown it. */
 const PUBLISHED = { timeout: 60_000 };
 const question = (page: Page) => page.getByTestId('unpublish-dialog');
 const line = (page: Page) => page.getByTestId('schedule-line').filter({ visible: true });
@@ -29,13 +29,12 @@ async function publishedEvent(page: Page): Promise<{ title: string; slug: string
   const title = `Tímasett ${randomBytes(3).toString('hex')}`;
   const { slug } = await newDemoEvent(page, title);
   await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
-  await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toHaveCount(0, PUBLISHED);
-  await expect(async () => {
-    await page.reload();
-    await untilHydrated(page, t.entries.bar.more);
-    await chooseFromMenu(page, t.publish.unpublishMenu);
-    await expect(question(page)).toBeVisible({ timeout: 2_000 });
-  }).toPass(PUBLISHED);
+  // Not „Birta“ gone, which the press itself does: a page reloaded then may take the request with it.
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, PUBLISHED);
+  await page.reload();
+  await untilHydrated(page, t.entries.bar.more);
+  await chooseFromMenu(page, t.publish.unpublishMenu);
+  await expect(question(page)).toBeVisible();
   return { title, slug };
 }
 
