@@ -1255,8 +1255,13 @@ export const is = {
     unsaved: 'Breytingar eru enn að vistast. Reyndu aftur eftir augnablik.',
     unavailable: 'Forskoðun er ekki í boði fyrir þennan vef.',
     failed: 'Ekki tókst að opna forskoðun. Reyndu aftur.',
+    // PP-03 (DRAFT): the menu beside „Forskoða“ where the entry is shown on more pages than the first.
+    otherPages: 'Forskoða á annarri síðu',
     // Approved wording; `{reitir}` is the fields at fault by their labels, joined as the publish refusal joins them.
     invalid: 'Ekki hægt að forskoða fyrr en þetta er lagað: {reitir}',
+    // PP-03 (DRAFT; the form is Einar's, decision 117.8): what stands on the site, in the preview only, where
+    // a text or a picture is missing. `{reitur}` is the field's own label, undeclined.
+    gap: '[Vantar: {reitur}]',
   },
   asset: {
     title: 'Mynd',

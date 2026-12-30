@@ -1,18 +1,12 @@
 import 'server-only';
-import {
-  ProjectionError,
-  UpcastError,
-  entryContentHash,
-  projectEntry,
-  type ContentType,
-} from '@litljomi/cms-schema';
+import { entryContentHash } from '@litljomi/cms-schema';
 import { readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry } from '@litljomi/cms-sdk';
-import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { supabaseReleaseStorage, type ReleaseStorage } from '../worker/build-release';
-import { buildProjectionContext, localStackOrigin, type ContextAsset, type ContextEntry } from '../worker/projection-context';
+import type { ReleaseStorage } from '../worker/build-release';
+import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
 import { callRpc } from '../worker/rpc';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
+import { deliveredBundle, judgeDraft, readDraft, type DraftAsset } from './draft';
 
 /**
  * The preview endpoint (spec §7.5; plan M3-11): `GET /api/preview/{tenant}` with a preview
@@ -31,7 +25,9 @@ import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
  * and projected like a release (§7.1, §7.2), replacing the entry's published record or added to its
  * type. The token covers the entry until it expires, so a preview follows the editor's later saves;
  * its `draft_version` says which version it was made from and limits nothing (decision 96). Every
- * request validates the draft again, so one that can't be published is refused, whatever the token. The other entries are the release's records unchanged. The draft's
+ * request judges the draft again, exactly as the token route did (`judgeDraft`): a missing text or
+ * picture is marked in the page (decision 117.8), and anything else publishing would refuse the draft
+ * for is refused here, whatever the token. The other entries are the release's records unchanged. The draft's
  * media are short-lived signed URLs of the private originals, since they may not be public yet,
  * valid no longer than the token.
  * Never cached (`private, no-store`).
@@ -71,7 +67,7 @@ export type PreviewFailure =
   | 'invalid_token'
   /** The token's entry is not in the tenant, or is archived. */
   | 'not_found'
-  /** The draft cannot be projected (an unknown type, a schema it cannot be upcast from, or data the type refuses). */
+  /** The draft cannot be previewed (an unknown type, a schema it cannot be upcast from, or data refused for more than its gaps). */
   | 'draft_invalid';
 
 export type PreviewResult =
@@ -79,16 +75,8 @@ export type PreviewResult =
   | { ok: false; failure: PreviewFailure; details?: Record<string, unknown> };
 
 type PreviewSite = { id: string; preview_url: string; preview_secret: string };
-type DraftAsset = Omit<ContextAsset, 'public_path'> & { original_path: string; archived: boolean };
-type DraftRead = {
-  entry: { id: string; type: string; slug: string | null; archived: boolean; first_published_at: string | null; last_published_at: string | null };
-  draft: { data: unknown; version: number; schema_version: number };
-  assets: DraftAsset[];
-};
-type ReleaseRow = { id: string | null; number: number | null; bundle_path: string | null };
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const DELIVERY = 'delivery';
 
 const fail = (failure: PreviewFailure, details?: Record<string, unknown>): PreviewResult =>
   details === undefined ? { ok: false, failure } : { ok: false, failure, details };
@@ -115,17 +103,11 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   if (claims === null || claims.tenant !== slug) return fail('invalid_token');
 
   // 2. Exactly the token's entry, in this tenant, and its draft as it is now (decision 96).
-  const read = await callRpc<DraftRead | null>(db, 'worker_preview_draft', { p_tenant_id: tenantId, p_entry_id: claims.entry_id });
+  const read = await readDraft(db, tenantId, claims.entry_id);
   if (read === null || read.entry.archived) return fail('not_found');
 
-  const module = getModule(slug);
-  const type = module?.types.find((t) => t.name === read.entry.type);
-  if (!module || !type) return fail('draft_invalid', { code: 'unknown_type' });
-  const upcast = upcastDraft(type, read.draft);
-  if ('error' in upcast) return fail('draft_invalid', upcast.error);
-
   // 3. The published content: the latest delivered release's bundle.
-  const bundle = await deliveredBundle(deps, tenantId, slug);
+  const bundle = await deliveredBundle(db, deps.storage, tenantId, slug);
 
   // 4. The draft's media: signed URLs of the originals (not archived, valid paths only).
   const usable = read.assets.filter((a) => !a.archived && validOriginal(tenantId, a));
@@ -138,39 +120,27 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
     .filter((a) => signed.has(a.original_path))
     .map(({ original_path, archived: _archived, ...a }) => ({ ...a, public_path: original_path }));
 
-  // 5. Project the draft like a release: references resolve to the release's entries and the draft itself.
-  const { title, sortAt } = type.queryColumns(upcast.data);
-  const draftSummary: ContextEntry = { id: read.entry.id, type: read.entry.type, slug: read.entry.slug, title, sortAt: isoOrNull(sortAt) };
-  const released = Object.entries(bundle?.entries ?? {}).flatMap(([t, list]) =>
-    list.filter((e) => e.id !== read.entry.id).map((e): ContextEntry => ({ id: e.id, type: t, slug: e.slug, title: e.title, sortAt: e.sortAt })),
-  );
-  const ctx = buildProjectionContext({
-    module,
-    entries: [...released, draftSummary],
+  // 5. The draft as a release would hold it, its gaps marked, or refused.
+  const judged = judgeDraft(slug, read, bundle, {
     assets: contextAssets,
     mediaUrl: (path) => signed.get(path) ?? '',
     localMediaOrigin: deps.stackUrl === undefined ? null : localStackOrigin(deps.stackUrl),
   });
-  let data: Record<string, unknown>;
-  try {
-    data = projectEntry(type, upcast.data, ctx);
-  } catch (error) {
-    return fail('draft_invalid', projectionError(error));
-  }
+  if (!judged.ok) return fail('draft_invalid', judged.details);
 
   const generatedAt = new Date(now * 1000).toISOString();
   const record = {
     id: read.entry.id,
     // A draft has no revision; this names the draft version the preview shows.
     revisionId: `draft:${read.draft.version}`,
-    slug: read.entry.slug,
-    title,
-    sortAt: draftSummary.sortAt,
+    slug: judged.slug,
+    title: judged.title,
+    sortAt: judged.sortAt,
     // As if published now: the entry keeps its first publication, if it has one.
     firstPublishedAt: read.entry.first_published_at === null ? generatedAt : new Date(read.entry.first_published_at).toISOString(),
     lastPublishedAt: generatedAt,
-    schemaVersion: type.version,
-    data,
+    schemaVersion: judged.type.version,
+    data: judged.data,
   };
   const { id, revisionId, ...rest } = record;
   const overlaid: BundleEntry = { id, revisionId, contentHash: entryContentHash(record), ...rest };
@@ -196,19 +166,6 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   };
 }
 
-/** The tenant's latest delivered bundle, checked to be that release's and tenant's; null before the first release. */
-async function deliveredBundle(deps: PreviewDeps, tenantId: string, slug: string): Promise<Bundle | null> {
-  const release = await callRpc<ReleaseRow | null>(deps.admin, 'worker_previous_release', { p_tenant_id: tenantId });
-  if (release?.id == null) return null;
-  if (!release.bundle_path) throw new Error(`delivered release ${String(release.number)} has no bundle path`);
-  const storage = deps.storage ?? supabaseReleaseStorage(deps.admin);
-  const bundle = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await storage.download(DELIVERY, release.bundle_path))) as Bundle;
-  if (bundle?.format !== 1 || bundle.tenant !== slug || bundle.release !== release.number) {
-    throw new Error(`bundle ${release.bundle_path} is not release ${String(release.number)} of the tenant`);
-  }
-  return bundle;
-}
-
 /** The original's stored path is the one its tenant, id and filename give (as the release build checks). */
 function validOriginal(tenantId: string, a: DraftAsset): boolean {
   try {
@@ -228,39 +185,6 @@ const signWith =
     for (const s of data ?? []) if (!s.error && s.path && s.signedUrl) out.set(s.path, s.signedUrl);
     return out;
   };
-
-/** The draft's data at its type's current version (§5.3), in memory; the stored draft is not changed. */
-function upcastDraft(type: ContentType, draft: DraftRead['draft']): { data: unknown } | { error: Record<string, unknown> } {
-  try {
-    return { data: type.upcast(draft.data, draft.schema_version) };
-  } catch (error) {
-    return {
-      error: {
-        code: 'upcast_failed',
-        reason: error instanceof UpcastError ? error.code : 'unexpected',
-        draftSchemaVersion: draft.schema_version,
-        currentSchemaVersion: type.version,
-      },
-    };
-  }
-}
-
-function projectionError(error: unknown): Record<string, unknown> {
-  if (error instanceof ProjectionError) {
-    return {
-      code: 'projection_failed',
-      issues: error.issues.slice(0, 20).map((i) => ({ code: i.code, path: i.path.map((p) => (typeof p === 'symbol' ? String(p) : p)) })),
-    };
-  }
-  if (error instanceof RangeError) return { code: 'too_deep' };
-  return { code: 'projection_error' };
-}
-
-function isoOrNull(s: string | null): string | null {
-  if (s === null) return null;
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-}
 
 // ---------------------------------------------------------------------------------------------
 // HTTP

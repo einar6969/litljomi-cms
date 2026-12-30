@@ -1,0 +1,47 @@
+// The pages of its site that an entry's preview may open (architecture §7.5; decision 117.8). Pure: the
+// token route judges a page asked for by it, and the editor's server offers the same pages, so what is
+// offered is what is accepted.
+import type { ModuleManifest, ReleaseView, SiteEntry } from '@litljomi/cms-schema';
+import { safePreviewPath } from '@litljomi/cms-sdk';
+
+/**
+ * The address an entry without one has in its preview, and nowhere else: it is computed when it is
+ * needed and never stored. No stored address can be the same, since the database refuses two hyphens
+ * together in a slug (`entries.slug`), and the id tells one such entry from another.
+ */
+export const temporarySlug = (entryId: string): string => `forskodun--${entryId}`;
+
+/** The slug an entry is previewed at: its own, or a temporary one for an entry whose own page needs one it hasn't got. */
+export function previewSlug(module: Pick<ModuleManifest, 'site'>, entry: Pick<SiteEntry, 'id' | 'type' | 'slug'>): string | null {
+  const integration = Object.hasOwn(module.site, entry.type) ? module.site[entry.type] : undefined;
+  return entry.slug === null && integration?.path ? temporarySlug(entry.id) : entry.slug;
+}
+
+/**
+ * The pages the module declares for the entry, the one „Forskoða“ opens first: its own page, then every
+ * page its checks show it on, given a release that holds it and nothing else. Each is a path on the site
+ * itself (`safePreviewPath`), once. Empty for a type the site shows nowhere.
+ */
+export function previewPages(module: Pick<ModuleManifest, 'site'>, entry: SiteEntry): string[] {
+  const integration = Object.hasOwn(module.site, entry.type) ? module.site[entry.type] : undefined;
+  if (!integration) return [];
+  const shown = { ...entry, slug: previewSlug(module, entry) };
+  const pages: string[] = [];
+  const add = (path: string) => {
+    const safe = safePreviewPath(path);
+    if (safe !== null && !pages.includes(safe)) pages.push(safe);
+  };
+  // A module's function that throws names no page.
+  try {
+    if (integration.path) add(integration.path(shown));
+  } catch {
+    // Its checks may still name the pages it shares.
+  }
+  try {
+    const release: ReleaseView = { entries: (type) => (type === entry.type ? [shown] : []) };
+    for (const check of integration.checks(shown, release, null)) if (check.expect === 'present') add(check.path);
+  } catch {
+    // What was named before stands.
+  }
+  return pages;
+}

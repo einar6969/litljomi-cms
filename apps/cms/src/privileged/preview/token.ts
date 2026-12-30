@@ -1,13 +1,14 @@
 import 'server-only';
 import { z } from 'zod';
 import { canonicalUuid } from '@litljomi/rich-text';
-import type { ReleaseView } from '@litljomi/cms-schema';
-import { PREVIEW_PATH_PARAM, PREVIEW_TOKEN_TTL_SECONDS, isUsablePreviewSecret, safePreviewPath, signPreviewToken } from '@litljomi/cms-sdk';
+import { PREVIEW_PATH_PARAM, PREVIEW_TOKEN_TTL_SECONDS, isUsablePreviewSecret, signPreviewToken } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
+import { previewPages } from '@/lib/preview-pages';
 // Not '@/lib/tenant': that module loads the editor's cookie-bound client (next/headers).
 import { isActive } from '@/lib/tenant-status';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { validate } from '../worker/validate';
+import type { ReleaseStorage } from '../worker/build-release';
+import { deliveredBundle, judgeDraft, readDraft } from './draft';
 
 /**
  * The preview token route's logic (spec §7.5, plan M3-10). The editor's session is verified with
@@ -19,7 +20,11 @@ import { validate } from '../worker/validate';
  * authorization check for preview (§7.5): the preview endpoint trusts what a valid token names.
  *
  * The secret never leaves this module; the response carries only the token, its expiry and the
- * site's preview URL with the token and the entry's path on the site (M3-12).
+ * site's preview URL with the token and a page of the entry's on the site (M3-12): the first the
+ * module declares, or the one asked for, which must be one of them (decision 117.8, `previewPages`).
+ *
+ * No token is made for a draft the preview endpoint would refuse: both judge it by `judgeDraft`, against
+ * the same release. That comes last, after the editor's access has been decided.
  */
 
 export type MintDeps = {
@@ -29,9 +34,12 @@ export type MintDeps = {
   admin: SupabaseClient;
   /** The current time in Unix seconds. */
   nowSeconds: () => number;
+  /** Reads the delivered bundle; defaults to the secret-key client's Storage API. */
+  storage?: Pick<ReleaseStorage, 'download'>;
 };
 
-export type MintInput = { entryId: string; siteId?: string };
+/** `path`: the page to open, one the module declares for the entry; without it, the first of them. */
+export type MintInput = { entryId: string; siteId?: string; path?: string };
 
 export type MintFailure =
   /** No signed-in editor, or Auth refused the session (expired, revoked, malformed). */
@@ -43,69 +51,22 @@ export type MintFailure =
   /** The tenant has more than one site that can preview and none was named. */
   | 'site_required'
   /**
-   * The draft does not satisfy its type's publishing requirements (the publish validator's), so the
-   * preview endpoint would refuse it. `fields` are the keys of the top-level fields at fault, once
-   * each; empty when the draft cannot be upcast or the cause is not a field.
+   * The draft cannot be previewed: something is missing that no mark can stand for (a date, a link), or
+   * a value publishing refuses. `fields` are the keys of the top-level fields at fault, once each; empty
+   * when the draft cannot be upcast or the cause is not a field.
    */
-  | 'draft_invalid';
+  | 'draft_invalid'
+  /** The page asked for is not one the module declares for the entry. */
+  | 'path_unknown';
 
 export type MintResult =
   | { ok: true; token: string; expiresAt: number; url: string }
   | { ok: false; failure: MintFailure; fields?: string[] };
 
 type PreviewSite = { id: string; preview_url: string; preview_secret: string };
-type EntryRow = { id: string; tenant_id: string; type: string; slug: string | null; sort_at: string | null; draft_version: number };
-
-/**
- * Where the site's preview route sends the editor (spec §7.5): the entry's own path from the
- * module's `site.path` (§3.2); for a type with no page of its own (A7), the first page its checks
- * show it on, given a release that holds it; the site's home page when the type has no site
- * integration or the entry has no path yet (an event without a slug). The site checks the path again.
- */
-function entryPath(tenant: string, e: EntryRow): string {
-  const site = getModule(tenant)?.site;
-  const integration = site && Object.hasOwn(site, e.type) ? site[e.type] : undefined;
-  if (!integration) return '/';
-  const entry = { id: e.id, type: e.type, slug: e.slug, sortAt: e.sort_at };
-  try {
-    if (integration.path) return safePreviewPath(integration.path(entry)) ?? '/';
-    const shown: ReleaseView = { entries: (type) => (type === e.type ? [entry] : []) };
-    const first = integration.checks(entry, shown, null).find((c) => c.expect === 'present');
-    return (first && safePreviewPath(first.path)) ?? '/';
-  } catch {
-    return '/';
-  }
-}
+type EntryRow = { tenant_id: string; draft_version: number };
 
 const fail = (failure: MintFailure): MintResult => ({ ok: false, failure });
-
-type DraftRead = { draft: { data: unknown; version: number; schema_version: number } } | null;
-
-/**
- * The top-level fields the draft fails on, by the publish validator the worker uses (so the two
- * agree), after the same in-memory upcast the preview endpoint does; null when it passes, or when
- * the tenant's module does not know the type (the endpoint then answers for itself). The first
- * path segment of each issue, once each, in order: the same naming the publish refusal uses.
- */
-function invalidFields(tenant: string, type: string, read: NonNullable<DraftRead>): string[] | null {
-  const contentType = getModule(tenant)?.types.find((t) => t.name === type);
-  if (!contentType) return null;
-  let data: unknown;
-  try {
-    data = contentType.upcast(read.draft.data, read.draft.schema_version);
-  } catch {
-    return [];
-  }
-  const failure = validate(contentType, data);
-  if (failure === null) return null;
-  const keys: string[] = [];
-  const issues = Array.isArray(failure.issues) ? (failure.issues as Array<{ path?: unknown[] }>) : [];
-  for (const issue of issues) {
-    const first = Array.isArray(issue.path) ? issue.path[0] : undefined;
-    if (typeof first === 'string' && first !== '') keys.push(first);
-  }
-  return [...new Set(keys)];
-}
 
 // IPv4 loopback (127.0.0.0/8) as the URL parser normalises it, `localhost` and IPv6 `[::1]`.
 const LOOPBACK_IPV4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -131,14 +92,13 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
 
   // Read with the editor's JWT: RLS hides another tenant's entry and a non-member's tenant.
   const api = deps.editor.schema('api');
-  const entry = await api.from('entry_list').select('id, tenant_id, type, slug, sort_at, draft_version').eq('id', input.entryId).maybeSingle();
+  const entry = await api.from('entry_list').select('tenant_id, draft_version').eq('id', input.entryId).maybeSingle();
   if (entry.error) {
     if (entry.status === 401) return fail('auth');
     throw new Error(`entry_list: ${entry.error.code}`);
   }
   if (!entry.data) return fail('not_found');
-  const row = entry.data as EntryRow;
-  const { tenant_id: tenantId, draft_version: draftVersion } = row;
+  const { tenant_id: tenantId, draft_version: draftVersion } = entry.data as EntryRow;
   const tenant = await api.from('my_tenants').select('id, slug, status').eq('id', tenantId).maybeSingle();
   if (tenant.error) {
     if (tenant.status === 401) return fail('auth');
@@ -172,29 +132,32 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
   }
   if (!isAllowedPreviewUrl(url)) return fail('preview_unavailable');
 
-  // Option A: a draft the preview endpoint would refuse (the publish validator) is refused here,
-  // with the fields at fault. Read with the secret key, after the editor's RLS read above has
-  // decided the editor may see this entry; the answer is the editor's own draft's field keys.
-  const draft = await deps.admin.schema('api').rpc('worker_preview_draft', { p_tenant_id: tenantId, p_entry_id: input.entryId });
-  if (draft.error) throw new Error(`worker_preview_draft: ${draft.error.code}`);
-  const read = draft.data as DraftRead;
-  if (!read) return fail('not_found');
-  const fields = invalidFields(slug, row.type, read);
-  if (fields !== null) return { ok: false, failure: 'draft_invalid', fields };
+  // A draft the preview endpoint would refuse is refused here, with the fields at fault. Read with the
+  // secret key, after the editor's RLS read above has decided the editor may see this entry; the
+  // answer is the editor's own draft's field keys.
+  const read = await readDraft(deps.admin, tenantId, input.entryId);
+  if (!read || read.entry.archived) return fail('not_found');
+  const judged = judgeDraft(slug, read, await deliveredBundle(deps.admin, deps.storage, tenantId, slug));
+  if (!judged.ok) return { ok: false, failure: 'draft_invalid', fields: judged.fields };
+
+  // The site's home page for a type the site shows nowhere. The site checks the path again.
+  const pages = previewPages(getModule(slug)!, { id: read.entry.id, type: read.entry.type, slug: judged.slug, sortAt: judged.sortAt });
+  if (input.path !== undefined && !pages.includes(input.path)) return fail('path_unknown');
+  const path = input.path ?? pages[0] ?? '/';
 
   const exp = Math.floor(deps.nowSeconds()) + PREVIEW_TOKEN_TTL_SECONDS;
   const token = signPreviewToken({ tenant: slug, entry_id: input.entryId, draft_version: draftVersion, exp }, site.preview_secret);
   url.searchParams.set('token', token);
-  url.searchParams.set(PREVIEW_PATH_PARAM, entryPath(slug, row));
+  url.searchParams.set(PREVIEW_PATH_PARAM, path);
   return { ok: true, token, expiresAt: exp, url: url.toString() };
 }
 
 // ---------------------------------------------------------------------------------------------
 // HTTP
 
-const body = z.strictObject({ entryId: canonicalUuid, siteId: canonicalUuid.optional() });
+const body = z.strictObject({ entryId: canonicalUuid, siteId: canonicalUuid.optional(), path: z.string().max(2048).optional() });
 
-const STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409, draft_invalid: 422 };
+const STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409, draft_invalid: 422, path_unknown: 400 };
 
 /** Never cached (§7.5): the token is the editor's and short-lived. */
 const NO_STORE = { 'cache-control': 'private, no-store' };
@@ -203,11 +166,11 @@ const json = (status: number, value: unknown) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', ...NO_STORE } });
 
 /**
- * POST /api/preview-token with `{ entryId, siteId? }` as JSON. 200 `{ token, expiresAt, url }`;
- * 400 for another body; 401 without a valid session; 403 for a cross-origin request; 404 when the
+ * POST /api/preview-token with `{ entryId, siteId?, path? }` as JSON. 200 `{ token, expiresAt, url }`;
+ * 400 for another body, and `path_unknown` for a page that is not the entry's; 401 without a valid session; 403 for a cross-origin request; 404 when the
  * editor cannot read the entry or names a site that is not one of its tenant's preview sites; 409
  * when the tenant has no preview site, or several and none named; 422 `draft_invalid` when the
- * draft fails the type's publishing requirements. The body of a failure is `{ error: <code> }`,
+ * draft cannot be previewed (`judgeDraft`). The body of a failure is `{ error: <code> }`,
  * with `fields` (the keys at fault) for 422.
  *
  * Cross-site requests: the session cookies are SameSite=Lax, so a cross-site POST carries none; a
