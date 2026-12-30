@@ -8,12 +8,12 @@ const NOTE = '00000000-0000-4000-8000-0000000000a1';
 const USER = '00000000-0000-4000-8000-0000000000b1';
 const OTHER = '00000000-0000-4000-8000-0000000000b2';
 
-const state = vi.hoisted(() => ({ user: null as string | null, tenant: null as Record<string, unknown> | null, calls: [] as [string, Record<string, unknown>][], answer: {} as Record<string, unknown>, reads: [] as string[] }));
+const state = vi.hoisted(() => ({ user: null as string | null, tenant: null as Record<string, unknown> | null, calls: [] as [string, Record<string, unknown>][], answer: {} as Record<string, unknown>, reads: [] as string[], rows: {} as Record<string, unknown[]> }));
 const client = {
   auth: { getUser: async () => ({ data: { user: state.user ? { id: state.user } : null }, error: state.user ? null : { name: 'AuthSessionMissingError' } }) },
   from(table: string) {
     state.reads.push(table);
-    const answer = { data: [] as unknown[], error: null };
+    const answer = { data: state.rows[table] ?? [], error: null };
     const chain: Record<string, unknown> = { maybeSingle: async () => ({ data: table === 'my_tenants' ? state.tenant : null, error: null }), then: (done: (a: unknown) => unknown) => Promise.resolve(answer).then(done) };
     for (const step of ['select', 'eq', 'in', 'order', 'is', 'limit']) chain[step] = () => chain;
     return chain;
@@ -32,7 +32,7 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
   POST(new Request('http://localhost/t/demo/here', { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', ...headers }, body: JSON.stringify(body) }), { params: Promise.resolve({ tenant: 'demo' }) });
 
 beforeEach(() => {
-  Object.assign(state, { user: USER, tenant: { id: TENANT, slug: 'demo', name: 'Demo', status: 'active' }, calls: [], answer: {}, reads: [] });
+  Object.assign(state, { user: USER, tenant: { id: TENANT, slug: 'demo', name: 'Demo', status: 'active' }, calls: [], answer: {}, reads: [], rows: { entry_list: [{ id: ENTRY }], entry_note_list: [{ id: NOTE }] } });
 });
 
 describe('POST /t/<tenant>/here', () => {
@@ -82,10 +82,20 @@ describe('POST /t/<tenant>/here', () => {
   });
 });
 
+it("an entry that is not the address's tenant's is not found, and nothing is written, by whoever edits both", async () => {
+  state.rows = {};
+  expect((await post({ user: USER, open: { id: ENTRY, version: 1 } })).status).toBe(404);
+  expect(await addNoteAction({ tenant: 'demo', entryId: ENTRY, field: null, text: 'x', remindOn: null })).toEqual({ ok: false, code: 'not_found' });
+  expect(await changeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE, text: 'x', remindOn: null })).toEqual({ ok: false, code: 'not_found' });
+  // One that is gone already is no error.
+  expect(await removeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE })).toEqual({ ok: true, notes: [] });
+  expect(state.calls).toEqual([]);
+});
+
 describe('notes', () => {
   const note = { tenant: 'demo', entryId: ENTRY, field: 'price', text: '  Athuga gjaldið  ', remindOn: '2027-04-01' };
   it('adds, changes and removes by one function each, and answers with the notes as stored', async () => {
-    expect(await addNoteAction(note)).toEqual({ ok: true, notes: [] });
+    expect(await addNoteAction(note)).toEqual({ ok: true, notes: [{ id: NOTE }] });
     await changeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE, text: 'Nýtt', remindOn: null });
     await removeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE });
     expect(state.calls).toEqual([

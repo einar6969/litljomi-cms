@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { NOTE_MAX, type Note } from '@/editor/people';
 import { authOrError, type ApiError } from '@/editor/server/entry-context';
 import { inTenant, type TenantFailure } from '@/editor/server/in-tenant';
-import { readNotes } from '@/editor/server/people';
+import { isEntryOf, isNoteOf, readNotes } from '@/editor/server/people';
 import { getModule } from '@/modules/registry';
 
 // Notes and „Allt er rétt“ (decision 117; 20270101100000_people.sql). Every export is an endpoint any signed-in
@@ -29,10 +29,15 @@ function refused(error: ApiError, status?: number): NoteFailure {
   return { ok: false, code: authOrError({ error, status }) };
 }
 
-/** Does one thing to an entry's notes and reads them again. */
-const changing = (tenant: string, entryId: string, fn: string, args: Record<string, unknown>): Promise<NotesResult> =>
+/**
+ * Does one thing to an entry's notes and reads them again: only an entry of the tenant in the address, and
+ * only a note of that entry. A note that isn't there is `not_found`, but for a removal, which has nothing to do.
+ */
+const changing = (tenant: string, entryId: string, noteId: string | null, fn: string, args: Record<string, unknown>): Promise<NotesResult> =>
   inTenant<NotesResult>(tenant, async (client, { id: tenantId }) => {
-    const { error, status } = await client.rpc(fn, args);
+    const there = noteId === null ? await isEntryOf(client, tenantId, entryId) : await isNoteOf(client, tenantId, entryId, noteId);
+    if (!there && fn !== 'remove_entry_note') return { ok: false, code: 'not_found' };
+    const { error, status } = there ? await client.rpc(fn, args) : { error: null, status: 200 };
     if (error) return refused(error, status);
     const notes = await readNotes(client, tenantId, [entryId]);
     return notes.ok ? { ok: true, notes: notes.value } : { ok: false, code: 'error' };
@@ -42,7 +47,7 @@ export async function addNoteAction(input: { tenant: string; entryId: string; fi
   const args = z.strictObject({ tenant: slug, entryId: id, field, text, remindOn: day }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
   const { tenant, entryId, ...note } = args.data;
-  return changing(tenant, entryId, 'add_entry_note', { p_entry_id: entryId, p_field: note.field, p_text: note.text, p_remind_on: note.remindOn });
+  return changing(tenant, entryId, null, 'add_entry_note', { p_entry_id: entryId, p_field: note.field, p_text: note.text, p_remind_on: note.remindOn });
 }
 
 /** Its author's alone; anybody else's is `not_found`. */
@@ -50,14 +55,14 @@ export async function changeNoteAction(input: { tenant: string; entryId: string;
   const args = z.strictObject({ tenant: slug, entryId: id, noteId: id, text, remindOn: day }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
   const { tenant, entryId, noteId, ...note } = args.data;
-  return changing(tenant, entryId, 'change_entry_note', { p_note_id: noteId, p_text: note.text, p_remind_on: note.remindOn });
+  return changing(tenant, entryId, noteId, 'change_entry_note', { p_note_id: noteId, p_text: note.text, p_remind_on: note.remindOn });
 }
 
 /** Anybody who edits the site may; one that is gone already is no error. */
 export async function removeNoteAction(input: { tenant: string; entryId: string; noteId: string }): Promise<NotesResult> {
   const args = z.strictObject({ tenant: slug, entryId: id, noteId: id }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
-  return changing(args.data.tenant, args.data.entryId, 'remove_entry_note', { p_note_id: args.data.noteId });
+  return changing(args.data.tenant, args.data.entryId, args.data.noteId, 'remove_entry_note', { p_note_id: args.data.noteId });
 }
 
 /** „Allt er rétt“ for a type the module says goes stale. Answers with the day it now stands from. */

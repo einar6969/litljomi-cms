@@ -26,7 +26,8 @@ export function namedAs(people: People, id: string): Named {
 /**
  * Those who have the entry open now, as they are named: never the reader, and never an account marked as
  * Litljómi's (117.1), which the database leaves out by the mark in the session; a session from before the mark
- * is left out here. With no names read, nobody is named.
+ * is left out here, by the names as the page read them. (An account marked while it has an entry open can be
+ * named until its session renews or the page is read again: mark an account before it is given a tenant.) With no names read, nobody is named.
  */
 export function presentPeople(people: People, ids: readonly string[]): Named[] {
   if (!people.ok) return [];

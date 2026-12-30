@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sessionUserId } from '@/editor/server/entry-context';
+import { isEntryOf } from '@/editor/server/people';
 import { answering, badRequest, readAnswer } from '@/editor/server/read-route';
 import { fromOwnPage, isJson, readJson } from '@/editor/server/write-route';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -14,10 +15,11 @@ import { isActive, resolveTenant } from '@/lib/tenant';
 //   { user, close: id }                   it was left (`api.close_entry`)
 //
 // It answers `{ others: [account] }`: the accounts that have that entry open now, and none for the other two.
-// Never a name or a time. **The entry stands in the body, never in the address,** so that no request log says who
-// opened what (117.3), and nothing is logged here. It asks what the exit endpoint does (save-draft/route.ts):
+// Never a name or a time. **The entry stands in the body, never in the address,** and the page sends no referrer,
+// so that no request log gets a trail of who had what open (117.3). None of it is logged here. It asks what the exit endpoint does (save-draft/route.ts):
 // one of the CMS's own pages, JSON of this shape, a verified session of the user the page was opened for, and a
-// tenant that is theirs and active. Which entry they may name is the database's to decide, under their session.
+// tenant that is theirs and active. An entry
+// to be noted as open is that tenant's; leaving one ends only the caller's own presence, whichever it names.
 // `here` is a static segment, which no content type may be named (RESERVED_TYPE_NAMES).
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +44,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ tenant: st
     if ((await sessionUserId(client)) !== said.user) return readAnswer({ error: 'auth' }, 401);
     const tenant = await resolveTenant(client, (await ctx.params).tenant);
     if (!tenant || !isActive(tenant)) return readAnswer({ error: 'not_found' }, 404);
+    if ('open' in said && !(await isEntryOf(client, tenant.id, said.open.id))) return readAnswer({ error: 'not_found' }, 404);
     const result =
       'open' in said
         ? await client.rpc('open_entry', { p_entry_id: said.open.id, p_version: said.open.version })
@@ -49,7 +52,11 @@ export async function POST(request: Request, ctx: { params: Promise<{ tenant: st
           ? await client.rpc('close_entry', { p_entry_id: said.close })
           : await client.rpc('note_visit', { p_tenant_id: tenant.id });
     // Besides `not_found` (P0001), a membership that ended while this was asked: a key or a policy refuses the row.
-    if (result.error) return ['P0001', '23503', '42501'].includes(result.error.code) ? readAnswer({ error: 'not_found' }, 404) : readAnswer({ error: 'error' }, 500);
+    if (result.error) {
+      // The code alone: a grant missing after a deploy would otherwise look like entries that are gone.
+      if (result.error.code !== 'P0001') console.error('[here] refused:', result.error.code);
+      return ['P0001', '23503', '42501'].includes(result.error.code) ? readAnswer({ error: 'not_found' }, 404) : readAnswer({ error: 'error' }, 500);
+    }
     return readAnswer({ others: 'open' in said ? accounts.parse(result.data ?? []) : [] });
   });
 }
