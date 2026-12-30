@@ -667,20 +667,20 @@ describe('the trash', () => {
 
   it(`warns of how many go for good within ${TRASH_WARNING_DAYS} days, with the soonest`, async () => {
     const { client } = withAnswers(soon({ data: [{ purge_after: '2026-12-20T08:00:00Z' }], count: 3 }));
-    expect((await load(client)).trashSoon).toEqual({ count: 3, soonest: '2026-12-20T08:00:00Z' });
+    expect((await load(client)).trashSoon).toEqual({ ok: true, value: { count: 3, soonest: '2026-12-20T08:00:00Z' } });
   });
 
   it('warns of nothing when nothing goes soon', async () => {
     const { client } = withAnswers(soon({ data: [], count: 0 }));
-    expect((await load(client)).trashSoon).toEqual({ count: 0, soonest: null });
+    expect((await load(client)).trashSoon).toEqual({ ok: true, value: { count: 0, soonest: null } });
   });
 
   it.each([
     ['fails', DENIED],
     ['has no count', { data: [{ purge_after: '2026-12-20T08:00:00Z' }], count: null }],
-  ])('warns of nothing when the read %s', async (_name, answer) => {
+  ])('says the trash was not read, never that nothing goes, when the read %s', async (_name, answer) => {
     const { client } = withAnswers(soon(answer));
-    expect((await load(client)).trashSoon.count).toBe(0);
+    expect((await load(client)).trashSoon).toMatchObject({ ok: false });
   });
 });
 

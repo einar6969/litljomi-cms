@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookHistory, lookStage6, setSwitch } from '../support/console-admin';
+import { ageFileChange, arrangeWorkspace, lookHistory, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
@@ -178,4 +178,13 @@ test('content on demo', async ({ page }) => {
     alt: await event('alt', 'Þjóðdansakvöld', { program: photos() }),
   };
   writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
+
+  // Increment 8: partners to go stale, events a colleague has changed and left notes on, and one for the trash.
+  for (const [i, name] of ['Hljómahöllin', 'Bakaríið við höfnina', 'Vélsmiðjan'].entries()) {
+    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'partner', p_slug: null, p_schema_version: 1 })) as string;
+    await rpc('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: { title: `${name} ${i + 1}` }, p_schema_version: 1, p_title: `${name} ${i + 1}`, p_sort_at: null, p_preview_detail: null });
+  }
+  const events: string[] = [];
+  for (const [i, name] of ['Þakkargjörð', 'Þorláksmessa', 'Þrettándabrenna', 'Þorraþræll', 'Þjóðsagnakvöld', 'Þangskurðardagur', 'Þúfnaganga', 'Þvottadagur'].entries()) events.push(await event(`folk-${i}`, name, {}));
+  await lookPeople({ events, trash: await event('rusl', 'Þurrkdagur', {}) });
 });

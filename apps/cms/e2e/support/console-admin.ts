@@ -57,6 +57,10 @@ export const lookStage6 = (on: boolean) => run<{ on: boolean }>('look-stage6', o
 
 /** A file's change waiting since six minutes ago, for the badge of a change not seen on the site in time. */
 export const ageFileChange = (assetId: string) => run<{ aged: true }>('age-file-change', assetId);
+/** Increment 8: a demo type nobody has changed or confirmed for 300 days, and what demo has asked to have published. */
+export const ageReview = (type: string) => run<{ aged: number }>('age-review', type);
+export const demoWrites = () => run<{ requests: number; releases: number }>('demo-writes');
+export const lookPeople = (what: { events: string[]; trash: string } | 'off') => run<{ on: boolean }>('look-people', what === 'off' ? 'off' : JSON.stringify(what));
 
 /** Stage 7's pictures: a week's history on four projects and a diary (e2e/look); `off` takes its releases away. */
 export const lookHistory = (what: { entries: Record<'clean' | 'dirty' | 'refused' | 'waiting', string>; others: string[]; assets: string[]; me: string } | 'off') =>

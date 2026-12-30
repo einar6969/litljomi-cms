@@ -4,7 +4,14 @@ import Form from 'next/form';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { ChangedDot, ChangedMark } from '@/editor/ChangedMark';
+import { TypeReviewLine } from '@/editor/ConfirmType';
+import { NoteVisit } from '@/editor/here';
 import { NewEntryButton } from '@/editor/NewEntryButton';
+import { dayDistance, namedAs } from '@/editor/people';
+import { readChanges, readReviews } from '@/editor/server/people';
+import { tenantPeopleAsEditor } from '@/privileged/editors/people-route';
 import { OpenSingleton } from '@/editor/OpenSingleton';
 import { entryHref, entrySiteUrl } from '@/editor/entry-url';
 import { entrySummary, WaitingSummary, type ListRow } from '@/editor/EntryCells';
@@ -158,8 +165,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const item = structureItems(manifest).find((i) => i.type === type.name);
   const intro = item?.intro;
   const introType = intro && getType(tenant.slug, intro.type);
+  // Auth's check of the editor, once: for the introduction's form and for noting the visit.
+  const userRead = requireUserId(client);
+  userRead.catch(() => undefined);
   const introRead =
-    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] })) : null;
+    intro && introType ? userRead.then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] })) : null;
   introRead?.catch(() => undefined);
   const list = client
     .from('entry_list')
@@ -212,13 +222,20 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   // A move's new order is followed to the site (stage 6) where the releases are automatic and the module
   // declares a page that proves the type's order; the switch fails closed (off).
   const declaresOrder = manual && Object.hasOwn(manifest.site, type.name) && typeof manifest.site[type.name]?.ordered === 'function';
-  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }, autoReleases] = await Promise.all([
+  // „Síðast yfirfarið“ under the heading, for a type the module says goes stale (decision 117).
+  const months = manifest.review?.[type.name];
+  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }, autoReleases, userId, changes, reviews] = await Promise.all([
     ordered.range(0, state.page * LIST_PAGE_SIZE - 1),
     loadPublishProof(client, tenant.id),
     site,
     Promise.all(STATUS_FILTERS.map(countOf)),
     media,
     declaresOrder ? featureEnabled(client, 'shared_releases', tenant.id) : false,
+    userRead,
+    // What others changed since the reader's visit, for the dots: read before `<NoteVisit>` says they came.
+    // Across the tenant, so as many as the API gives; a read that fails shows no dots.
+    readChanges(client, tenant.id, 1000),
+    months === undefined ? null : readReviews(client, tenant.id, { [type.name]: months }, new Date()),
   ]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const introduction = await introRead;
@@ -242,7 +259,27 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     const at = new Date(row.sort_at);
     return { iso: row.sort_at, text: dateField.kind === 'datetime' ? formatDateTime(at) : formatDate(at) };
   };
+  const changed = new Map((changes.ok ? changes.value : []).map((change) => [change.entry_id, change]));
+  // The names are looked up only where a row carries a dot, and stream in after it.
+  const people = rows.some((row) => changed.has(row.id))
+    ? tenantPeopleAsEditor(tenant.slug).then(
+        (answer) => (answer.ok ? answer : { ok: false as const }),
+        () => ({ ok: false as const }),
+      )
+    : null;
+  const markOf = (id: string): ListRow['mark'] => {
+    const change = changed.get(id);
+    if (!change || !people) return undefined;
+    const time = formatOverviewTime(change.saved_at, now);
+    return (
+      <Suspense fallback={<ChangedDot name={namedAs({ ok: false }, change.saved_by).name} time={time} />}>
+        <ChangedMark peoplePromise={people} id={change.saved_by} time={time} />
+      </Suspense>
+    );
+  };
+  const review = reviews?.ok ? reviews.value[0] : undefined;
   const listRows: ListRow[] = rows.map((row) => ({
+    mark: markOf(row.id),
     id: row.id,
     href: entryHref(tenant.slug, type.name, row),
     siteUrl: siteUrlOf(row),
@@ -272,6 +309,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     <>
       {bar}
       <main className="page">
+        <NoteVisit tenantSlug={tenant.slug} userId={userId} />
         <SearchShortcut inputId="entry-search" />
         <ReturnMark />
         {placeTabs}
@@ -284,6 +322,22 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             <p className="lede" aria-live="polite">
               {entrySummary(rows.length, shownTotal, state.page * LIST_PAGE_SIZE)}
               {filtered ? null : <WaitingSummary changed={counts.get('changed') ?? 0} drafts={counts.get('draft') ?? 0} />}
+            </p>
+          ) : null}
+          {review ? (
+            <TypeReviewLine
+              key={type.name}
+              tenantSlug={tenant.slug}
+              type={type.name}
+              label={heading}
+              text={(review.reviewed.by === 'confirmation' ? t.people.review.confirmed : t.people.review.changed).replace('{when}', dayDistance(review.reviewed.on, now))}
+            />
+          ) : reviews && !reviews.ok ? (
+            <p className="type-review">
+              {t.people.review.notRead}{' '}
+              <a href={entryListHref(base, state, {})} className="btn btn-line btn-sm">
+                {t.people.retry}
+              </a>
             </p>
           ) : null}
         </PageHeader>

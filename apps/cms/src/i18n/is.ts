@@ -348,7 +348,6 @@ export const is = {
     neverPublished: 'aldrei birt',
     continue: 'Halda áfram',
     open: 'Opna',
-    attention: 'Til athugunar',
     // One entry: its own day. Several: the window, and when the first goes (only the soonest is read).
     trashSoonOne: '{n} færsla eyðist varanlega {when}',
     trashSoonSeveralOne: '{n} færsla eyðist varanlega á næstu {days} dögum, sú fyrsta {when}',

@@ -103,6 +103,8 @@ const leftNotice = (page: Page) => page.getByTestId('left-unsaved');
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // Increment 8: the one editor of a site.
+  'start-alone': { path: '', open: async (page) => expect(page.getByText(t.people.alone.text)).toBeVisible() },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
   // stand-in on 127.0.0.1) it is the page's own "not set up" state.
   analytics: { path: '/analytics' },
@@ -542,6 +544,11 @@ const videoTitle = async (page: Page) => {
 
 /** What the form guides by (increment 3a), on the demo tenant, whose module has each of these. */
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
+  // Increment 8: everything that waits, short and with „Sýna allar“, what a colleague changed, and a list with
+  // its dots and „Allt er rétt“. (A source that fails has no picture: it would fail for every screen at once.)
+  'people-start': { path: '' },
+  'people-start-all': { path: '?breytingar=1' },
+  'people-list': { path: '/partner' },
   // WR-04, WR-06: help under „Location“, help under „End date“ for a workshop, and the rule that it is not before the start.
   'field-help': {
     path: ({ help }) => `/event/${help}`,

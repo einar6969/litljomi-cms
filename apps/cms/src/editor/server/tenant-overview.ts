@@ -43,10 +43,11 @@ export type TenantOverviewData = {
   /** The first page of „Virkni“ (editor/activity.ts). */
   activity: Read<ActivityFacts>;
   /** Entries in the trash that are deleted for good within `TRASH_WARNING_DAYS`, and the soonest. */
-  trashSoon: { count: number; soonest: string | null };
+  trashSoon: Read<TrashSoon>;
   status: Read<StatusSummary>;
 };
 
+export type TrashSoon = { count: number; soonest: string | null };
 type MediaRef = { entry_id: string; asset_id: string; type: string; path: string };
 
 type Answer<T> = { data: T | null; error: { code?: string } | null; count?: number | null };
@@ -165,14 +166,14 @@ const knownTypes = (structure: StructureNode[]): string[] => {
 };
 
 /** The files these entries' drafts refer to, for their pictures. */
-const readRefs = (client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<MediaRef[]>> =>
+export const readRefs = (client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<MediaRef[]>> =>
   rows<MediaRef>(client.from('draft_asset_refs').select('entry_id, asset_id, type, path').eq('tenant_id', tenantId).in('entry_id', ids.slice(0, PICTURES_LIMIT)).order('asset_id'));
 
 /**
  * Each entry's picture, from its type: the first file at the type's path, by id, so a gallery shows the
  * same one each time. A picture is decoration: a failed read leaves the rows without one.
  */
-function thumbsOf(types: ReadonlyMap<string, string>, refs: Read<MediaRef[]>, mediaPathOf: (type: string) => string | null): ReadonlyMap<string, string | null> {
+export function thumbsOf(types: ReadonlyMap<string, string>, refs: Read<MediaRef[]>, mediaPathOf: (type: string) => string | null): ReadonlyMap<string, string | null> {
   const thumbs = new Map<string, string | null>();
   for (const [id, type] of types) if (mediaPathOf(type) !== null) thumbs.set(id, null);
   for (const ref of refs.ok ? refs.value : []) {
@@ -220,11 +221,11 @@ export async function loadTenantOverview(
     readListed(client, tenantId, known),
     readActivity(client, source, null),
     // The warning: how many entries are deleted for good within TRASH_WARNING_DAYS, and the soonest.
-    settle<{ count: number; soonest: string | null }>(
+    settle<TrashSoon>(
       client.from('trash_list').select('purge_after', { count: 'exact' }).eq('tenant_id', tenantId).eq('kind', 'entry').lte('purge_after', horizon).order('purge_after').limit(1),
       ({ data, count }) => {
         const [first] = (data ?? []) as { purge_after: string }[];
-        return { ok: true, value: { count: typeof count === 'number' ? count : 0, soonest: first?.purge_after ?? null } };
+        return typeof count === 'number' ? { ok: true, value: { count, soonest: first?.purge_after ?? null } } : { ok: false, code: 'no_count' };
       },
     ),
   ]);
@@ -266,7 +267,7 @@ export async function loadTenantOverview(
     drafts,
     thumbs,
     activity: mapRead(page, (found) => ({ ...found, states: statesOf(found.groups, reads[1]), thumbs, files })),
-    trashSoon: trashSoon.ok ? trashSoon.value : { count: 0, soonest: null },
+    trashSoon,
     status: summary,
   };
 }

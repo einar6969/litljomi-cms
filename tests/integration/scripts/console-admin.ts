@@ -23,7 +23,10 @@ import { closeAll, ownerQuery, withTx } from '../src/sql.ts';
 // stage 6's switches (stage6.spec.ts) or of the „Hjálp“ dialog's form (help-dialog.spec.ts);
 // clear-help-requests <slug>, the tenant's record of requests for help, so that a rerun starts within the limits; look-stage6 <on|off> and age-file-change <asset>, the pictures of
 // stage 6 (e2e/look): the workspace tenant's site and switches, and a change to a file five minutes old;
-// look-history <json>, the pictures of stage 7 (e2e/look): a history and a diary with every kind of line.
+// look-history <json>, the pictures of stage 7 (e2e/look): a history and a diary with every kind of line;
+// age-review <type>, a demo type nobody has changed or confirmed for 300 days, and demo-writes, how many
+// publish requests and releases demo has, both for people.spec.ts; look-people <json|off>, the pictures of
+// increment 8: a colleague, notes, changes, stale types and the trash on demo.
 
 const { id } = PERSONAS.platform_admin;
 /** The workspace tenant's site for stage 6's pictures: a loopback address nothing listens at. */
@@ -355,6 +358,65 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     });
     if (rows.length !== 1) throw new Error('the file has no change waiting');
     return { aged: true };
+  },
+
+  // Decision 117 (people.spec.ts): a type of demo's that has gone stale. Its drafts are dated back past the
+  // triggers that own their time (the owner's, in one transaction), and its confirmation goes.
+  async 'age-review'(type) {
+    if (!type || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(type)) throw new Error('age-review needs a type name');
+    return withTx('owner', async (c) => {
+      await c.query('set local session_replication_role = replica');
+      const aged = await c.query(`update cms.drafts d set updated_at = now() - interval '300 days' from cms.entries e where e.id = d.entry_id and e.tenant_id = d.tenant_id and e.tenant_id = $1 and e.type = $2 returning d.entry_id`, [TENANT.demo, type]);
+      await c.query('delete from cms.type_confirmations where tenant_id = $1 and type = $2', [TENANT.demo, type]);
+      return { aged: aged.rows.length };
+    });
+  },
+
+  // What „Allt er rétt“ must leave as it was (117.11).
+  async 'demo-writes'() {
+    const [row] = await ownerQuery<{ requests: number; releases: number }>(
+      'select (select count(*)::int from cms.publish_requests where tenant_id = $1) as requests, (select count(*)::int from cms.releases where tenant_id = $1) as releases',
+      [TENANT.demo],
+    );
+    return row!;
+  },
+
+  // The pictures of increment 8, on demo, for its fixed editor: a colleague who has changed `events` and every
+  // partner since a visit long ago, a note with its day come on each of `events` and a plain one on the first,
+  // partners and site info gone stale, and `trash` three days from being deleted. Off: the notes, the visit and
+  // the colleague's membership go.
+  async 'look-people'(arg) {
+    if (!arg) throw new Error('look-people needs json or off');
+    const me = PERSONAS.editor_demo.id;
+    const email = 'look-colleague@test.local';
+    let [colleague] = await ownerQuery<{ id: string }>('select id from auth.users where email = $1', [email]);
+    if (!colleague) {
+      const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD, user_metadata: { full_name: 'Birkir Valsson' } } });
+      if (created.status !== 200) throw new Error(`creating the colleague answered ${brief(created)}`);
+      colleague = { id: created.json.id as string };
+    }
+    const by = colleague.id;
+    await ownerQuery('delete from cms.entry_notes where tenant_id = $1 and author_id = $2', [TENANT.demo, by]);
+    await ownerQuery('delete from cms.editor_visits where tenant_id = $1 and user_id = $2', [TENANT.demo, me]);
+    await ownerQuery('delete from cms.memberships where tenant_id = $1 and user_id = $2', [TENANT.demo, by]);
+    if (arg === 'off') return { on: false };
+    const { events, trash } = JSON.parse(arg) as { events: string[]; trash: string };
+    await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.demo, by]);
+    await steps['age-review']!('partner');
+    await steps['age-review']!('site-info');
+    return withTx('owner', async (c) => {
+      await c.query('set local session_replication_role = replica');
+      await c.query(`insert into cms.editor_visits (tenant_id, user_id, since, last_at) values ($1, $2, now() - interval '400 days', now())`, [TENANT.demo, me]);
+      await c.query(`update cms.drafts d set updated_by = $2 from cms.entries e where e.id = d.entry_id and e.tenant_id = $1 and e.type = 'partner'`, [TENANT.demo, by]);
+      const texts = ['Bíður eftir myndum frá ljósmyndara.', 'Athuga hvort dagskráin sé komin.', 'Staðfesta salinn við húsvörðinn áður en miðasalan opnar, og bæta svo við upplýsingum um aðgengi og bílastæði.', 'Senda boð á kórinn.'];
+      for (const [i, entry] of events.entries()) {
+        await c.query(`update cms.drafts set updated_by = $2, updated_at = now() - make_interval(hours => $3) where entry_id = $1`, [entry, by, i + 1]);
+        await c.query(`insert into cms.entry_notes (tenant_id, entry_id, text, remind_on, author_id, written_at) values ($1, $2, $3, current_date - $4::int, $5, now() - interval '90 days')`, [TENANT.demo, entry, texts[(i + 1) % texts.length], i + 3, by]);
+      }
+      await c.query(`insert into cms.entry_notes (tenant_id, entry_id, text, author_id, written_at) values ($1, $2, $3, $4, now() - interval '1 day')`, [TENANT.demo, events[0], texts[0], by]);
+      await c.query(`update cms.entries set archived_at = now() - interval '27 days' where id = $1`, [trash]);
+      return { on: true };
+    });
   },
 
   // A real failed read for the overview, which reads on the server, where a browser route cannot

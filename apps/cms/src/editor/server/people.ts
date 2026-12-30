@@ -17,6 +17,20 @@ export const readNotes = (client: SupabaseClient, tenantId: string, entryIds: re
     ? Promise.resolve({ ok: true, value: [] })
     : rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).in('entry_id', entryIds.slice(0, LISTED)).order('entry_id').order('place'));
 
+/**
+ * The newest note on each of these entries (the start page's quiet line under a row). Read newest first across
+ * them all, so that should the API cut a very long answer (`max_rows`), what is lost is the oldest: an entry
+ * may then show none, never an older note as its newest.
+ */
+export async function readNewestNotes(client: SupabaseClient, tenantId: string, entryIds: readonly string[]): Promise<Read<Map<string, Note>>> {
+  if (entryIds.length === 0) return { ok: true, value: new Map() };
+  const found = await rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).in('entry_id', [...entryIds]).order('written_on', { ascending: false }).order('place', { ascending: false }));
+  if (!found.ok) return found;
+  const newest = new Map<string, Note>();
+  for (const note of found.value) if (!newest.has(note.entry_id)) newest.set(note.entry_id, note);
+  return { ok: true, value: newest };
+}
+
 async function entriesById(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<Map<string, OverviewEntry>>> {
   if (ids.length === 0) return { ok: true, value: new Map() };
   const found = await rows<OverviewEntry>(client.from('entry_list').select(ENTRY_COLUMNS).eq('tenant_id', tenantId).is('archived_at', null).in('id', [...new Set(ids)]));

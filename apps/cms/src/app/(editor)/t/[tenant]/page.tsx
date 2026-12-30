@@ -7,7 +7,10 @@ import { HomeView } from '@/editor/home/HomeView';
 import { Activity, Editors, type People } from '@/editor/home/People';
 import { parseChangesParam } from '@/editor/overview';
 import { tenantMetadata } from '@/editor/page-title';
+import { NoteVisit } from '@/editor/here';
 import { countWaitingAlts } from '@/editor/server/alt-round';
+import { loadHomePeople } from '@/editor/server/home-people';
+import { readNewestNotes } from '@/editor/server/people';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
 import { resolveTopPages } from '@/editor/server/top-pages';
 import { homeEntryTypes, structureLabel } from '@/editor/structure';
@@ -34,11 +37,13 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 // nothing is read. Three things start at once and wait for nothing else:
 // - the overview's database reads (editor/server/tenant-overview.ts), which the page awaits;
 // - the names of the tenant's editors (privileged/editors/people-route: the session and the tenant are
-//   checked before any secret-key lookup), awaited only by „Virkni“ and „Ritstjórar“;
+//   checked before any secret-key lookup), awaited only by „Virkni“, „Ritstjórar“
+//   and the names on notes and changes;
 // - where the module names its website, the 30 days' figures from Umami (three requests, umami.ts
 //   `loadSummary`), awaited only by the figures' card, which then matches the most visited pages to
 //   published entries (editor/server/top-pages.ts).
-// Each streams in its own Suspense boundary, so a slow Umami or Auth holds up only its own part.
+// Each streams in its own Suspense boundary, so a slow Umami or Auth holds up only its own part. The names
+// that stand on notes and changes wait the same way, each where it stands.
 export default async function TenantHome({ params, searchParams }: Props) {
   const { tenant: slug } = await params;
   const { breytingar } = await searchParams;
@@ -61,11 +66,15 @@ export default async function TenantHome({ params, searchParams }: Props) {
     return found ? previewMediaPath(found) : null;
   };
   // The images in drafts that wait for an alt text, as a head count; null if unread.
-  const [{ name }, overview, missingAlt] = await Promise.all([
+  const [{ id: userId, name }, overview, missingAlt, together] = await Promise.all([
     currentUser(),
     loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now }),
     countWaitingAlts(client, tenant).catch(() => null),
+    // With what others changed: read here, before `<NoteVisit>` below says that the reader came.
+    loadHomePeople(client, { tenantId: tenant.id, structure, review: manifest?.review ?? {}, mediaPathOf, now }),
   ]);
+  const listed = [...(overview.waiting.ok ? overview.waiting.value : []), ...(overview.drafts.ok ? overview.drafts.value : [])];
+  const notes = await readNewestNotes(client, tenant.id, listed.map((entry) => entry.id));
   // A waiting entry can be of a type outside the structure, so the module has the last word.
   const typeLabel = (type: string) => structureLabel(structure, type) ?? getType(tenant.slug, type)?.label;
   const newTypes = homeEntryTypes(structure);
@@ -74,7 +83,12 @@ export default async function TenantHome({ params, searchParams }: Props) {
     <>
       <TopBar title={t.app.title} />
       <main className="page page-home">
+        <NoteVisit tenantSlug={tenant.slug} userId={userId} />
         <HomeView
+          together={together}
+          notes={notes}
+          peoplePromise={people}
+          showAll={showWaiting}
           tenantSlug={tenant.slug}
           tenantId={tenant.id}
           tenantName={tenant.name}

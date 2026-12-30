@@ -585,6 +585,28 @@
     overflow-wrap: break-word;
   }
 
+  /* Changed by somebody else since the reader opened it (decision 117.13): neutral, never a status's colour. */
+  .changed-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 9px;
+    border-radius: 50%;
+    background: var(--ink-muted);
+    vertical-align: 1px;
+  }
+
+  /* When the type was last known right, under the list's heading (TM-04). */
+  .type-review {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+    color: var(--ink-muted);
+    font-size: 13.5px;
+  }
+
   .row-title > .note {
     grid-column: 1 / -1;
     margin-bottom: 8px;

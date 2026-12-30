@@ -124,6 +124,7 @@ function Tile({ view, row, pictures, icon, justDragged }: { view: 'grid' | 'card
       <span className="tile-t">
         <span className={row.title ? 'tile-name' : 'tile-name text-muted'}>
           {row.title ?? t.entries.untitled}
+          {row.mark}
           <LinkPending />
         </span>
         {fact ? <span className="tile-fact">{fact}</span> : null}

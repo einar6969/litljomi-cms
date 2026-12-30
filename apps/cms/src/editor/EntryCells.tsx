@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { LinkPending } from '@/ui/LinkPending';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { t } from '@/i18n/is';
@@ -25,6 +26,8 @@ export type ListRow = {
   detail?: string | null;
   /** The entry is on the site (published, with or without changes since): its move changes the site's order. */
   published?: boolean;
+  /** Somebody else changed it since the reader opened it (ChangedMark): after the title. */
+  mark?: ReactNode;
 };
 
 /** Icelandic: 1, 21, 31 … take the singular, 11 the plural. */
@@ -84,7 +87,10 @@ export function EntryCells({
           {/* The picture is inside the link, so it never parts from the title when the title wraps. */}
           <Link id={titleId} href={row.href} prefetch={false} className={row.title ? 't' : 't text-muted'}>
             {row.media !== undefined ? <EntryPicture pictures={pictures} assetId={row.media} /> : null}
-            <span>{row.title ?? t.entries.untitled}</span>
+            <span>
+              {row.title ?? t.entries.untitled}
+              {row.mark}
+            </span>
             <LinkPending />
           </Link>
           <RowActions entryId={row.id} titleId={titleId} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />

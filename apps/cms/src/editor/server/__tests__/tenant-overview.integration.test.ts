@@ -97,7 +97,7 @@ describe('loadTenantOverview under RLS', () => {
         expect(other.activity).toMatchObject(EMPTY);
         expect(other.showingWaiting).toBe(false);
         expect(other.thumbs.size).toBe(0);
-        expect(other.trashSoon).toEqual({ count: 0, soonest: null });
+        expect(other.trashSoon).toEqual({ ok: true, value: { count: 0, soonest: null } });
         expect(other.status.ok && other.status.value.unproven.size + other.status.value.proven.size).toBe(0);
         // Every read answered, with nothing: the tenant's site is not visible either.
         expect(other.band).toEqual({ heading: t.publish.noSite, tag: false, lastPublished: null, viewChanges: false, siteUrl: null });

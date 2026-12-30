@@ -48,7 +48,10 @@ const rows = vi.hoisted(() => ({
   /** api.draft_asset_refs: its rows, and the filters asked. */
   media: [] as { entry_id: string; asset_id: string }[],
   mediaCalls: [] as unknown[][],
+  /** api.changes_since_visit, for the dots; null: the read fails. */
+  changes: [] as { entry_id: string; saved_by: string; saved_at: string }[] | null,
 }));
+vi.mock('@/privileged/editors/people-route', () => ({ tenantPeopleAsEditor: vi.fn(async () => ({ ok: true, you: 'u1', people: [], invitations: 0 })) }));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => {
     // Records every filter call, so the tests see what the page asked api.entry_list for.
@@ -98,6 +101,7 @@ vi.mock('@/lib/supabase/server', () => ({
       },
       rpc: async (name: string, args: unknown) => {
         rows.rpcs.push({ name, args });
+        if (name === 'changes_since_visit') return rows.changes === null ? { data: null, error: { code: 'x' }, status: 500 } : { data: rows.changes, error: null, status: 200 };
         return { data: name === 'entry_detail_by_id' ? rows.detail : name === 'entry_history' ? HISTORY : null, error: null, status: 200 };
       },
       from: (table: string) => {
@@ -148,6 +152,7 @@ beforeEach(() => {
   rows.countCalls = [];
   rows.media = [];
   rows.mediaCalls = [];
+  rows.changes = [];
   tenancy.tenant = { ...TENANT };
   Object.assign(rows, { error: null, tables: [], rpcs: [], detail: detail(), user: { id: 'u1' }, getUser: 0 });
   rows.calls = [];
@@ -166,6 +171,25 @@ describe('the entry list', () => {
     expect(html.match(/<tr[^>]*role="row"/g)).toHaveLength(2);
     expect(html.match(/<th[^>]*role="columnheader"/g)).toHaveLength(3);
     expect(html.match(/<td[^>]*role="cell"/g)).toHaveLength(3);
+  });
+});
+
+describe('the mark on an entry somebody else has changed (decision 117.13)', () => {
+  const change = { entry_id: '00000000-0000-4000-8000-0000000000e1', saved_by: 'b', saved_at: '2026-11-03T12:00:00Z' };
+
+  it('stands on that row alone, and says who without a name it has not read yet', async () => {
+    rows.data = [...rows.data, { id: '00000000-0000-4000-8000-0000000000e2', slug: null, title: 'Önnur', status: 'draft', updated_at: '2026-11-03T12:00:00Z' }];
+    rows.changes = [change];
+    const html = await render();
+    expect(html.match(/class="changed-dot"/g)).toHaveLength(1);
+    expect(html).toContain(t.home.otherEditor);
+  });
+
+  it('is not there when the read fails, and the list is as it was', async () => {
+    rows.changes = null;
+    const html = await render();
+    expect(html).not.toContain('changed-dot');
+    expect(html).toContain('Frétt');
   });
 });
 
@@ -306,7 +330,8 @@ describe('an ordinary type', () => {
     expect(html).toContain('data-new-entry');
     expect(html).not.toContain('data-open-singleton');
     expect(html).not.toContain('data-form');
-    expect(rows.rpcs).toEqual([]);
+    // The one call is a read: what others changed since the visit, for the dots.
+    expect(rows.rpcs.map((r) => r.name)).toEqual(['changes_since_visit']);
   });
 });
 
