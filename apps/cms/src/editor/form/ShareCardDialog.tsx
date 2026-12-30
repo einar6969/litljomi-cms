@@ -29,6 +29,7 @@ function refusal({ status, body }: Answer, labels: Readonly<Record<string, strin
   if (status === 401) return t.editor.signedOut;
   if (status === 422 && error === 'draft_invalid') return previewRefusal(Array.isArray(fields) ? fields.filter((f): f is string => typeof f === 'string') : [], labels);
   if (status === 409 && (error === 'preview_unavailable' || error === 'site_required')) return t.preview.unavailable;
+  if (status === 409 && error === 'feature_off') return s.off;
   return s.failed;
 }
 

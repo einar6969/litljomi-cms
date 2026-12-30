@@ -295,7 +295,18 @@ select tests.act_as(tests.persona('editor_labak'));
 select results_eq($$ select tenant_id, address, state, last_status, first_failed_at, entry_ids from api.link_list $$,
   $$ values (tests.tenant('labak'), 'https://x.example/', 'broken', 404, now(), array[tests.entry('c551')]) $$, 'its editor');
 select results_eq($$ select tenant_id, last_checked_at from api.link_check_days $$,
-  $$ values (tests.tenant('labak'), now() + interval '20 hours') $$, 'and when its links were last asked (20270104110000_share_card)');
+  $$ values (tests.tenant('labak'), now() + interval '20 hours') $$, 'and since when all its links have been asked (20270104110000_share_card)');
+select tests.act_as_owner();
+insert into cms.link_checks (tenant_id, address, entry_ids) values (tests.tenant('labak'), 'https://unasked.example/', array[tests.entry('c551')]);
+select tests.act_as(tests.persona('editor_labak'));
+select results_eq($$ select last_checked_at from api.link_check_days $$, $$ values (null::timestamptz) $$, 'no day while one is still to be asked');
+select tests.act_as_owner();
+update cms.link_checks set last_checked_at = now() - interval '3 days' where address = 'https://unasked.example/';
+select tests.act_as(tests.persona('editor_labak'));
+select results_eq($$ select last_checked_at from api.link_check_days $$, $$ values (now() - interval '3 days') $$, 'and the oldest of the days, never the newest');
+select tests.act_as_owner();
+delete from cms.link_checks where address = 'https://unasked.example/';
+select tests.act_as(tests.persona('editor_labak'));
 select is(tests.outcome($$ update cms.link_checks set state = 'works' returning 1 $$), '42501 permission denied for table link_checks', 'who can''t change it');
 select is(tests.outcome($$ delete from cms.link_checks returning 1 $$), '42501 permission denied for table link_checks', 'or delete it');
 select tests.act_as_owner();

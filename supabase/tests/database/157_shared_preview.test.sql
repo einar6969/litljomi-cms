@@ -101,7 +101,7 @@ select set_eq($$ select t, col, priv from shared, tests.column_privs('authentica
             ('shared_previews', 'key_hash', 'INSERT'), ('shared_previews', 'copy', 'UPDATE'), ('shared_previews', 'closed_at', 'UPDATE') $$,
   'and writes no copy, no maker and no end');
 select set_eq($$ select t, col, priv from shared, tests.column_privs('service_role', ('cms.' || t)::regclass) where priv <> 'SELECT' $$,
-  $$ select 'shared_previews', 'closed_at', 'UPDATE' union all
+  $$ select 'shared_previews'::text as t, 'closed_at'::text as col, 'UPDATE'::text as priv union all
      select 'shared_preview_answers', c, 'INSERT' from unnest(array['tenant_id', 'entry_id', 'preview_id', 'copy', 'draft_version', 'name', 'verdict', 'comment']) c $$,
   'service_role closes a link and stores an answer, and makes no link');
 select set_eq($$ select p.tablename::text, p.policyname::text, p.cmd, p.roles::text from pg_catalog.pg_policies p join shared on p.tablename = t where p.schemaname = 'cms' $$,

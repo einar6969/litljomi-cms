@@ -286,6 +286,7 @@ describe('the quiet day (SI-02)', () => {
     ['a picture lacks its text', { missingAlt: 1 }],
     ['a link is broken', { together: { links: { ok: true, value: { broken: 1, repaired: 0, newest: null } } } }],
     ['a link is repaired', { together: { links: { ok: true, value: { broken: 0, repaired: 1, newest: null } } } }],
+    ['a broken link\'s line was put away', { together: { links: { ok: true, value: { broken: 1, repaired: 0, newest: '2027-01-02T12:00:00Z' } } }, linksSeen: String(Date.parse('2027-01-02T12:00:00Z')) }],
     ['the trash empties soon', { overview: { trashSoon: { ok: true, value: { count: 1, soonest: '2027-01-02T12:00:00Z' } } } }],
     ['what was published could not be read', { overview: { publishing: { ok: false, code: 'x' } } }],
     ['the drafts could not be read', { overview: { drafts: { ok: false, code: 'x' } } }],

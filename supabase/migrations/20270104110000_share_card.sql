@@ -1,7 +1,8 @@
 -- „Svona birtist færslan“ (ST-01) and „the quiet day“ (SI-02); spec §4.3, §4.6, §7.5. Generic, every tenant.
 --
 --   1. The switch `share_card`. No row is inserted: it is off.
---   2. api.link_check_days: when the link check last asked one of a tenant's addresses. The start page says it when
+--   2. api.link_check_days: since when every one of a tenant's addresses has been asked by the link check: the oldest
+--      last time, and null while any is still unasked. The start page says it when
 --      nothing waits, and api.link_list has no row then to say it with. A time and nothing else of any address.
 --
 -- Deploy order and compatibility. This migration first, then the code. Deployed code calls neither. Additive and
@@ -22,9 +23,9 @@ alter table cms.feature_switches
     'share_card'));
 
 -- ---------------------------------------------------------------------------
--- 2. When the links were last looked at, while the switch is on, for a member of the tenant.
+-- 2. Since when all the links have been looked at (each address has a week of its own), while the switch is on, for a member of the tenant.
 create view api.link_check_days with (security_invoker = true) as
-select c.tenant_id, pg_catalog.max(c.last_checked_at) as last_checked_at
+select c.tenant_id, case when pg_catalog.bool_and(c.last_checked_at is not null) then pg_catalog.min(c.last_checked_at) end as last_checked_at
 from cms.link_checks c
 where exists (select 1 from cms.feature_switches f
               where f.feature = 'link_check' and (f.tenant_id is null or f.tenant_id = c.tenant_id))

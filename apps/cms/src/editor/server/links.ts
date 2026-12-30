@@ -42,8 +42,8 @@ export async function readLinkCounts(client: SupabaseClient, tenantId: string): 
 }
 
 /**
- * The day the link check last asked one of the tenant's addresses, for the quiet start page (SI-02): null where it is
- * off or has asked none. As for the counts, a failed read is said only where the check is on.
+ * Since when the link check has asked every one of the tenant's addresses, for the quiet start page (SI-02): null where
+ * it is off, or has any still to ask. As for the counts, a failed read is said only where the check is on.
  */
 export async function readLinksCheckedAt(client: SupabaseClient, tenantId: string): Promise<Read<string | null>> {
   const found = await rows<{ last_checked_at: string | null }>(client.from('link_check_days').select('last_checked_at').eq('tenant_id', tenantId).limit(1));

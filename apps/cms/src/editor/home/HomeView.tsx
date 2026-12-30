@@ -163,6 +163,8 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const alt = missingAlt !== null && missingAlt > 0 ? waitingLine(missingAlt).replace(/\.$/, '') : null;
   const linksUnread = !together.links.ok;
   const { broken, repaired, newest } = together.links.ok && !linksPutAway(linksSeen, together.links.value.newest) ? together.links.value : { broken: 0, repaired: 0, newest: null };
+  // Put away for a week, not mended: the page is then without the line, and never says that nothing waits.
+  const linksKnown = together.links.ok && together.links.value.broken + together.links.value.repaired > 0;
   const brokenLinks = broken > 0 ? counted(broken, t.links.brokenCount) : null;
   const repairedLinks = repaired > 0 ? counted(repaired, t.links.repairedCount) : null;
   const hasWork =
@@ -172,7 +174,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const { publishing } = overview;
   const { linksCheckedAt } = together;
   const quiet =
-    !hasWork && !waits && publishing.ok && together.agenda.ok && together.changes.ok && linksCheckedAt.ok
+    !hasWork && !linksKnown && !waits && publishing.ok && together.agenda.ok && together.changes.ok && linksCheckedAt.ok
       ? checkedLine(now, { publishing: publishing.value, ...has, linksCheckedAt: linksCheckedAt.value })
       : null;
   // A note that has its own line below is not said twice.

@@ -10,7 +10,7 @@ export type QuietChecks = {
   alts: boolean;
   /** The module names content that goes stale. */
   review: boolean;
-  /** When the link check last asked an address of this tenant; null where it is off or has asked none. */
+  /** Since when the link check has asked every address of this tenant; null where it is off or has any still to ask. */
   linksCheckedAt: string | null;
 };
 
