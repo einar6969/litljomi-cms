@@ -105,10 +105,11 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- editor_mail_publications_due (service_role only).
 -- The link check (20270103110000_link_check, 155) added worker_begin_link_check, worker_store_links, worker_claim_link and
 -- worker_record_link, and the view link_list.
+-- The share card (20270104110000_share_card, 142 and 155) added the view link_check_days.
 select is((select count(*)::int from tests.api_functions()), 149, 'api holds 149 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 81,
   '81 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 27, 'api holds 27 views');
+select is((select count(*)::int from tests.api_views()), 28, 'api holds 28 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values
