@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineType, group, list, resolveAsset, resolveFile, richText, supportsDocuments, text, type ProjectionContext, type PublicAsset } from '../index.ts';
+import { defineType, entryContentHash, group, list, resolveAsset, resolveFile, richText, supportsDocuments, text, type ProjectionContext, type PublicAsset } from '../index.ts';
 
 // The rich-text field's `documents` option (LB-32): enforced on publish, and the module's capability.
 const F = '33333333-3333-4333-8333-333333333333';
@@ -33,6 +33,22 @@ describe('richText documents option', () => {
     expect(resolveAsset(ctx('image/png'), F)?.mime).toBe('image/png');
     expect(resolveFile(ctx('application/pdf'), F)).toEqual({ url: 'https://x.supabase.co/m/a' });
     expect(resolveFile(ctx('image/png'), F)).toBeNull();
+  });
+
+  it('the size and page count of a file change nothing but the link to it', () => {
+    const facts = (id: string) => ({ ...asset(id === F ? 'application/pdf' : 'image/png'), bytes: 2_516_582, pages: 18 });
+    const known: ProjectionContext = { asset: facts, entry: () => null };
+    const before: ProjectionContext = { asset: (id) => asset(id === F ? 'application/pdf' : 'image/png'), entry: () => null };
+    const field = richText({ label: 'R', documents: true, images: true });
+    const image = { type: 'image', attrs: { asset: { _ref: '44444444-4444-4444-8444-444444444444', _kind: 'asset' }, alt: 'x' } };
+    const plain = { type: 'doc', content: [image, { type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'link', attrs: { href: 'https://a.is/x.pdf' } }] }] }] };
+    const record = (value: unknown, ctx: ProjectionContext) => ({ id: F, slug: 's', title: 't', sortAt: null, firstPublishedAt: 'x', lastPublishedAt: 'x', schemaVersion: 1, data: { body: field.project(value as never, ctx), image: resolveAsset(ctx, '44444444-4444-4444-8444-444444444444') } });
+    // Without a link to a document: the same data to the last key, and so the same hash.
+    expect(JSON.stringify(record(plain, known))).toBe(JSON.stringify(record(plain, before)));
+    expect(entryContentHash(record(plain, known) as never)).toBe(entryContentHash(record(plain, before) as never));
+    // With one: only the link's own facts are new.
+    expect(JSON.stringify(record(withFileLink, known)).replace(',"file":{"bytes":2516582,"pages":18}', '')).toBe(JSON.stringify(record(withFileLink, before)));
+    expect(entryContentHash(record(withFileLink, known) as never)).not.toBe(entryContentHash(record(withFileLink, before) as never));
   });
 
   it('a module takes documents when any rich-text field has the option, in a list or a group too', () => {

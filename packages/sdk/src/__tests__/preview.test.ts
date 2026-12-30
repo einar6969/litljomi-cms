@@ -12,6 +12,8 @@ import {
   type Bundle,
   type PreviewClaims,
 } from '../index.ts';
+import { marksIn } from '../marks.ts';
+import { PREVIEW_OPEN_COOKIE, previewIsOpen } from '../preview-cookie.ts';
 
 const NOW = 1_800_000_000;
 // Test values only, each 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
@@ -38,8 +40,11 @@ describe('createPreviewHandler', () => {
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toBe('/events/x');
     expect(enableDraftMode).toHaveBeenCalledTimes(1);
-    const cookie = res.headers.get('set-cookie') ?? '';
-    expect(cookie.split('; ')).toEqual([`${PREVIEW_COOKIE}=${t}`, 'Path=/', 'Max-Age=600', 'HttpOnly', 'SameSite=Lax', 'Secure']);
+    // The second only says that a preview is open: the page's script may read it, so it holds nothing else.
+    expect(res.headers.getSetCookie()).toEqual([
+      `${PREVIEW_COOKIE}=${t}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure`,
+      `${PREVIEW_OPEN_COOKIE}=1; Path=/; SameSite=Lax; Secure`,
+    ]);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
   });
@@ -119,12 +124,15 @@ describe('a preview that has ended', () => {
     expect(disableDraftMode).not.toHaveBeenCalled();
     expect(enableDraftMode).not.toHaveBeenCalled();
   });
-  it('its link leaves draft mode, deletes the token cookie and goes to the home page', async () => {
+  it('its link leaves draft mode, deletes both cookies and goes to the home page', async () => {
     const { enableDraftMode, disableDraftMode, get } = setup();
     const res = await get({ end: '1' });
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toBe('/');
-    expect(res.headers.get('set-cookie')).toBe(`${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`);
+    expect(res.headers.getSetCookie()).toEqual([
+      `${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`,
+      `${PREVIEW_OPEN_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`,
+    ]);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(disableDraftMode).toHaveBeenCalledTimes(1);
     expect(enableDraftMode).not.toHaveBeenCalled();
@@ -133,6 +141,13 @@ describe('a preview that has ended', () => {
     const { get } = setup({ secrets: () => [] });
     expect((await get({ ended: '1' })).status).toBe(200);
     expect((await get({ end: '1' })).status).toBe(307);
+  });
+});
+
+describe('previewIsOpen', () => {
+  it('only by its own cookie', () => {
+    expect(previewIsOpen(`a=b; ${PREVIEW_OPEN_COOKIE}=1`)).toBe(true);
+    for (const cookies of ['', `${PREVIEW_OPEN_COOKIE}=`, `x${PREVIEW_OPEN_COOKIE}=1`, `a=${PREVIEW_OPEN_COOKIE}=1`, `${PREVIEW_COOKIE}=1`]) expect(previewIsOpen(cookies), cookies).toBe(false);
   });
 });
 
@@ -212,6 +227,15 @@ describe('createCmsClient in draft mode', () => {
     expect((await c.getEntries('event')).map((e) => e.id)).toEqual([ENTRY]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('https://cms.example/api/preview/demo', { headers: { authorization: 'Bearer tok' }, cache: 'no-store', signal: expect.any(AbortSignal) });
+  });
+  it('marks the texts the CMS names in a preview, and never in a release that has the same fields', async () => {
+    const entries = { event: [{ id: ENTRY, data: { title: 'Titill', slugLike: 'a' } }] };
+    const preview = { ...previewed.preview, entryUrl: 'https://cms.example/t/demo/event/x', gaps: [], fields: [{ path: 'title', label: 'Titill' }] };
+    const [shown] = await client('tok', () => json({ ...published, entries, preview })).c.getEntries<{ title: string; slugLike: string }>('event');
+    expect(marksIn(shown!.data.title)).toHaveLength(1);
+    expect(shown!.data.slugLike).toBe('a');
+    const c = createCmsClient({ deliveryBaseUrl: 'https://cdn.example/delivery', tenant: 'demo', fetch: (async (url: string) => (String(url).endsWith('current.json') ? json({ format: 1, tenant: 'demo', release: 4, bundle: 'releases/4.json' }) : json({ ...published, entries, preview }))) as unknown as typeof globalThis.fetch });
+    expect((await c.getEntries('event'))[0]!.data).toEqual({ title: 'Titill', slugLike: 'a' });
   });
   it('accepts release 0 (nothing delivered yet)', async () => {
     const { c } = client('tok', () => json({ ...previewed, release: 0 }));

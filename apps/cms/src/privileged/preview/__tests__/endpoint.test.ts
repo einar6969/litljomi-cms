@@ -132,6 +132,23 @@ describe('readPreview', () => {
     ]);
   });
 
+  it('names the entry\'s page in the CMS by the configured address, the texts and the gaps', async () => {
+    state.draft = { ...state.draft, draft: { data: { ...news('Drög'), excerpt: null }, version: 4, schema_version: 1 } };
+    const r = await readPreview(deps({ cmsOrigin: new URL('https://cms.example') }), { tenant: 'labak', token: token() });
+    expect(r.ok && r.bundle.preview).toEqual({
+      entryId: ENTRY,
+      draftVersion: 4,
+      expiresAt: NOW + 600,
+      entryUrl: `https://cms.example/t/labak/news/${ENTRY}`,
+      gaps: expect.any(Array),
+      fields: expect.arrayContaining([{ path: 'title', label: expect.any(String) }]),
+    });
+    for (const cmsOrigin of [undefined, null]) {
+      const without = await readPreview(deps({ cmsOrigin }), { tenant: 'labak', token: token() });
+      expect(without.ok && 'entryUrl' in without.bundle.preview!).toBe(false);
+    }
+  });
+
   // Enhancement A4: on a local stack the signed URLs are http on the stack's own loopback address.
   describe('on a local stack', () => {
     const LOCAL = 'http://127.0.0.1:54331';
@@ -195,7 +212,7 @@ describe('readPreview', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.bundle.entries.news!.map((e) => e.title)).toEqual(['Seinni drög', 'Önnur']);
-    expect(r.bundle.preview).toEqual({ entryId: ENTRY, draftVersion: 9, expiresAt: NOW + 90 });
+    expect(r.bundle.preview).toMatchObject({ entryId: ENTRY, draftVersion: 9, expiresAt: NOW + 90 });
     expect(state.signed.map((s) => s.ttl)).toEqual([90]);
     expect(await readPreview(deps({ nowSeconds: () => NOW + 90 }), { tenant: 'labak', token: t })).toEqual({ ok: false, failure: 'invalid_token' });
   });

@@ -1,4 +1,5 @@
 import type { Bundle, BundleEntry, Pointer } from './bundle.ts';
+import { withFieldMarks } from './marks.ts';
 import { CmsPreviewError } from './preview.ts';
 
 export interface CmsClient {
@@ -88,7 +89,8 @@ export type CmsPreviewOptions = {
  * header, `no-store` (draft mode renders per request anyway). When the preview has expired or the
  * endpoint refuses it, `ended()` sends the browser to the page that says so (0.4.0); a failure that
  * may pass (a 5xx, a timeout) throws, as any failed read does, and leaves the preview as it was.
- * Outside draft mode the published release is read as above.
+ * Outside draft mode the published release is read as above. The previewed entry's texts carry invisible
+ * marks (0.5.0, `marks.ts`); a release's never do.
  *
  * Every read gives up after `readTimeoutMs` (default CMS_READ_TIMEOUT_MS), from the request to the
  * end of its body, and rejects with CmsTimeoutError; it never answers with partial, empty or default
@@ -167,13 +169,13 @@ export function createCmsClient(o: {
         }
         throw new CmsPreviewError(res.status, code);
       }
-      return (await res.json()) as Bundle & { preview?: unknown };
+      return (await res.json()) as Bundle;
     });
     if (bundle?.format !== 1) throw new Error(`cms: unsupported preview format ${String(bundle?.format)}`);
     if (bundle.tenant !== o.tenant) throw new Error('cms: preview tenant does not match');
     if (!Number.isSafeInteger(bundle.release) || bundle.release < 0) throw new Error('cms: preview release is not a release number');
     if (typeof bundle.entries !== 'object' || bundle.entries === null) throw new Error('cms: preview has no entries');
-    return bundle;
+    return withFieldMarks(bundle);
   }
 
   /** The pointer, checked: this tenant's, a release number, and exactly that release's bundle. */

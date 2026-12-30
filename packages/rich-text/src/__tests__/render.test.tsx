@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
 import { RichText } from '../render.tsx';
@@ -138,4 +138,22 @@ it('opens a link by its address alone, whatever the block, the marks and the tex
 it('fails at once on a site address that is not a whole one, also in a text without links', () => {
   const doc: ProjectedRichTextDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
   expect(() => RichText({ doc, siteUrls: ['example.is'] })).toThrow();
+});
+
+it('says what a document is in its link, once, after the last of its words', async () => {
+  const doc = (content: ProjectedInline[]): ProjectedRichTextDoc => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
+  const link = { type: 'link' as const, attrs: { href: 'https://m.is/a.pdf', file: { bytes: 2_516_582, pages: 18 } } };
+  const two = doc([{ type: 'text', text: 'Sjá ' }, { type: 'text', text: 'árs', marks: [link] }, { type: 'text', text: 'skýrslu', marks: [link, { type: 'bold' }] }, { type: 'text', text: '.' }]);
+  const div = document.createElement('div');
+  const root = createRoot(div);
+  const read = async (node: ReactNode) => {
+    await act(async () => { root.render(node); });
+    return [...div.querySelectorAll('a')].map((a) => a.textContent!.replaceAll('\u00a0', ' '));
+  };
+  expect(await read(<RichText doc={two} />)).toEqual(['árs', 'skýrslu (PDF, 2,4 MB, 18 síður)']);
+  expect(await read(<RichText doc={two} fileFacts={false} />)).toEqual(['árs', 'skýrslu']);
+  const other = { type: 'link' as const, attrs: { href: 'https://m.is/b.pdf', file: { bytes: null, pages: 1 } } };
+  expect(await read(<RichText doc={doc([{ type: 'text', text: 'A', marks: [link] }, { type: 'text', text: 'B', marks: [other] }])} />)).toEqual(['A (PDF, 2,4 MB, 18 síður)', 'B (PDF, 1 síða)']);
+  expect(await read(<RichText doc={doc([{ type: 'text', text: 'A', marks: [link] }, { type: 'hardBreak' }, { type: 'text', text: 'B', marks: [link] }])} />)).toEqual(['A', 'B (PDF, 2,4 MB, 18 síður)']);
+  expect(await read(<RichText doc={doc([{ type: 'text', text: 'Vefur', marks: [{ type: 'link', attrs: { href: 'https://m.is/' } }] }])} />)).toEqual(['Vefur']);
 });

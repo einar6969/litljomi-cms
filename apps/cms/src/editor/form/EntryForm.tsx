@@ -48,6 +48,7 @@ import { EditorBar } from './EditorBar';
 import { IntroFrame } from './IntroFrame';
 import { holdHistory, withFirst, withOlder } from './history-rows';
 import { loadCommittedRequest, loadHistoryPage, loadReplacedDrafts } from './revision-loader';
+import { FieldFromAddress } from './FieldFromAddress';
 import { goToField } from './go-to-field';
 import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
@@ -757,6 +758,7 @@ export function EntryForm({
           {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
           <FormKeys onSave={askSave} help={false} />
           <AskFirst publication={publication} go={goToField} />
+          <FieldFromAddress fields={fields} data={data} />
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
@@ -801,6 +803,7 @@ export function EntryForm({
         <FormKeys onSave={askSave} />
         {/* WR-17, WR-10: what a publish asks first, whichever of this entry's controls it was pressed in. */}
         <AskFirst publication={publication} go={goToField} />
+        <FieldFromAddress fields={fields} data={data} />
         {header}
         <EditorBar
           {...actions}

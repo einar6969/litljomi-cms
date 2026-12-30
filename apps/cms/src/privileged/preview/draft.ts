@@ -8,7 +8,7 @@ import { getModule } from '@/modules/registry';
 import { supabaseReleaseStorage, type ReleaseStorage } from '../worker/build-release';
 import { buildProjectionContext, type ContextAsset, type ContextEntry } from '../worker/projection-context';
 import { callRpc } from '../worker/rpc';
-import { fillDraft } from './fill';
+import { fillDraft, type FilledDraft } from './fill';
 
 /**
  * Whether an entry's saved draft can be previewed, and what the preview then shows (architecture §7.5).
@@ -36,6 +36,7 @@ export type Judged =
       sortAt: string | null;
       /** The draft as the site is given it, its gaps marked (`fillDraft`). */
       data: Record<string, unknown>;
+      gaps: FilledDraft['gaps'];
     }
   /** `details`: codes and places, never a value. `fields`: the keys of the top-level fields at fault, once each. */
   | { ok: false; details: Record<string, unknown>; fields: string[] };
@@ -99,7 +100,7 @@ export function judgeDraft(tenant: string, read: DraftRead, bundle: Bundle | nul
       list.filter((e) => e.id !== own.id).map((e): ContextEntry => ({ id: e.id, type: name, slug: e.slug, title: e.title, sortAt: e.sortAt })),
     );
     const data = draft.project(buildProjectionContext({ module, entries: [...released, own], ...media }));
-    return { ok: true, type, slug, title: own.title, sortAt: own.sortAt, data };
+    return { ok: true, type, slug, title: own.title, sortAt: own.sortAt, data, gaps: draft.gaps };
   } catch (error) {
     return refusal(error);
   }

@@ -1,4 +1,5 @@
 import 'server-only';
+import { publicOrigin } from '@/lib/public-origin';
 import { supabaseUrl } from '@/lib/supabase/env';
 import { createAdminClient } from '../admin-client';
 import { handlePreviewRequest } from './endpoint';
@@ -12,5 +13,6 @@ export function previewGet(req: Request, tenant: string): Promise<Response> {
     admin: createAdminClient(),
     nowSeconds: () => Date.now() / 1000,
     stackUrl: supabaseUrl(),
+    cmsOrigin: publicOrigin(),
   }));
 }

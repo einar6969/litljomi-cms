@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { canonicalMediaUrl, isRootRelativePath } from '@litljomi/rich-text';
+import { canonicalMediaUrl, isRootRelativePath, type FileFacts } from '@litljomi/rich-text';
 import type { AnyFieldKind, ContentType } from './define-type.ts';
 
 /**
@@ -34,8 +34,8 @@ export interface EntrySummary {
  * only through the helpers `resolveAsset` and `resolveEntry` below, which check what comes back.
  */
 export interface ProjectionContext {
-  /** The asset with its public URL, or null when it is unknown. */
-  asset(id: string): PublicAsset | null;
+  /** The asset with its public URL and what is known of its file, or null when it is unknown. */
+  asset(id: string): (PublicAsset & FileFacts) | null;
   /**
    * The entry's summary, or null unless the entry is published and not archived: exactly the
    * release inclusion rule of spec §7.1 (`published_rev_id IS NOT NULL AND archived_at IS NULL`),
@@ -62,13 +62,14 @@ export const DOCUMENT_MIME = 'application/pdf';
 /**
  * A file link's target, checked as `resolveAsset` checks an image: only a document (a PDF), at an
  * `https:` URL without credentials (or `http:` on exactly the local stack's origin); anything else
- * is unresolved (null), and the link's mark is removed.
+ * is unresolved (null), and the link's mark is removed. With its size and page count, where the
+ * context knows them.
  */
-export function resolveFile(ctx: ProjectionContext, id: string): { url: string } | null {
+export function resolveFile(ctx: ProjectionContext, id: string): ({ url: string } & FileFacts) | null {
   const a = ctx.asset(id);
   if (a === null || a.mime !== DOCUMENT_MIME) return null;
   const url = canonicalMediaUrl(a.url, ctx.localMediaOrigin ?? null);
-  return url === null ? null : { url };
+  return url === null ? null : { url, bytes: a.bytes, pages: a.pages };
 }
 
 /**
