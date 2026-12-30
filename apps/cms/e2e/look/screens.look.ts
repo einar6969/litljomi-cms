@@ -804,6 +804,11 @@ test.describe('a shared preview', () => {
       at: 'sharedAt',
       open: async (page) => {
         await page.route('**/api/shared-preview/answer', (route) => route.fulfill({ json: { answered: true } }));
+        // An answer is taken only for a copy that was opened from the page.
+        await page.route('**/api/shared-preview/open', (route) => route.fulfill({ json: { url: new URL('/login', page.url()).href, copy: 1 } }));
+        const preview = page.waitForEvent('popup');
+        await page.getByRole('button', { name: r.open }).click();
+        await (await preview).close();
         await page.getByText(r.ok, { exact: true }).click();
         await page.getByLabel(r.name).fill('Jóna Jónsdóttir');
         await page.getByRole('button', { name: r.send }).click();
