@@ -88,7 +88,7 @@ describe('the help page\'s text', () => {
   // browsers, CDNs or search engines. The one line that names them says that copies may remain.
   it('promises nothing of browsers, caches or search engines', () => {
     const naming = all.filter(([, text]) => /vafra|skyndiminni|leitarvél/i.test(text));
-    expect(naming.map(([where]) => where)).toEqual(['tasks.unpublishing.lines.4']);
+    expect(naming.map(([where]) => where)).toEqual(['tasks.unpublishing.lines.5']);
     expect(naming[0]![1]).toMatch(/^Eldri afrit geta enn verið til/);
     for (const [where, text] of all) expect(text, where).not.toMatch(/hverfur (alls staðar|strax)|eytt af netinu|horfin af netinu/i);
   });

@@ -8,4 +8,5 @@ test('content off', async () => {
   await lookHistory('off');
   await lookStage6(false);
   await setSwitch('dld', 'help_request', false);
+  await setSwitch('dld', 'scheduled_withdrawal', false);
 });

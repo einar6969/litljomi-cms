@@ -41,7 +41,7 @@ export function Agenda({ agenda, peoplePromise, tenantSlug, structure, showAll, 
             <li key={entry.id}>
               <Link href={editingHref(structure, tenantSlug, entry.type, entry)} prefetch={false} className="home-changed" aria-labelledby={`${id}-t`} aria-describedby={`${id}-m`}>
                 <span className="home-line-i">
-                  <Icon name="clock" />
+                  <Icon name="calendar" />
                 </span>
                 <span className="home-work-main">
                   <span className="home-changed-title" id={`${id}-t`}>

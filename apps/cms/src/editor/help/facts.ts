@@ -6,15 +6,15 @@ import type { HelpWhen } from '@/i18n/help';
 export type HelpModule = Pick<ModuleManifest, 'types' | 'structure' | 'site' | 'analytics' | 'help'>;
 export const NO_MODULE: HelpModule = { types: [], structure: [], site: {} };
 
-/** What the page reads beside the manifest: whether the tenant's automatic releases are on (the switch `shared_releases`). */
-export type HelpSwitches = { autoReleases: boolean };
+/** What the page reads beside the manifest: whether the tenant's automatic releases are on (the switch `shared_releases`), and whether a time can be set for an entry to leave the site (`scheduled_withdrawal`). */
+export type HelpSwitches = { autoReleases: boolean; schedules?: boolean };
 
 /**
  * The facts about a tenant that decide which lines of a task are said (`HelpWhen`, i18n/help.ts),
  * from its manifest and its switches. Which tasks are shown at all is `helpTopics`, in the schema
  * package, where a module's notes are held to them.
  */
-export function helpFacts(m: HelpModule, { autoReleases }: HelpSwitches): Record<HelpWhen, boolean> {
+export function helpFacts(m: HelpModule, { autoReleases, schedules = false }: HelpSwitches): Record<HelpWhen, boolean> {
   const items = structureItems(m);
   const views = manuallyOrderedLists(m).map((item) => entryViews(m, item.type));
   const table = views.some((v) => v.includes('table'));
@@ -28,6 +28,7 @@ export function helpFacts(m: HelpModule, { autoReleases }: HelpSwitches): Record
     orderedCards: cards && !table,
     autoReleases,
     nextPublish: !autoReleases,
+    schedules,
   };
 }
 

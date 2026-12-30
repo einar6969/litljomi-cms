@@ -113,6 +113,14 @@ test('content', async ({ page }) => {
   const [mine] = await apiRows<{ updated_by: string }>(editor, `entry_list?select=updated_by&id=eq.${projects[2]}`);
   await lookHistory({ entries, others, assets: assets.map((a) => a.id), me: mine!.updated_by });
 
+  // Decision 113.1: four published projects set to leave the site, for the entry, the question and „Á dagskrá“.
+  await setSwitch('dld', 'scheduled_withdrawal', true);
+  for (const [i, days] of [1, 6, 40, 400].entries()) {
+    const at = new Date(Date.now() + days * 86_400_000);
+    at.setUTCHours(i ? 23 : 10, i ? 59 : 0, 0, 0);
+    await rpc('schedule_unpublish', { p_entry_id: others[i], p_due_at: at.toISOString() });
+  }
+
   // Increment 6: a draft that „Halda minni útgáfu“ replaced, and the one that replaced it, taken over in its turn.
   const replaced = await bare('Bryggjusvæðið', 2);
   const over = (version: number, data: object, title: string) =>
@@ -129,7 +137,7 @@ test('content', async ({ page }) => {
   await save(noted, { title: 'Garður á þaki', lead: 'Skjólgóður garður á þaki fjölbýlishúss við höfnina', images: items([image(1), image(2)]) }, 'Garður á þaki');
   await lookNotes({ entry: noted, me: mine!.updated_by });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, leaving: others[0]!, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
 test('the one editor of a site', async ({ page }) => {

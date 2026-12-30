@@ -1450,7 +1450,7 @@
   /* „Fer af vef 5. jan. kl. 10:00“ (Unpublish.tsx): a set time, under what the site shows now. Empty, it
      holds only what a screen reader is told, and takes no room. */
   .pub-when {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
     margin-top: 6px;
   }
 

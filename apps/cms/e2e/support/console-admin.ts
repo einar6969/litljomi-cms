@@ -46,8 +46,8 @@ export const retireSingleton = (type: string) => run<{ retired: number }>('retir
 /** Makes the tenant of a module with workspaces (`dld` unless named) and an editor of it alone, and retires what an earlier run left there; answers the editor's address. */
 export const arrangeWorkspace = (slug = 'dld') => run<{ email: string }>('arrange-workspace', slug);
 
-/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`) or of the „Hjálp“ dialog's form (`help_request`), on or off. */
-export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo' | 'help_request', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
+/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`) of the „Hjálp“ dialog's form (`help_request`), or of a set time to leave the site (`scheduled_withdrawal`), on or off. */
+export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
 
 /** Removes a tenant's record of requests for help, so that a spec starts within the limits (five an hour for an editor). */
 export const clearHelpRequests = (slug: string) => run<{ cleared: number }>('clear-help-requests', slug);
