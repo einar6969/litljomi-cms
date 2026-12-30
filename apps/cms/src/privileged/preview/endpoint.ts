@@ -1,5 +1,5 @@
 import 'server-only';
-import { entryContentHash } from '@litljomi/cms-schema';
+import { entryContentHash, isManuallyOrdered } from '@litljomi/cms-schema';
 import { readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
@@ -149,7 +149,7 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   // 6. The overlay: the draft replaces its published record in place, or is added to its type.
   const entries: Record<string, BundleEntry[]> = {};
   for (const [t, list] of Object.entries(bundle?.entries ?? {})) entries[t] = [...list];
-  entries[read.entry.type] = withPreviewed(entries[read.entry.type] ?? [], overlaid);
+  entries[read.entry.type] = withPreviewed(entries[read.entry.type] ?? [], overlaid, isManuallyOrdered(judged.type));
 
   return {
     ok: true,

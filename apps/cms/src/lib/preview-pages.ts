@@ -20,10 +20,12 @@ export function previewSlug(module: Pick<ModuleManifest, 'site'>, entry: Pick<Si
   return entry.slug === null && integration?.path ? temporarySlug(entry.id) : entry.slug;
 }
 
-/** A type's published entries with the previewed one among them: in the place it has, or last while it is not published. */
-export function withPreviewed<E extends { id: string }>(published: readonly E[], entry: E): E[] {
+/** A type's published entries with the previewed one among them: in the place it has. One not
+ * published yet stands first in a type put in order by hand, where a new entry goes (§5.1); elsewhere its date places it. */
+export function withPreviewed<E extends { id: string }>(published: readonly E[], entry: E, byHand: boolean): E[] {
   const at = published.findIndex((e) => e.id === entry.id);
-  return at === -1 ? [...published, entry] : published.with(at, entry);
+  if (at !== -1) return published.with(at, entry);
+  return byHand ? [entry, ...published] : [...published, entry];
 }
 
 /**
@@ -41,6 +43,7 @@ export function previewPages(module: Pick<ModuleManifest, 'site' | 'types'>, ent
     const safe = safePreviewPath(path);
     if (safe !== null && !pages.includes(safe)) pages.push(safe);
   };
+  const manual = manualTypes(module);
   // A module's function that throws names no page.
   try {
     if (integration.path) add(integration.path(shown));
@@ -49,8 +52,8 @@ export function previewPages(module: Pick<ModuleManifest, 'site' | 'types'>, ent
   }
   try {
     const published = release?.entries ?? {};
-    const previewed = { entries: { ...published, [entry.type]: withPreviewed(Object.hasOwn(published, entry.type) ? published[entry.type]! : [], shown) } };
-    for (const check of integration.checks(shown, releaseView(previewed, manualTypes(module)), null)) if (check.expect === 'present') add(check.path);
+    const previewed = { entries: { ...published, [entry.type]: withPreviewed(Object.hasOwn(published, entry.type) ? published[entry.type]! : [], shown, manual.has(entry.type)) } };
+    for (const check of integration.checks(shown, releaseView(previewed, manual), null)) if (check.expect === 'present') add(check.path);
   } catch {
     // What was named before stands.
   }

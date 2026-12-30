@@ -117,6 +117,12 @@ describe('types put in order by hand', () => {
     expect([await agreed(first), await agreed(second)]).toEqual([['/'], []]);
     expect(first.reads).toEqual(['entry_list']);
   });
+  it('a new one stands first, as it will once it is published', async () => {
+    const side = sides('labak', 'cake', list, { id: NEW, slug: null, data: cake });
+    expect(await agreed(side)).toEqual(['/']);
+    const shown = await side.preview();
+    expect(shown.ok && shown.bundle.entries.cake!.map((e) => e.id)).toEqual([NEW, ...list.map((e) => e.id)]);
+  });
 });
 
 describe("DLD's news", () => {

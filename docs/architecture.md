@@ -902,6 +902,8 @@ The editor opens the preview in a new tab that has no access to the one it came 
 
 **The pages offered beside „Forskoða“** are computed by the same function over the type's published entries, which the editor's page reads with the editor's own session (`editor/server/preview-pages.ts`), and again when the entry's saved date or its published version changes. While a publish isn't delivered yet the two can differ: the route then refuses the page with those the entry is on, and the editor says so and offers them instead.
 
+**A hand-ordered entry not published yet** is previewed first in its list, where a new one goes. One moved elsewhere before its first publication has its own place once it is published.
+
 **An entry with no address yet** has a temporary one in its preview, `forskodun--<id>`, where its type has a page of its own. It is computed, never stored, and can't be another entry's: the database refuses two hyphens together in a slug. Once the entry has its real address, a tab still at the temporary one finds no page, and „Forskoða“ opens the new one.
 
 **What publishing checks outside the validator** (§6.2) doesn't stop a preview. A reference to an entry that isn't on the site gives what a release gives for one: nothing, and a link in a text becomes plain text. The reference's field says that the entry isn't published. A chosen picture whose file can't be used is left out, unmarked.

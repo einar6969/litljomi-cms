@@ -136,7 +136,8 @@ export function usePreview({ entryId, unsaved, fieldLabels = {}, version, pages 
     setNotice(failureNotice(answer, fieldLabels));
     const now = (answer.body as { pages?: unknown } | null)?.pages;
     if (path === undefined || answer.status !== 400 || !Array.isArray(now)) return;
-    if (now.length === 0) first.current?.focus();
+    // The menu goes, and the focus with it if it was there: never taken from a field typed in meanwhile.
+    if (now.length === 0 && (document.activeElement === document.body || document.activeElement?.closest('.btn-pages'))) first.current?.focus();
     onPages?.(now.filter((page): page is string => typeof page === 'string'));
   };
 
