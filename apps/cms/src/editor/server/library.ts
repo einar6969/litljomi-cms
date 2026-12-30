@@ -222,6 +222,7 @@ export const assetUse = (
   href: entryHref(tenantSlug, row.type, { id: row.entry_id }),
   ...entryName(tenantSlug, row.type, row.title),
   live: row.in_published,
+  draft: row.in_draft,
   state: usagePill(row, file, proof),
 });
 

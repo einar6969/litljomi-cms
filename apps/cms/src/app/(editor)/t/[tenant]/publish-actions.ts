@@ -6,8 +6,10 @@ import { isSingleton } from '@litljomi/cms-schema';
 import { describeFields, formSections } from '@/editor/form/descriptors';
 import { titleInHeading } from '@/editor/form/title-in-heading';
 import { findingsOf } from '@/editor/publish/checks';
+import { MAX_AT_ONCE } from '@/editor/publish/several';
 import { anchor, byReadingOrder, locate, type Step } from '@/editor/publish/places';
 import { readOpenChecks } from '@/editor/server/copy-checks';
+import { eachOf } from '@/editor/server/draft-edits';
 import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError, type EntryContext } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
 import { recordFriction } from '@/editor/server/friction';
@@ -183,6 +185,30 @@ export async function requestPublishAction(entryIdArg: string, expectedDraftVers
       : undefined,
   );
   return countRefusal('requestId' in result && copiedConfirmed ? { ...result, copiedConfirmed: true } : result);
+}
+
+/** What asking for one of several entries answered. `asks`: it holds something the editor is asked about first (`askFirst`), so it is opened. */
+export type SeveralAnswer = { id: string; answer: RequestResult | { asks: true } };
+
+const severalArgs = z
+  .array(z.strictObject({ id: entryId, version: draftVersion }))
+  .min(1)
+  .max(MAX_AT_ONCE)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length);
+
+/**
+ * Asks to publish several entries (decision 116.4), each on its own terms and at the version it was looked
+ * at: every one goes through `requestPublishAction`, the single publish, with its question, its refusals
+ * and its request of its own. One that is refused holds back none of the others, and is named in the
+ * answer. That an entry was asked for says nothing of the site: the page reads each one's own proof.
+ */
+export async function requestPublishSeveralAction(items: { id: string; version: number }[]): Promise<SeveralAnswer[] | { error: PublishError }> {
+  const args = severalArgs.safeParse(items);
+  if (!args.success) return { error: 'invalid' };
+  return eachOf(args.data, async ({ id, version }): Promise<SeveralAnswer> => {
+    const answer = await requestPublishAction(id, version);
+    return { id, answer: 'ask' in answer ? { asks: true } : 'requestId' in answer ? { requestId: answer.requestId } : answer };
+  });
 }
 
 /**

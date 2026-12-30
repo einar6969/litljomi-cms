@@ -12,6 +12,8 @@ import { LibrarySelect } from '@/editor/media/LibrarySelect';
 import { isByEntry, libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, mayHideNewest, MAX_LIBRARY_PAGE, newestHref, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
+import { waitingLine } from '@/editor/media/alt-round';
+import { countWaitingAlts } from '@/editor/server/alt-round';
 import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, countLibraryFiles, loadLibraryByEntry, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts, type ListedFile } from '@/editor/server/library';
 import { readFilePublication } from '@/editor/media/publication-reads';
@@ -78,7 +80,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   // cards' badges say where a change is (stage 6); the undo has its own switch. Both fail closed (off),
   // and so does a failed read of the badges: no card has one.
   const byEntry = isByEntry(state);
-  const [summary, listed, detail, counts, autoReleases, undo, badgeRows] = await Promise.all([
+  const [summary, listed, detail, counts, autoReleases, undo, badgeRows, waitingAlts] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
     byEntry ? loadLibraryByEntry(client, tenant.id, state) : loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
@@ -89,6 +91,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     featureEnabled(client, 'shared_releases', tenant.id),
     state.file === null ? false : featureEnabled(client, 'asset_undo', tenant.id),
     readFilePublication(client, tenant.id).catch(() => null),
+    countWaitingAlts(client, tenant).catch(() => null),
   ]);
   const tabs = tabFilters.map((filter, i) => ({
     label: filter === null ? t.entries.filter.all : FILTER_LABELS[filter],
@@ -156,6 +159,14 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               <HelpLink topic="library" />
             </p>
           )}
+          {waitingAlts ? (
+            <p className="lib-alts" data-testid="library-alts">
+              {waitingLine(waitingAlts)}{' '}
+              <Link href={`${base}/alt`} className="lnk" prefetch={false}>
+                {t.library.alts.write}
+              </Link>
+            </p>
+          ) : null}
         </PageHeader>
         {empty ? null : (
           <div className="list-bar lib-tools">

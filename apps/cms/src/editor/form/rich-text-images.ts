@@ -8,7 +8,7 @@ import type { PickedFile } from '@/editor/media/picker-selection';
 import { focusText } from './rich-text-links';
 
 /** The image node a selection holds: where it is, its file, and this use's alt text and caption ('' for none). */
-export type SelectedImage = { pos: number; ref: string; alt: string; caption: string };
+export type SelectedImage = { pos: number; ref: string; alt: string; caption: string; decorative?: true };
 
 type AssetRef = { _ref: string; _kind: 'asset' };
 
@@ -25,7 +25,7 @@ const imageOf = (node: NodeLike | null | undefined, pos: number): SelectedImage 
   if (!node || node.type.name !== 'image') return null;
   const asset = node.attrs.asset as Partial<AssetRef> | undefined;
   if (typeof asset?._ref !== 'string') return null;
-  return { pos, ref: asset._ref, alt: typeof node.attrs.alt === 'string' ? node.attrs.alt : '', caption: typeof node.attrs.caption === 'string' ? node.attrs.caption : '' };
+  return { pos, ref: asset._ref, alt: typeof node.attrs.alt === 'string' ? node.attrs.alt : '', caption: typeof node.attrs.caption === 'string' ? node.attrs.caption : '', ...(node.attrs.decorative === true ? { decorative: true as const } : {}) };
 };
 
 function imageOfSelection(selection: Selection): SelectedImage | null {

@@ -317,7 +317,7 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
         <span className="rt-image" data-testid={`${id}-image`}>
           <label>
             {t.editor.image.alt}
-            <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onPaste={altPaste.taking((next) => setImageAlt(editor, image.pos, next))} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
+            <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} placeholder={image.decorative ? t.editor.alt.decorative : undefined} onPaste={altPaste.taking((next) => setImageAlt(editor, image.pos, next))} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
           </label>
           <label>
             {t.editor.image.caption}
@@ -361,4 +361,4 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
 }
 
 const sameImage = (a: SelectedImage | null, b: SelectedImage | null): boolean =>
-  a === b || (a !== null && b !== null && a.pos === b.pos && a.ref === b.ref && a.alt === b.alt && a.caption === b.caption);
+  a === b || (a !== null && b !== null && a.pos === b.pos && a.ref === b.ref && a.alt === b.alt && a.caption === b.caption && a.decorative === b.decorative);

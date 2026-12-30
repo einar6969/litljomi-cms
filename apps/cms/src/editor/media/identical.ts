@@ -1,5 +1,6 @@
 import type { PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import type { IdenticalFile } from './upload-queue';
 import { previewUrl } from '../upload';
 
 // The same file, already in the library (SI-09): found by its hash before anything is uploaded, with the
@@ -37,6 +38,29 @@ export async function identicalFile(client: SupabaseClient, tenantId: string, ha
     if (error || row === undefined) return null;
     const { default_alt: defaultAlt, thumb_path: thumbPath, ...file } = row;
     return { ...file, defaultAlt, thumbUrl: thumbPath === null ? null : await previewUrl(client, thumbPath).catch(() => null) };
+  } catch {
+    return null;
+  }
+}
+
+/** What a clipboard or a phone calls every picture: the same name says nothing there. */
+const NAMELESS = /^image\.(?:png|jpe?g|webp)$/i;
+
+/**
+ * The tenant's file of this name and kind that an entry's draft uses, the newest if there are several, or null:
+ * none, or no answer. A file no draft uses has no place to be taken, so its name raises no question. This is
+ * a file of the same **name** (MD-02), whatever is in it; `identicalFile` finds the same file, whatever its name.
+ */
+export async function sameNameFile(client: SupabaseClient, tenantId: string, name: string | null, kind: 'image' | 'document'): Promise<IdenticalFile | null> {
+  if (name === null || NAMELESS.test(name)) return null;
+  try {
+    const files = await client.from('asset_list').select('id, filename:name').eq('tenant_id', tenantId).eq('name', name).eq('kind', kind).is('archived_at', null).order('created_at', { ascending: false }).limit(20);
+    const rows = (files.data ?? []) as unknown as IdenticalFile[];
+    if (files.error || rows.length === 0) return null;
+    const usage = await client.from('asset_usage').select('asset_id').eq('tenant_id', tenantId).eq('in_draft', true).in('asset_id', rows.map((r) => r.id));
+    if (usage.error) return null;
+    const used = new Set(((usage.data ?? []) as { asset_id: string }[]).map((u) => u.asset_id));
+    return rows.find((r) => used.has(r.id)) ?? null;
   } catch {
     return null;
   }

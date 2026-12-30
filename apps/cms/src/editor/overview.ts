@@ -115,9 +115,6 @@ export const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11
 export const waitingHeading = (n: number): string =>
   (isSingular(n) ? t.overview.waitingOne : t.overview.waitingMany).replace('{n}', String(n));
 
-/** The start page's nudge: how many images have no alt text. */
-export const altMissingLine = (n: number): string => (isSingular(n) ? t.overview.altMissingOne : t.overview.altMissingMany).replace('{n}', String(n));
-
 /** The list types and the singleton types of the structure, each in declared order. */
 export function overviewTypes(structure: StructureNode[]): { list: NavItem[]; singletons: NavItem[] } {
   const items = navSections(structure).flatMap((section) => section.items);

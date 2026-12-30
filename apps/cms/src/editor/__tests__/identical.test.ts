@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { hashOf, identicalFile } from '../media/identical';
+import { hashOf, identicalFile, sameNameFile } from '../media/identical';
 
 const ROW = { id: 'a1', filename: 'Rúgbrauð', default_alt: 'Brauð', caption: null, width: 8, height: 8, bytes: 3, thumb_path: 't/a1/thumb/480.webp' };
 function clientOf(answer: { data: unknown; error: unknown }) {
@@ -40,5 +40,37 @@ describe('identicalFile', () => {
     await expect(identicalFile(clientOf({ data: [], error: null }).client, 't', 'h')).resolves.toBeNull();
     await expect(identicalFile(clientOf({ data: null, error: { code: '500' } }).client, 't', 'h')).resolves.toBeNull();
     await expect(identicalFile({ from: () => { throw new Error('x'); } } as unknown as SupabaseClient, 't', 'h')).resolves.toBeNull();
+  });
+});
+
+describe('sameNameFile', () => {
+  function library(files: unknown, usage: unknown) {
+    const calls: unknown[][] = [];
+    const answers: Record<string, unknown> = { asset_list: files, asset_usage: usage };
+    const from = (table: string) => {
+      const chain: Record<string, unknown> = { then: (resolve: (a: unknown) => unknown) => Promise.resolve(answers[table]).then(resolve) };
+      for (const m of ['select', 'eq', 'is', 'in', 'order', 'limit']) chain[m] = (...args: unknown[]) => (calls.push([table, m, ...args]), chain);
+      return chain;
+    };
+    return { calls, client: { from } as unknown as SupabaseClient };
+  }
+  const FILES = { data: [{ id: 'new', filename: 'Verðskrá' }, { id: 'old', filename: 'Verðskrá' }], error: null };
+
+  it("is the tenant's file of that name and kind that a draft uses", async () => {
+    const { client, calls } = library(FILES, { data: [{ asset_id: 'old' }], error: null });
+    await expect(sameNameFile(client, 'tenant-1', 'Verðskrá', 'document')).resolves.toEqual({ id: 'old', filename: 'Verðskrá' });
+    expect(calls).toEqual(expect.arrayContaining([
+      ['asset_list', 'eq', 'tenant_id', 'tenant-1'], ['asset_list', 'eq', 'name', 'Verðskrá'], ['asset_list', 'eq', 'kind', 'document'], ['asset_list', 'is', 'archived_at', null],
+      ['asset_usage', 'eq', 'tenant_id', 'tenant-1'], ['asset_usage', 'eq', 'in_draft', true],
+    ]));
+  });
+  it('is null for a file nothing uses, a name a clipboard gives, no name, and an answer that failed', async () => {
+    await expect(sameNameFile(library(FILES, { data: [], error: null }).client, 't', 'Verðskrá', 'document')).resolves.toBeNull();
+    const pasted = library(FILES, { data: [{ asset_id: 'old' }], error: null });
+    await expect(sameNameFile(pasted.client, 't', 'image.png', 'image')).resolves.toBeNull();
+    await expect(sameNameFile(pasted.client, 't', null, 'image')).resolves.toBeNull();
+    expect(pasted.calls).toEqual([]);
+    await expect(sameNameFile(library({ data: null, error: { code: '500' } }, FILES).client, 't', 'x', 'image')).resolves.toBeNull();
+    await expect(sameNameFile(library(FILES, { data: null, error: { code: '500' } }).client, 't', 'x', 'image')).resolves.toBeNull();
   });
 });
