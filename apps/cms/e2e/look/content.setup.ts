@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
+import { ageFileChange, arrangeLinks, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
@@ -120,6 +120,15 @@ test('content', async ({ page }) => {
     at.setUTCHours(i ? 23 : 10, i ? 59 : 0, 0, 0);
     await rpc('schedule_unpublish', { p_entry_id: others[i], p_due_at: at.toISOString() });
   }
+
+  // ST-03: what the weekly link check would have found, one of each kind and an address in several projects.
+  await setSwitch('dld', 'link_check', true);
+  await arrangeLinks('dld', [
+    { address: 'https://www.example.is/verkefni/2019/skipulagstillaga-vid-hofnina.pdf', state: 'broken', entries: [projects[0]!, projects[1]!, others[0]!], days: 9 },
+    { address: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', state: 'broken', entries: [others[1]!], days: 3 },
+    { address: 'https://is.example.org/wiki/G%C3%B6ngust%C3%ADgar', state: 'repaired', entries: [projects[1]!], days: 2 },
+    { address: 'https://www.example.com/keppnir/urslit', state: 'uncertain', entries: [others[2]!, others[3]!], days: 1 },
+  ]);
 
   // Increment 6: a draft that „Halda minni útgáfu“ replaced, and the one that replaced it, taken over in its turn.
   const replaced = await bare('Bryggjusvæðið', 2);

@@ -39,7 +39,7 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
   status: { ok: false, code: 'x' },
   ...over,
 });
-const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] } };
+const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] }, links: { ok: true, value: { broken: 0, repaired: 0 } } };
 
 type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; showAll?: boolean; people?: People };
 async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, showAll = false, people = PEOPLE }: Over = {}) {
@@ -135,6 +135,20 @@ describe('„Bíður þín“', () => {
     // Notes that could not be read are said to be that, and nothing more.
     const unread = await render({ together: { due: { ok: false, code: 'x' }, moreDue: true }, showAll: true });
     expect(lines(unread).map((line) => line.textContent)).not.toContain(t.people.notes.more);
+  });
+
+  it('says how many links don\'t work and how many work again, and leads to the list', async () => {
+    const said = async (broken: number, repaired: number) => lines(await render({ together: { links: { ok: true, value: { broken, repaired } } } })).map((line) => line.querySelector('.home-line-t')!.textContent);
+    expect(await said(2, 0)).toEqual(['2 tenglar virka ekki']);
+    expect(await said(21, 1)).toEqual(['21 tengill virkar ekki1 tengill er kominn í lag']);
+    expect(await said(0, 3)).toEqual(['3 tenglar eru komnir í lag']);
+    const page = await render({ together: { links: { ok: true, value: { broken: 1, repaired: 0 } } } });
+    expect(link(page, t.people.review.look)?.getAttribute('href')).toBe('/t/acme/links');
+  });
+
+  it('says that the links could not be read, never that none is broken', async () => {
+    const page = await render({ together: { links: { ok: false, code: 'x' } } });
+    expect(lines(page).map((line) => line.textContent)).toEqual([expect.stringContaining(t.links.notRead)]);
   });
 
   it('keeps a note that fell due long ago, with its day and author', async () => {

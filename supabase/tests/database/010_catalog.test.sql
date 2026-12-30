@@ -85,8 +85,8 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 77,
-  'api holds the 77 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 81,
+  'api holds the 81 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -210,7 +210,8 @@ as $$
                'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
                'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails',
                'draft_text', 'replaced_drafts', 'copy_checks',
-               'entry_notes', 'type_confirmations', 'entry_presence', 'presence_windows', 'editor_visits', 'editor_seen', 'entry_schedules']
+               'entry_notes', 'type_confirmations', 'entry_presence', 'presence_windows', 'editor_visits', 'editor_seen', 'entry_schedules',
+               'link_checks', 'link_reads']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
@@ -238,8 +239,9 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
         'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
         'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails',
         'draft_text', 'replaced_drafts', 'copy_checks',
-        'entry_notes', 'type_confirmations', 'entry_presence', 'presence_windows', 'editor_visits', 'editor_seen', 'entry_schedules'],
-  'tenant tables created so far: all thirty-three of the §4.3 list');
+        'entry_notes', 'type_confirmations', 'entry_presence', 'presence_windows', 'editor_visits', 'editor_seen', 'entry_schedules',
+        'link_checks', 'link_reads'],
+  'tenant tables created so far: all thirty-five of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c

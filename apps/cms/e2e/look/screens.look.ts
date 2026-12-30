@@ -106,6 +106,9 @@ const leftNotice = (page: Page) => page.getByTestId('left-unsaved');
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // ST-03: the start page's line about links that don't work, and the list it opens.
+  'start-links': { path: '', open: (page) => page.locator('#home-links').scrollIntoViewIfNeeded() },
+  links: { path: '/links' },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
   // stand-in on 127.0.0.1) it is the page's own "not set up" state.
   analytics: { path: '/analytics' },
