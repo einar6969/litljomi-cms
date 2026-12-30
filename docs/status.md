@@ -72,8 +72,6 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| — | P3 | **DLD's „Stakar myndir“ is previewed on the home page only,** also when the Um okkur image is what changed. The draft does show on Um okkur once the preview is open. A publish is confirmed on both pages | Deferred by Einar, 2026-12-16: whether a preview may open another page than the first its checks name changes a Guarantee (§7.5) |
-| — | P3 | **The token route makes a preview of two drafts that can't be published:** one that lacks only its address, and one that links to an unpublished entry. It runs the publish validator, as §7.5 says, but publishing also checks these two, outside the validator. Read in the code on 2026-12-15; in November both were seen to end on the site's error page, which isn't tried again since. Kept apart from R21 by Einar | Einar's word: check them in the token route, or say in §7.5 what the validator doesn't cover |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |

@@ -12,6 +12,7 @@ import { env } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS, TENANT, type PersonaName } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
 import type { SupabaseClient as AppClient } from '@/lib/supabase/types';
+import { temporarySlug } from '@/lib/preview-pages';
 import { handlePreviewTokenRequest, mintPreviewToken, type MintDeps } from '../token';
 
 const SITES = {
@@ -19,9 +20,9 @@ const SITES = {
   labak: { baseUrl: 'http://127.0.0.1:3196', previewSecret: 'preview-token-test-labak-secret-0123456789' },
 } as const;
 
-// The app's clients default to the api schema; the code under test names it on every call anyway.
+// As createAdminClient: the api schema by default, which the worker's rpc calls rely on.
 const asApp = (c: SupabaseClient) => c as unknown as AppClient;
-const admin = () => asApp(createClient(env.apiUrl, env.secretKey, { auth: { persistSession: false, autoRefreshToken: false } }));
+const admin = () => createClient(env.apiUrl, env.secretKey, { db: { schema: 'api' }, auth: { persistSession: false, autoRefreshToken: false } }) as unknown as AppClient;
 const deps = (editor: SupabaseClient, now = Date.now() / 1000): MintDeps => ({ editor: asApp(editor), admin: admin(), nowSeconds: () => now });
 
 const siteIds: Record<keyof typeof SITES, string> = { demo: '', labak: '' };
@@ -51,11 +52,19 @@ async function ensureSite(tenant: keyof typeof SITES): Promise<string> {
   return id;
 }
 
+const rpc = async <T>(c: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> => {
+  const { data, error } = await c.schema('api').rpc(fn, args);
+  if (error) throw new Error(`${fn}: ${error.code} ${error.message}`);
+  return data as T;
+};
+
 async function createEntry(persona: PersonaName, tenant: keyof typeof TENANT): Promise<string> {
   const c = await editorClient(persona);
-  const { data, error } = await c.schema('api').rpc('create_entry', { p_tenant_id: TENANT[tenant], p_type: 'news' });
-  if (error) throw new Error(`create_entry: ${error.message}`);
-  return data as string;
+  if (tenant === 'labak') return rpc<string>(c, 'create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
+  // An event with its date, the one thing it can't be previewed without.
+  const id = await rpc<string>(c, 'create_entry', { p_tenant_id: TENANT[tenant], p_type: 'event' });
+  await rpc(c, 'save_draft', { p_entry_id: id, p_expected_version: 1, p_data: { startDate: '2026-12-01' }, p_schema_version: 1, p_title: null, p_sort_at: null, p_preview_detail: null });
+  return id;
 }
 
 /** A session of its own (not the cached persona's), so ending it affects no other test. */
@@ -96,13 +105,25 @@ describe('preview tokens: who can obtain one (§7.5, §8.5 Escalation)', () => {
     expect(verifyPreviewToken({ token: r.token, secrets: [SITES.demo.previewSecret], nowSeconds: r.expiresAt })).toBeNull();
   });
 
-  // Option A: a draft that fails the type's publishing requirements gets no token; the real RPC and RLS path.
-  it('a fresh draft that is missing required fields gets draft_invalid with those fields, and no token', async () => {
+  // The endpoint's own judgement (`judgeDraft`), by the real RPC and RLS path: what lacks only texts and
+  // pictures is previewed, and what lacks more is refused by that.
+  it('a fresh draft gets draft_invalid with the fields no mark can stand for, and no token', async () => {
     expect(await mintPreviewToken(deps(await editorClient('editor_labak')), { entryId: entries.labak })).toEqual({
       ok: false,
       failure: 'draft_invalid',
-      fields: ['title', 'date', 'image'],
+      fields: ['date'],
     });
+  });
+
+  it('with only its date an entry is previewed, at a temporary address; a page asked for must be one of its own', async () => {
+    const editor = await editorClient('editor_labak');
+    const entryId = await rpc<string>(editor, 'create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
+    await rpc(editor, 'save_draft', { p_entry_id: entryId, p_expected_version: 1, p_data: { date: '2026-10-15' }, p_schema_version: 1, p_title: null, p_sort_at: null, p_preview_detail: null });
+    const r = await mintPreviewToken(deps(editor), { entryId });
+    expect(r.ok && new URL(r.url).searchParams.get('path')).toMatch(new RegExp(`/${temporarySlug(entryId)}$`));
+    // It is stored nowhere.
+    expect(await ownerQuery('select e.slug, d.title from cms.entries e join cms.drafts d on d.entry_id = e.id where e.id = $1', [entryId])).toEqual([{ slug: null, title: null }]);
+    expect(await mintPreviewToken(deps(editor), { entryId, path: '/enginn' })).toEqual({ ok: false, failure: 'path_unknown' });
   });
 
   it('the token names the current draft version', async () => {

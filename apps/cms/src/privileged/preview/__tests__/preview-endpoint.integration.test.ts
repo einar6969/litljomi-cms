@@ -268,9 +268,22 @@ describe('preview endpoint: the overlay (§7.5)', () => {
     expect(entriesOf(body).filter((e) => e.id !== b)).toEqual(entriesOf(before).filter((e) => e.id !== b));
   });
 
-  it('a later save that cannot be published is refused (422), though the token is valid', async () => {
+  it('a later save without a title is shown with the gap marked, and nothing of the mark is stored', async () => {
     const t = await token(editor, 'labak', b);
-    await saveDraft(editor, b, { ...news(await labakAsset(), 'B drög 3'), title: '' });
+    await saveDraft(editor, b, { ...news(await labakAsset(), 'B drög 3'), title: '', image: null });
+    const res = await get('labak', t);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const shown = entriesOf((await res.json()) as PreviewBundle).find((e) => e.id === b)!;
+    expect([shown.title, shown.data.title]).toEqual(['[Vantar: Titill]', '[Vantar: Titill]']);
+    expect(shown.data.image).toMatchObject({ url: expect.stringMatching(/^data:image\/svg\+xml;base64,/), alt: '[Vantar: Aðalmynd]' });
+    const [row] = await ownerQuery<{ stored: string }>('select d.data::text || coalesce(d.title, \'\') || coalesce(e.slug, \'\') as stored from cms.drafts d join cms.entries e on e.id = d.entry_id where e.id = $1', [b]);
+    expect(row!.stored).not.toContain('Vantar');
+  });
+
+  it('a later save that no mark can finish is refused (422), though the token is valid', async () => {
+    const t = await token(editor, 'labak', b);
+    await saveDraft(editor, b, { ...news(await labakAsset(), 'B drög 3'), date: null });
     const res = await get('labak', t);
     expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([422, 'draft_invalid']);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -287,7 +300,8 @@ describe('preview endpoint: refused tokens (§7.5)', () => {
   beforeAll(async () => {
     demoEditor = await editorClient('editor_demo');
     labakEntry = await newEntry(editor, 'labak', news(await labakAsset(), 'Labak drög'));
-    demoEntry = await rpc<string>(demoEditor, 'create_entry', { p_tenant_id: TENANT.demo, p_type: 'news' });
+    demoEntry = await rpc<string>(demoEditor, 'create_entry', { p_tenant_id: TENANT.demo, p_type: 'event' });
+    await saveDraft(demoEditor, demoEntry, { startDate: '2026-12-01' });
   });
 
   const refused = async (res: Response) => {

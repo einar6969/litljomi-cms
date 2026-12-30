@@ -8,9 +8,12 @@
 // reaches is loopback (requireLoopback; the browser context aborts anything else, support/test.ts).
 import { randomBytes } from 'node:crypto';
 import { parseEntryMarkers } from '@litljomi/cms-sdk/src/parse-markers.ts';
+import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
+import { temporarySlug } from '../src/lib/preview-pages';
 import { ensureDemoSite, newDemoEvent, START, TITLE } from './support/demo-release';
 import { DEMO_SITE_URL } from './support/demo-site';
+import { createEvent, pickReference } from './support/editor';
 import { requireLoopback } from './support/local';
 import { sessionState } from './support/session';
 import { expect, newLoopbackContext, test } from './support/test';
@@ -103,9 +106,64 @@ test('Forskoða shows the draft on the demo site in draft mode; visitors keep th
   }
 });
 
-// Option A: a draft that fails the type's publishing requirements is not previewed. No tab is left
-// open, the editor tab says which field, and once the field is fixed the preview opens in a new tab.
-test('Forskoða of a draft missing a required field opens nothing and names the field; fixed, it opens in a new tab', async ({ page }) => {
+/** Presses `press` and waits for the preview's own tab to be at `path`. */
+async function previewAt(page: Page, press: () => Promise<void>, path: string): Promise<Page> {
+  const newPage = page.context().waitForEvent('page');
+  await press();
+  const preview = await newPage;
+  await preview.waitForURL(`${DEMO_SITE_URL}${path}`);
+  return preview;
+}
+const forskoda = (page: Page) => () => page.getByRole('button', { name: t.preview.openLabel }).click();
+
+// Decision 117.8: an unfinished draft is previewed with its gaps marked, and is no nearer to being published.
+test('an event without a title is previewed at a temporary address, its gap marked, on each of its pages; publishing it is refused', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await ensureDemoSite(page);
+  const entryId = await createEvent(page);
+  const place = `Ónefndur staður ${randomBytes(3).toString('hex')}`;
+  await page.getByLabel(START).fill('2026-12-01');
+  await page.getByLabel('Location').fill(place);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+
+  const mark = t.preview.gap.replace('{reitur}', TITLE);
+  const path = `/events/${temporarySlug(entryId)}`;
+  const own = await previewAt(page, forskoda(page), path);
+  await expect(own.getByRole('heading', { level: 1, name: mark, exact: true })).toBeVisible();
+  await expect(own.getByText(place)).toBeVisible();
+  await own.close();
+  // To a visitor there is no such page.
+  expect((await visitorPage(path)).status).toBe(404);
+
+  // The other page it is shown on, from the menu beside „Forskoða“.
+  await page.getByRole('button', { name: t.preview.otherPages }).click();
+  const list = await previewAt(page, () => page.getByRole('menuitem', { name: '/events', exact: true }).click(), '/events');
+  await expect(list.getByRole('link', { name: mark, exact: true }).and(list.locator(`[href="${path}"]`))).toBeVisible();
+  await list.close();
+  expect((await visitorPage('/events')).html).not.toContain(mark);
+
+  // Publishing is as strict as before, and nothing of the mark is in the draft.
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(page.getByTestId('publish-refusal')).toBeVisible();
+  await expect(page.getByLabel(TITLE)).toHaveValue('');
+  expect((await visitorPage(path)).status).toBe(404);
+});
+
+test('a draft that refers to an entry not on the site is previewed without it', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await ensureDemoSite(page);
+  const tag = randomBytes(3).toString('hex');
+  await newDemoEvent(page, `Óbirt vísun ${tag}`);
+  const { slug } = await newDemoEvent(page, `Vísar á óbirt ${tag}`);
+  await pickReference(page, page, 'Related event', `Óbirt vísun ${tag}`);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  const preview = await previewAt(page, forskoda(page), `/events/${slug}`);
+  await expect(preview.getByRole('heading', { level: 1, name: `Vísar á óbirt ${tag}` })).toBeVisible();
+});
+
+// What no mark can stand for (a date here) is refused. No tab is left open, the editor tab says which
+// field, and once the field is fixed the preview opens in a new tab.
+test('Forskoða of a draft missing a date opens nothing and names the field; fixed, it opens in a new tab', async ({ page }) => {
   test.setTimeout(10 * 60_000);
   await ensureDemoSite(page);
   const tag = randomBytes(3).toString('hex');
