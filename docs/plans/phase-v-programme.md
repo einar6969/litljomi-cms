@@ -34,7 +34,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **Two small defects in increment 7's screens** | „Alt-textar“ can end with „allt er vistað“ over an answer that was not saved, and the frames in the „Skipta um skrá“ dialog sit tight on their text. Recorded in [status.md](../status.md), open issues | A fix of their own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
 
-**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all six increments ([status.md](../status.md), "To verify when the occasion comes").
+**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all seven increments ([status.md](../status.md), "To verify when the occasion comes").
 
 ## In short
 
