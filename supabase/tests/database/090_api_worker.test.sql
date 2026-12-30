@@ -110,6 +110,8 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('admin_create_tenant', 'uuid'), ('admin_create_site', 'uuid'),
             ('admin_add_membership', 'void'), ('worker_claim_request', 'cms.publish_requests'),
             ('worker_record_alert', 'void'),
+            -- Timed withdrawal (153_timed_withdrawal).
+            ('worker_fire_schedules', 'TABLE(request_id uuid, tenant_id uuid, entry_id uuid)'),
             -- M3-10 (103_preview_secrets).
             ('worker_preview_sites', 'TABLE(id uuid, preview_url text, preview_secret text)'),
             ('admin_set_preview_secret', 'void'),
