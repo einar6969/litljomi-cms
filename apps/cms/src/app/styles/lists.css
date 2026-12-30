@@ -221,6 +221,14 @@
     color: var(--ink);
   }
 
+  /* While the entry is locked (locked.tsx), as a disabled button. */
+  .pic-new:disabled {
+    border-color: var(--border);
+    background: var(--muted);
+    color: var(--ink-subtle);
+    cursor: not-allowed;
+  }
+
   /* What a picture's corner offers: on hover and focus with a pointer, always on a touch screen. */
   .pic-grip,
   .pic-tools {

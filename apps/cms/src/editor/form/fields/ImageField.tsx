@@ -307,13 +307,13 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     </button>
   );
 
-  // The picker is a <label>, which has no disabled state: while busy it says so with aria-disabled.
+  // The picker is a <label>, which has no disabled state: while busy or locked it says so with aria-disabled.
   // The native input is visually hidden but still the label's control: focusable, named, and what a
   // test or a screen reader reaches.
   const picker = (
     <label
       htmlFor={id}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || locked || undefined}
       className={`${buttonClasses('secondary', 'sm')} relative has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-text`}
     >
       {image ? t.editor.image.replace : t.editor.image.choose}

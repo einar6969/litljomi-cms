@@ -1166,7 +1166,7 @@ export const is = {
       publish: {
         menu: 'Birta síðar…',
         title: 'Birta síðar',
-        body: 'Færslan birtist af sjálfu sér á þeim tíma sem þú velur, eins og hún er núna. Þangað til er hún læst og ekki hægt að breyta henni nema hætta við.',
+        body: 'Færslan birtist af sjálfu sér á þeim tíma sem þú velur, eins og hún er núna. Þangað til er hún læst. Hættu við birtinguna ef þú vilt breyta einhverju.',
         help: 'Íslenskur tími. Færslan birtist innan nokkurra mínútna frá þessum tíma.',
         appears: 'Birtist {when}',
         appearing: 'Birtist á næstu mínútum',
