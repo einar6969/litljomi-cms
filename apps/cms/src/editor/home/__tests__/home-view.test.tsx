@@ -47,6 +47,7 @@ async function render({ overview: o, together, notes = { ok: true, value: new Ma
     <HomeView
       tenantSlug="acme"
       tenantId="t1"
+      userId="u1"
       tenantName="Acme"
       givenName={null}
       structure={[]}

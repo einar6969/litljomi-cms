@@ -85,25 +85,37 @@ describe('POST /t/<tenant>/here', () => {
 it("an entry that is not the address's tenant's is not found, and nothing is written, by whoever edits both", async () => {
   state.rows = {};
   expect((await post({ user: USER, open: { id: ENTRY, version: 1 } })).status).toBe(404);
-  expect(await addNoteAction({ tenant: 'demo', entryId: ENTRY, field: null, text: 'x', remindOn: null })).toEqual({ ok: false, code: 'not_found' });
-  expect(await changeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE, text: 'x', remindOn: null })).toEqual({ ok: false, code: 'not_found' });
+  expect(await addNoteAction({ tenant: 'demo', userId: USER, entryId: ENTRY, field: null, text: 'x', remindOn: null })).toEqual({ ok: false, code: 'not_found' });
+  expect(await changeNoteAction({ tenant: 'demo', userId: USER, entryId: ENTRY, noteId: NOTE, text: 'x', remindOn: null })).toEqual({ ok: false, code: 'not_found' });
   // One that is gone already is no error.
-  expect(await removeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE })).toEqual({ ok: true, notes: [] });
+  expect(await removeNoteAction({ tenant: 'demo', userId: USER, entryId: ENTRY, noteId: NOTE })).toEqual({ ok: true, notes: [] });
   expect(state.calls).toEqual([]);
+});
+
+it('a page of another user writes nothing in the name of the one signed in now, and reads nothing (117.1)', async () => {
+  const page = { tenant: 'demo', userId: OTHER, entryId: ENTRY };
+  const answers = [
+    await addNoteAction({ ...page, field: null, text: 'x', remindOn: null }),
+    await changeNoteAction({ ...page, noteId: NOTE, text: 'x', remindOn: null }),
+    await removeNoteAction({ ...page, noteId: NOTE }),
+    await confirmTypeAction({ tenant: 'demo', userId: OTHER, type: 'staff' }),
+  ];
+  expect(answers).toEqual(answers.map(() => ({ ok: false, code: 'auth' })));
+  expect([state.calls, state.reads]).toEqual([[], []]);
 });
 
 describe('notes', () => {
   it('one that was written is no failure when they cannot be read after it: tried again, it would be there twice', async () => {
     state.down = 'entry_note_list';
-    expect(await addNoteAction({ tenant: 'demo', entryId: ENTRY, field: null, text: 'x', remindOn: null })).toEqual({ ok: true, notes: null });
+    expect(await addNoteAction({ tenant: 'demo', userId: USER, entryId: ENTRY, field: null, text: 'x', remindOn: null })).toEqual({ ok: true, notes: null });
     expect(state.calls).toHaveLength(1);
   });
 
-  const note = { tenant: 'demo', entryId: ENTRY, field: 'price', text: '  Athuga gjaldið  ', remindOn: '2027-04-01' };
+  const note = { tenant: 'demo', userId: USER, entryId: ENTRY, field: 'price', text: '  Athuga gjaldið  ', remindOn: '2027-04-01' };
   it('adds, changes and removes by one function each, and answers with the notes as stored', async () => {
     expect(await addNoteAction(note)).toEqual({ ok: true, notes: [{ id: NOTE }] });
-    await changeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE, text: 'Nýtt', remindOn: null });
-    await removeNoteAction({ tenant: 'demo', entryId: ENTRY, noteId: NOTE });
+    await changeNoteAction({ tenant: 'demo', userId: USER, entryId: ENTRY, noteId: NOTE, text: 'Nýtt', remindOn: null });
+    await removeNoteAction({ tenant: 'demo', userId: USER, entryId: ENTRY, noteId: NOTE });
     expect(state.calls).toEqual([
       ['add_entry_note', { p_entry_id: ENTRY, p_field: 'price', p_text: 'Athuga gjaldið', p_remind_on: '2027-04-01' }],
       ['change_entry_note', { p_note_id: NOTE, p_text: 'Nýtt', p_remind_on: null }],
@@ -131,12 +143,12 @@ describe('notes', () => {
 describe('„Allt er rétt“', () => {
   it('writes the confirmation and nothing else: no publish, no release, no other read or write (117.11)', async () => {
     state.answer = { data: '2026-12-30' };
-    expect(await confirmTypeAction({ tenant: 'demo', type: 'staff' })).toEqual({ ok: true, on: '2026-12-30' });
+    expect(await confirmTypeAction({ tenant: 'demo', userId: USER, type: 'staff' })).toEqual({ ok: true, on: '2026-12-30' });
     expect(state.calls).toEqual([['confirm_type', { p_tenant_id: TENANT, p_type: 'staff' }]]);
     expect(state.reads).toEqual(['my_tenants']);
   });
   it('only for a type the module says goes stale', async () => {
-    expect(await confirmTypeAction({ tenant: 'demo', type: 'news' })).toEqual({ ok: false, code: 'invalid' });
+    expect(await confirmTypeAction({ tenant: 'demo', userId: USER, type: 'news' })).toEqual({ ok: false, code: 'invalid' });
     expect(state.calls).toEqual([]);
   });
 });

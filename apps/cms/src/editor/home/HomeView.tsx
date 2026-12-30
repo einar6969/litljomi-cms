@@ -46,6 +46,7 @@ export function trashLine(count: number, soonest: string, now: Date): string {
 type Props = {
   tenantSlug: string;
   tenantId: string;
+  userId: string;
   tenantName: string;
   givenName: string | null;
   structure: StructureNode[];
@@ -132,7 +133,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
  * since their last visit (decision 117); then the figures and the most visited pages (where the module
  * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
-export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll }: Props) {
+export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll }: Props) {
   const { band, waiting, waitingTotal, showingWaiting, drafts, draftsHeld, thumbs, trashSoon } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const again = showAll ? `${base}?breytingar=1` : base;
@@ -216,6 +217,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
               <StaleLine
                 key={type}
                 tenantSlug={tenantSlug}
+                userId={userId}
                 type={type}
                 label={typeLabel(type) ?? type}
                 text={(reviewed.by === 'confirmation' ? p.review.confirmed : p.review.changed).replace('{when}', dayDistance(reviewed.on, now))}

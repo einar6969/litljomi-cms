@@ -91,6 +91,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
           showAll={showWaiting}
           tenantSlug={tenant.slug}
           tenantId={tenant.id}
+          userId={userId}
           tenantName={tenant.name}
           givenName={name ? givenNameOf(name) : null}
           structure={structure}

@@ -12,7 +12,7 @@ import { Icon } from '@/ui/Icon';
 
 const r = t.people.review;
 
-function useConfirm(tenantSlug: string, type: string, confirmed: () => void) {
+function useConfirm(tenantSlug: string, userId: string, type: string, confirmed: () => void) {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   // Held besides, so that a second press before the next drawing asks nothing.
@@ -22,7 +22,7 @@ function useConfirm(tenantSlug: string, type: string, confirmed: () => void) {
     asked.current = true;
     setBusy(true);
     setFailed(false);
-    const said = await confirmTypeAction({ tenant: tenantSlug, type }).catch(() => null);
+    const said = await confirmTypeAction({ tenant: tenantSlug, userId, type }).catch(() => null);
     asked.current = false;
     setBusy(false);
     if (said?.ok) confirmed();
@@ -51,9 +51,9 @@ function ConfirmButton({ label, busy, failed, confirm }: { label: string; busy: 
  * Under a list's heading: when the type was last known right, and the button, stale or not. Once confirmed it
  * says so where the button was, and takes the focus there.
  */
-export function TypeReviewLine({ tenantSlug, type, label, text }: { tenantSlug: string; type: string; label: string; text: string }) {
+export function TypeReviewLine({ tenantSlug, userId, type, label, text }: { tenantSlug: string; userId: string; type: string; label: string; text: string }) {
   const [done, setDone] = useState(false);
-  const { busy, failed, confirm } = useConfirm(tenantSlug, type, () => setDone(true));
+  const { busy, failed, confirm } = useConfirm(tenantSlug, userId, type, () => setDone(true));
   const said = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (done) said.current?.focus();
@@ -96,10 +96,10 @@ function focusBeside(line: HTMLElement) {
 }
 
 /** A type gone stale, as a line of „Bíður þín“. It leaves the page once confirmed. */
-export function StaleLine({ tenantSlug, type, label, text, href }: { tenantSlug: string; type: string; label: string; text: string; href: string }) {
+export function StaleLine({ tenantSlug, userId, type, label, text, href }: { tenantSlug: string; userId: string; type: string; label: string; text: string; href: string }) {
   const { done, confirmed } = useContext(Confirmed);
   const line = useRef<HTMLLIElement>(null);
-  const { busy, failed, confirm } = useConfirm(tenantSlug, type, () => {
+  const { busy, failed, confirm } = useConfirm(tenantSlug, userId, type, () => {
     // Before the line goes, while its neighbours can still be found from it.
     if (line.current) focusBeside(line.current);
     confirmed(type);

@@ -12,7 +12,7 @@ const { reviewLine } = await import('../review-line');
 const { TypeReviewLine } = await import('@/editor/ConfirmType');
 
 const TENANT = { id: 'f1', slug: 'acme' };
-const line = (type: string, tenant = TENANT) => reviewLine({} as never, tenant, type, 'Starfsfólk', '/t/acme/staff');
+const line = (type: string, tenant = TENANT) => reviewLine({} as never, tenant, 'u1', type, 'Starfsfólk', '/t/acme/staff');
 
 describe('reviewLine', () => {
   it('nothing, and nothing read, for a type or a site without an interval', async () => {

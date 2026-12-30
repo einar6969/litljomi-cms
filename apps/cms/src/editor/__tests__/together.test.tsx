@@ -16,6 +16,8 @@ vi.mock('@/app/(editor)/t/[tenant]/people-actions', () => noteActions);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) } }) }));
 
 const { EntryForm } = await import('../form/EntryForm');
+const { announceSignOut } = await import('../unsaved');
+const { forgetOpenNotes } = await import('../form/together/open-notes');
 const { lastSavedLine, presentLine } = await import('../form/together/use-together');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,6 +45,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers({ now: NOW });
   vi.clearAllMocks();
+  forgetOpenNotes();
   wide = true;
   others = [];
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1280px)' && wide, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -164,7 +167,7 @@ describe('writing a note', () => {
     await write('Athuga gjaldið');
     await type($<HTMLInputElement>('[data-testid="note-form"] input[type="date"]')!, '2027-04-01');
     await press(button(n.save));
-    expect(noteActions.addNoteAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', entryId: ENTRY, field: null, text: 'Athuga gjaldið', remindOn: '2027-04-01' });
+    expect(noteActions.addNoteAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', userId: ME, entryId: ENTRY, field: null, text: 'Athuga gjaldið', remindOn: '2027-04-01' });
     expect(listed().map((el) => el.querySelector('.memo-text')!.textContent)).toEqual(['Athuga gjaldið', 'Texti a']);
     expect($('[data-testid="notes-said"]')!.textContent).toBe(n.added);
     await act(async () => vi.advanceTimersByTimeAsync(5000));
@@ -258,7 +261,7 @@ describe('changing and removing one', () => {
     expect(field()!.value).toBe('Texti mine');
     await type(field()!, 'Betri texti');
     await press(button(n.save));
-    expect(noteActions.changeNoteAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', entryId: ENTRY, noteId: 'mine', text: 'Betri texti', remindOn: '2027-01-02' });
+    expect(noteActions.changeNoteAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', userId: ME, entryId: ENTRY, noteId: 'mine', text: 'Betri texti', remindOn: '2027-01-02' });
     expect($('[data-testid="note-form"] [role="alert"]')!.textContent).toBe(n.gone);
     expect(field()!.value).toBe('Betri texti');
     await press(button(n.cancel));
@@ -273,7 +276,7 @@ describe('changing and removing one', () => {
     expect(listed()[0]!.querySelector('[role="alert"]')!.textContent).toBe(n.removeFailed);
     await openMenu($('[data-memo-menu="a"]'));
     await choose(n.remove);
-    expect(noteActions.removeNoteAction).toHaveBeenLastCalledWith({ tenant: 'acme', entryId: ENTRY, noteId: 'a' });
+    expect(noteActions.removeNoteAction).toHaveBeenLastCalledWith({ tenant: 'acme', userId: ME, entryId: ENTRY, noteId: 'a' });
     expect(listed().map((el) => el.querySelector('.memo-text')!.textContent)).toEqual(['Texti b']);
     expect(document.activeElement).toBe($('[data-memo-menu="b"]'));
     expect($('[data-testid="notes-said"]')!.textContent).toBe(n.removed);
@@ -289,6 +292,190 @@ describe('changing and removing one', () => {
     await render({ together });
     expect(listed()).toHaveLength(0);
   });
+});
+
+const NOTES = [note('mine', { author_id: ME, place: 2 }), note('theirs')];
+const change = async (id: string, text: string) => {
+  await openMenu($(`[data-memo-menu="${id}"]`));
+  await choose(n.change);
+  await type(field()!, text);
+};
+
+describe('a note being changed, whose note goes from the list', () => {
+  it.each([
+    ['a colleague removed it', [] as Note[] | null],
+    ['the notes could not be read after it', null],
+  ])('keeps its form, its text and the focus: %s', async (_, notes) => {
+    let answer = (_: unknown) => {};
+    noteActions.removeNoteAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await render({ notes: NOTES });
+    await openMenu($('[data-memo-menu="theirs"]'));
+    await choose(n.remove);
+    await change('mine', 'Hálfskrifuð bót');
+    const typing = field()!;
+    expect(document.activeElement).toBe(typing);
+    await act(async () => answer({ ok: true, notes }));
+    expect(field()).toBe(typing);
+    expect(typing.value).toBe('Hálfskrifuð bót');
+    expect(document.activeElement).toBe(typing);
+  });
+
+  it('is there beside a new one being written, and under a field too', async () => {
+    noteActions.removeNoteAction.mockResolvedValue({ ok: true, notes: [] });
+    await render({ notes: [...NOTES, note('field', { field: 'excerpt', author_id: ME, place: 3 })] });
+    await press(button(n.hasNote));
+    await change('field', 'Við reitinn');
+    await openMenu($('[data-memo-menu="mine"]'));
+    await choose(n.change);
+    await press(button(n.addNamed, card()));
+    expect(document.body.querySelectorAll('[data-testid="note-form"]')).toHaveLength(3);
+    await press(button(n.cancel, $('[data-memo-form="new:"]')));
+    await openMenu($('[data-memo-menu="theirs"]'));
+    await choose(n.remove);
+    expect(document.body.querySelectorAll('[data-testid="note-form"]')).toHaveLength(2);
+    expect($<HTMLTextAreaElement>('[data-testid="field-notes"] textarea')!.value).toBe('Við reitinn');
+    // Given up, one that is gone goes with its form.
+    await press(button(n.cancel, card()));
+    expect(listed()).toHaveLength(0);
+  });
+
+  it('notes that could not be read after a change are still those that were known, with the change, and the card says so', async () => {
+    noteActions.removeNoteAction.mockResolvedValue({ ok: true, notes: null });
+    noteActions.changeNoteAction.mockResolvedValue({ ok: true, notes: null });
+    await render({ notes: [...NOTES, note('third', { place: 3 })] });
+    await openMenu($('[data-memo-menu="theirs"]'));
+    await choose(n.remove);
+    await change('mine', 'Betri texti');
+    await press(button(n.save));
+    expect(listed().map((el) => el.querySelector('.memo-text')!.textContent)).toEqual(['Texti third', 'Betri texti']);
+    expect(card()!.textContent).toContain(n.notRead);
+  });
+});
+
+describe('an unsaved note is not lost without a word', () => {
+  const key = async (el: Element, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true, ...init });
+    await act(async () => void el.dispatchEvent(event));
+    return event;
+  };
+  const asks = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('⌘S in its form saves the note, and says nothing of the draft', async () => {
+    noteActions.addNoteAction.mockResolvedValue({ ok: true, notes: [note('a')] });
+    await render();
+    const status = $('[role="status"]')!.textContent;
+    await press(button(n.addNamed, card()));
+    // Nothing to save yet: still no „save page“, nor the draft's „Vistað“.
+    expect((await key(field()!)).defaultPrevented).toBe(true);
+    expect(noteActions.addNoteAction).not.toHaveBeenCalled();
+    expect($('[role="status"]')!.textContent).toBe(status);
+    await type(field()!, 'Athuga gjaldið');
+    await key(field()!, { metaKey: false, ctrlKey: true });
+    expect(noteActions.addNoteAction).toHaveBeenCalledOnce();
+    expect(field()).toBeNull();
+    expect($('[role="status"]')!.textContent).toBe(status);
+    // Anywhere else it is the draft's.
+    await key($('#field-excerpt')!);
+    expect($('[role="status"]')!.textContent).toBe(t.editor.saved);
+  });
+
+  it('the browser asks while its text or day is another than it began with, and only then', async () => {
+    noteActions.addNoteAction.mockResolvedValue({ ok: true, notes: NOTES });
+    await render({ notes: NOTES });
+    expect(asks()).toBe(false);
+    await press(button(n.addNamed, card()));
+    expect(asks()).toBe(false);
+    await type(field()!, '  \n');
+    expect(asks()).toBe(false);
+    await type(field()!, 'Athuga');
+    expect(asks()).toBe(true);
+    await press(button(n.save));
+    expect(asks()).toBe(false);
+    await openMenu($('[data-memo-menu="mine"]'));
+    await choose(n.change);
+    expect(asks()).toBe(false);
+    await type($<HTMLInputElement>('[data-testid="note-form"] input[type="date"]')!, '2027-04-01');
+    expect(asks()).toBe(true);
+    await press(button(n.cancel));
+    expect(asks()).toBe(false);
+  });
+
+  it('is there, open, when the editor comes back to the entry; no other entry or editor has it, and no storage', async () => {
+    await render();
+    await write('Hálfur minnispunktur');
+    await act(async () => root.render(null));
+    expect(asks()).toBe(true);
+    await act(async () => root.render(form({ entryId: '00000000-0000-4000-8000-0000000000e2' })));
+    expect(field()).toBeNull();
+    await act(async () => root.render(null));
+    await act(async () => root.render(form({ userId: BIRKIR })));
+    expect(field()).toBeNull();
+    await act(async () => root.render(null));
+    await render();
+    expect(field()!.value).toBe('Hálfur minnispunktur');
+    expect(JSON.stringify([{ ...sessionStorage }, { ...localStorage }])).not.toContain('Hálfur');
+    await press(button(n.cancel));
+    await act(async () => root.render(null));
+    await render();
+    expect(field()).toBeNull();
+  });
+
+  it('one whose answer comes after the editor left and came back is among the notes, and its form is gone', async () => {
+    let answer = (_: unknown) => {};
+    noteActions.addNoteAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await render();
+    await write('Athuga gjaldið');
+    await press(button(n.save));
+    await act(async () => root.render(null));
+    await render();
+    await act(async () => answer({ ok: true, notes: [note('new', { text: 'Athuga gjaldið' })] }));
+    expect(field()).toBeNull();
+    expect(listed().map((el) => el.querySelector('.memo-text')!.textContent)).toEqual(['Athuga gjaldið']);
+  });
+});
+
+it('signing out drops the notes being written, as it drops a draft\'s unsaved changes: nothing stays, and nothing is asked', async () => {
+  await render();
+  await write('Hálfur minnispunktur');
+  await act(async () => announceSignOut());
+  expect(field()).toBeNull();
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+});
+
+describe('where the focus goes', () => {
+  it('an answer that comes while the editor types elsewhere takes it from nobody', async () => {
+    let answer = (_: unknown) => {};
+    noteActions.addNoteAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await render();
+    await write('Athuga gjaldið');
+    await press(button(n.save));
+    await act(async () => $('#field-excerpt')!.focus());
+    await act(async () => answer({ ok: true, notes: [note('a')] }));
+    expect(field()).toBeNull();
+    expect(document.activeElement?.id).toBe('field-excerpt');
+  });
+
+  it('a menu closed later goes back to its own button, and not into a form that an ordinary button opened', async () => {
+    await render({ notes: NOTES, trashable: true });
+    await press(button(n.addToField));
+    expect(document.activeElement).toBe(field());
+    const more = $('.bar-menu > button');
+    await openMenu(more);
+    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await settle();
+    expect(document.activeElement).toBe(more);
+  });
+});
+
+it('names that could not be read: a note has its day alone, and nobody is made „Annar ritstjóri“', async () => {
+  await render({ notes: [note('a'), note('mine', { author_id: ME, place: 2 })], names: Promise.resolve({ ok: false }) });
+  expect(listed().map((el) => el.querySelector('.memo-by')!.textContent)).toEqual(['Þú, í gær', 'í gær']);
 });
 
 describe('where the notes are', () => {
@@ -351,7 +538,7 @@ describe('a field\'s notes', () => {
     expect(document.activeElement).toBe(field());
     await type(field()!, 'Stutt');
     await press(button(n.save));
-    expect(noteActions.addNoteAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', entryId: ENTRY, field: 'excerpt', text: 'Stutt', remindOn: null });
+    expect(noteActions.addNoteAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', userId: ME, entryId: ENTRY, field: 'excerpt', text: 'Stutt', remindOn: null });
     expect($('[data-testid="field-notes"]')!.textContent).toContain('Stutt');
     expect(button(n.hasNote)).toBeDefined();
   });
@@ -408,6 +595,8 @@ describe('who saved the draft last', () => {
     expect(say(ME)).toBeNull();
     expect(say(null)).toBeNull();
     expect(say(BIRKIR, null)).toBeNull();
-    expect(say(BIRKIR, { ok: false })).toBe('Annar ritstjóri breytti síðast, í gær, 16:20');
+    // An account that has left is „Annar ritstjóri“; names that could not be read say nothing of who it was.
+    expect(say('00000000-0000-4000-8000-0000000000b9')).toBe('Annar ritstjóri breytti síðast, í gær, 16:20');
+    expect(say(BIRKIR, { ok: false })).toBeNull();
   });
 });

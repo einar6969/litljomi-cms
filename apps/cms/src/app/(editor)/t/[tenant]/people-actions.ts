@@ -11,6 +11,7 @@ import { getModule } from '@/modules/registry';
 // user can call with any arguments: each validates them, takes the tenant from the caller's own, and lets RLS and
 // the `api` functions decide under the caller's session. **None of them publishes, saves a draft or asks for a
 // release (117.11),** and none revalidates a site: a note is no content, and a confirmation is a date.
+// Each carries a name, so each takes the user its page was opened for and is `auth` for anybody else's session.
 
 const id = z.uuid();
 const slug = z.string().max(100);
@@ -36,8 +37,8 @@ function refused(error: ApiError, status?: number): NoteFailure {
  * Does one thing to an entry's notes and reads them again: only an entry of the tenant in the address, and
  * only a note of that entry. A note that isn't there is `not_found`, but for a removal, which has nothing to do.
  */
-const changing = (tenant: string, entryId: string, noteId: string | null, fn: string, args: Record<string, unknown>): Promise<NotesResult> =>
-  inTenant<NotesResult>(tenant, async (client, { id: tenantId }) => {
+const changing = (tenant: string, userId: string, entryId: string, noteId: string | null, fn: string, args: Record<string, unknown>): Promise<NotesResult> =>
+  inTenant<NotesResult>(tenant, userId, async (client, { id: tenantId }) => {
     const there = noteId === null ? await isEntryOf(client, tenantId, entryId) : await isNoteOf(client, tenantId, entryId, noteId);
     if (!there && fn !== 'remove_entry_note') return { ok: false, code: 'not_found' };
     const { error, status } = there ? await client.rpc(fn, args) : { error: null, status: 200 };
@@ -46,33 +47,33 @@ const changing = (tenant: string, entryId: string, noteId: string | null, fn: st
     return { ok: true, notes: notes.ok ? notes.value : null };
   });
 
-export async function addNoteAction(input: { tenant: string; entryId: string; field: string | null; text: string; remindOn: string | null }): Promise<NotesResult> {
-  const args = z.strictObject({ tenant: slug, entryId: id, field, text, remindOn: day }).safeParse(input);
+export async function addNoteAction(input: { tenant: string; userId: string; entryId: string; field: string | null; text: string; remindOn: string | null }): Promise<NotesResult> {
+  const args = z.strictObject({ tenant: slug, userId: id, entryId: id, field, text, remindOn: day }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
-  const { tenant, entryId, ...note } = args.data;
-  return changing(tenant, entryId, null, 'add_entry_note', { p_entry_id: entryId, p_field: note.field, p_text: note.text, p_remind_on: note.remindOn });
+  const { tenant, userId, entryId, ...note } = args.data;
+  return changing(tenant, userId, entryId, null, 'add_entry_note', { p_entry_id: entryId, p_field: note.field, p_text: note.text, p_remind_on: note.remindOn });
 }
 
 /** Its author's alone; anybody else's is `not_found`. */
-export async function changeNoteAction(input: { tenant: string; entryId: string; noteId: string; text: string; remindOn: string | null }): Promise<NotesResult> {
-  const args = z.strictObject({ tenant: slug, entryId: id, noteId: id, text, remindOn: day }).safeParse(input);
+export async function changeNoteAction(input: { tenant: string; userId: string; entryId: string; noteId: string; text: string; remindOn: string | null }): Promise<NotesResult> {
+  const args = z.strictObject({ tenant: slug, userId: id, entryId: id, noteId: id, text, remindOn: day }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
-  const { tenant, entryId, noteId, ...note } = args.data;
-  return changing(tenant, entryId, noteId, 'change_entry_note', { p_note_id: noteId, p_text: note.text, p_remind_on: note.remindOn });
+  const { tenant, userId, entryId, noteId, ...note } = args.data;
+  return changing(tenant, userId, entryId, noteId, 'change_entry_note', { p_note_id: noteId, p_text: note.text, p_remind_on: note.remindOn });
 }
 
 /** Anybody who edits the site may; one that is gone already is no error. */
-export async function removeNoteAction(input: { tenant: string; entryId: string; noteId: string }): Promise<NotesResult> {
-  const args = z.strictObject({ tenant: slug, entryId: id, noteId: id }).safeParse(input);
+export async function removeNoteAction(input: { tenant: string; userId: string; entryId: string; noteId: string }): Promise<NotesResult> {
+  const args = z.strictObject({ tenant: slug, userId: id, entryId: id, noteId: id }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
-  return changing(args.data.tenant, args.data.entryId, args.data.noteId, 'remove_entry_note', { p_note_id: args.data.noteId });
+  return changing(args.data.tenant, args.data.userId, args.data.entryId, args.data.noteId, 'remove_entry_note', { p_note_id: args.data.noteId });
 }
 
 /** „Allt er rétt“ for a type the module says goes stale. Answers with the day it now stands from. */
-export async function confirmTypeAction(input: { tenant: string; type: string }): Promise<{ ok: true; on: string } | NoteFailure> {
-  const args = z.strictObject({ tenant: slug, type: z.string().min(1).max(100) }).safeParse(input);
+export async function confirmTypeAction(input: { tenant: string; userId: string; type: string }): Promise<{ ok: true; on: string } | NoteFailure> {
+  const args = z.strictObject({ tenant: slug, userId: id, type: z.string().min(1).max(100) }).safeParse(input);
   if (!args.success) return { ok: false, code: 'invalid' };
-  return inTenant(args.data.tenant, async (client, tenant) => {
+  return inTenant(args.data.tenant, args.data.userId, async (client, tenant) => {
     if (getModule(tenant.slug)?.review?.[args.data.type] === undefined) return { ok: false as const, code: 'invalid' as const };
     const { data, error, status } = await client.rpc('confirm_type', { p_tenant_id: tenant.id, p_type: args.data.type });
     return error ? refused(error, status) : { ok: true as const, on: z.iso.date().parse(data) };
