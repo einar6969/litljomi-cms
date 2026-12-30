@@ -90,8 +90,8 @@ export function forgetPreview(): void {
 /** What takes the page away, and lets nothing of it be seen meanwhile. */
 export type WayOut = { ended: () => void; again: () => void };
 
-/** Often enough for somebody waiting, and seldom enough for a slow connection to answer in between. */
-export const TRY_AGAIN_MS = 10_000;
+/** Well over the 10 s that a site's read of content may take, since asking again cancels a page on its way. */
+export const TRY_AGAIN_MS = 30_000;
 
 /**
  * The page goes, and what it holds is not seen until it has: that may be published text already. Not by `visibility`
