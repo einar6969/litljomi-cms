@@ -194,6 +194,9 @@ describe('the manually ordered list as a table', () => {
     // A kept page, being read again, answers with the order as it was, and with a title changed since.
     await render([row(1, 'Alfa'), row(2, 'Beta ný'), row(3, null)]);
     expect(titles()).toEqual(['Beta ný', 'Alfa', t.entries.untitled]);
+    // So does a second one that comes while the move is being saved.
+    await render([row(1, 'Alfa'), row(2, 'Beta ný'), row(3, null)]);
+    expect(titles()).toEqual(['Beta ný', 'Alfa', t.entries.untitled]);
     expect(router.refresh).not.toHaveBeenCalled();
     await act(async () => answer({ ok: true }));
     expect(titles()).toEqual(['Beta ný', 'Alfa', t.entries.untitled]);

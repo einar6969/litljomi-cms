@@ -83,7 +83,7 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
   if (rows !== source) {
     setSource(rows);
     const place = new Map(order.map((r, i) => [r.id, i]));
-    setOrder(moved && rows.length === order.length && rows.every((r) => place.has(r.id)) ? [...rows].sort((a, b) => place.get(a.id)! - place.get(b.id)!) : rows);
+    setOrder((moved || busy) && rows.length === order.length && rows.every((r) => place.has(r.id)) ? [...rows].sort((a, b) => place.get(a.id)! - place.get(b.id)!) : rows);
     if (moved) {
       setMoved(false);
       setAgain(true);

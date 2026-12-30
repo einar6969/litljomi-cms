@@ -71,7 +71,7 @@ describe('the due notes', () => {
   });
 
   it('are read well past the 50 the other kinds stop at, so that none goes missing', async () => {
-    const { client } = api({ entry_note_list: Array.from({ length: 230 }, (_, i) => note(`n${i}`, { remind_on: '2026-12-01' })), entry_list: [entry('e1')] });
+    const { client } = api({ entry_note_list: Array.from({ length: 230 }, (_, i) => note(`n${i}`, { entry_id: `e${i}`, remind_on: '2026-12-01' })), entry_list: Array.from({ length: 230 }, (_, i) => entry(`e${i}`)) });
     expect(value(await readDueNotes(client, T, NOW))).toHaveLength(200);
   });
 });
