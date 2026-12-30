@@ -209,3 +209,33 @@ describe('lock order of an entry: move, restore, trash, slug, purge and save (mi
     expect(await ownerQuery('select draft_version, reason, data from cms.replaced_drafts where entry_id = $1', [e.id])).toEqual([{ draft_version: version, reason: 'restore', data: { title: 'Óbirt' } }]);
   });
 });
+
+// Migration 20270101100000: an editor's visit, what they have seen and who has an entry open hang on one another.
+describe('an open entry and the end of its editor\'s membership (20270101100000_people)', () => {
+  it('a revocation that waits for the visit, then the next sign from the open entry: both go through, and nothing of the editor stays', async () => {
+    const { id: user, email } = PERSONAS.outsider;
+    const tidy = async () => {
+      await ownerQuery('delete from cms.memberships where tenant_id = $1 and user_id = $2', [TENANT.labak, user]);
+      await ownerQuery('delete from cms.revoked_editors where tenant_id = $1 and user_id = $2', [TENANT.labak, user]);
+    };
+    await tidy();
+    await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.labak, user]);
+    try {
+      const e = await entry();
+      await withTx('outsider', (c) => c.query('select api.note_visit($1)', [TENANT.labak]));
+
+      const editor = await pgAs('outsider');
+      await editor.query('select api.note_visit($1)', [TENANT.labak]); // holds the visit's row
+      const admin = await pgAs('service');
+      const revoke = start(admin, 'select api.admin_revoke_editor($1, $2, $3)', [TENANT.labak, user, email]);
+      await expectBlocked(admin);
+      const sign = start(editor, 'select api.open_entry($1, 1)', [e.id]);
+
+      expect(await answers([sign, revoke])).toEqual([{ ok: [] }, { ok: true }]);
+      for (const table of ['memberships', 'editor_visits', 'editor_seen', 'entry_presence'])
+        expect(await ownerQuery(`select 1 from cms.${table} where user_id = $1 and tenant_id = $2`, [user, TENANT.labak]), table).toEqual([]);
+    } finally {
+      await tidy();
+    }
+  });
+});

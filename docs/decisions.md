@@ -1367,6 +1367,15 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     8. **The preview of an unfinished draft (113.2):** an entry with no title gets a temporary address, in the preview only; a gap is written „[Vantar: Titill]“, with the field's own label undeclined; and a preview may open any page the module declares for the entry.
     9. **The rest of the programme, in five releases:** (1) this one; (2) timed withdrawal, the notice band and SDK 0.5.0; (3) timed publication and the link check; (4) „Deila forskoðun“, the share card's preview and „the quiet day“; (5) the photo request link, with a security design of its own. Each after the first waits for his authorization.
 
+    **The design (Einar, 2026-12-30).** He was shown the start page, an entry, a list and the note's form as pictures over the real screens. Verbatim: "The overall visual direction and integration with the existing editor are approved." "Ensure „Bíður þín“ remains manageable when there are many outstanding items." "„Allt er rétt“ must not trigger a website publication." "Dated notes should remain visible after their due date until resolved." "Prefer a neutral unread indicator over blue, consistent with our existing visual identity." "The proposed content review intervals are approved for demo only. DLD and TORT remain unchanged until separately authorized." "I'll review the final Icelandic copy alongside the built screens."
+
+    What this settles:
+    10. **„Bíður þín“ stays short** however much waits: a few lines of each kind, and the rest behind „Sýna allar“.
+    11. **„Allt er rétt“ records a confirmation and publishes nothing:** no request, no release, no deploy.
+    12. **A dated note stays on the start page after its day** until someone removes it or moves its date.
+    13. **The mark on an entry changed since you last opened it is neutral,** not blue.
+    14. **Review intervals on `demo` only:** staff 6 months, contact details 12, a privacy policy 12; news, projects and the home page never. DLD and TORT get none until he says so.
+
 ### 116
 
 *Active. Both releases are live since 2026-12-30 ([history.md](history.md)).*

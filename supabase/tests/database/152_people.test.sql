@@ -15,7 +15,7 @@
 -- L (platform_admin, given one, Litljómi's marked account). Entries c521 to c524 are labak's, c529 demo's.
 begin;
 \ir _helpers.sql
-select plan(68);
+select plan(87);
 
 select tests.seed();
 insert into cms.memberships (tenant_id, user_id) values
@@ -79,11 +79,12 @@ select set_eq($$ select t, priv from people, unnest(array['SELECT', 'INSERT', 'U
 select set_eq($$ select t, col, priv from people, tests.column_privs('authenticated', ('cms.' || t)::regclass) $$,
   $$ values ('entry_notes', 'tenant_id', 'INSERT'), ('entry_notes', 'entry_id', 'INSERT'), ('entry_notes', 'field', 'INSERT'),
             ('entry_notes', 'text', 'INSERT'), ('entry_notes', 'remind_on', 'INSERT'),
-            ('entry_notes', 'text', 'UPDATE'), ('entry_notes', 'remind_on', 'UPDATE'), ('entry_notes', 'edited_at', 'UPDATE'),
+            ('entry_notes', 'text', 'UPDATE'), ('entry_notes', 'remind_on', 'UPDATE'), ('entry_notes', 'written_at', 'UPDATE'),
             ('type_confirmations', 'tenant_id', 'INSERT'), ('type_confirmations', 'type', 'INSERT'),
             ('type_confirmations', 'confirmed_by', 'UPDATE'), ('type_confirmations', 'confirmed_at', 'UPDATE'),
             ('entry_presence', 'tenant_id', 'INSERT'), ('entry_presence', 'entry_id', 'INSERT'), ('entry_presence', 'seen_at', 'UPDATE'),
             ('editor_visits', 'tenant_id', 'INSERT'), ('editor_visits', 'since', 'UPDATE'), ('editor_visits', 'last_at', 'UPDATE'),
+            ('editor_visits', 'asked_from', 'UPDATE'), ('editor_visits', 'asked', 'UPDATE'),
             ('editor_seen', 'tenant_id', 'INSERT'), ('editor_seen', 'entry_id', 'INSERT'), ('editor_seen', 'draft_version', 'INSERT'),
             ('editor_seen', 'draft_version', 'UPDATE') $$,
   'authenticated: the column grants, never an account, an author or a time of making');
@@ -121,7 +122,8 @@ select is_empty($$ select tgname from pg_catalog.pg_trigger join people on tgrel
      where not tgisinternal and tgfoid not in ('private.force_actor()'::regprocedure, 'private.check_actor()'::regprocedure) $$,
   'no trigger writes any of it to the audit log or the activity record');
 select is((select array_agg(a.attname::text order by a.attnum) from pg_catalog.pg_attribute a where a.attrelid = 'api.entry_note_list'::regclass and a.attnum > 0),
-  array['id', 'tenant_id', 'entry_id', 'field', 'text', 'remind_on', 'author_id', 'created_at', 'edited_at'], 'entry_note_list');
+  array['id', 'tenant_id', 'entry_id', 'field', 'text', 'remind_on', 'author_id', 'written_on', 'place'], 'entry_note_list: the day it was written, never the time');
+select is((select format_type(a.atttypid, a.atttypmod) from pg_catalog.pg_attribute a where a.attrelid = 'api.type_confirmation_list'::regclass and a.attname = 'confirmed_on'), 'date', 'and so of a confirmation');
 select set_eq($$ select p.proname::text, r from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace,
        unnest(array['anon', 'authenticated', 'service_role']) r
      where n.nspname = 'api' and has_function_privilege(r, p.oid, 'execute')
@@ -139,9 +141,9 @@ grant select, insert on made to authenticated;
 select tests.act_as(tests.persona('editor_labak'));
 insert into made select 'field', api.add_entry_note(tests.entry('c521'), 'price', 'Athuga gjaldið eftir aðalfund', '2027-04-01');
 insert into made select 'entry', api.add_entry_note(tests.entry('c521'), null, 'Bíður eftir mynd', null);
-select results_eq($$ select field, text, remind_on, author_id, created_at = now(), edited_at from api.entry_note_list order by field nulls last $$,
-  $$ values ('price', 'Athuga gjaldið eftir aðalfund', '2027-04-01'::date, tests.persona('editor_labak'), true, null::timestamptz),
-            (null, 'Bíður eftir mynd', null::date, tests.persona('editor_labak'), true, null::timestamptz) $$,
+select results_eq($$ select field, text, remind_on, author_id, written_on = current_date, place from api.entry_note_list order by field nulls last $$,
+  $$ values ('price', 'Athuga gjaldið eftir aðalfund', '2027-04-01'::date, tests.persona('editor_labak'), true, (select place from api.entry_note_list where field = 'price')),
+            (null, 'Bíður eftir mynd', null::date, tests.persona('editor_labak'), true, (select 3 - place from api.entry_note_list where field = 'price')) $$,
   'a note on a field with a date, and one on the entry, by their author');
 select is(tests.outcome($$ insert into cms.entry_notes (tenant_id, entry_id, text, author_id) values (tests.tenant('labak'), tests.entry('c521'), 'x', tests.persona('outsider')) $$),
   '42501 permission denied for table entry_notes', 'nobody writes a note in another''s name');
@@ -162,15 +164,36 @@ select is(api.remove_entry_note(id), true, 'and can remove one') from made where
 select is(api.remove_entry_note(id), false, 'which is no error when it is gone') from made where name = 'field';
 
 select tests.act_as(tests.persona('editor_labak'));
+select tests.act_as_owner();
+update cms.entry_notes set written_at = now() - interval '100 days';
+select tests.act_as(tests.persona('editor_labak'));
 select is(tests.outcome(format('select api.change_entry_note(%L, %L, %L)', id, 'Myndin kom', '2027-02-01')), 'ok', 'its author changes one') from made where name = 'entry';
-select results_eq($$ select text, remind_on, edited_at = now() from api.entry_note_list where entry_id = tests.entry('c521') $$,
-  $$ values ('Myndin kom', '2027-02-01'::date, true) $$, 'and the change shows');
+select results_eq($$ select text, remind_on, written_on = current_date from api.entry_note_list where entry_id = tests.entry('c521') $$,
+  $$ values ('Myndin kom', '2027-02-01'::date, true) $$, 'and the change shows, with the day of the change');
 
 select tests.act_as(tests.persona('editor_demo'));
 select is((select count(*)::int from api.entry_note_list), 0, 'another tenant''s editor reads none');
 select is(api.remove_entry_note(id), false, 'and removes none') from made where name = 'entry';
+-- The view joins cms.entries, whose own policy hides the rows, so the table's policies are asked by themselves.
+select is((select count(*)::int from cms.entry_notes), 0, 'nor by the table, where the notes'' own policy answers');
+with gone as (delete from cms.entry_notes where true returning 1) select is((select count(*)::int from gone), 0, 'and deletes none there');
 select tests.act_as(tests.persona('revoked'));
 select is((select count(*)::int from api.entry_note_list), 0, 'nor does a former member');
+select is((select count(*)::int from cms.entry_notes), 0, 'by the table neither');
+select tests.act_as_owner();
+select is((select count(*)::int from cms.entry_notes), 2, 'while the notes are there');
+select set_eq($$ select tablename::text, cmd from pg_catalog.pg_policies where schemaname = 'cms' and policyname in
+     ('entry_notes_select_member', 'entry_notes_delete_member', 'type_confirmations_select_member', 'entry_presence_select_member')
+     and regexp_replace(qual, '\s+', ' ', 'g') = format('(EXISTS ( SELECT 1 FROM cms.memberships m WHERE ((m.tenant_id = %s.tenant_id) AND (m.user_id = ( SELECT auth.uid() AS uid)))))', tablename) $$,
+  $$ values ('entry_notes', 'SELECT'), ('entry_notes', 'DELETE'), ('type_confirmations', 'SELECT'), ('entry_presence', 'SELECT') $$,
+  'the policies that let a colleague in say membership of the tenant, and nothing more');
+insert into cms.entry_notes (tenant_id, entry_id, text, author_id) select tests.tenant('labak'), tests.entry('c523'), 'x', tests.persona('editor_labak') from generate_series(1, 99);
+select tests.act_as(tests.persona('editor_labak'));
+select is(tests.outcome($$ select api.add_entry_note(tests.entry('c523'), null, 'x', null) $$), 'ok', 'an entry holds 100 notes');
+select is(tests.outcome($$ select api.add_entry_note(tests.entry('c523'), null, 'x', null) $$), 'P0001 too_many_notes', 'and no more');
+select is((select array_agg(place order by place) from api.entry_note_list where entry_id = tests.entry('c523')), (select array_agg(n) from generate_series(1, 100) n), 'each with its place');
+select tests.act_as_owner();
+delete from cms.entry_notes where entry_id = tests.entry('c523');
 
 select tests.act_as_owner();
 update cms.entries set archived_at = now() where id = tests.entry('c521');
@@ -182,15 +205,35 @@ select is((select count(*)::int from api.entry_note_list where entry_id = tests.
 
 -- ---------------------------------------------------------------------------
 -- 3. „Allt rétt“.
+-- It publishes nothing (decision 117.11): every other table of the schema is as it was, counted before and after.
+create function tests.rows_elsewhere() returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  t text; n bigint; answer text := '';
+begin
+  for t in select c.oid::regclass::text from pg_catalog.pg_class c where c.relnamespace = 'cms'::regnamespace and c.relkind = 'r' and c.relname <> 'type_confirmations' order by 1 loop
+    execute 'select count(*) from ' || t || ' where xmin::text = (pg_catalog.pg_current_xact_id()::xid)::text' into n;
+    answer := answer || t || '=' || n || ' ';
+  end loop;
+  return answer;
+end;
+$$;
+create temporary table before_confirming on commit drop as select tests.rows_elsewhere() as counts;
 select tests.act_as(tests.persona('editor_labak'));
-select is(api.confirm_type(tests.tenant('labak'), 'staff'), now(), 'confirmed');
+select is(api.confirm_type(tests.tenant('labak'), 'news'), current_date, 'confirmed');
 select tests.act_as_owner();
 update cms.type_confirmations set confirmed_at = now() - interval '300 days';
 select tests.act_as(tests.persona('outsider'));
-select is(api.confirm_type(tests.tenant('labak'), 'staff'), now(), 'and again by another');
-select results_eq($$ select type, confirmed_by, confirmed_at = now() from api.type_confirmation_list $$,
-  $$ values ('staff', tests.persona('outsider'), true) $$, 'one row: who was the last, and when');
-select is(tests.outcome($$ select api.confirm_type(tests.tenant('demo'), 'staff') $$), 'P0001 not_found', 'not in another''s tenant');
+select is(api.confirm_type(tests.tenant('labak'), 'news'), current_date, 'and again by another');
+select results_eq($$ select type, confirmed_by, confirmed_on = current_date from api.type_confirmation_list $$,
+  $$ values ('news', tests.persona('outsider'), true) $$, 'one row: who was the last, and when');
+select tests.act_as_owner();
+select is(tests.rows_elsewhere(), (select counts from before_confirming), 'and nothing else was written: no request, no release, no line in a log');
+select tests.act_as(tests.persona('outsider'));
+select is(tests.outcome($$ select api.confirm_type(tests.tenant('demo'), 'news') $$), 'P0001 not_found', 'not in another''s tenant');
+select is(tests.outcome($$ select api.confirm_type(tests.tenant('labak'), 'anything') $$), 'P0001 not_found', 'nor for a type the tenant has nothing of');
 select matches(tests.outcome($$ update cms.type_confirmations set confirmed_by = tests.persona('editor_labak') $$), '^ok$', 'a confirmation written in another''s name');
 select is((select confirmed_by from api.type_confirmation_list), tests.persona('outsider'), 'is the writer''s own');
 select tests.act_as(tests.persona('editor_demo'));
@@ -203,6 +246,10 @@ select is(api.open_entry(tests.entry('c521'), 1), '{}'::uuid[], 'alone in the en
 select tests.act_as(tests.persona('outsider'));
 select is(api.open_entry(tests.entry('c521'), 1), array[tests.persona('editor_labak')], 'the second is told of the first');
 select is(api.open_entry(tests.entry('c522'), 1), '{}'::uuid[], 'and in another entry of nobody');
+select tests.act_as(tests.persona('editor_demo'));
+select is((select count(*)::int from cms.entry_presence), 0, 'another tenant''s editor reads none, by the table''s own policy');
+select tests.act_as(tests.persona('revoked'));
+select is((select count(*)::int from cms.entry_presence), 0, 'nor does a former member');
 select tests.act_as_litljomi();
 select is(cardinality(api.open_entry(tests.entry('c521'), 1)), 2, 'Litljómi''s account is told of both');
 select tests.act_as_owner();
@@ -215,7 +262,10 @@ delete from cms.entry_presence where user_id = tests.persona('platform_admin');
 select tests.act_as(tests.persona('editor_labak'));
 select is(api.open_entry(tests.entry('c521'), 1), array[tests.persona('outsider')], 'the first learns of the second at the next sign');
 select is(tests.outcome($$ select api.open_entry(tests.entry('c529'), 1) $$), 'P0001 not_found', 'another tenant''s entry is not_found');
+select api.open_entry(tests.entry('c523'), 1);
 select is(tests.outcome($$ select api.close_entry(tests.entry('c521')) $$), 'ok', 'the first leaves');
+select is((select array_agg(entry_id) from cms.entry_presence where user_id = tests.persona('editor_labak')), array[tests.entry('c523')], 'that entry, and not the other one they have open');
+select api.close_entry(tests.entry('c523'));
 select tests.act_as(tests.persona('outsider'));
 select is(api.open_entry(tests.entry('c521'), 1), '{}'::uuid[], 'and is no longer named; leaving took nobody else''s');
 select tests.act_as_owner();
@@ -233,6 +283,47 @@ select is(api.worker_delete_stale_presence(), 2, 'the sweep deletes what is olde
 select is(tests.outcome('select user_id from cms.entry_presence'), '42501 permission denied for table entry_presence', 'and can''t read whose any is');
 select tests.act_as_owner();
 select is((select array_agg(user_id) from cms.entry_presence), array[tests.persona('editor_labak')], 'the one of four minutes stays');
+
+-- Nobody can go over the site to see who is where (decision 117.3): 40 more entries, the first editor in each, and
+-- a colleague and Litljómi's account asking about them all, leaving each at once.
+insert into cms.entries (id, tenant_id, type, created_by)
+select ('00000000-0000-4000-8000-0000000a' || lpad(n::text, 4, '0'))::uuid, tests.tenant('labak'), 'news', tests.persona('editor_labak') from generate_series(1, 40) n;
+insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, updated_by, updated_at)
+select e.id, e.tenant_id, 1, '{"title": "x"}', 'x', e.created_by, now() - interval '30 days' from cms.entries e where e.id::text like '%-0000000a%';
+delete from cms.entry_presence;
+update cms.editor_visits set asked = '{}', asked_from = now();
+insert into cms.entry_presence (tenant_id, user_id, entry_id) select tenant_id, tests.persona('editor_labak'), id from cms.entries where id::text like '%-0000000a%';
+create function tests.scan() returns int
+language plpgsql
+set search_path = ''
+as $$
+declare
+  k int; v_id uuid; found_in int := 0;
+begin
+  for k in 1..40 loop
+    v_id := ('00000000-0000-4000-8000-0000000a' || pg_catalog.lpad(k::text, 4, '0'))::uuid;
+    found_in := found_in + pg_catalog.cardinality(api.open_entry(v_id, 1));
+    perform api.close_entry(v_id);
+  end loop;
+  return found_in;
+end;
+$$;
+grant execute on function tests.scan() to authenticated;
+select tests.act_as(tests.persona('outsider'));
+select is(tests.scan(), 30, 'a scan of 40 entries is answered for 30');
+select is(tests.scan(), 30, 'and again only for the same 30');
+select tests.act_as_litljomi();
+select is(tests.scan(), 30, 'Litljómi''s account no more than a colleague');
+select tests.act_as_owner();
+update cms.editor_visits set asked_from = now() - interval '9 minutes 59 seconds';
+select tests.act_as(tests.persona('outsider'));
+select is(api.open_entry('00000000-0000-4000-8000-0000000a0040', 1), '{}'::uuid[], 'nor within ten minutes');
+select tests.act_as_owner();
+update cms.editor_visits set asked_from = now() - interval '10 minutes';
+select tests.act_as(tests.persona('outsider'));
+select is(api.open_entry('00000000-0000-4000-8000-0000000a0040', 1), array[tests.persona('editor_labak')], 'after them it answers again');
+select tests.act_as_owner();
+delete from cms.entries where id::text like '%-0000000a%';
 
 -- ---------------------------------------------------------------------------
 -- 5. A visit.

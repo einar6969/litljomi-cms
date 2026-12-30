@@ -1,23 +1,27 @@
 -- People working together (programme increment 8: PP-04, PP-05, PP-06, PP-07, NV-07, TM-03, TM-04;
 -- decision 117; spec §4.3, §4.4, §4.5, §4.6, §8.3). Generic, every tenant.
 --
---   1. cms.entry_notes: a note on an entry or on one of its fields, with its author and time. With a date it
+--   1. cms.entry_notes: a note on an entry or on one of its fields, with its author and day. With a date it
 --      is a review reminder. Anyone who edits the tenant can remove one; only its author can change it.
 --   2. cms.type_confirmations: „Allt rétt“, who last confirmed that a type's content is right, and when.
 --      One row for each type: the latest, never a history.
---   3. cms.entry_presence: who has an entry open now.
---   4. cms.editor_visits and cms.editor_seen: for each editor, since when their present visit counts what is
+--   3. cms.editor_visits and cms.editor_seen: for each editor, since when their present visit counts what is
 --      new to them, and the draft versions they have seen in it.
+--   4. cms.entry_presence: who has an entry open now.
 --   5. The functions and the two views that reach them.
 --
 -- **What is stored about people serves the editorial experience only (decision 117.3).** It must not become a
 -- means of watching anyone's work, and that is kept by what can be asked, not by who promises what:
---   - Presence has no view. Its one reader, api.open_entry, answers only for an entry that its caller has
---     open themselves, and with accounts, never with a time. A row counts for 90 seconds and is deleted by
---     the sweep after five minutes, so there is nothing to look back on.
+--   - Presence has no view. Its one reader, api.open_entry, answers for the one entry its caller says they have
+--     open, and with accounts, never with a time. A row counts for 90 seconds and is deleted by the sweep after
+--     five minutes, so there is nothing to look back on.
+--   - Nor can it be asked about a whole site: within ten minutes it answers for 30 different entries, whoever
+--     asks and whether or not they leave each at once, and for any other says nobody. **What is left is
+--     inherent:** an editor who asks about one entry learns who is in it, and a script could follow a few.
 --   - Nobody but the editor themselves can learn of their visits or what they have seen: the policies compare
 --     the row's own account, no view shows them, and api.changes_since_visit answers for its caller. What a
 --     visit saw is deleted when the next one begins.
+--   - Notes and confirmations are shown by the day, never the time of day.
 --   - service_role reads none of it: of presence it may delete what has gone stale, by the time alone, and it
 --     has nothing on the other four tables. No admin_* function, no console policy.
 --   - No audit event and no activity row is written for any of it.
@@ -56,11 +60,11 @@ create table cms.entry_notes (
   remind_on date,
   -- No foreign key: a note outlives its author's membership, and then names nobody.
   author_id uuid not null default auth.uid(),
-  created_at timestamptz not null default now(),
-  edited_at timestamptz,
+  -- When its text was last written: a note its author has gone over is as old as that.
+  written_at timestamptz not null default now(),
   foreign key (tenant_id, entry_id) references cms.entries (tenant_id, id) on delete cascade
 );
-create index entry_notes_entry on cms.entry_notes (tenant_id, entry_id, created_at);
+create index entry_notes_entry on cms.entry_notes (tenant_id, entry_id, written_at);
 create index entry_notes_due on cms.entry_notes (tenant_id, remind_on) where remind_on is not null;
 
 alter table cms.entry_notes enable row level security;
@@ -96,7 +100,7 @@ create policy entry_notes_update_author on cms.entry_notes
 revoke all on cms.entry_notes from public, anon, authenticated, service_role;
 grant select, delete on cms.entry_notes to authenticated;
 grant insert (tenant_id, entry_id, field, text, remind_on) on cms.entry_notes to authenticated;
-grant update (text, remind_on, edited_at) on cms.entry_notes to authenticated;
+grant update (text, remind_on, written_at) on cms.entry_notes to authenticated;
 
 -- The author is the session's, whatever is sent (decision 11).
 create trigger entry_notes_force_actor
@@ -154,14 +158,76 @@ create trigger type_confirmations_check_actor
   for each row execute function private.check_actor('confirmed_by');
 
 -- ---------------------------------------------------------------------------
--- 3. Who has an entry open now.
+-- 3. An editor's own visit, and what they have seen in it. Only the editor's own rows, for every command.
+-- What was seen, and presence below, hang on the visit and not on the membership: api.open_entry holds the
+-- visit's row when it writes them, and one that then waited for the membership would deadlock its revocation,
+-- which holds the membership and waits for the visit. So a revocation meets one row, and only waits.
+create table cms.editor_visits (
+  tenant_id uuid not null,
+  user_id uuid not null default auth.uid(),
+  -- What others saved after this is new to the editor: the last sign of them before the present visit.
+  since timestamptz not null default now(),
+  -- The last sign of them.
+  last_at timestamptz not null default now(),
+  -- The entries api.open_entry has answered for since asked_from, at most 30 in ten minutes.
+  asked_from timestamptz not null default now(),
+  asked uuid[] not null default '{}' constraint editor_visits_asked_count check (pg_catalog.cardinality(asked) <= 30),
+  primary key (tenant_id, user_id),
+  foreign key (tenant_id, user_id) references cms.memberships (tenant_id, user_id) on delete cascade
+);
+
+create table cms.editor_seen (
+  tenant_id uuid not null,
+  user_id uuid not null default auth.uid(),
+  entry_id uuid not null,
+  draft_version int not null,
+  primary key (tenant_id, user_id, entry_id),
+  foreign key (tenant_id, user_id) references cms.editor_visits (tenant_id, user_id) on delete cascade,
+  foreign key (tenant_id, entry_id) references cms.entries (tenant_id, id) on delete cascade
+);
+create index editor_seen_entry on cms.editor_seen (tenant_id, entry_id);
+
+alter table cms.editor_visits enable row level security;
+alter table cms.editor_seen enable row level security;
+
+create policy editor_visits_own on cms.editor_visits
+  for all to authenticated
+  using (user_id = (select auth.uid()) and exists (
+    select 1 from cms.memberships m
+    where m.tenant_id = editor_visits.tenant_id and m.user_id = (select auth.uid())
+  ))
+  with check (user_id = (select auth.uid()) and exists (
+    select 1 from cms.memberships m
+    where m.tenant_id = editor_visits.tenant_id and m.user_id = (select auth.uid())
+  ));
+create policy editor_seen_own on cms.editor_seen
+  for all to authenticated
+  using (user_id = (select auth.uid()) and exists (
+    select 1 from cms.memberships m
+    where m.tenant_id = editor_seen.tenant_id and m.user_id = (select auth.uid())
+  ))
+  with check (user_id = (select auth.uid()) and exists (
+    select 1 from cms.memberships m
+    where m.tenant_id = editor_seen.tenant_id and m.user_id = (select auth.uid())
+  ));
+
+revoke all on cms.editor_visits, cms.editor_seen from public, anon, authenticated, service_role;
+grant select on cms.editor_visits to authenticated;
+grant insert (tenant_id) on cms.editor_visits to authenticated;
+grant update (since, last_at, asked_from, asked) on cms.editor_visits to authenticated;
+grant select, delete on cms.editor_seen to authenticated;
+grant insert (tenant_id, entry_id, draft_version) on cms.editor_seen to authenticated;
+grant update (draft_version) on cms.editor_seen to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. Who has an entry open now.
 create table cms.entry_presence (
   tenant_id uuid not null,
   user_id uuid not null default auth.uid(),
   entry_id uuid not null,
   seen_at timestamptz not null default now(),
   primary key (tenant_id, user_id, entry_id),
-  foreign key (tenant_id, user_id) references cms.memberships (tenant_id, user_id) on delete cascade,
+  foreign key (tenant_id, user_id) references cms.editor_visits (tenant_id, user_id) on delete cascade,
   foreign key (tenant_id, entry_id) references cms.entries (tenant_id, id) on delete cascade
 );
 create index entry_presence_entry on cms.entry_presence (tenant_id, entry_id);
@@ -198,64 +264,8 @@ grant update (seen_at) on cms.entry_presence to authenticated;
 grant select (seen_at), delete on cms.entry_presence to service_role;
 
 -- ---------------------------------------------------------------------------
--- 4. An editor's own visit, and what they have seen in it. Only the editor's own rows, for every command.
-create table cms.editor_visits (
-  tenant_id uuid not null,
-  user_id uuid not null default auth.uid(),
-  -- What others saved after this is new to the editor: the last sign of them before the present visit.
-  since timestamptz not null default now(),
-  -- The last sign of them.
-  last_at timestamptz not null default now(),
-  primary key (tenant_id, user_id),
-  foreign key (tenant_id, user_id) references cms.memberships (tenant_id, user_id) on delete cascade
-);
-
-create table cms.editor_seen (
-  tenant_id uuid not null,
-  user_id uuid not null default auth.uid(),
-  entry_id uuid not null,
-  draft_version int not null,
-  primary key (tenant_id, user_id, entry_id),
-  foreign key (tenant_id, user_id) references cms.memberships (tenant_id, user_id) on delete cascade,
-  foreign key (tenant_id, entry_id) references cms.entries (tenant_id, id) on delete cascade
-);
-create index editor_seen_entry on cms.editor_seen (tenant_id, entry_id);
-
-alter table cms.editor_visits enable row level security;
-alter table cms.editor_seen enable row level security;
-
-create policy editor_visits_own on cms.editor_visits
-  for all to authenticated
-  using (user_id = (select auth.uid()) and exists (
-    select 1 from cms.memberships m
-    where m.tenant_id = editor_visits.tenant_id and m.user_id = (select auth.uid())
-  ))
-  with check (user_id = (select auth.uid()) and exists (
-    select 1 from cms.memberships m
-    where m.tenant_id = editor_visits.tenant_id and m.user_id = (select auth.uid())
-  ));
-create policy editor_seen_own on cms.editor_seen
-  for all to authenticated
-  using (user_id = (select auth.uid()) and exists (
-    select 1 from cms.memberships m
-    where m.tenant_id = editor_seen.tenant_id and m.user_id = (select auth.uid())
-  ))
-  with check (user_id = (select auth.uid()) and exists (
-    select 1 from cms.memberships m
-    where m.tenant_id = editor_seen.tenant_id and m.user_id = (select auth.uid())
-  ));
-
-revoke all on cms.editor_visits, cms.editor_seen from public, anon, authenticated, service_role;
-grant select on cms.editor_visits to authenticated;
-grant insert (tenant_id) on cms.editor_visits to authenticated;
-grant update (since, last_at) on cms.editor_visits to authenticated;
-grant select, delete on cms.editor_seen to authenticated;
-grant insert (tenant_id, entry_id, draft_version) on cms.editor_seen to authenticated;
-grant update (draft_version) on cms.editor_seen to authenticated;
-
--- ---------------------------------------------------------------------------
 -- 5. Notes: add, change, remove. An entry or a note the caller can't see is not_found (RLS), and so is a
--- note of somebody else's to change.
+-- note of somebody else's to change. An entry holds 100 (give or take what is added at the same moment).
 create function api.add_entry_note(p_entry_id uuid, p_field text, p_text text, p_remind_on date)
 returns uuid
 language plpgsql
@@ -269,6 +279,9 @@ begin
   select e.tenant_id into v_tenant_id from cms.entries e where e.id = p_entry_id;
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if (select count(*) from cms.entry_notes n where n.tenant_id = v_tenant_id and n.entry_id = p_entry_id) >= 100 then
+    raise exception 'too_many_notes' using errcode = 'P0001';
   end if;
   insert into cms.entry_notes (tenant_id, entry_id, field, text, remind_on)
   values (v_tenant_id, p_entry_id, p_field, p_text, p_remind_on)
@@ -284,7 +297,7 @@ security invoker
 set search_path = ''
 as $$
 begin
-  update cms.entry_notes n set text = p_text, remind_on = p_remind_on, edited_at = pg_catalog.now() where n.id = p_note_id;
+  update cms.entry_notes n set text = p_text, remind_on = p_remind_on, written_at = pg_catalog.now() where n.id = p_note_id;
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
@@ -304,39 +317,43 @@ begin
 end;
 $$;
 
--- The notes of entries outside the trash; one in the trash keeps its own until it is deleted for good.
+-- The notes of entries outside the trash; one in the trash keeps its own until it is deleted for good. The day
+-- each was written, and `place`, its order within the entry, in place of the time.
 create view api.entry_note_list with (security_invoker = true) as
-select n.id, n.tenant_id, n.entry_id, n.field, n.text, n.remind_on, n.author_id, n.created_at, n.edited_at
+select n.id, n.tenant_id, n.entry_id, n.field, n.text, n.remind_on, n.author_id,
+  (n.written_at at time zone 'UTC')::date as written_on,
+  pg_catalog.row_number() over (partition by n.tenant_id, n.entry_id order by n.written_at, n.id)::int as place
 from cms.entry_notes n
 join cms.entries e on e.tenant_id = n.tenant_id and e.id = n.entry_id
 where e.archived_at is null;
 
 -- ---------------------------------------------------------------------------
--- 6. „Allt rétt“. That the type is one of the tenant's module is the application's check, as for an entry.
+-- 6. „Allt rétt“, for a type the tenant has an entry of. That it is one of the tenant's module is the
+-- application's check, as for an entry.
 create function api.confirm_type(p_tenant_id uuid, p_type text)
-returns timestamptz
+returns date
 language plpgsql
 security invoker
 set search_path = ''
 as $$
 declare
-  v_at timestamptz;
+  v_on date;
 begin
   if not exists (
     select 1 from cms.memberships m
     where m.tenant_id = p_tenant_id and m.user_id = (select auth.uid())
-  ) then
+  ) or not exists (select 1 from cms.entries e where e.tenant_id = p_tenant_id and e.type = p_type) then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
   insert into cms.type_confirmations (tenant_id, type) values (p_tenant_id, p_type)
   on conflict (tenant_id, type) do update set confirmed_by = (select auth.uid()), confirmed_at = pg_catalog.now()
-  returning confirmed_at into v_at;
-  return v_at;
+  returning (confirmed_at at time zone 'UTC')::date into v_on;
+  return v_on;
 end;
 $$;
 
 create view api.type_confirmation_list with (security_invoker = true) as
-select c.tenant_id, c.type, c.confirmed_by, c.confirmed_at
+select c.tenant_id, c.type, c.confirmed_by, (c.confirmed_at at time zone 'UTC')::date as confirmed_on
 from cms.type_confirmations c;
 
 -- ---------------------------------------------------------------------------
@@ -404,7 +421,9 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 8. An entry is open: called when its page is shown and every 30 seconds while it is in view. It notes the
 -- visit, the version the editor has before them (never above the draft's own), and, but for Litljómi's
--- account, that they have it open. It answers with the other accounts that have this entry open now.
+-- account, that they have it open. It answers with the other accounts that have this entry open now, for 30
+-- different entries in ten minutes and then with none (the head of this file; leaving an entry doesn't give one
+-- back, and Litljómi's account is counted like any).
 create function api.open_entry(p_entry_id uuid, p_version int)
 returns uuid[]
 language plpgsql
@@ -414,6 +433,7 @@ as $$
 declare
   v_tenant_id uuid;
   v_version int;
+  v_asked uuid[];
 begin
   select e.tenant_id, d.version into v_tenant_id, v_version
   from cms.entries e
@@ -426,7 +446,20 @@ begin
     raise exception 'p_version is 1 or more' using errcode = '22023';
   end if;
 
+  -- From here the caller holds their visit's row, whose lock note_visit took.
   perform api.note_visit(v_tenant_id);
+  select case when v.asked_from > pg_catalog.now() - interval '10 minutes' then v.asked end into v_asked
+  from cms.editor_visits v where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
+  if v_asked is null then
+    v_asked := array[p_entry_id];
+    update cms.editor_visits v set asked_from = pg_catalog.now(), asked = v_asked
+    where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
+  elsif p_entry_id <> all (v_asked) and pg_catalog.cardinality(v_asked) < 30 then
+    v_asked := v_asked || p_entry_id;
+    update cms.editor_visits v set asked = v_asked
+    where v.tenant_id = v_tenant_id and v.user_id = (select auth.uid());
+  end if;
+
   insert into cms.editor_seen as s (tenant_id, entry_id, draft_version)
   values (v_tenant_id, p_entry_id, least(p_version, v_version))
   on conflict (tenant_id, user_id, entry_id) do update set draft_version = excluded.draft_version
@@ -437,6 +470,9 @@ begin
     on conflict (tenant_id, user_id, entry_id) do update set seen_at = pg_catalog.now();
   end if;
 
+  if p_entry_id <> all (v_asked) then
+    return '{}'::uuid[];
+  end if;
   return coalesce((
     select pg_catalog.array_agg(p.user_id order by p.user_id)
     from cms.entry_presence p
