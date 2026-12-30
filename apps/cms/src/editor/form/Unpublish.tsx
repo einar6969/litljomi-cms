@@ -76,7 +76,7 @@ export function UnpublishQuestion({ publication, scheduling, follows = false, us
           {t.publish.cancel}
         </Button>
         {later ? (
-          <Button variant="primary" aria-disabled={busy || undefined} aria-busy={busy || undefined} disabled={blocked} onClick={() => void setTime()}>
+          <Button variant="ink" aria-disabled={busy || undefined} aria-busy={busy || undefined} disabled={blocked} onClick={() => void setTime()}>
             {s.set}
           </Button>
         ) : (

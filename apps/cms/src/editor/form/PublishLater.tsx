@@ -56,7 +56,7 @@ export function PublishLaterQuestion({ scheduling, blocked, close, lock }: { sch
         <Button onClick={close} disabled={busy} data-autofocus="">
           {t.publish.cancel}
         </Button>
-        <Button variant="primary" aria-disabled={busy || undefined} aria-busy={busy || undefined} disabled={blocked} onClick={() => void set()}>
+        <Button variant="ink" aria-disabled={busy || undefined} aria-busy={busy || undefined} disabled={blocked} onClick={() => void set()}>
           {asked ? p.setAnyway : s.set}
         </Button>
       </div>
