@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { ACTIVITY_DAYS, ACTIVITY_LIMIT } from '@/editor/activity';
 import { initialsOf } from '@/editor/initials';
 import { isSingular, type Read } from '@/editor/overview';
+import type { People } from '@/editor/people';
 import type { ActivityFacts } from '@/editor/server/activity';
 import { activityLines } from '@/editor/server/activity-lines';
 import { t } from '@/i18n/is';
 import { ActivityLog } from './ActivityLog';
 import { Avatar } from './Avatar';
 
-/** The tenant's people as the start page names them (privileged/editors/people-route, without addresses). */
-export type People = { ok: true; you: string; people: { id: string; name: string | null; litljomi: boolean }[]; invitations: number } | { ok: false };
+export type { People };
 
 /**
  * „Virkni“: the first page of the diary (editor/activity.ts) with its people named. It waits for the

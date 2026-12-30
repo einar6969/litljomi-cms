@@ -76,6 +76,19 @@ describe('defineModule', () => {
     });
   });
 
+  // TM-03 (decision 117.14): which types go stale, and after how many months.
+  describe('review', () => {
+    const type = defineType({ name: 'staff', version: 1, label: 'Staff', fields: { title: text({ label: 'Title' }) }, preview: { title: 'title' }, orderBy: 'title' });
+    const m = (review: unknown): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T' }, types: [type], structure: [], site: {}, review } as ModuleManifest);
+    it('names types of the module, each after 1 to 60 whole months; none is asked about without it', () => {
+      expect(defineModule(m({ staff: 6 })).review).toEqual({ staff: 6 });
+      expect(defineModule(m(undefined)).review).toBeUndefined();
+    });
+    it.each([[{ news: 6 }], [{ staff: 0 }], [{ staff: 61 }], [{ staff: 1.5 }], [{ staff: '6' }]])('refuses %j', (review) => {
+      expect(() => defineModule(m(review))).toThrow(/^review:/);
+    });
+  });
+
   // Decision 100: the website id the analytics page asks Umami about comes only from here.
   describe('analytics', () => {
     const m = (analytics: unknown): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T' }, types: [], structure: [], site: {}, analytics } as ModuleManifest);

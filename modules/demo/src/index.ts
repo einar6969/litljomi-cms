@@ -140,6 +140,8 @@ export default defineModule({
   locale: 'is',
   branding: { name: 'Demo' },
   types: [eventType, noticeType, siteInfoType, eventsPageType, partnerType],
+  // The review intervals Einar approved for demo alone (decision 117.14): people after 6 months, contact details after 12.
+  review: { partner: 6, 'site-info': 12 },
   structure: [
     {
       group: 'Content',

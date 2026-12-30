@@ -1,0 +1,78 @@
+import 'server-only';
+import type { SupabaseClient } from '@/lib/supabase/types';
+import type { OverviewEntry, Read } from '../overview';
+import { isStale, lastReviewed, LISTED, todayOf, type Note, type Reviewed } from '../people';
+import { rows, settle } from './tenant-overview';
+
+// What the database keeps of people working together (20270101100000_people.sql; decision 117), read with the
+// editor's own session: RLS decides the rows, and every read is scoped to the tenant besides. Each read fails on
+// its own into a result the page can say (F9): „not read“ is never shown as „nothing there“.
+
+const NOTE_COLUMNS = 'id, entry_id, field, text, remind_on, author_id, written_on, place';
+const ENTRY_COLUMNS = 'id, type, title, status, updated_at, updated_by, slug, first_published_at, archived_at';
+
+/** The notes on these entries (at most `LISTED` of them), on the entry itself or on its fields. */
+export const readNotes = (client: SupabaseClient, tenantId: string, entryIds: readonly string[]): Promise<Read<Note[]>> =>
+  entryIds.length === 0
+    ? Promise.resolve({ ok: true, value: [] })
+    : rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).in('entry_id', entryIds.slice(0, LISTED)).order('entry_id').order('place'));
+
+async function entriesById(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Read<Map<string, OverviewEntry>>> {
+  if (ids.length === 0) return { ok: true, value: new Map() };
+  const found = await rows<OverviewEntry>(client.from('entry_list').select(ENTRY_COLUMNS).eq('tenant_id', tenantId).is('archived_at', null).in('id', [...new Set(ids)]));
+  return found.ok ? { ok: true, value: new Map(found.value.map((entry) => [entry.id, entry])) } : found;
+}
+
+/** What `items` are about, beside each; one whose entry is gone meanwhile is left out. */
+async function withEntries<T extends { entry_id: string }>(client: SupabaseClient, tenantId: string, items: Read<T[]>): Promise<Read<{ item: T; entry: OverviewEntry }[]>> {
+  if (!items.ok) return items;
+  const entries = await entriesById(client, tenantId, items.value.map((item) => item.entry_id));
+  if (!entries.ok) return entries;
+  return { ok: true, value: items.value.flatMap((item) => { const entry = entries.value.get(item.entry_id); return entry ? [{ item, entry }] : []; }) };
+}
+
+export type DueNote = { item: Note; entry: OverviewEntry };
+
+/** The dated notes whose day has come, the longest due first (117.12). */
+export const readDueNotes = async (client: SupabaseClient, tenantId: string, now: Date): Promise<Read<DueNote[]>> =>
+  withEntries(client, tenantId, await rows<Note>(client.from('entry_note_list').select(NOTE_COLUMNS).eq('tenant_id', tenantId).lte('remind_on', todayOf(now)).order('remind_on').order('id').limit(LISTED)));
+
+export type Change = { entry_id: string; saved_by: string; saved_at: string };
+export type ChangedEntry = { item: Change; entry: OverviewEntry };
+
+/** What somebody else has changed since the reader's last visit and they have not opened, newest first (`api.changes_since_visit`). */
+export const readChanges = (client: SupabaseClient, tenantId: string, limit: number = LISTED): Promise<Read<Change[]>> =>
+  rows<Change>(client.rpc('changes_since_visit', { p_tenant_id: tenantId, p_limit: limit }));
+
+export const readChangedEntries = async (client: SupabaseClient, tenantId: string): Promise<Read<ChangedEntry[]>> => withEntries(client, tenantId, await readChanges(client, tenantId));
+
+export type TypeReview = { type: string; reviewed: Reviewed; confirmedBy: string | null; stale: boolean };
+
+/**
+ * When each type the module names in `review` was last known right, and whether that is too long ago. A type the
+ * tenant has nothing of is not in it. `review`: the module's months for each type.
+ */
+export async function readReviews(client: SupabaseClient, tenantId: string, review: Readonly<Record<string, number>>, now: Date): Promise<Read<TypeReview[]>> {
+  const types = Object.keys(review);
+  if (types.length === 0) return { ok: true, value: [] };
+  const [confirmed, ...changed] = await Promise.all([
+    rows<{ type: string; confirmed_by: string; confirmed_on: string }>(client.from('type_confirmation_list').select('type, confirmed_by, confirmed_on').eq('tenant_id', tenantId).in('type', types)),
+    ...types.map((type) =>
+      settle<string | null>(client.from('entry_list').select('updated_at').eq('tenant_id', tenantId).eq('type', type).is('archived_at', null).order('updated_at', { ascending: false }).limit(1), ({ data }) => ({
+        ok: true,
+        value: ((data ?? []) as { updated_at: string }[])[0]?.updated_at ?? null,
+      })),
+    ),
+  ]);
+  if (!confirmed.ok) return confirmed;
+  const reviews: TypeReview[] = [];
+  for (const [i, type] of types.entries()) {
+    const change = changed[i]!;
+    if (!change.ok) return change;
+    if (change.value === null) continue;
+    const confirmation = confirmed.value.find((row) => row.type === type) ?? null;
+    const reviewed = lastReviewed(change.value, confirmation?.confirmed_on ?? null)!;
+    reviews.push({ type, reviewed, confirmedBy: reviewed.by === 'confirmation' ? (confirmation?.confirmed_by ?? null) : null, stale: isStale(reviewed, review[type]!, now) });
+  }
+  return { ok: true, value: reviews };
+}

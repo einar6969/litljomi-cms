@@ -68,7 +68,7 @@ const PICTURES_LIMIT = 100;
 const MAX_ROWS = 1000;
 
 /** Runs a read. A failure of any kind is a result with its code, never a throw to the error page. */
-async function settle<T>(query: Query, take: (answer: Answer<unknown>) => Read<T>): Promise<Read<T>> {
+export async function settle<T>(query: Query, take: (answer: Answer<unknown>) => Read<T>): Promise<Read<T>> {
   try {
     const answer = await query;
     return answer.error ? { ok: false, code: answer.error.code ?? 'unknown' } : take(answer);
@@ -77,7 +77,7 @@ async function settle<T>(query: Query, take: (answer: Answer<unknown>) => Read<T
   }
 }
 
-const rows = <T>(query: Query): Promise<Read<T[]>> => settle(query, ({ data }) => ({ ok: true, value: (data ?? []) as T[] }));
+export const rows = <T>(query: Query): Promise<Read<T[]>> => settle(query, ({ data }) => ({ ok: true, value: (data ?? []) as T[] }));
 
 /** Rows whose count must prove they are all of them: fewer rows than the count is capped, a failed read. */
 const allRows = <T>(query: Query): Promise<Read<T[]>> =>
