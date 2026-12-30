@@ -8,6 +8,7 @@ import {
   reference,
   resolveAsset,
   resolveEntry,
+  resolveFile,
   text,
   type SiteEntry,
 } from '@litljomi/cms-schema';
@@ -31,6 +32,21 @@ const site = defineModule({
 });
 
 const mediaUrl = (p: string) => `https://media.example/${p}`;
+
+describe('what is known of a document', () => {
+  const pdf = { filename: 'a.pdf', mime: 'application/pdf', width: null, height: null, focal_x: null, focal_y: null, default_alt: null, public_path: 'prufa/d1/a.pdf', caption: null, credit: null };
+  const url = 'https://media.example/prufa/d1/a.pdf';
+  const read = (facts: object) => {
+    const built = buildProjectionContext({ module: site, entries: [], assets: [{ id: 'd1', ...pdf, ...facts }], mediaUrl, localMediaOrigin: null });
+    const early = contextFromRead([{ path: '$', kind: 'asset', id: 'd1', published: true, archived: false, ...pdf, ...facts }], site, mediaUrl, null);
+    expect(resolveFile(early, 'd1')).toEqual(resolveFile(built, 'd1'));
+    return resolveFile(built, 'd1');
+  };
+  it('reaches the link to it, and is not known where the database function does not say', () => {
+    expect(read({ bytes: 2_516_582, pages: 18 })).toEqual({ url, bytes: 2_516_582, pages: 18 });
+    expect(read({})).toEqual({ url, bytes: null, pages: null });
+  });
+});
 
 describe('buildProjectionContext', () => {
   const ctx = buildProjectionContext({

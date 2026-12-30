@@ -288,11 +288,11 @@ select is(tests.outcome($$ select api.worker_release_snapshot_v2(gen_random_uuid
 create temp table snap on commit drop as select api.worker_release_snapshot_v2(tests.k('a8f1')) as v;
 select is(
   (select pg_catalog.jsonb_set(s.v - 'order_versions', '{assets}',
-            (select pg_catalog.jsonb_agg(a.e - 'details_version' order by a.ord)
+            (select pg_catalog.jsonb_agg(a.e - array['details_version', 'bytes', 'pages'] order by a.ord)
              from pg_catalog.jsonb_array_elements(s.v -> 'assets') with ordinality as a (e, ord)))
    from snap s),
   api.worker_release_snapshot(tests.k('a8f1')),
-  'without the two additions it is exactly what api.worker_release_snapshot returns for the release');
+  'without the two additions, and the document facts of 20270102110000, it is exactly what api.worker_release_snapshot returns for the release');
 select is((select pg_catalog.jsonb_object_agg(a ->> 'id', a -> 'details_version')
            from snap s, pg_catalog.jsonb_array_elements(s.v -> 'assets') a),
   jsonb_build_object(tests.k('a801')::text, 7, tests.k('a802')::text, 3),

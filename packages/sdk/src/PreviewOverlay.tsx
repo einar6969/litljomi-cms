@@ -21,7 +21,7 @@ const WORDS = {
   editField: (name: string) => `Breyta: ${name}`,
   editEntry: 'Breyta færslunni',
   leave: 'Loka',
-  leaveAll: 'Loka forskoðun',
+  leaveWhat: ' forskoðun',
 };
 
 // In a shadow root, so that no style of the site's reaches it and none of these reaches the site.
@@ -36,16 +36,16 @@ const STYLES = `
 .now b { display: block; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .now i { display: block; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; }
 .act { flex: none; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 8px; font: inherit; color: inherit; background: #333; text-decoration: none; cursor: pointer; }
-.act.quiet { background: transparent; }
+.act.quiet { background: transparent; white-space: pre; }
 .act:hover { background: #454545; }
 .act:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .edge { position: fixed; z-index: 2147483645; pointer-events: none; border-radius: 4px; outline: 1.5px solid rgba(23,23,23,.6); box-shadow: 0 0 0 3px rgba(255,255,255,.55); }
 .edit { position: fixed; z-index: 2147483646; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; text-decoration: none; }
-.edit.on { width: auto; height: 28px; padding: 4px 10px; clip-path: none; border-radius: 7px; box-shadow: 0 0 0 1px rgba(255,255,255,.35); cursor: pointer; }
+.edit.on { width: auto; transform: translateX(-100%); height: 28px; padding: 4px 10px; clip-path: none; border-radius: 7px; box-shadow: 0 0 0 1px rgba(255,255,255,.35); cursor: pointer; }
 .edit.on:hover { background: #333; }
 .edit.on:focus-visible { outline: 2px solid #171717; outline-offset: 2px; }
 @media (pointer: coarse) { .edit.on { height: 40px; padding: 10px 16px; } .act { min-height: 44px; padding: 12px; } }
-@media (max-width: 479px) { .bar.at .name { display: none; } }
+@media (max-width: 479px) { .bar.at .name, .wide { display: none; } }
 @media print { :host { display: none; } }
 `;
 
@@ -182,8 +182,8 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     const focus = (event: FocusEvent) => {
       const target = event.target;
       if (own(event) || !(target instanceof Element)) return;
-      const text = texts.find((t) => target.contains(t.element) || t.element.contains(target));
-      setActive(text && target !== document.body ? { text, element: text.element, by: 'focus' } : null);
+      const text = target.matches('a, button, summary') ? texts.find((t) => target.contains(t.element) || t.element.contains(target)) : undefined;
+      setActive(text ? { text, element: text.element, by: 'focus' } : null);
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setActive(null);
@@ -250,12 +250,12 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
   const gap = gapAt ? gaps[gapAt.index] : undefined;
   const gapAddress = gap ? fieldAddress(preview.entryUrl, gap.path) : null;
 
-  /** The control above the outline; under a small one that has no room above; at the window's top in one that began above it. */
+  /** The control above the outline's end, where it covers least; under a small one that has no room above; at the window's top in one that began above it. */
   const editAt = (at: Box) => {
     const height = window.matchMedia('(pointer: coarse)').matches ? 40 : 28;
     const above = at.top - height;
     const top = above >= 8 ? above : at.height < 160 ? at.top + at.height : 8;
-    return { top, left: Math.max(8, Math.min(at.left, document.documentElement.clientWidth - 96)) };
+    return { top, left: Math.max(100, Math.min(at.left + at.width, document.documentElement.clientWidth - 8)) };
   };
 
   const content = (
@@ -279,8 +279,9 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
             ) : null}
           </div>
         ) : null}
-        <a className="act quiet" href={PREVIEW_END_PATH} aria-label={WORDS.leaveAll}>
+        <a className="act quiet" href={PREVIEW_END_PATH} aria-label={WORDS.leave + WORDS.leaveWhat}>
           {WORDS.leave}
+          <span className="wide">{WORDS.leaveWhat}</span>
         </a>
       </div>
       {/* One for each text, in the page's order: hidden until its text is pointed at, or until the keyboard reaches it here. */}

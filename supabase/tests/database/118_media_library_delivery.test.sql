@@ -111,24 +111,24 @@ select tests.act_as_service();
 create temporary table read_refs on commit drop as
   select x from jsonb_array_elements(api.worker_read_request(tests.k('e401')) -> 'refs') as x;
 select is((select array_agg(k order by k) from read_refs, jsonb_object_keys(x) as k where x ->> 'path' = '$."image"'),
-  array['archived', 'caption', 'credit', 'default_alt', 'filename', 'focal_x', 'focal_y', 'height', 'id', 'kind', 'mime',
-        'path', 'public_path', 'published', 'width'],
-  'read_request: an asset reference keeps its keys and gains exactly caption and credit');
+  array['archived', 'bytes', 'caption', 'credit', 'default_alt', 'filename', 'focal_x', 'focal_y', 'height', 'id', 'kind',
+        'mime', 'pages', 'path', 'public_path', 'published', 'width'],
+  'read_request: an asset reference keeps its keys and gains exactly caption and credit, and later bytes and pages');
 select is((select x from read_refs where x ->> 'path' = '$."image"'),
   jsonb_build_object('path', '$."image"', 'kind', 'asset', 'id', tests.k('4401'), 'published', false, 'archived', false,
                      'filename', 'snudur.jpg', 'mime', 'image/jpeg', 'width', 800, 'height', 600, 'focal_x', null,
                      'focal_y', null, 'default_alt', 'Sjálfgefið', 'public_path', null,
-                     'caption', 'Kanilsnúðar á bakka', 'credit', 'Anna Önnudóttir'),
+                     'caption', 'Kanilsnúðar á bakka', 'credit', 'Anna Önnudóttir', 'bytes', 1000, 'pages', null),
   'read_request: the caption and credit are the row''s');
 select is((select x - array['path', 'id', 'filename'] from read_refs where x ->> 'path' = '$."secondaryImage"'),
   jsonb_build_object('kind', 'asset', 'published', false, 'archived', false, 'mime', 'image/jpeg', 'width', 800,
                      'height', 600, 'focal_x', null, 'focal_y', null, 'default_alt', 'Sjálfgefið', 'public_path', null,
-                     'caption', null, 'credit', null),
+                     'caption', null, 'credit', null, 'bytes', 1000, 'pages', null),
   'read_request: null for a file with neither');
 select is((select x - 'path' from read_refs where x ->> 'path' = '$."other"'),
   jsonb_build_object('kind', 'asset', 'id', tests.k('4403'), 'published', false, 'archived', false, 'filename', null,
                      'mime', null, 'width', null, 'height', null, 'focal_x', null, 'focal_y', null, 'default_alt', null,
-                     'public_path', null, 'caption', null, 'credit', null),
+                     'public_path', null, 'caption', null, 'credit', null, 'bytes', null, 'pages', null),
   'read_request: another tenant''s file reads as missing, with no caption or credit');
 
 -- ---------------------------------------------------------------------------
@@ -161,9 +161,9 @@ select is_empty($$ select x from snap_assets where not (x ? 'caption' and x ? 'c
 create temporary table preview_assets on commit drop as
   select x from jsonb_array_elements(api.worker_preview_draft(tests.tenant('labak'), tests.entry('c401')) -> 'assets') as x;
 select is((select array_agg(k order by k) from preview_assets, jsonb_object_keys(x) as k where (x ->> 'id')::uuid = tests.k('4401')),
-  array['archived', 'caption', 'credit', 'default_alt', 'filename', 'focal_x', 'focal_y', 'height', 'id', 'mime',
-        'original_path', 'width'],
-  'preview: an asset keeps its keys and gains exactly caption and credit');
+  array['archived', 'bytes', 'caption', 'credit', 'default_alt', 'filename', 'focal_x', 'focal_y', 'height', 'id', 'mime',
+        'original_path', 'pages', 'width'],
+  'preview: an asset keeps its keys and gains exactly caption and credit, and later bytes and pages');
 select is((select array[x ->> 'caption', x ->> 'credit'] from preview_assets where (x ->> 'id')::uuid = tests.k('4401')),
   array['Kanilsnúðar á bakka', 'Anna Önnudóttir'], 'preview: the caption and credit are the row''s');
 select is((select array[x -> 'caption', x -> 'credit'] from preview_assets where (x ->> 'id')::uuid = tests.k('4402')),
