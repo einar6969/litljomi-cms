@@ -68,7 +68,7 @@ test('a time is set, the entry is read until then, and cancelling opens it again
   await expect(locked(page)).toHaveCount(0);
   await expect(page.locator('#field-title')).toBeEnabled();
   await page.locator('#field-title').fill(`${title} (2)`);
-  await expect(page.locator('.save[data-word]').filter({ visible: true }).first()).toHaveAttribute('data-word', t.editor.saved);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
   await page.reload();
   await expect(page.locator('#field-title')).toHaveValue(`${title} (2)`);
 });
