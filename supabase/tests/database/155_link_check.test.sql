@@ -294,17 +294,27 @@ select tests.ask('20 hours', 'gone', 404);
 select tests.act_as(tests.persona('editor_labak'));
 select results_eq($$ select tenant_id, address, state, last_status, first_failed_at, entry_ids from api.link_list $$,
   $$ values (tests.tenant('labak'), 'https://x.example/', 'broken', 404, now(), array[tests.entry('c551')]) $$, 'its editor');
+select results_eq($$ select tenant_id, last_checked_at from api.link_check_days $$,
+  $$ values (tests.tenant('labak'), now() + interval '20 hours') $$, 'and when its links were last asked (20270104110000_share_card)');
 select is(tests.outcome($$ update cms.link_checks set state = 'works' returning 1 $$), '42501 permission denied for table link_checks', 'who can''t change it');
 select is(tests.outcome($$ delete from cms.link_checks returning 1 $$), '42501 permission denied for table link_checks', 'or delete it');
 select tests.act_as_owner();
 select is(tests.told('editor_demo'), '{}', 'not another tenant''s');
 select is(tests.told('outsider'), '{}', 'nor one with no tenant');
+select is((select reloptions from pg_catalog.pg_class where oid = 'api.link_check_days'::regclass), array['security_invoker=true'], 'the days read as whoever asks');
+select set_eq($$ select r from unnest(array['anon', 'authenticated', 'service_role']) r where has_table_privilege(r, 'api.link_check_days', 'select') $$, array['authenticated'], 'for editors');
+select tests.act_as(tests.persona('editor_demo'));
+select is_empty($$ select 1 from api.link_check_days $$, 'another tenant''s editor hears no day');
+select tests.act_as_owner();
 select is(tests.told('platform_admin', 'aal2'), '{}', 'nor the platform''s admin');
 
 -- ---------------------------------------------------------------------------
 -- 6. Off again.
 delete from cms.feature_switches;
 select is(tests.told('editor_labak'), '{}', 'off: nothing is told, though the row is still there');
+select tests.act_as(tests.persona('editor_labak'));
+select is_empty($$ select 1 from api.link_check_days $$, 'off: nor when they were asked');
+select tests.act_as_owner();
 select is(tests.ask('30 days', 'works', 200), null, 'or asked');
 select tests.act_as_service();
 select is_empty($$ select * from api.worker_begin_link_check() $$, 'or read');

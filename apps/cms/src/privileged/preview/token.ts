@@ -162,7 +162,7 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
 
 const body = z.strictObject({ entryId: canonicalUuid, siteId: canonicalUuid.optional(), path: z.string().max(2048).optional() });
 
-const STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409, draft_invalid: 422, path_unknown: 400 };
+export const MINT_STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409, draft_invalid: 422, path_unknown: 400 };
 
 /** Never cached (§7.5): the token is the editor's and short-lived. */
 const NO_STORE = { 'cache-control': 'private, no-store' };
@@ -198,7 +198,7 @@ export async function handlePreviewTokenRequest(req: Request, deps: () => Promis
   if (!parsed.success) return json(400, { error: 'bad_request' });
   try {
     const result = await mintPreviewToken(await deps(), parsed.data);
-    if (!result.ok) return json(STATUS[result.failure], { error: result.failure, ...(result.fields && { fields: result.fields }), ...(result.pages && { pages: result.pages }) });
+    if (!result.ok) return json(MINT_STATUS[result.failure], { error: result.failure, ...(result.fields && { fields: result.fields }), ...(result.pages && { pages: result.pages }) });
     return json(200, { token: result.token, expiresAt: result.expiresAt, url: result.url });
   } catch (error) {
     // The error carries codes, and the database's own message where a function answered with one: never a

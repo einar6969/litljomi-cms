@@ -213,8 +213,9 @@ select set_eq($$ select p.proname::text, a.grantee::regrole::text from pg_proc p
 select is((select p.provolatile from pg_proc p where p.oid = 'api.editor_mail_due(timestamptz, int)'::regprocedure), 's', 'what is due only reads');
 select lives_ok($$ insert into cms.feature_switches (feature, tenant_id)
                    select f, null from unnest(array['status_by_content', 'retention_expiry', 'housekeeping_off', 'shared_releases',
-                                                    'send_again', 'asset_undo', 'publish_mail', 'help_request', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check']) as f $$,
-  'the six switches of decision 107 are still known, the two of editor mail, those of a chosen time, and the link check''s');
+                                                    'send_again', 'asset_undo', 'publish_mail', 'help_request', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check',
+                                                    'shared_preview', 'share_card']) as f $$,
+  'the six switches of decision 107 are still known, the two of editor mail, those of a chosen time, the link check''s, the shared preview''s and the share card''s');
 delete from cms.feature_switches;
 select is(tests.state($$ insert into cms.feature_switches (feature) values ('editor_mail') $$), '23514', 'any other name is still refused');
 select is_empty($$ select 1 from cms.feature_switches union all select 1 from cms.editor_mails $$, 'the migration leaves both switches off and the record empty');
