@@ -292,9 +292,14 @@ describe('preview endpoint: the overlay (§7.5)', () => {
     const fresh = await newEntry(editor, 'labak', { date: '1999-01-01' });
     const bundle = (await (await get('labak', await token(editor, 'labak', b))).json()) as PreviewBundle;
     expect(bundle.entries.news!.length).toBeGreaterThan(1);
+    // Other suites on the same database leave published rows that no release can hold (without an address), so the
+    // editor's real read, under RLS, is held to what was delivered.
+    const ids = bundle.entries.news!.map((e) => e.id);
+    const api = editor.schema('api');
+    const delivered = { from: (view: string) => ({ select: (columns: string) => (view === 'revision_list' ? api.from(view).select(columns).in('entry_id', ids) : api.from(view).select(columns)) }) };
     for (const [entryId, data] of [[b, saved], [fresh, { date: '1999-01-01' }]] as const) {
       const [row] = await ownerQuery<{ slug: string | null }>('select slug from cms.entries where id = $1', [entryId]);
-      const offered = (await pagesBeside(asApp(editor.schema('api')), tenant, type, { id: entryId, slug: row!.slug, data })) ?? [];
+      const offered = (await pagesBeside(asApp(delivered), tenant, type, { id: entryId, slug: row!.slug, data })) ?? [];
       expect(offered.length).toBeGreaterThan(0);
       const mint = (path: string) => mintPreviewToken({ editor: asApp(editor), admin: admin(), nowSeconds: () => Date.now() / 1000 }, { entryId, siteId: siteIds.labak, path });
       for (const path of offered) expect((await mint(path)).ok, path).toBe(true);

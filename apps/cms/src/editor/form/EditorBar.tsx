@@ -507,11 +507,12 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
           <span className="bar-back-label">{back.label}</span>
           <LinkPending />
         </Link>
-        {here?.line}
         <span className="bar-name" aria-hidden={scrolled || scope ? undefined : true}>
           {scope && scrolled ? <span className="bar-of">{scope.workspace}</span> : null}
           <span className="bar-title">{scope ? scope.name : scrolled || back.home ? title : back.label}</span>
         </span>
+        {/* Not between the way back and the name: the styles go by the two being side by side. */}
+        {here?.line}
         <div className="bar-side">
           <div className="bar-pub">
             <span className="bar-status">
