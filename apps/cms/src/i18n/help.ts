@@ -170,7 +170,7 @@ const tasks: Record<HelpTopic, HelpTask> = {
   'photo-requests': {
     title: '{photoRequests.title}',
     lines: [
-      { when: 'asksForPhotos', text: 'Með „{photoRequests.ask}“ býrðu til tengil fyrir þá sem eiga myndir en hafa ekki aðgang að vefstjórninni. Hægt er að senda allt að 40 myndir með hverjum tengli, til og með síðasta degi eða þangað til þú velur „{photoRequests.close}“.' },
+      { when: 'asksForPhotos', text: 'Með „{photoRequests.ask}“ býrðu til hlekk fyrir þá sem eiga myndir en hafa ekki aðgang að vefstjórninni. Hægt er að senda allt að 40 myndir með hverjum hlekk, til og með síðasta degi eða þangað til þú velur „{photoRequests.close}“.' },
       { when: 'asksForPhotos', text: 'Aðsendar myndir eru undir „{photoRequests.title}“ þangað til þú velur „{photoRequests.take}“ eða „{photoRequests.decline}“. Þær sem enn bíða 30 dögum eftir að beiðninni lauk eyðast sjálfkrafa.' },
       { when: 'asksForPhotos', text: 'Ef aðsend mynd gæti verið ólögleg skaltu hvorki taka hana í safnið né hafna henni, því mynd sem er hafnað eyðist strax. Hafðu samband við Litljóma í {email}.' },
     ],
