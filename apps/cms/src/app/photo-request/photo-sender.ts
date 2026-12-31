@@ -225,7 +225,12 @@ export class PhotoSender {
   private stop(reason: 'ended' | 'full'): PhotoReason {
     if (reason === 'ended') this.ended = true;
     this.free = 0;
-    for (const entry of this.entries) if (entry.state === 'waiting' && (reason === 'ended' || entry.place === null)) Object.assign(entry, { state: 'failed', reason });
+    for (const entry of this.entries) {
+      // One that was put by an earlier attempt may be with the editors: with the link ended, nothing says.
+      const why: PhotoReason = reason === 'ended' && entry.there ? 'unsure' : reason;
+      if (entry.state === 'waiting' && (reason === 'ended' || entry.place === null)) Object.assign(entry, { state: 'failed', reason: why });
+      else if (reason === 'ended' && entry.state === 'failed' && entry.reason === 'connection' && entry.there) entry.reason = 'unsure';
+    }
     this.changed();
     return reason;
   }

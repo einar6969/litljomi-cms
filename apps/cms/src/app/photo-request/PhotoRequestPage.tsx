@@ -41,7 +41,9 @@ export function PhotoRequestPage({ request = post, put = putPhoto, pause = wait 
       const answer = await request('open', { key: of });
       // Another address was opened in this tab meanwhile.
       if (window.location.hash.slice(1) !== of) return;
-      if (answer.status === 200) setSeen({ at: 'open', asked: answer.body as PhotoRequestInfo });
+      // A 200 whose body could not be read (the time ran out as it came) is no answer.
+      if (answer.status === 200 && answer.body !== null && typeof answer.body === 'object') setSeen({ at: 'open', asked: answer.body as PhotoRequestInfo });
+      else if (answer.status === 200) setSeen({ at: 'failed' });
       else setSeen({ at: errorOf(answer) === 'ended' ? 'ended' : 'failed' });
     },
     [request],

@@ -89,6 +89,12 @@ describe('what is asked', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('takes a 200 whose body could not be read for no answer', async () => {
+    request.mockResolvedValueOnce({ status: 200, body: null });
+    await show();
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(s.failed);
+  });
+
   it('can be read again when it could not be', async () => {
     request.mockResolvedValueOnce({ status: 0, body: null });
     await show();

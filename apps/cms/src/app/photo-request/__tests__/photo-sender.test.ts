@@ -282,6 +282,16 @@ describe('several photos', () => {
     expect(s.line(2)).toMatchObject({ state: 'failed', reason: 'ended', again: false });
   });
 
+  it('say the same of one that was put, failed for want of an answer, and stands so when the link ends', async () => {
+    const s = sender({ places: [place(1), no(404, 'ended')], arrivals: [LOST, LOST] });
+    await s.send();
+    expect(s.line()).toMatchObject({ state: 'failed', reason: 'connection' });
+    await s.send();
+    expect(s.view().ended).toBe(true);
+    expect(s.line(0)).toMatchObject({ state: 'failed', reason: 'unsure', again: false });
+    expect(s.line(1)).toMatchObject({ state: 'failed', reason: 'ended', again: false });
+  });
+
   it('say how much of each has been sent', async () => {
     const seen: number[] = [];
     const queue = new PhotoSender(KEY, 40, {
