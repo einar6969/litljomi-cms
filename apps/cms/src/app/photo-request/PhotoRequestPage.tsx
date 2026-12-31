@@ -242,7 +242,8 @@ function Send({ heading, linkKey, asked, request, put, pause }: { heading: RefOb
 /** How far it has come; at the end, how many arrived, and how many did not. */
 function saidOf({ lines, busy }: SenderView): string {
   const arrived = lines.filter((line) => line.state === 'arrived').length;
-  const failed = lines.filter((line) => line.state === 'failed').length;
+  // One whose fate isn't known is in neither count: its own line says so.
+  const failed = lines.filter((line) => line.state === 'failed' && line.reason !== 'unsure').length;
   if (busy) return s.running.replace('{done}', String(arrived)).replace('{total}', String(lines.length - failed));
   return [arrived > 0 ? counted(arrived, s.arrivedAll) : '', failed > 0 ? counted(failed, s.failedSome) : ''].filter(Boolean).join(' ');
 }

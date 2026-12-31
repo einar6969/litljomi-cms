@@ -273,6 +273,15 @@ describe('several photos', () => {
     }
   });
 
+  it('say that it is not known what became of a photo that was there when the link ended, and never that it was not sent', async () => {
+    const s = sender({ arrivals: [no(404, 'ended')] });
+    await s.send([photo(), photo(), photo()]);
+    expect(s.view().ended).toBe(true);
+    // The first was put, and its answer was that the link has ended; the last never had a place, and was not sent.
+    expect(s.line(0)).toMatchObject({ state: 'failed', reason: 'unsure', again: false });
+    expect(s.line(2)).toMatchObject({ state: 'failed', reason: 'ended', again: false });
+  });
+
   it('say how much of each has been sent', async () => {
     const seen: number[] = [];
     const queue = new PhotoSender(KEY, 40, {

@@ -2,7 +2,8 @@ import { errorOf, type LinkAnswer } from '@/lib/link-fetch';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, type PhotoArrival, type PhotoPlace } from '@/lib/photo-request';
 
 /** Why a photo was not taken. `refused`: the server doesn't say why a second time. `connection`: no answer, or none that says anything else; it can be tried again. */
-export type PhotoReason = 'type' | 'size' | 'unreadable' | 'refused' | 'full' | 'ended' | 'connection';
+/** `unsure`: the file was there when the link ended, before the server had said what became of it, and a link that has ended says nothing more. */
+export type PhotoReason = 'type' | 'size' | 'unreadable' | 'refused' | 'full' | 'ended' | 'unsure' | 'connection';
 export type PhotoState = 'waiting' | 'sending' | 'checking' | 'arrived' | 'failed';
 
 export type PhotoLine = { readonly key: number; readonly name: string; readonly state: PhotoState; /** Of the file, in per cent. */ readonly progress: number; readonly reason: PhotoReason | null; /** „Reyna aftur“ is worth pressing. */ readonly again: boolean };
@@ -187,7 +188,10 @@ export class PhotoSender {
       }
       this.show(entry, 'checking');
       const answer = await this.deps.post('arrived', { key: this.linkKey, place: entry.place });
-      if (errorOf(answer) === 'ended') return this.stop('ended');
+      if (errorOf(answer) === 'ended') {
+        this.stop('ended');
+        return entry.there ? 'unsure' : 'ended';
+      }
       const said = answer.status === 200 ? (answer.body as PhotoArrival | null) : null;
       switch (said?.result) {
         case 'received':
@@ -214,7 +218,7 @@ export class PhotoSender {
           await this.deps.wait(PAUSE_MS);
       }
     }
-    return this.ended ? 'ended' : 'connection';
+    return this.ended ? (entry.there ? 'unsure' : 'ended') : 'connection';
   }
 
   /** The link has ended, or has no place left: nothing that has none gets one. */

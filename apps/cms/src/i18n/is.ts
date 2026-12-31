@@ -1850,6 +1850,8 @@ export const is = {
         refused: 'Ekki er hægt að taka við þessari mynd.',
         full: 'Komst ekki að. Beiðnin er full.',
         ended: 'Var ekki send. Hlekkurinn er ekki lengur virkur.',
+        // It was sent, and the link ended before the server said whether it was let in.
+        unsure: 'Óvíst er hvort myndin komst til skila. Hlekkurinn er ekki lengur virkur.',
         connection: 'Ekki tókst að senda myndina.',
       },
     },
