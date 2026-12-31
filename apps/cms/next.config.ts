@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
-import { CMS_PAGES_SOURCE, SHARED_PREVIEW_HEADERS, STATIC_SECURITY_HEADERS } from './src/lib/security-headers';
+import { CMS_PAGES_SOURCE, LINK_PAGE_HEADERS, STATIC_SECURITY_HEADERS } from './src/lib/security-headers';
+import { PHOTO_REQUEST_PATH } from './src/lib/photo-request';
 import { SHARED_PREVIEW_PATH } from './src/lib/shared-preview';
 
 const nextConfig: NextConfig = {
@@ -13,7 +14,8 @@ const nextConfig: NextConfig = {
   // Of two that name the same header the later one stands.
   headers: async () => [
     { source: CMS_PAGES_SOURCE, headers: STATIC_SECURITY_HEADERS },
-    { source: SHARED_PREVIEW_PATH, headers: SHARED_PREVIEW_HEADERS },
+    { source: SHARED_PREVIEW_PATH, headers: LINK_PAGE_HEADERS },
+    { source: PHOTO_REQUEST_PATH, headers: LINK_PAGE_HEADERS },
   ],
   // „Tölfræði“'s first address, kept for bookmarks and links: the page itself only, its `?dagar=`
   // passed on as Next.js passes every query. Checked before the proxy, it only changes the address

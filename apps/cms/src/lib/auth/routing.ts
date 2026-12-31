@@ -1,15 +1,16 @@
 // Pure routing rules of sign-in, shared by the proxy and the links' confirm action.
+import { PHOTO_REQUEST_PATH } from '../photo-request';
 import { SHARED_PREVIEW_PATH } from '../shared-preview';
 
 /** The page where the browser refreshes an expired session and goes back (R7; app/auth/refresh). */
 export const REFRESH_PATH = '/auth/refresh';
 
 /**
- * The pages that use no session: the sign-in page, its "Gleymt lykilorð?" form, the refresh page, and a
- * shared preview's, whose key is in the address's fragment, where no server sees it (§7.5): a redirect
- * could lose it.
+ * The pages that use no session: the sign-in page, its "Gleymt lykilorð?" form, the refresh page, and the
+ * two whose key is in the address's fragment, where no server sees it: a shared preview's (§7.5) and a
+ * photo request's (§8.1). A redirect could lose it.
  */
-const SESSIONLESS_PAGES = new Set(['/login', '/login/forgot', REFRESH_PATH, SHARED_PREVIEW_PATH]);
+const SESSIONLESS_PAGES = new Set(['/login', '/login/forgot', REFRESH_PATH, SHARED_PREVIEW_PATH, PHOTO_REQUEST_PATH]);
 
 /**
  * The paths reachable without a session: the pages that use none, and the links' confirm page.

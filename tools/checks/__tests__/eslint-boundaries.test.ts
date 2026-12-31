@@ -594,6 +594,32 @@ describe('shared preview exceptions', () => {
   });
 });
 
+// The photo request (spec §8.1; decision 120): the sender's three routes import the sender's entry, the editor's actions the
+// tray's, and neither the other's or anything else of privileged/.
+describe('photo request exceptions', () => {
+  const ROUTES = ['open', 'place', 'arrived'].map((act) => `apps/cms/src/app/api/photo-request/${act}/route.ts`);
+  const ACTIONS = 'apps/cms/src/app/(editor)/t/[tenant]/photo-actions.ts';
+  const SENDER = `import { photoRequestOpen } from '@/privileged/inbox/sender-route'`;
+  const TRAY = `import { takePhotoAsEditor } from '@/privileged/inbox/tray-route'`;
+  it('lets each import its own entry, and not the other', async () => {
+    for (const route of ROUTES) expect([await ruleIds(route, SENDER), await ruleIds(route, TRAY)]).toEqual([[], [IMPORT]]);
+    expect([await ruleIds(ACTIONS, TRAY), await ruleIds(ACTIONS, SENDER)]).toEqual([[], [IMPORT]]);
+  });
+  it.each([
+    [`import { createAdminClient } from '@/privileged/admin-client'`, IMPORT],
+    [`import { placePhoto } from '@/privileged/inbox/sender'`, IMPORT],
+    [`import { x } from '@/privileged/inbox/sender-route/../tray'`, IMPORT],
+    [`import { x } from '@/privileged/inbox/tray-route/../../admin-client'`, IMPORT],
+    [`import('@/privileged/inbox/judging')`, RESTRICTED_SYNTAX],
+    [`const k = process.env.SUPABASE_SECRET_KEY`, RESTRICTED_SYNTAX],
+  ])('still forbids %s', async (code, ruleId) => {
+    for (const path of [ROUTES[0]!, ACTIONS]) expect(await ruleIds(path, code)).toEqual([ruleId]);
+  });
+  it.each(['apps/cms/src/app/api/photo-request/other/route.ts', 'apps/cms/src/app/photo-request/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/asset-actions.ts'])('does not cover %s', async (path) => {
+    expect([await ruleIds(path, SENDER), await ruleIds(path, TRAY)]).toEqual([[IMPORT], [IMPORT]]);
+  });
+});
+
 // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 3): the trash's server actions may import their entry,
 // privileged/trash/purge-route, and nothing else from privileged/; the other rules still apply.
 describe('trash actions exception', () => {

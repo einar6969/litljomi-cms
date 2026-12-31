@@ -54,6 +54,17 @@ const SHARE_ONLY_MESSAGE = 'The share actions may import only privileged/preview
 const privilegedExceptSharePaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/share-route(\\.ts)?$))`, message: SHARE_ONLY_MESSAGE },
 ];
+// The photo request (decision 120): the three routes of the sender's page import `privileged/inbox/sender-route`, where the
+// link's key is what gives access, and the editor's actions `privileged/inbox/tray-route`, which asks the editor's
+// session; neither the other's.
+const PHOTO_REQUEST_ONLY_MESSAGE = 'The photo request routes may import only privileged/inbox/sender-route from privileged/.';
+const privilegedExceptPhotoRequestPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!inbox/sender-route(\\.ts)?$))`, message: PHOTO_REQUEST_ONLY_MESSAGE },
+];
+const PHOTO_TRAY_ONLY_MESSAGE = 'The photo actions may import only privileged/inbox/tray-route from privileged/.';
+const privilegedExceptPhotoTrayPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!inbox/tray-route(\\.ts)?$))`, message: PHOTO_TRAY_ONLY_MESSAGE },
+];
 // H2: the trash's server actions import their entry, `privileged/trash/purge-route`, under the same
 // rules (docs-1.0:docs/plans/2026-12-03-trash.md section 3).
 const TRASH_ONLY_MESSAGE = 'The trash actions may import only privileged/trash/purge-route from privileged/.';
@@ -236,6 +247,8 @@ const privilegedExceptShareCard = boundary(privilegedExceptShareCardPaths);
 const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpointPaths);
 const privilegedExceptSharedPreview = boundary(privilegedExceptSharedPreviewPaths);
 const privilegedExceptShare = boundary(privilegedExceptSharePaths);
+const privilegedExceptPhotoRequest = boundary(privilegedExceptPhotoRequestPaths);
+const privilegedExceptPhotoTray = boundary(privilegedExceptPhotoTrayPaths);
 const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
 const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
 const privilegedExceptPublishers = boundary(privilegedExceptPublishersPaths);
@@ -341,6 +354,15 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/share-actions.ts'],
     rules: rulesOf(secret, privilegedExceptShare, modules, supabase, integrationTests),
+  },
+  // The photo request (§8.1): the sender's three routes, and the editor's actions, each their own entry.
+  {
+    files: ['open', 'place', 'arrived'].map((act) => `apps/cms/src/app/api/photo-request/${act}/route.ts`),
+    rules: rulesOf(secret, privilegedExceptPhotoRequest, modules, supabase, integrationTests),
+  },
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/photo-actions.ts'],
+    rules: rulesOf(secret, privilegedExceptPhotoTray, modules, supabase, integrationTests),
   },
   // H2: the trash's server actions may import their entry from privileged/ (the purge, service
   // role only). The brackets are escaped, as above.

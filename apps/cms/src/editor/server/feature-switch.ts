@@ -8,10 +8,11 @@ import type { SupabaseClient } from '@/lib/supabase/types';
  * a set time to leave the site (20270102100000_timed_withdrawal.sql; decision 113, point 1), and
  * `scheduled_publishing`, one to be published at (20270103100000_timed_publication.sql; the same point), and `link_check`,
  * the weekly link check (20270103110000_link_check.sql; ST-03), `shared_preview`, „Deila forskoðun“
- * (20270104100000_shared_preview.sql; PP-01), and `share_card`, „Svona birtist færslan“
- * (20270104110000_share_card.sql; ST-01).
+ * (20270104100000_shared_preview.sql; PP-01), `share_card`, „Svona birtist færslan“
+ * (20270104110000_share_card.sql; ST-01), and `photo_request`, the photo request link
+ * (20270105100000_photo_request.sql; MD-10).
  */
-export type Feature = 'shared_releases' | 'send_again' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal' | 'scheduled_publishing' | 'link_check' | 'shared_preview' | 'share_card';
+export type Feature = 'shared_releases' | 'send_again' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal' | 'scheduled_publishing' | 'link_check' | 'shared_preview' | 'share_card' | 'photo_request';
 
 /**
  * Whether a feature is on for the tenant, asked with the editor's own session through

@@ -1327,7 +1327,7 @@ done 3< files/list
 echo "PASSED: $n files, $(du -sh files | cut -f1)"
 ```
 
-**Verify:** it ends with `PASSED`. (`LEFT OUT` names a file with a name that no file of the library can have. It is not fetched or put back, counts as one in `compare.sql`'s `file_rows`, and should be looked into.) `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
+**Verify:** it ends with `PASSED`. (`LEFT OUT` names a file with a name that no file of the library can have. It is not fetched or put back, counts as one in `compare.sql`'s `file_rows`, and should be looked into. One in `media-inbox` is a photo somebody sent on a request's link that no editor had taken: that is expected, and it is lost.) `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
 
 - **`missing` names something, or `sees_all_rows` is false:** a statement will fail after the restore, when it matters. Stop and ask.
 - **`running` above 0:** a request was waiting, perhaps a withdrawal, or a worker was cut off. `vercel project resume vefstjorn`, wait 10 minutes for the sweep to settle it, and go back to step 1.
@@ -2408,7 +2408,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last seven, the five of Phase V and the two of decision 113.3, are on for `demo` alone** (since 2026-12-30). What is on now: the query below, and [status.md](status.md). Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing`, `link_check` and `shared_preview` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. No client's site has been tried: after turning one on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last seven, the five of Phase V and the two of decision 113.3, are on for `demo` alone** (since 2026-12-30). What is on now: the query below, and [status.md](status.md). Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing`, `link_check`, `shared_preview` and `photo_request` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. No client's site has been tried: after turning one on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2425,6 +2425,7 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
 | `shared_preview` | „Deila forskoðun…“ in an entry's „Meira“: a link to one version of a draft, for somebody without an account, and their answers on the entry (architecture §7.5). **Only for a tenant whose site runs SDK 0.5.2** | Every link stops working at once, and the entry shows neither link nor answers. Nothing is deleted: turned on again, the answers show, and a link still within its seven days works. See "Shared previews" |
 | `share_card` | „Svona birtist færslan“ in an entry's „Meira“, where the site shows the type: the server reads the site's preview page and shows the shared link and the search result (architecture §7.5) | Not offered, and the route refuses (`feature_off`) |
+| `photo_request` | The photo request link: an editor asks for photos, somebody without an account sends them, and they wait in a tray until an editor takes or declines them (architecture §8.1). **For no client before decision 120.9 is answered** | Every link stops working at once, and requests and photos are shown to nobody, taken by nobody and declined by nobody. **Nothing is deleted by it, and what waits still goes when its time comes.** Turned on again before that, what is left shows and a link within its days works. See "Photo requests" |
 
 What is on, read-only:
 
@@ -2730,3 +2731,33 @@ One long past `ends_at` means that the sweep's step fails (`shared_previews`, in
 **To end links:** an editor closes one („Loka hlekknum“). All of a tenant's at once: take its switch back, `delete from cms.feature_switches where feature = 'shared_preview' and tenant_id = (select id from cms.tenants where slug = '<slug>');`, which stops them at the next request and is undone by the statement above. To end them for good is Einar's word on the exact statement: `update cms.shared_previews set closed_at = now() where closed_at is null and tenant_id = (select id from cms.tenants where slug = '<slug>');`. It deletes the frozen copies, and links without an answer with them.
 
 **Rolling the code back past this release while a link is open:** its page is gone and a preview made from it is refused. Nothing needs to be done first.
+
+### Photo requests: the switch, and ending what is open
+
+**HOSTED: Einar's word first, for each tenant. For no client before decision 120.9 is answered:** what unfinished uploads can do to the project's storage and availability on the hosted service is to be known and written down first, and `demo` is where that is found out. Each client is told when its switch goes on (decision 120.8).
+
+`demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'photo_request', id from cms.tenants where slug = 'demo';
+```
+
+**Verify:** the query under the table in section 12 lists the row.
+
+What there is, read-only (counts and times, no name and no text):
+
+```sql
+select t.slug, r.id, r.made_at, r.ends_at, r.closed_at, count(p.id) as places, count(*) filter (where p.state = 'reserved') as reserved, count(*) filter (where p.state = 'waiting') as waiting from cms.photo_requests r join cms.tenants t on t.id = r.tenant_id left join cms.photo_request_places p on p.tenant_id = r.tenant_id and p.request_id = r.id group by 1, 2, 3, 4, 5 order by r.ends_at;
+```
+
+What is in the bucket, and what of it no place names, which is 0 but for the minute until the next sweep:
+
+```sql
+select count(*) as files, pg_size_pretty(sum((o.metadata ->> 'size')::bigint)) as size, count(*) filter (where not exists (select 1 from cms.photo_request_places p where p.path = o.name and p.state <> 'settled')) as unnamed from storage.objects o where o.bucket_id = 'media-inbox';
+```
+
+A request long past `ends_at` and not closed, or `unnamed` that stays above 0, means that the sweep's step fails (`photo_requests`, in the alerts and the server log). No such link opens meanwhile, and no such file is shown.
+
+**To end links:** an editor closes one. All of a tenant's at once: take its switch back, `delete from cms.feature_switches where feature = 'photo_request' and tenant_id = (select id from cms.tenants where slug = '<slug>');`, which stops them at the next request and is undone by the statement above. An address for one file that was given before that can still be used for two hours; what comes on it is shown to nobody and, once its place is settled, is deleted by the sweep. To end them for good is Einar's word on the exact statement: `update cms.photo_requests set closed_at = now() where closed_at is null and tenant_id = (select id from cms.tenants where slug = '<slug>');`. What waits then goes after 30 days.
+
+**Rolling the code back past this release** leaves the requests, the photos and the bucket as they are: the earlier code's sweep doesn't tend them, so nothing is deleted until the code is back. If it won't be within days, ask Einar: the sender has been told when a photo is deleted (architecture §8.3).

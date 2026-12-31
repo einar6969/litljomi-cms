@@ -167,7 +167,7 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // and never a row for all tenants.
   async 'set-switch'(arg = '') {
     const [slug, feature, state] = arg.split(':');
-    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check', 'shared_preview', 'share_card'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal|scheduled_publishing|link_check|shared_preview|share_card>:<on|off>');
+    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check', 'shared_preview', 'share_card', 'photo_request'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal|scheduled_publishing|link_check|shared_preview|share_card|photo_request>:<on|off>');
     const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     if (!tenant) throw new Error(`no tenant ${slug}`);
     await ownerQuery('delete from cms.feature_switches where tenant_id = $1 and feature = $2', [tenant.id, feature]);
