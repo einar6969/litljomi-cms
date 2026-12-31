@@ -7,7 +7,7 @@ import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeLinks, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
+import { ageFileChange, arrangeLinks, arrangeWorkspace, clearPhotoRequests, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
@@ -210,16 +210,26 @@ test('content on demo', async ({ page }) => {
   const photos = () => ({ gallery: [assets[0]!, assets[1]!].map((asset, i) => ({ _key: `p${i}`, value: { _ref: asset.id, _kind: 'asset', alt: i ? 'Salurinn séður frá sviðinu' : 'Kórinn á sviðinu' } })) });
   // „Deila forskoðun“ (PP-01): the key is made here, as the server makes it.
   await setSwitch('demo', 'shared_preview', true);
-  const keyed = () => {
+  const keyed = (page = '/shared-preview') => {
     const key = randomBytes(32).toString('base64url');
-    return { hash: createHash('sha256').update(key).digest('hex'), path: `/shared-preview#${key}` };
+    return { hash: createHash('sha256').update(key).digest('hex'), path: `${page}#${key}` };
   };
   const [link, ended] = [keyed(), keyed()];
   const shared = await event('deilt', 'Þorláksmessutónleikar', { location: 'Harpa' });
   const share = (hash: string) => rpc('share_preview', { p_entry_id: shared, p_expected_version: 2, p_question: 'Er dagsetningin rétt og er staðurinn réttur?', p_key_hash: hash });
   await share(ended.hash);
   await share(link.hash);
+  // MD-10: three requests for photos, the keys made here as above; what was sent comes by the sender's own page, at the end.
+  await clearPhotoRequests('demo');
+  await setSwitch('demo', 'photo_request', true);
+  const [door, garden, hall] = [keyed('/photo-request'), keyed('/photo-request'), keyed('/photo-request')];
+  const ask = (hash: string, asked: string, over: object = {}) => rpc('open_photo_request', { p_tenant_id: tenant!.id, p_asked: asked, p_last_day: null, p_shape: null, p_min_width: null, p_min_height: null, p_key_hash: hash, ...over });
+  await ask(door.hash, 'Þrjár myndir af inngangi hússins, helst í dagsbirtu og án bíla.', { p_shape: 'landscape', p_min_width: 1000, p_min_height: 700 });
+  await ask(garden.hash, 'Myndir frá garðveislunni í sumar', { p_last_day: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) });
+  const closedRequest = await ask(hall.hash, 'Myndir af salnum eftir breytingar');
   const ids: LookDemoIds = {
+    askedAt: door.path,
+    askedClosedAt: hall.path,
     share: await event('deila', 'Þrettándabrenna', { location: 'Harpa' }),
     shared,
     sharedAt: link.path,
@@ -253,6 +263,19 @@ test('content on demo', async ({ page }) => {
     await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
   }
   await rpc('save_draft', { p_entry_id: shared, p_expected_version: 2, p_data: { title: 'Þorláksmessutónleikar', startDate: '2027-05-11', location: 'Harpa' }, p_schema_version: 1, p_title: 'Þorláksmessutónleikar', p_sort_at: null, p_preview_detail: null });
+  const small = await sharp(await picture(4, run)).resize(600, 450).jpeg().toBuffer();
+  const tall = await sharp(await picture(5, run)).resize(1000, 1400, { fit: 'cover' }).jpeg().toBuffer();
+  for (const [path, name, files] of [
+    [door.path, 'Jóna Jónsdóttir', [['inngangur-ad-framan.jpg', await picture(0, run)], ['IMG_2041.jpg', small], ['Inngangurinn séður frá bílastæðinu við aðalgötuna.jpg', tall], ['IMG_2043.jpg', await picture(6, run)]]],
+    [hall.path, 'Páll Pálsson', [['salur.jpg', await picture(2, run)]]],
+  ] as const) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await page.getByLabel(t.photoRequests.sender.name).fill(name);
+    await page.getByTestId('photo-chooser').setInputFiles(files.map(([file, buffer]) => ({ name: file, mimeType: 'image/jpeg', buffer })));
+    await expect(page.locator('[data-testid="photo-line"][data-state="arrived"]')).toHaveCount(files.length, { timeout: 30_000 });
+  }
+  await rpc('close_photo_request', { p_request_id: closedRequest });
   // ST-01: „Svona birtist færslan“ in an event's „Meira“.
   await setSwitch('demo', 'share_card', true);
 

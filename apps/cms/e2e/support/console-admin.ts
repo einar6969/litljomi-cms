@@ -55,6 +55,9 @@ export const arrangeLinks = (slug: string, links: { address: string; state: 'bro
 /** Removes a tenant's record of requests for help, so that a spec starts within the limits (five an hour for an editor). */
 export const clearHelpRequests = (slug: string) => run<{ cleared: number }>('clear-help-requests', slug);
 
+/** Removes a tenant's photo requests and what waits in them, so that a spec starts with none of the ten a tenant may have. */
+export const clearPhotoRequests = (slug: string) => run<{ cleared: number }>('clear-photo-requests', slug);
+
 /** Stage 6's pictures: the workspace tenant's site and both switches, on or off (e2e/look). */
 export const lookStage6 = (on: boolean) => run<{ on: boolean }>('look-stage6', on ? 'on' : 'off');
 
