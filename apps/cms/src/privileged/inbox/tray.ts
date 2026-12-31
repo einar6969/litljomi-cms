@@ -125,6 +125,8 @@ export async function takePhoto(deps: TrayDeps, tenant: MyTenant, placeId: strin
     // `error` too: an earlier attempt that was cut short has registered it, and the database knows.
     const settled = await finish(true);
     if (settled.error) return await giveBack(registered.ok ? authOrError(settled) : 'error');
+    // False: the claim is no longer this attempt's, so the place is another's to settle, and its file is not this one's to delete.
+    if (settled.data !== true) return refused('busy');
     await removeFromInbox(admin, claim.path);
     return { ok: true, assetId: placeId, defaultAlt: registered.ok ? registered.defaultAlt : null };
   } catch (error) {

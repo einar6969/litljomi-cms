@@ -147,6 +147,11 @@ describe('taking', () => {
     expect(finishes().map((args) => (args as { p_taken: boolean }).p_taken)).toEqual([true, false]);
     expect(did()).not.toContain('admin remove');
   });
+  it('whose claim was another\'s by the time it settled deletes nothing and does not say that it was taken', async () => {
+    rpcs.finish_photo = { data: false };
+    expect(await takePhoto(deps, TENANT, PLACE)).toEqual({ ok: false, code: 'busy' });
+    expect(did()).not.toContain('admin remove');
+  });
   it('that has gone on for so long that its claim may be another\'s puts nothing in the library', async () => {
     const start = Date.now();
     vi.spyOn(Date, 'now').mockReturnValueOnce(start).mockReturnValue(start + 240_001);

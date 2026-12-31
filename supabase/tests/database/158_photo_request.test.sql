@@ -397,6 +397,8 @@ select is(tests.reserve('a', (select id from one)) ->> 'result', 'there', 'and g
 rollback to judging;
 select is(tests.verdict((select id from one), 1, false), 'refused', 'or it is refused');
 select is(tests.state((select id from one)), 'settled refused', 'and settled');
+select is(tests.verdict((select id from one), 1, false), 'refused', 'a judging that comes after it says the same');
+select is(tests.verdict((select id from one), 2, false), 'refused', 'whatever its claim');
 select is((select num_nonnulls(file_name, sender_name, mime, sha256, judging_until) from cms.photo_request_places), 0, 'with neither name');
 select is(tests.judge((select id from one), 'a') ->> 'result', 'refused', 'the page is told so again');
 select is(tests.reserve('a', (select id from one)) ->> 'result', 'gone', 'the place is used');
@@ -412,10 +414,10 @@ select is(tests.judge((select id from one), 'a') ->> 'result', 'gone', 'and neve
 select is(tests.judge((select id from one)) ->> 'result', 'gone', 'for the sweep either');
 rollback to judging;
 select tests.close('a');
-select is(tests.verdict((select id from one), 1), 'late', 'the request was closed meanwhile');
+select is(tests.verdict((select id from one), 1), 'ended', 'the request was closed meanwhile, and the link is not open');
 rollback to judging;
 select tests.pass('15 days');
-select is(tests.verdict((select id from one), 1), 'late', 'its days ran out meanwhile, before the sweep has been');
+select is(tests.verdict((select id from one), 1), 'ended', 'its days ran out meanwhile, before the sweep has been');
 select is(tests.judge((select id from one)) ->> 'result', 'gone', 'and the sweep judges nothing after them');
 rollback to judging;
 select tests.act_as_service();
