@@ -129,6 +129,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [117](#117) | Phase V, release 1: increment 8, people and the start page, with the preview of an unfinished draft; who is named, what is stored and what it may never become; the programme's order in five releases | Active | Amends 94.4, 94.5, 102.4, 111.6 and 111.7 on who is named and how, and architecture §4.4, §4.5, §4.6, §7.5 and §8.3, each when built (113.11) |
 | [118](#118) | Phase V, releases 2 to 5: carried out in Einar's absence, on one authorization | Active | Authorizes the releases that 117.9 left waiting. Its points are the session's reading, which he hasn't seen |
 | [119](#119) | An outside reader of a shared draft, what they type, and the server asking addresses that editors typed | Active | Settles §8.1 and §8.3 for PP-01 and ST-03. Excepts three cases from 113.2's "never silently display published content". Changes a Guarantee of §7.5: what a preview's answer holds (point 6) |
+| [120](#120) | A photo request link: somebody without an account sends photos into a bucket of their own; nothing of ours decodes one before an editor has taken it; the tray's pictures are the editor's browser's to draw; image transformations stay off | Active | Settles §8.1 and §8.3 for MD-10, which 119 left open. Changes Guarantees in architecture §4.3, §4.5, §4.6, §5.6, §8.1, §8.3 and §8.5, each when built (113.11). No client gets the switch before point 9 is answered |
 
 ## The decisions
 
@@ -1351,6 +1352,29 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 120
+
+*Active. Settles what 119 left open for the photo request (MD-10). Changes Guarantees in the architecture's §4.3, §4.5, §4.6, §5.6, §8.1, §8.3 and §8.5, each amended when built (113.11). The points are the session's wording.*
+
+120. **Somebody without an account may send photos, and nothing of ours decodes one before an editor has taken it (Einar, 2026-12-31).** He was given the design of the photo request link (`docs/plans/photo-request.md`, deleted when the release closed: its content is in the architecture), read again against the code of that day, and its four questions with a recommendation each. The design's own condition, that a stranger's file be judged in a process without the secret key, was withdrawn by the session: the key is a variable of the whole deployment, and a process beside it is no boundary against code that runs. Supabase's image transformations were recommended in its place for the tray's pictures, and then found unsuitable (point 4), so three other ways were put to him. Verbatim, from three messages:
+
+    "I agree with the revised direction and favor Supabase's managed image transformations over a custom isolation mechanism." "I approve the proposed limits and the general approach to all four decisions, subject to the practical security trials succeeding. If managed transformations prove unsuitable, let's discuss the alternatives rather than automatically adopting the privileged decoding fallback." "I'm also happy to proceed toward formal Phase V closure, provided all remaining verification gaps, defects and client rollout requirements are durably recorded in the appropriate documents."
+
+    Then, on the three ways: "I approve option A. Keep image transformations off and preserve the existing spend cap." "Lazy-loading the originals seems perfectly reasonable given our expected usage. Let's assess the actual experience before introducing any additional image-processing mechanisms." "Regarding unfinished resumable uploads, I'd like the remaining uncertainty about storage consumption and availability risks addressed before client activation."
+
+    What this settles:
+    1. **A new kind of sender.** Somebody who holds a request's link, and has no account, may put photos into a bucket of their own, `media-inbox`, which has no policy: written through signed addresses the server makes, and read by the privileged zone alone (§5.6, §8.1).
+    2. **Nothing of ours decodes a file before an editor has taken it.** Our own code reads its structure, and no image library is given it. The tray's pictures are drawn by the editor's browser, from addresses the server signs for a few minutes, for files that have passed that reading. This is option A, and it gives up one line of the proposal: that an original's bytes never reach an editor's browser from the tray.
+    3. **A file an editor has taken is read as every upload is,** by the image library, in processes that hold the secret key. Moving those reads out is not part of this.
+    4. **Image transformations stay off, and the spend cap stays on.** The setting is the whole project's: on, anybody can have any public image resized through a public address, and with the cap on an allowance that is used up can restrict the organisation.
+    5. **No other image processing is added** for the tray (a smaller picture made by the sender's page, say) before the experience of loading originals has been assessed.
+    6. **The limits:** 40 files to a request, ten requests to a site, 14 days and 30 at most, 30 days in the tray after a request is over; 20 MB to a file; JPEG, PNG and WebP.
+    7. **The words to the sender** are one text for every site, with the site's name in it. His sentence: „Myndum sem ekki eru teknar í myndasafnið er eytt innan 30 daga frá lokun beiðninnar.“
+    8. **Strangers' material in the project:** no mechanism is added for it. Each client is told when its switch goes on, and „Hjálp“ says what to do with something that may be unlawful: not to decline it, and to get in touch.
+    9. **Unfinished resumable uploads.** A signed address can begin any number of them, and their parts are in no row (tried on a local stack). **`photo_request` is turned on for no client before what such parts can do to the project's storage and availability on the hosted service is known and written down.** `demo` is where that is found out.
+    10. **Left out of the request:** a good and a bad example shown to the sender, which would be something read back through the link.
+    11. **Phase V is closed with this release,** once every verification that is left, every open defect and what each client needs before a switch is written where it belongs ([status.md](status.md)).
 
 ### 119
 

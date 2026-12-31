@@ -112,8 +112,8 @@ select triggers_are('cms', 'entries', array['entries_force_actor', 'entries_chec
   'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check, trashed_by (119_trash), the type''s order version, the activity record, the schedule''s end and the shared links''');
 select triggers_are('cms', 'releases', array['releases_audit_update', 'releases_schedule_retry'],
   'releases triggers: audit on status change, and the retry schedule on failure (M3-02)');
-select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation', 'memberships_close_shared_previews'],
-  'memberships triggers: audit on insert and delete, the record of revocations (126), and the end of the links they made (157)');
+select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation', 'memberships_close_shared_previews', 'memberships_close_photo_requests'],
+  'memberships triggers: audit on insert and delete, the record of revocations (126), and the end of the links they made (157) and of their photo requests (158)');
 select triggers_are('cms', 'drafts', array['drafts_bump_version', 'drafts_check_version', 'drafts_force_actor',
     'drafts_check_actor', 'drafts_sync_refs_on_insert', 'drafts_sync_refs_on_update', 'drafts_sync_text_on_insert', 'drafts_sync_text_on_update', 'drafts_same_as_published', 'drafts_keep_replaced',
     'drafts_check_unlocked'], -- a draft with a time to be published is not changed (156_timed_publication)

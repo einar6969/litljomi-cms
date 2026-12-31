@@ -21,7 +21,8 @@ import { closeAll, ownerQuery, withTx } from '../src/sql.ts';
 // tenant alone on the local stack, for „Reyna aftur“ in publish.spec.ts (stage 6);
 // set-switch <slug>:<feature>:<on|off>, a tenant's row of
 // stage 6's switches (stage6.spec.ts) or of the „Hjálp“ dialog's form (help-dialog.spec.ts);
-// clear-help-requests <slug>, the tenant's record of requests for help, so that a rerun starts within the limits; look-stage6 <on|off> and age-file-change <asset>, the pictures of
+// clear-help-requests <slug>, the tenant's record of requests for help, so that a rerun starts within the limits;
+// clear-photo-requests <slug>, the tenant's photo requests (photo-request.spec.ts and e2e/look), for the same reason; look-stage6 <on|off> and age-file-change <asset>, the pictures of
 // stage 6 (e2e/look): the workspace tenant's site and switches, and a change to a file five minutes old;
 // look-history <json>, the pictures of stage 7 (e2e/look): a history and a diary with every kind of line;
 // age-review <type>, a demo type nobody has changed or confirmed for 300 days, and demo-writes, how many
@@ -167,7 +168,7 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // and never a row for all tenants.
   async 'set-switch'(arg = '') {
     const [slug, feature, state] = arg.split(':');
-    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check', 'shared_preview', 'share_card'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal|scheduled_publishing|link_check|shared_preview|share_card>:<on|off>');
+    if (!slug || !['shared_releases', 'asset_undo', 'help_request', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check', 'shared_preview', 'share_card', 'photo_request'].includes(feature ?? '') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request|scheduled_withdrawal|scheduled_publishing|link_check|shared_preview|share_card|photo_request>:<on|off>');
     const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     if (!tenant) throw new Error(`no tenant ${slug}`);
     await ownerQuery('delete from cms.feature_switches where tenant_id = $1 and feature = $2', [tenant.id, feature]);
@@ -199,6 +200,13 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     if (!tenant) throw new Error(`no tenant ${slug}`);
     const removed = await ownerQuery(`delete from cms.editor_mails where tenant_id = $1 and kind in ('help_request', 'help_receipt') returning id`, [tenant.id]);
+    return { cleared: removed.length };
+  },
+
+  // A tenant's photo requests and what waits in them (MD-10), on the local stack: a photo that waits keeps its request for
+  // thirty days, and a tenant has ten. The files are the sweep's to remove, since no place names them any more.
+  async 'clear-photo-requests'(slug = '') {
+    const removed = await ownerQuery('delete from cms.photo_requests where tenant_id = (select id from cms.tenants where slug = $1) returning id', [slug]);
     return { cleared: removed.length };
   },
 

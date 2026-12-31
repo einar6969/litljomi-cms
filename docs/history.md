@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-31 | Photos asked for by a link | **Where the switch `photo_request` is on:** „Biðja um myndir“ in the library makes a link to send to somebody without an account, with what is needed, a last day (14 days ahead, 29 at most) and, if wanted, a shape and a smallest size. What they send waits under „Myndabeiðnir“ with its name, who sent it and its size, and a note where it is smaller than asked or of another shape. „Taka í safn“ puts it in the library; „Hafna“ deletes it, after a question. „Loka beiðni“ ends the link. The start page says how many photos wait, and „Hjálp“ has a task on it |
 | 2026-12-30 | An entry set to be published no longer stands in „Bíður þín“ | **Where the switch `scheduled_publishing` is on:** an entry with a time set for its publication is only under „Á dagskrá“ on the start page, not also in „Bíður þín“ with „Halda áfram“ or „Birta“, since it waits for nobody. If its last publish went wrong it is there as before |
 | 2026-12-30 | The history says when a publication was set beforehand | **Where the switch `scheduled_publishing` is on:** „Fyrri útgáfur“ says „tími valinn fyrir fram“ beside who published, as it does of a withdrawal |
 | 2026-12-30 | A refused publish marks only what has to be fixed | **Every tenant:** in a group of fields, only the one that the message is about is red, where all of them were. A list or a picture inside the group is outlined |

@@ -109,10 +109,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- remove_preview_answer for editors, worker_shared_preview, worker_answer_shared_preview, worker_end_shared_previews and
 -- editor_mail_answers_due (service_role only), and the views shared_preview_list and preview_answer_list.
 -- The share card (20270104110000_share_card, 142 and 155) added the view link_check_days.
-select is((select count(*)::int from tests.api_functions()), 157, 'api holds 157 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 84,
-  '84 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 30, 'api holds 30 views');
+-- The photo request (20270105100000_photo_request, 158) added open_photo_request, close_photo_request, claim_photo, finish_photo
+-- and decline_photo for editors, seven worker functions, and the views photo_request_list, photo_inbox_list and photo_inbox_counts.
+select is((select count(*)::int from tests.api_functions()), 169, 'api holds 169 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 91,
+  '91 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 33, 'api holds 33 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

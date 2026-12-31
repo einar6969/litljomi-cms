@@ -13,6 +13,9 @@ import { isByEntry, libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, mayHideNewest
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
 import { placesLine } from '@/editor/media/alt-round';
+import { AskForPhotos } from '@/editor/media/requests/AskForPhotos';
+import { counted } from '@/editor/overview';
+import { readPhotoRequests } from '@/editor/server/photo-requests';
 import { countWaitingAlts } from '@/editor/server/alt-round';
 import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, countLibraryFiles, loadLibraryByEntry, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts, type ListedFile } from '@/editor/server/library';
@@ -22,6 +25,7 @@ import { entryName } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
+import { currentUser } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule } from '@/modules/registry';
@@ -80,7 +84,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   // cards' badges say where a change is (stage 6); the undo has its own switch. Both fail closed (off),
   // and so does a failed read of the badges: no card has one.
   const byEntry = isByEntry(state);
-  const [summary, listed, detail, counts, autoReleases, undo, badgeRows, waitingAlts] = await Promise.all([
+  const [summary, listed, detail, counts, autoReleases, undo, badgeRows, waitingAlts, { offered: asksForPhotos, requests }, { id: userId }] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
     byEntry ? loadLibraryByEntry(client, tenant.id, state) : loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
@@ -92,6 +96,9 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     state.file === null ? false : featureEnabled(client, 'asset_undo', tenant.id),
     readFilePublication(client, tenant.id).catch(() => null),
     countWaitingAlts(client, tenant).catch(() => null),
+    // Where the switch `photo_request` is on: the button that asks, and the way to what was sent.
+    readPhotoRequests(client, tenant.id),
+    currentUser(),
   ]);
   const tabs = tabFilters.map((filter, i) => ({
     label: filter === null ? t.entries.filter.all : FILTER_LABELS[filter],
@@ -128,6 +135,9 @@ export default async function LibraryPage({ params, searchParams }: Props) {
       : [];
   const badges = autoReleases && badgeRows !== null ? { tenantId: tenant.id, rows: badgeRows } : undefined;
 
+  const photosWaiting = Array.isArray(requests) ? requests.reduce((sum, request) => sum + request.waiting, 0) : 0;
+  const requestsLine = requests === 'unread' ? t.photoRequests.notRead : photosWaiting > 0 ? counted(photosWaiting, t.photoRequests.waiting) : requests?.length ? counted(requests.length, t.photoRequests.listed) : null;
+
   const empty = summary.files === 0;
   const openFile = detail === null ? null : state.file;
   const closeHref = href({ file: null });
@@ -140,14 +150,17 @@ export default async function LibraryPage({ params, searchParams }: Props) {
         <PageHeader
           title={title}
           actions={
-            <LibraryUpload
-              tenantId={tenant.id}
-              tenantSlug={tenant.slug}
-              documents={documents}
-              newestHref={newestHref(base, state)}
-              narrowed={mayHideNewest(state)}
-              showButton={!empty}
-            />
+            <>
+              {asksForPhotos ? <AskForPhotos tenantSlug={tenant.slug} userId={userId} /> : null}
+              <LibraryUpload
+                tenantId={tenant.id}
+                tenantSlug={tenant.slug}
+                documents={documents}
+                newestHref={newestHref(base, state)}
+                narrowed={mayHideNewest(state)}
+                showButton={!empty}
+              />
+            </>
           }
         >
           {empty ? null : (
@@ -164,6 +177,15 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               {placesLine(waitingAlts)}{' '}
               <Link href={`${base}/alt`} className="lnk" prefetch={false}>
                 {t.library.alts.write}
+              </Link>
+            </p>
+          ) : null}
+          {requestsLine ? (
+            <p className="lib-alts" data-testid="library-requests">
+              {requestsLine}
+              {requests === 'unread' ? ' ' : '. '}
+              <Link href={`${base}/requests`} className="lnk" prefetch={false} aria-label={`${t.photoRequests.see}: ${t.photoRequests.title}`}>
+                {t.photoRequests.see}
               </Link>
             </p>
           ) : null}

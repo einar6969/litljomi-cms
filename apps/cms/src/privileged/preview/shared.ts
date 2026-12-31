@@ -1,12 +1,13 @@
 import 'server-only';
 import { z } from 'zod';
-import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, SHARED_PREVIEW_KEY, showsSomething, type SharedPreviewInfo } from '@/lib/shared-preview';
+import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, type SharedPreviewInfo } from '@/lib/shared-preview';
 import { sharedPreviewKeyHash } from '@/lib/shared-preview-key';
 import { previewPages } from '@/lib/preview-pages';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { getModule } from '@/modules/registry';
+import { handleLinkPost, json, typedText } from '../link-post';
 import type { ReleaseStorage } from '../worker/build-release';
-import { callRpc, WorkerRpcError } from '../worker/rpc';
+import { callRpc } from '../worker/rpc';
 import { deliveredBundle, judgeDraft, type DraftRead } from './draft';
 import { previewSite, siteLink } from './site-link';
 
@@ -99,84 +100,21 @@ export async function answerShared(deps: Pick<SharedDeps, 'admin'>, answer: Shar
 
 const STATUS: Record<SharedFailure, number> = { ended: 404, changed: 409, full: 409, unavailable: 409 };
 
-const HEADERS = {
-  'content-type': 'application/json',
-  'cache-control': 'private, no-store',
-  'referrer-policy': 'no-referrer',
-  'x-robots-tag': 'noindex, nofollow',
-};
-
-const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: HEADERS });
-
-/** More than the longest answer takes, whatever its letters. */
-const BODY_MAX_BYTES = 32_768;
-
-/** Undefined for a body that is too long, or not JSON. */
-async function readJson(req: Request): Promise<unknown> {
-  if (Number(req.headers.get('content-length') ?? 0) > BODY_MAX_BYTES || !req.body) return undefined;
-  const parts: Uint8Array[] = [];
-  let length = 0;
-  const reader = req.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    length += value.byteLength;
-    if (length > BODY_MAX_BYTES) {
-      await reader.cancel();
-      return undefined;
-    }
-    parts.push(value);
-  }
-  try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts)));
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * One POST of the reader's page. Only from that page: the `Origin` is there and is the route's own, and the
- * body is JSON, so a form on another site sends nothing here. A key of another shape than ours is one there
- * is no link for, and gets that answer.
- */
-async function handle<T extends { key: string }>(req: Request, shape: z.ZodType<T>, act: (input: T) => Promise<Response>): Promise<Response> {
-  if (req.headers.get('origin') !== new URL(req.url).origin) return json(403, { error: 'forbidden' });
-  if (!/^application\/json(\s*;|$)/i.test(req.headers.get('content-type') ?? '')) return json(400, { error: 'bad_request' });
-  try {
-    const parsed = shape.safeParse(await readJson(req));
-    if (!parsed.success) return json(400, { error: 'bad_request' });
-    if (!SHARED_PREVIEW_KEY.test(parsed.data.key)) return json(STATUS.ended, { error: 'ended' });
-    return await act(parsed.data);
-  } catch (error) {
-    // Where it failed and the database's code. Not its message, which could quote what the reader typed.
-    console.error('[cms-shared-preview] failed', error instanceof WorkerRpcError ? `${error.fn} ${error.failureCode}` : error instanceof Error ? error.name : 'unknown error');
-    return json(500, { error: 'error' });
-  }
-}
+const handle = <T extends { key: string }>(req: Request, shape: z.ZodType<T>, act: (input: T) => Promise<Response>): Promise<Response> =>
+  handleLinkPost(req, { shape, ended: () => json(STATUS.ended, { error: 'ended' }), log: 'cms-shared-preview' }, act);
 
 const answered = (result: { ok: true } | Refused, value: () => unknown): Response => (result.ok ? json(200, value()) : json(STATUS[result.failure], { error: result.failure }));
-
-// Letters that show as nothing or turn the text round them about, and the halves of a letter, which the
-// database refuses. A new line is kept where there can be one. The joiners inside an emoji stay, so a text with nothing
-// else in it is no text.
-const UNSEEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]|\p{Surrogate}/gu;
-const typed = (max: number) =>
-  z
-    .string()
-    .max(max * 4)
-    .transform((text) => text.replace(/\r\n?/g, '\n').replace(UNSEEN, '').trim())
-    .transform((text) => (showsSomething(text) ? text : ''));
 
 const keyed = z.strictObject({ key: z.string().max(200) });
 const answerShape = z
   .strictObject({
     key: z.string().max(200),
     copy: z.number().int().positive().max(2_147_483_647),
-    name: typed(ANSWER_NAME_MAX)
+    name: typedText(ANSWER_NAME_MAX)
       .transform((name) => name.replace(/\s+/g, ' '))
       .pipe(z.string().min(1).max(ANSWER_NAME_MAX)),
     verdict: z.enum(['ok', 'change']),
-    comment: typed(ANSWER_COMMENT_MAX).pipe(z.string().max(ANSWER_COMMENT_MAX)).optional(),
+    comment: typedText(ANSWER_COMMENT_MAX).pipe(z.string().max(ANSWER_COMMENT_MAX)).optional(),
   })
   .refine((a) => a.verdict !== 'change' || !!a.comment);
 

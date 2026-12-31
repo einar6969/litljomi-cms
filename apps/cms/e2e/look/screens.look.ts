@@ -629,7 +629,47 @@ const openShare = async (page: Page) => {
 };
 
 /** What the form guides by (increment 3a), on the demo tenant, whose module has each of these. */
+/** Every picture of the tray that is in view has been drawn. */
+const trayDrawn = async (page: Page) => {
+  await expect(page.locator('.pho-picture img').first()).toBeVisible();
+  await expect(page.locator('.pho-picture img:not([data-shown])')).toHaveCount(0);
+};
+const askForPhotos = async (page: Page) => {
+  await untilHydrated(page, t.photoRequests.ask);
+  await page.getByRole('button', { name: t.photoRequests.ask }).click();
+  return page.getByTestId('photo-request-dialog');
+};
+
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
+  // MD-10: the library with the way to what was sent, the requests with their trays, the dialog, what it refuses, the link
+  // shown once (a request is made, which the next content clears), and the two questions.
+  'photo-library': { path: '/assets' },
+  'photo-start': { path: '', open: (page) => page.locator('#home-photos').scrollIntoViewIfNeeded() },
+  'photo-requests': { path: '/assets/requests', open: trayDrawn },
+  'photo-tray': { path: '/assets/requests', open: async (page) => (await trayDrawn(page), page.getByTestId('waiting-photo').nth(2).scrollIntoViewIfNeeded()) },
+  'photo-ask': { path: '/assets/requests', open: async (page) => (await askForPhotos(page)).getByLabel(t.photoRequests.asked).fill('Þrjár myndir af inngangi hússins') },
+  'photo-ask-refused': {
+    path: '/assets/requests',
+    open: async (page) => {
+      const dialog = await askForPhotos(page);
+      await dialog.getByRole('textbox', { name: t.photoRequests.width }).fill('stór');
+      await dialog.getByRole('button', { name: t.photoRequests.make }).click();
+      await expect(dialog.getByText(t.photoRequests.errors.asked)).toBeVisible();
+    },
+  },
+  'photo-link': {
+    path: '/assets/requests',
+    serial: true,
+    open: async (page) => {
+      const dialog = await askForPhotos(page);
+      await dialog.getByLabel(t.photoRequests.asked).fill('Mynd af nýja skiltinu');
+      await dialog.getByRole('button', { name: t.photoRequests.make }).click();
+      await expect(dialog.getByTestId('photo-request-address')).toBeVisible();
+    },
+  },
+  'photo-close': { path: '/assets/requests', open: async (page) => (await trayDrawn(page), page.getByRole('button', { name: t.photoRequests.close }).first().click()) },
+  'photo-decline': { path: '/assets/requests', open: async (page) => (await trayDrawn(page), page.getByRole('button', { name: new RegExp(`^${t.photoRequests.decline}:`) }).first().click()) },
+  'photo-help': { path: '/help#photo-requests', open: (page) => expect(page.locator('#photo-requests')).toBeInViewport() },
   // PP-01: „Deila forskoðun“ before a link, once it is made (each width makes one, in place of the last), and with answers; the entry's card.
   'share-none': { path: ({ gallery }) => `/event/${gallery}`, open: openShare },
   'share-made': {
@@ -825,5 +865,75 @@ test.describe('a shared preview', () => {
         await open(page);
         await page.waitForFunction(() => document.fonts.status === 'loaded');
         await page.screenshot({ path: join(LOOK_SHOTS, `shared-page-${name}-${width}.png`), fullPage: true, animations: 'disabled', style: 'nextjs-portal { display: none }' });
+      });
+});
+
+// MD-10: the page of a photo request, as somebody without an account sees it: with nothing chosen, with photos in every state,
+// sent, nearly full, and not active. The server's answers are put in their place, so nothing is sent.
+test.describe('a photo request', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  const s = t.photoRequests.sender;
+  const arrives = async (page: Page) => {
+    await page.route('**/api/photo-request/place', (route) => route.fulfill({ json: { place: 'p', url: null } }));
+    await page.route('**/api/photo-request/arrived', (route) => route.fulfill({ json: { result: 'received' } }));
+    await page.getByLabel(s.name).fill('Jóna Jónsdóttir');
+  };
+  const files = (...names: string[]) => names.map((name) => ({ name, mimeType: name.endsWith('HEIC') ? 'image/heic' : 'image/jpeg', buffer: Buffer.from('x') }));
+  const states: Record<string, { at: 'askedAt' | 'askedClosedAt'; before?: (page: Page) => Promise<unknown>; open: (page: Page) => Promise<unknown> }> = {
+    empty: { at: 'askedAt', open: (page) => expect(page.getByRole('button', { name: s.choose })).toBeVisible() },
+    nameless: { at: 'askedAt', open: (page) => page.getByRole('button', { name: s.choose }).click() },
+    files: {
+      at: 'askedAt',
+      open: async (page) => {
+        await arrives(page);
+        const chooser = page.getByTestId('photo-chooser');
+        const line = (name: string) => page.getByTestId('photo-line').filter({ hasText: name });
+        await chooser.setInputFiles(files('inngangur-ad-framan.jpg', 'IMG_2042.HEIC'));
+        await expect(line('inngangur')).toHaveAttribute('data-state', 'arrived');
+        await page.route('**/api/photo-request/place', (route) => route.abort());
+        await chooser.setInputFiles(files('Inngangurinn séður frá bílastæðinu við aðalgötuna.jpg'));
+        await expect(line('bílastæðinu')).toHaveAttribute('data-state', 'failed');
+        // One is looked at, one is on its way, and the last waits for either.
+        await page.route('**/api/photo-request/arrived', () => undefined);
+        await page.route('**/api/photo-request/place', (route) => route.fulfill({ json: { place: 'p', url: null } }));
+        await chooser.setInputFiles(files('IMG_2043.jpg'));
+        await expect(line('IMG_2043')).toHaveAttribute('data-state', 'checking');
+        await page.route('**/api/photo-request/place', () => undefined);
+        await chooser.setInputFiles(files('IMG_2044.jpg', 'IMG_2045.jpg'));
+        await expect(line('IMG_2045')).toHaveAttribute('data-state', 'waiting');
+      },
+    },
+    sent: {
+      at: 'askedAt',
+      open: async (page) => {
+        await arrives(page);
+        await page.getByTestId('photo-chooser').setInputFiles(files('inngangur-ad-framan.jpg', 'IMG_2041.jpg', 'IMG_2043.jpg'));
+        await expect(page.locator('[data-state="arrived"]')).toHaveCount(3);
+      },
+    },
+    full: {
+      at: 'askedAt',
+      before: (page) =>
+        page.route('**/api/photo-request/open', async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({ json: { ...((await response.json()) as object), places_left: 2 } });
+        }),
+      open: async (page) => {
+        await arrives(page);
+        await page.getByTestId('photo-chooser').setInputFiles(files('inngangur-ad-framan.jpg', 'IMG_2041.jpg', 'IMG_2043.jpg'));
+        await expect(page.getByText(s.noneLeft)).toBeVisible();
+      },
+    },
+    ended: { at: 'askedClosedAt', open: (page) => expect(page.getByRole('heading', { name: s.ended })).toBeVisible() },
+  };
+  for (const [name, { at, before, open }] of Object.entries(states))
+    for (const [width, height] of [[1440, 900], [375, 812]] as const)
+      test(`photo-page-${name} ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await before?.(page);
+        await page.goto((JSON.parse(readFileSync(LOOK_DEMO_IDS, 'utf8')) as LookDemoIds)[at]);
+        await open(page);
+        await page.waitForFunction(() => document.fonts.status === 'loaded');
+        await page.screenshot({ path: join(LOOK_SHOTS, `photo-page-${name}-${width}.png`), fullPage: true, animations: 'disabled', style: 'nextjs-portal { display: none }' });
       });
 });

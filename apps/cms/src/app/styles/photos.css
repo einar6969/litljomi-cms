@@ -1,0 +1,256 @@
+@layer components {
+  /* ---- the photo request (MD-10): the sender's page, the dialog, and the requests with their trays ---- */
+
+  /* The sender's page, in the sign-in pages' frame. */
+  .pho-asked ul {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 6px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .pho-terms {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-muted);
+    font-size: 13.5px;
+    line-height: 20px;
+  }
+
+  .pho-send {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pho-status {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* What is announced stays in the page while it is empty, or its first words would not be heard: it only takes no
+     room, the frame's gap included. */
+  .pho-status:not(:has(> :not(:empty))) {
+    margin-top: -24px;
+  }
+
+  .pho-said {
+    font-weight: 500;
+  }
+
+  .pho-status > :is(.pho-said, .pho-dropped):not(:empty) {
+    padding-bottom: 12px;
+  }
+
+  .pho-lines li {
+    flex-wrap: nowrap;
+  }
+
+  .pho-lines li > .ic {
+    flex: none;
+  }
+
+  .pho-lines li[data-state='failed'] > .ic {
+    color: var(--danger);
+  }
+
+  .pho-line-t {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .pho-lines .lib-up-name {
+    flex: none;
+  }
+
+  .pho-lines .up-bar {
+    width: 100%;
+    margin-top: 2px;
+  }
+
+  /* The dialog. */
+  .pho-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .pho-legend {
+    margin-bottom: 6px;
+  }
+
+  .pho-optional {
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+
+  /* „Myndabeiðnir“: a card for each request. */
+  .pho-request {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pho-request-h {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+  }
+
+  .pho-request-h > .btn {
+    flex: none;
+  }
+
+  .pho-request-t {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .pho-request h2 {
+    max-width: 68ch;
+    font: 500 20px/26px var(--brand);
+    letter-spacing: -0.025em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* They take the focus only so that a reader goes on from there. */
+  .pho-request :is(h2, h3):focus {
+    outline: 0;
+  }
+
+  .pho-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    color: var(--ink-muted);
+    font-size: 13.5px;
+    line-height: 20px;
+  }
+
+  .pho-note,
+  .pho-last {
+    color: var(--ink-muted);
+    font-size: 13.5px;
+    line-height: 20px;
+  }
+
+  .pho-last {
+    overflow-wrap: anywhere;
+  }
+
+  .pho-last:empty {
+    margin-top: -14px;
+  }
+
+  .pho-count {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font: 500 14px/20px var(--body);
+  }
+
+  .pho-tray {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+    gap: 24px 16px;
+  }
+
+  .pho-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    border-radius: 8px;
+  }
+
+  .pho-card:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 6px;
+  }
+
+  /* The whole picture, in a box whose size it never changes. */
+  .pho-picture img {
+    min-width: 0;
+    min-height: 0;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity var(--t-1) var(--ease-out);
+  }
+
+  .pho-picture img[data-shown] {
+    opacity: 1;
+  }
+
+  .pho-lost {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .pho-from {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .pho-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 8px;
+  }
+
+  .pho-question {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 767px) {
+    .pho-request-h {
+      flex-direction: column;
+    }
+
+    .pho-tray {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 12px;
+    }
+
+    .pho-acts {
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* „Biðja um myndir“ and „Hlaða upp“ share a line; an upload's list keeps one of its own. */
+    .head-acts:has(> .lib-up) > :is(.btn, .lib-up) {
+      flex: 1 1 0;
+    }
+
+    .pho-lost .lnk {
+      min-height: 44px;
+    }
+  }
+
+  /* „Skiptir ekki máli“ needs the whole width of a phone's dialog. */
+  @media (max-width: 479px) {
+    .pho-stack {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

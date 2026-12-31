@@ -5,14 +5,10 @@ import { z } from 'zod';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { MAX_LIBRARY_PAGE } from '@/editor/media/library-filter';
 import { authOrError, failureAmong, hasSession } from '@/editor/server/entry-context';
-import { recordFriction } from '@/editor/server/friction';
 import { countLibraryFiles, loadPickerFiles, type PickerFilter } from '@/editor/server/library';
-import { altTextOfImage } from '@/editor/server/alt-metadata';
-import { inspectImage } from '@/editor/server/image-metadata';
+import { registerOriginal, type RegisterAssetResult } from '@/editor/server/register-original';
 import { ensureThumbnail } from '@/editor/server/thumbnail';
-import { EXTENSION_BY_MIME, cleanName, MEDIA_PRIVATE_BUCKET, previewUrl, SAFE_FILENAME } from '@/editor/upload';
-import { pdfHasText } from '@/lib/pdf-text';
-import { inspectPdf, looksLikePdf } from '@/lib/public-pdf';
+import { cleanName, previewUrl, SAFE_FILENAME } from '@/editor/upload';
 import { getModule } from '@/modules/registry';
 import {
   assetChangeShape,
@@ -44,14 +40,10 @@ const MAX_PATH_LENGTH = 200;
 
 type Failure = 'invalid' | 'auth' | 'error';
 
-/**
- * A registered file: `defaultAlt` is the alt text its own metadata carried (MD-09), and `scanned` says
- * that a PDF holds no text (MD-12), which the upload then tells the editor.
- */
-export type RegisterAssetResult = { ok: true; assetId: string; defaultAlt: string | null; scanned: boolean } | { ok: false; code: Failure | 'type' | 'size' | 'locked' };
 export type AssetPreviewResult =
   | { ok: true; url: string; thumbnail: boolean; defaultAlt: string | null; focalX: number | null; focalY: number | null }
   | { ok: false; code: Failure };
+export type { RegisterAssetResult };
 export type EnsureThumbnailResult = { ok: true; url: string } | { ok: false; code: Failure };
 /** A rename: the name the file has afterwards. */
 export type RenameAssetResult = { ok: true; name: string } | { ok: false; code: Failure };
@@ -80,14 +72,8 @@ const registerArgs = z.object({
 /**
  * Registers an original the editor has just uploaded to `media-private` (§5.6). The tenant comes
  * only from `api.my_tenants` and must be active; the path must be exactly
- * `${tenant.id}/${assetId}/${filename}`. The object is read back with the editor's session (Storage
- * RLS), and its type, size, dimensions and SHA-256 come from its bytes (`inspectImage`, or
- * `inspectPdf` for a PDF): an object that is not really a JPEG, PNG or WebP of at most 20 MB, or a
- * PDF of at most 50 MB that both readers open and that has a public copy, in a tenant whose module
- * takes documents, or that is not of the type its name says, is refused and never registered. `name` is
- * the file's name as the editor had it (`cleanName`). `register_upload` checks the membership and the path again. Once
- * registered, the thumbnail is made from the bytes already read, stored and recorded
- * (`ensureThumbnail`); the registration stands whether or not that succeeds.
+ * `${tenant.id}/${assetId}/${filename}`. The file is read back, judged and recorded by
+ * `registerOriginal`, as every file of the library is.
  */
 export async function registerAssetAction(tenantSlug: string, assetId: string, path: string, filename: string, name: string | null = null): Promise<RegisterAssetResult> {
   const args = registerArgs.safeParse({ tenantSlug, assetId, path, filename, name });
@@ -99,55 +85,7 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
     if (!tenant || !isActive(tenant)) return { ok: false, code: 'invalid' };
     if (args.data.path !== `${tenant.id}/${args.data.assetId}/${args.data.filename}`) return { ok: false, code: 'invalid' };
 
-    const object = await client.storage.from(MEDIA_PRIVATE_BUCKET).download(args.data.path);
-    if (object.error || !object.data) return { ok: false, code: 'error' };
-    const bytes = new Uint8Array(await object.data.arrayBuffer());
-    // Each refusal of the file is counted by its reason alone (SV-10). A locked PDF counts as `type`:
-    // few modules take documents, so a reason of its own would point at their tenants.
-    const refuse = (code: 'type' | 'size' | 'locked'): RegisterAssetResult => {
-      recordFriction(client, 'upload_rejected', code === 'size' ? 'size' : 'type');
-      return { ok: false, code };
-    };
-    // A PDF only where the tenant's module takes documents (LB-32): enforced here, whatever the
-    // browser offered. The database and the bucket allow PDFs for every tenant.
-    const pdf = looksLikePdf(bytes);
-    if (pdf && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return refuse('type');
-    const kept: { copy?: Uint8Array } = {};
-    const image = pdf ? await inspectPdf(bytes, kept) : await inspectImage(bytes);
-    if (!image.ok) return refuse(image.reason);
-    if (!args.data.filename.endsWith(`.${EXTENSION_BY_MIME[image.mime]}`)) return refuse('type');
-
-    // What the file itself tells: a PDF's pages and whether it holds text, and a picture's alt text, where
-    // its metadata has one. Its caption and credit are the editor's alone (decision 116.2).
-    const hasText = kept.copy ? await pdfHasText(kept.copy) : null;
-    const defaultAlt = pdf ? null : await altTextOfImage(bytes);
-
-    const result = await client.rpc('register_upload', {
-      p_asset_id: args.data.assetId,
-      p_tenant_id: tenant.id,
-      p_original_path: args.data.path,
-      p_filename: args.data.filename,
-      p_mime: image.mime,
-      p_bytes: image.bytes,
-      p_width: image.width,
-      p_height: image.height,
-      p_sha256: image.sha256,
-      p_display_name: args.data.name === null ? null : cleanName(args.data.name),
-      p_default_alt: defaultAlt,
-      p_pages: 'pages' in image ? image.pages : null,
-      p_has_text: hasText,
-    });
-    if (result.error) {
-      // Only what the database itself refused: a service that failed refused nothing.
-      if (result.error.code === 'P0001') recordFriction(client, 'upload_rejected', 'other');
-      return { ok: false, code: authOrError(result) };
-    }
-    // A PDF has no thumbnail (no page is drawn); the library shows a document's own symbol.
-    if (!pdf) {
-      const asset = { id: args.data.assetId, tenant_id: tenant.id, original_path: args.data.path, thumb_path: null };
-      await ensureThumbnail(client, asset, bytes).catch(() => null);
-    }
-    return { ok: true, assetId: args.data.assetId, defaultAlt, scanned: hasText === false };
+    return await registerOriginal(client, tenant, args.data);
   } catch {
     return { ok: false, code: 'error' };
   }

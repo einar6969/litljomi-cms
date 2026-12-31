@@ -56,7 +56,7 @@ describe('which tasks a tenant is shown', () => {
   });
 
   it('shows a portfolio everything but images in a text', () => {
-    expect(ids(buildHelp(portfolio, ON))).toEqual(HELP_TOPICS.filter((topic) => topic !== 'text-images'));
+    expect(ids(buildHelp(portfolio, ON))).toEqual(HELP_TOPICS.filter((topic) => topic !== 'text-images' && topic !== 'photo-requests'));
   });
 
   it('shows a news site images in its text, and nothing on ordering, documents or the figures', () => {
@@ -89,14 +89,23 @@ describe('which tasks a tenant is shown', () => {
 
 describe('which lines of a task are said', () => {
   it('knows the facts of a module', () => {
-    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false });
-    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false });
+    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false });
+    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false });
     expect(helpFacts(page, ON)).toMatchObject({ lists: false, workspace: false, singletons: true });
   });
 
   it('uses every fact it knows, and knows every fact the text uses', () => {
     const used = new Set(Object.values(helpText.tasks).flatMap((t) => t.lines.flatMap((line) => (typeof line === 'string' ? [] : [line.when]))));
     expect([...used].sort()).toEqual((Object.keys(helpFacts(page, ON)) as HelpWhen[]).sort());
+  });
+
+  it('has the photo requests as a task of their own only where photos can be asked for', () => {
+    expect(ids(buildHelp(news, ON))).not.toContain('photo-requests');
+    const lines = task(buildHelp(news, { ...ON, asksForPhotos: true }), 'photo-requests').lines;
+    expect(lines).toHaveLength(3);
+    // Decision 120.8: what may be unlawful is not declined, which deletes it, and Litljómi is told.
+    expect(lines.at(-1)).toContain('hvorki taka hana í safnið né hafna henni');
+    expect(lines.at(-1)).toContain(is.app.helpEmail);
   });
 
   it('says how an entry is made and titled only where there is a list', () => {

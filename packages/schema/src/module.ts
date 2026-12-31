@@ -118,6 +118,7 @@ export const HELP_TOPICS = [
   'text-images',
   'documents',
   'library',
+  'photo-requests',
   'ordering',
   'trash',
   'editors',
@@ -316,7 +317,9 @@ export function manuallyOrderedLists(m: Pick<ModuleManifest, 'types' | 'structur
  * so that nobody reads of what their editor doesn't have: no previewing without a site integration,
  * nothing on pictures where no field holds one, on images in a text or on PDF documents where no
  * text takes them, on ordering where no list is ordered by hand, or on the figures where the module
- * names no website. The rest every editor has. In the page's order (`HELP_TOPICS`).
+ * names no website. The rest every editor has. In the page's order (`HELP_TOPICS`). A task whose every
+ * line waits for one of the tenant's switches (`photo-requests`) is here all the same; the page leaves it
+ * out while no line of it is said.
  */
 export function helpTopics(m: Pick<ModuleManifest, 'types' | 'structure' | 'site' | 'analytics'>): HelpTopic[] {
   const textImages = hasField(m, (f) => f.kind === 'richText' && f.images === true);

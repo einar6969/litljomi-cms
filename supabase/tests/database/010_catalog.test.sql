@@ -81,12 +81,12 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- cleanup's first part, less worker_tenants_to_release and its _v2, which its second dropped, 139;
 -- worker_delete_expired_replaced_drafts from the replaced drafts, 147; admin_friction from the friction record, 149;
 -- worker_delete_stale_presence and worker_delete_ended_presence_windows from people working together, 152; worker_fire_schedules from
--- timed withdrawal, 153; the same counts as
+-- timed withdrawal, 153; the seven of the photo request, 158; the same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 84,
-  'api holds the 84 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 91,
+  'api holds the 91 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -211,7 +211,7 @@ as $$
                'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails',
                'draft_text', 'replaced_drafts', 'copy_checks',
                'entry_notes', 'type_confirmations', 'entry_presence', 'presence_windows', 'editor_visits', 'editor_seen', 'entry_schedules',
-               'link_checks', 'link_reads', 'shared_previews', 'shared_preview_answers']
+               'link_checks', 'link_reads', 'shared_previews', 'shared_preview_answers', 'photo_requests', 'photo_request_places']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
@@ -240,8 +240,8 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
         'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails',
         'draft_text', 'replaced_drafts', 'copy_checks',
         'entry_notes', 'type_confirmations', 'entry_presence', 'presence_windows', 'editor_visits', 'editor_seen', 'entry_schedules',
-        'link_checks', 'link_reads', 'shared_previews', 'shared_preview_answers'],
-  'tenant tables created so far: all thirty-seven of the §4.3 list');
+        'link_checks', 'link_reads', 'shared_previews', 'shared_preview_answers', 'photo_requests', 'photo_request_places'],
+  'tenant tables created so far: all thirty-nine of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c

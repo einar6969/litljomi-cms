@@ -110,6 +110,9 @@ beforeEach(() => {
     worker_delete_stale_presence: () => ({ data: 0 }),
     worker_delete_ended_presence_windows: () => ({ data: 0 }),
     worker_end_shared_previews: () => ({ data: 0 }),
+    worker_tend_photo_requests: () => ({ data: { ended: 0, lapsed: 0, expired: 0 } }),
+    worker_unreported_photos: () => ({ data: [] }),
+    worker_inbox_orphans: () => ({ data: [] }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
   };
 });
@@ -173,6 +176,9 @@ describe('runSweep', () => {
       'worker_delete_stale_presence',
       'worker_delete_ended_presence_windows',
       'worker_end_shared_previews',
+      'worker_tend_photo_requests',
+      'worker_unreported_photos',
+      'worker_inbox_orphans',
     ]);
   });
 
@@ -216,6 +222,9 @@ describe('runSweep', () => {
       'worker_delete_stale_presence',
       'worker_delete_ended_presence_windows',
       'worker_end_shared_previews',
+      'worker_tend_photo_requests',
+      'worker_unreported_photos',
+      'worker_inbox_orphans',
     ]);
   });
 
@@ -335,10 +344,10 @@ describe('runSweep', () => {
 
   // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 5): step 6 purges what has been in the trash past
   // its window, at the sweep's clock; the database chooses what is due and what may go.
-  it('purges expired trash, then the expired copies of replaced drafts at its clock, 50 and 200 at most, stale presence and the windows that are over, and last the shared previews past their time', async () => {
+  it('purges expired trash, then the expired copies of replaced drafts at its clock, 50 and 200 at most, stale presence and the windows that are over, the shared previews past their time, and last the photo requests', async () => {
     await runSweep(clock);
 
-    expect(withoutRetryReads(order).slice(-5)).toEqual(['worker_purge_expired', 'worker_delete_expired_replaced_drafts', 'worker_delete_stale_presence', 'worker_delete_ended_presence_windows', 'worker_end_shared_previews']);
+    expect(withoutRetryReads(order).slice(-8)).toEqual(['worker_purge_expired', 'worker_delete_expired_replaced_drafts', 'worker_delete_stale_presence', 'worker_delete_ended_presence_windows', 'worker_end_shared_previews', 'worker_tend_photo_requests', 'worker_unreported_photos', 'worker_inbox_orphans']);
     expect(args.find((c) => c.fn === 'worker_delete_expired_replaced_drafts')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 200 });
     expect(args.find((c) => c.fn === 'worker_purge_expired')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 50 });
   });
@@ -369,6 +378,16 @@ describe('runSweep', () => {
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
 
     expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed').map((c) => c[1].step)).toEqual(['trash_purge', 'replaced_drafts', 'stale_presence', 'presence_windows', 'shared_previews']);
+  });
+
+  it('each part of the photo requests goes on where another failed, and they are one step', async () => {
+    const down = () => ({ error: { code: '08006', message: 'connection failure' } });
+    Object.assign(handlers, { worker_tend_photo_requests: down, worker_unreported_photos: down, worker_inbox_orphans: down });
+
+    await expect(runSweep(clock)).rejects.toThrow(AggregateError);
+
+    expect(order.slice(-3)).toEqual(['worker_tend_photo_requests', 'worker_unreported_photos', 'worker_inbox_orphans']);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([['worker.step_failed', { step: 'photo_requests', code: '08006', failures: 3, bucket: '2026-11-03T12' }]]);
   });
 
   it('a failing step before it does not stop the purge of expired trash', async () => {

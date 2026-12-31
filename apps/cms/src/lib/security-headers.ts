@@ -14,10 +14,11 @@ export const STATIC_SECURITY_HEADERS = [
 ];
 
 /**
- * A shared preview's page (§7.5), over the headers above: its key is in the fragment, which no `Referer`
- * carries, and no address of it is sent anywhere at all. No search engine lists it, and nothing keeps it.
+ * The pages somebody without an account opens by a link, a shared preview's (§7.5) and a photo request's (§8.1), over
+ * the headers above: the key is in the fragment, which no `Referer` carries, and no address of the page is sent
+ * anywhere at all. No search engine lists it, and nothing keeps it.
  */
-export const SHARED_PREVIEW_HEADERS = [
+export const LINK_PAGE_HEADERS = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];

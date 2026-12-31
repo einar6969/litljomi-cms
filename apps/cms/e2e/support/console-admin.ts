@@ -46,14 +46,17 @@ export const retireSingleton = (type: string) => run<{ retired: number }>('retir
 /** Makes the tenant of a module with workspaces (`dld` unless named) and an editor of it alone, and retires what an earlier run left there; answers the editor's address. */
 export const arrangeWorkspace = (slug = 'dld') => run<{ email: string }>('arrange-workspace', slug);
 
-/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`) of the „Hjálp“ dialog's form (`help_request`), of a set time to leave the site (`scheduled_withdrawal`) or to be published at (`scheduled_publishing`), of the weekly link check (`link_check`), of „Deila forskoðun“ (`shared_preview`), or of „Svona birtist færslan“ (`share_card`), on or off. */
-export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal' | 'scheduled_publishing' | 'link_check' | 'shared_preview' | 'share_card', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
+/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`) of the „Hjálp“ dialog's form (`help_request`), of a set time to leave the site (`scheduled_withdrawal`) or to be published at (`scheduled_publishing`), of the weekly link check (`link_check`), of „Deila forskoðun“ (`shared_preview`), of „Svona birtist færslan“ (`share_card`), or of the photo request (`photo_request`), on or off. */
+export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo' | 'help_request' | 'scheduled_withdrawal' | 'scheduled_publishing' | 'link_check' | 'shared_preview' | 'share_card' | 'photo_request', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
 
 /** What the weekly link check has found in a tenant, in place of what it had: nothing is fetched, and the sweep doesn't run under the e2e. */
 export const arrangeLinks = (slug: string, links: { address: string; state: 'broken' | 'uncertain' | 'repaired'; entries: string[]; days: number }[]) => run<{ arranged: number }>('arrange-links', JSON.stringify({ slug, links }));
 
 /** Removes a tenant's record of requests for help, so that a spec starts within the limits (five an hour for an editor). */
 export const clearHelpRequests = (slug: string) => run<{ cleared: number }>('clear-help-requests', slug);
+
+/** Removes a tenant's photo requests and what waits in them, so that a spec starts with none of the ten a tenant may have. */
+export const clearPhotoRequests = (slug: string) => run<{ cleared: number }>('clear-photo-requests', slug);
 
 /** Stage 6's pictures: the workspace tenant's site and both switches, on or off (e2e/look). */
 export const lookStage6 = (on: boolean) => run<{ on: boolean }>('look-stage6', on ? 'on' : 'off');

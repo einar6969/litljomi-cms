@@ -76,6 +76,11 @@
 //      (api.worker_delete_ended_presence_windows): they must not become a history of what was opened.
 //   6d. Shared previews past their seven days are closed, by the database's clock, and their frozen copies deleted
 //      (api.worker_end_shared_previews; §7.5). None opens after them, whether or not this step has run.
+//   6e. The photo requests (decision 120; inbox/tend.ts; §5.6), whatever the switch or the tenant's status says: those whose
+//      days are over are closed, and places and files that have had their time are settled, by the database's clock
+//      (api.worker_tend_photo_requests); files that came and that nobody reported are judged, at most JUDGED_PER_SWEEP per
+//      sweep; and every object in `media-inbox` that no reserved or waiting place names is deleted, by the bucket's own list
+//      (api.worker_inbox_orphans). Each goes on where another failed.
 //   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
 //      still not confirmed an hour after its commit, the one when the site then confirms it, and another
 //      attempt at mails whose sending failed. After the alerts for the steps that failed, so that
@@ -116,6 +121,7 @@ import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { checkProofs, openLostProofs } from './proof-checks';
+import { clearInbox, judgeUnreported, tendRequests } from '../inbox/tend';
 import { checkLinks } from '../links/link-check';
 import { sendDueMails } from '../mail/due';
 import { isMissingFunction } from './proofs';
@@ -301,6 +307,7 @@ const STEP_LABELS = {
   stale_presence: 'deleting stale presence',
   presence_windows: 'deleting the ended windows of presence',
   shared_previews: 'ending shared previews past their seven days',
+  photo_requests: 'tending the photo requests and their bucket',
 } as const;
 
 export type SweepStep = keyof typeof STEP_LABELS;
@@ -404,6 +411,11 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 6d. Shared previews past their seven days.
   await callRpc(db, 'worker_end_shared_previews', {}).catch(failed('shared_previews'));
+
+  // 6e. The photo requests, and the bucket of what was sent.
+  await tendRequests(db).catch(failed('photo_requests'));
+  await judgeUnreported(db, { runDeadline: options.runDeadline }).catch(failed('photo_requests'));
+  await clearInbox(db).catch(failed('photo_requests'));
 
   // One alert per failed step; alert() never rejects. Platform alerts: no tenant. Before the mail, which
   // can take what is left of the run.
