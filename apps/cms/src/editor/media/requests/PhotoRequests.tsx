@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { closePhotoRequestAction } from '@/app/(editor)/t/[tenant]/photo-actions';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
@@ -30,6 +30,16 @@ function Request({ tenantSlug, userId, request, photos, now }: Who & ListedReque
   const closer = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const didClose = useRef(false);
+  // Closed with nothing waiting, it is not in the list when the page is read again: the focus goes to the page's heading.
+  useLayoutEffect(() => {
+    const title = heading.current;
+    return () => {
+      if (!didClose.current || document.activeElement !== title) return;
+      const page = document.querySelector<HTMLElement>('main h1');
+      page?.setAttribute('tabindex', '-1');
+      page?.focus();
+    };
+  }, []);
   const id = `request-${request.id}`;
   const open = request.open && !closed;
   return (
@@ -54,8 +64,7 @@ function Request({ tenantSlug, userId, request, photos, now }: Who & ListedReque
       </div>
       {open && request.places_left === 0 ? <p className="pho-note">{p.full}</p> : null}
       {/* An open one's day comes 30 days after it ends, which is not yet known. */}
-      {!request.open && request.waiting > 0 ? <p className="pho-note">{p.deletedOn.replace('{day}', dayName(request.deleted_on, now))}</p> : null}
-      {photos === null ? <Notice tone="error">{p.notShownAll}</Notice> : <PhotoTray tenantSlug={tenantSlug} userId={userId} asked={request} photos={photos} />}
+      {photos === null ? <Notice tone="error">{p.notShownAll}</Notice> : <PhotoTray tenantSlug={tenantSlug} userId={userId} asked={request} photos={photos} deletedOn={request.open ? null : dayName(request.deleted_on, now)} />}
       {asking ? (
         <Dialog
           title={p.close}

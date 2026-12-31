@@ -30,15 +30,20 @@
   .pho-status {
     display: flex;
     flex-direction: column;
-    gap: 12px;
   }
 
+  /* What is announced stays in the page while it is empty, or its first words would not be heard: it only takes no
+     room, the frame's gap included. */
   .pho-status:not(:has(> :not(:empty))) {
-    display: none;
+    margin-top: -24px;
   }
 
   .pho-said {
     font-weight: 500;
+  }
+
+  .pho-status > :is(.pho-said, .pho-dropped):not(:empty) {
+    padding-bottom: 12px;
   }
 
   .pho-lines li {
@@ -146,7 +151,7 @@
   }
 
   .pho-last:empty {
-    display: none;
+    margin-top: -14px;
   }
 
   .pho-count {

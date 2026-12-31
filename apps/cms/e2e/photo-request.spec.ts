@@ -152,9 +152,17 @@ test('photos are asked for, sent by somebody without an account, taken and decli
   await expect(closing).toHaveCount(0);
   // Nothing waits in it, so the list has it no longer.
   await expect(card(page, asked)).toHaveCount(0);
+  // The focus was on it, and goes to the page's heading.
+  await expect(page.getByRole('heading', { name: p.title, level: 1 })).toBeFocused();
   await outside.getByTestId('photo-chooser').setInputFiles(await photo('of-seint.jpg', 100, 100));
   await expect(outside.getByText(s.endedMeanwhile)).toBeVisible();
   await expect(line(outside, 'of-seint.jpg')).toContainText(s.reasons.ended);
+  // Another link opened in the same tab is read at once, and nothing of the first stays.
+  await outside.evaluate((other) => void (window.location.hash = other), 'x'.repeat(43));
+  await expect(outside.getByRole('heading', { name: s.ended })).toBeVisible();
+  await expect(outside.getByTestId('photo-line')).toHaveCount(0);
+  await outside.goto('about:blank');
+  await outside.goto(address);
   await outside.reload();
   await expect(outside.getByRole('heading', { name: s.ended })).toBeVisible();
   await expect(outside.locator('main')).not.toContainText(asked);
@@ -174,6 +182,7 @@ test('on a phone, a photo whose sending breaks is sent again, and the browser as
   await expect(line(outside, 'hus.jpg')).toBeInViewport();
   down = false;
   await outside.getByRole('button', { name: `${s.again}: hus.jpg` }).click();
+  await expect(line(outside, 'hus.jpg')).toBeFocused();
   await expect(line(outside, 'hus.jpg')).toHaveAttribute('data-state', 'arrived');
   // Nothing to scroll sideways for.
   expect(await outside.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

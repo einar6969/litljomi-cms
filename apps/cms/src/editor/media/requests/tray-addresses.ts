@@ -5,15 +5,17 @@ import { PLACES_MAX } from '@/lib/photo-request';
 const WINDOW_MS = 30;
 
 export type AddressFailure = Extract<AddressesResult, { ok: false }>['code'];
+/** `nth`: of which answer it is. Signed twice within a second, an address is the same text, and still another try. */
+export type Address = { readonly url: string; readonly nth: number };
 export type TrayView = {
   /** An address for each picture that has one, good for five minutes from when it was asked for. */
-  readonly urls: ReadonlyMap<string, string>;
+  readonly addresses: ReadonlyMap<string, Address>;
   /** Asked for, and not given one: it doesn't wait any more, or it couldn't be signed. */
   readonly without: ReadonlySet<string>;
   /** The last question was not answered. */
   readonly failure: AddressFailure | null;
 };
-export const NO_ADDRESSES: TrayView = { urls: new Map(), without: new Set(), failure: null };
+export const NO_ADDRESSES: TrayView = { addresses: new Map(), without: new Set(), failure: null };
 
 /**
  * The addresses of a tray's pictures, signed as the pictures come into view (`photoAddressesAction`). They live five
@@ -23,6 +25,7 @@ export class TrayAddresses {
   private readonly waiting = new Set<string>();
   private readonly unanswered = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private answers = 0;
   private view: TrayView = NO_ADDRESSES;
 
   constructor(
@@ -56,19 +59,20 @@ export class TrayAddresses {
       for (const id of ids) this.unanswered.add(id);
       return this.change({ failure: answer.code });
     }
-    const urls = new Map(this.view.urls);
+    const nth = (this.answers += 1);
+    const addresses = new Map(this.view.addresses);
     const without = new Set(this.view.without);
     for (const id of ids) {
       const url = Object.hasOwn(answer.urls, id) ? answer.urls[id] : undefined;
       if (url === undefined) {
-        urls.delete(id);
+        addresses.delete(id);
         without.add(id);
       } else {
-        urls.set(id, url);
+        addresses.set(id, { url, nth });
         without.delete(id);
       }
     }
-    this.change({ urls, without });
+    this.change({ addresses, without });
   }
 
   private change(next: Partial<TrayView>): void {

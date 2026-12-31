@@ -1846,6 +1846,8 @@ export const is = {
         type: 'Þessi skrá er ekki JPEG, PNG eða WebP.',
         size: 'Myndin er stærri en 20 MB.',
         unreadable: 'Ekki er hægt að lesa þessa mynd.',
+        // Refused, and the server doesn't say again why: true of all three above.
+        refused: 'Ekki er hægt að taka við þessari mynd.',
         full: 'Komst ekki að. Beiðnin er full.',
         ended: 'Var ekki send. Hlekkurinn er ekki lengur virkur.',
         connection: 'Ekki tókst að senda myndina.',

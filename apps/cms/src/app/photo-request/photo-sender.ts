@@ -1,8 +1,8 @@
 import { errorOf, type LinkAnswer } from '@/lib/link-fetch';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, type PhotoArrival, type PhotoPlace } from '@/lib/photo-request';
 
-/** Why a photo was not taken. `connection`: no answer, or none that says anything else; it can be tried again. */
-export type PhotoReason = 'type' | 'size' | 'unreadable' | 'full' | 'ended' | 'connection';
+/** Why a photo was not taken. `refused`: the server doesn't say why a second time. `connection`: no answer, or none that says anything else; it can be tried again. */
+export type PhotoReason = 'type' | 'size' | 'unreadable' | 'refused' | 'full' | 'ended' | 'connection';
 export type PhotoState = 'waiting' | 'sending' | 'checking' | 'arrived' | 'failed';
 
 export type PhotoLine = { readonly key: number; readonly name: string; readonly state: PhotoState; /** Of the file, in per cent. */ readonly progress: number; readonly reason: PhotoReason | null; /** „Reyna aftur“ is worth pressing. */ readonly again: boolean };
@@ -22,8 +22,8 @@ export type SenderView = {
 export type SenderDeps = {
   /** One of the page's routes (`/api/photo-request/…`), answered as `lib/photo-request.ts` says. */
   post(act: 'place' | 'arrived', body: Record<string, unknown>): Promise<LinkAnswer>;
-  /** Puts the file at its address. False when it failed, or may have: the server knows whether the file came. */
-  put(url: string, file: File, type: string, onProgress: (fraction: number) => void): Promise<boolean>;
+  /** Puts the file at its address. True: it is there. False: it failed, or may have, and the server knows. */
+  put(url: string, file: File, type: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<boolean>;
   wait(ms: number): Promise<void>;
   onChange(view: SenderView): void;
 };
@@ -34,7 +34,9 @@ const AT_ONCE = 2;
 const SENDINGS = 2;
 const NEW_PLACES = 2;
 const LOST_ANSWERS = 2;
-/** The most steps of one attempt, whatever the answers. */
+/** How long to wait before asking again of a file the server has not judged: half a minute in all. */
+const PENDING_MS = [2_000, 4_000, 8_000, 16_000];
+/** The most steps of one attempt, whatever the answers; asking again after `pending` is bounded by itself. */
 const STEPS = 10;
 const PAUSE_MS = 1500;
 
@@ -42,7 +44,7 @@ const TYPE_BY_ENDING: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image
 /** The file's type as the browser says; by its name where the browser knows none, as some phones' do. */
 const typeOf = (file: File): string => file.type || (TYPE_BY_ENDING[/\.([^.]+)$/.exec(file.name)?.[1]?.toLowerCase() ?? ''] ?? '');
 
-type Entry = { key: number; file: File; type: string; sender: string; state: PhotoState; progress: number; reason: PhotoReason | null; place: string | null };
+type Entry = { key: number; file: File; type: string; sender: string; state: PhotoState; progress: number; reason: PhotoReason | null; place: string | null; /** The file is known to have come to its place. */ there: boolean };
 
 const isActive = ({ state }: Entry) => state === 'waiting' || state === 'sending' || state === 'checking';
 
@@ -50,7 +52,8 @@ const isActive = ({ state }: Entry) => state === 'waiting' || state === 'sending
  * The photos of a photo request's page on their way (architecture §8.1): for each a place, the file to its address, and then
  * that it has arrived, which is what the server judges it on. Whatever became of the sending, it is the server that is
  * asked whether the file came; one that didn't goes to the same place again, and to a new one only when that takes no file
- * any more, since every place counts towards the request's forty.
+ * any more, since every place counts towards the request's forty. `pending` says nothing of whether the file came, so a
+ * line is „Komin“ after it only where the page knows that by itself (`there`).
  */
 export class PhotoSender {
   private entries: Entry[] = [];
@@ -58,6 +61,7 @@ export class PhotoSender {
   private running = 0;
   private dropped = 0;
   private ended = false;
+  private readonly cancelled = new AbortController();
 
   constructor(
     private readonly linkKey: string,
@@ -88,7 +92,7 @@ export class PhotoSender {
         continue;
       }
       if (reason === null) room -= 1;
-      this.entries.push({ key: this.nextKey++, file, type, sender, state: reason ? 'failed' : 'waiting', progress: 0, reason, place: null });
+      this.entries.push({ key: this.nextKey++, file, type, sender, state: reason ? 'failed' : 'waiting', progress: 0, reason, place: null, there: false });
     }
     this.pump();
     this.changed();
@@ -103,13 +107,22 @@ export class PhotoSender {
     this.changed();
   }
 
+  /** Nobody looks at this page's lines any more: what is on its way stops, and nothing more is sent or said. */
+  cancel(): void {
+    this.cancelled.abort();
+  }
+
+  private get over(): boolean {
+    return this.ended || this.cancelled.signal.aborted;
+  }
+
   /** Those without a place that are to have one are counted with those that have. */
   private left(): number {
     return this.ended ? 0 : Math.max(0, this.free - this.entries.filter((e) => isActive(e) && e.place === null).length);
   }
 
   private pump(): void {
-    while (this.running < AT_ONCE) {
+    while (this.running < AT_ONCE && !this.cancelled.signal.aborted) {
       const next = this.entries.find((e) => e.state === 'waiting');
       if (!next) return;
       this.running += 1;
@@ -131,32 +144,41 @@ export class PhotoSender {
     let sendings = 0;
     let newPlaces = 0;
     let lost = 0;
+    let pending = 0;
+    const newPlace = () => {
+      entry.place = null;
+      entry.there = false;
+      newPlaces += 1;
+    };
     // One that has a place may be there already, sent by an attempt whose answer was lost.
     let arrived = entry.place !== null;
-    for (let step = 0; step < STEPS && !this.ended; step += 1) {
+    for (let step = 0; step < STEPS && !this.over; step += 1) {
       if (!arrived) {
         if (sendings === SENDINGS || newPlaces > NEW_PLACES) return 'connection';
         if (sendings > 0) await this.deps.wait(PAUSE_MS);
+        if (this.over) break;
         const answer = await this.deps.post('place', { key: this.linkKey, name: entry.sender, file: { name: entry.file.name.slice(-1000), type: entry.type, size: entry.file.size }, ...(entry.place === null ? {} : { place: entry.place }) });
         const given = answer.status === 200 ? (answer.body as Partial<PhotoPlace> | null) : null;
         if (typeof given?.place === 'string' && (given.url === null || typeof given.url === 'string')) {
           if (entry.place === null) this.free -= 1;
           entry.place = given.place;
+          entry.there = given.url === null;
           if (given.url !== null) {
             sendings += 1;
             this.show(entry, 'sending');
-            await this.deps.put(given.url, entry.file, entry.type, (fraction) => {
+            const onProgress = (fraction: number) => {
               entry.progress = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
               this.changed();
-            });
+            };
+            entry.there = await this.deps.put(given.url, entry.file, entry.type, onProgress, this.cancelled.signal);
+            if (this.over) break;
           }
           arrived = true;
           continue;
         }
         const code = errorOf(answer);
         if (code === 'gone' && entry.place !== null) {
-          entry.place = null;
-          newPlaces += 1;
+          newPlace();
           continue;
         }
         if (code === 'ended') return this.stop('ended');
@@ -169,16 +191,21 @@ export class PhotoSender {
       const said = answer.status === 200 ? (answer.body as PhotoArrival | null) : null;
       switch (said?.result) {
         case 'received':
-        case 'pending':
           return null;
+        case 'pending':
+          if (pending === PENDING_MS.length) return entry.there ? null : 'connection';
+          await this.deps.wait(PENDING_MS[pending]!);
+          pending += 1;
+          step -= 1;
+          break;
         case 'refused':
-          return said.reason ?? 'unreadable';
+          return said.reason ?? 'refused';
         case 'gone':
-          entry.place = null;
-          newPlaces += 1;
+          newPlace();
           arrived = false;
           break;
         case 'missing':
+          entry.there = false;
           arrived = false;
           break;
         default:
@@ -206,23 +233,40 @@ export class PhotoSender {
   }
 
   private changed(): void {
-    this.deps.onChange(this.view());
+    if (!this.cancelled.signal.aborted) this.deps.onChange(this.view());
   }
 }
 
 /** The part of `XMLHttpRequest` that is used: `fetch` can't say how much has been sent. */
-export type PutRequest = Pick<XMLHttpRequest, 'open' | 'setRequestHeader' | 'send' | 'status' | 'upload' | 'onload' | 'onerror' | 'onabort' | 'ontimeout'>;
+export type PutRequest = Pick<XMLHttpRequest, 'open' | 'setRequestHeader' | 'send' | 'abort' | 'status' | 'upload' | 'onload' | 'onerror' | 'onabort' | 'ontimeout'>;
 
-/** The file and its type to its address, and nothing else: the address is what gives leave. */
-export const putPhoto = (url: string, file: File, type: string, onProgress: (fraction: number) => void, createRequest: () => PutRequest = () => new XMLHttpRequest()): Promise<boolean> =>
+/**
+ * How long a sending may stand still. Not how long it may take: 20 MB on a poor connection is many minutes. Long, since
+ * what the phone has taken in but not yet sent counts as sent, and the end of a file can be on its way without a word.
+ */
+export const STILL_MS = 120_000;
+
+/** The file and its type to its address, and nothing else: the address is what gives leave. True once Storage has said that it has it. */
+export const putPhoto = (url: string, file: File, type: string, onProgress: (fraction: number) => void, signal?: AbortSignal, createRequest: () => PutRequest = () => new XMLHttpRequest()): Promise<boolean> =>
   new Promise((resolve) => {
+    if (signal?.aborted) return resolve(false);
     const request = createRequest();
+    const stop = () => request.abort();
+    let still = setTimeout(stop, STILL_MS);
+    const done = (there: boolean) => {
+      clearTimeout(still);
+      signal?.removeEventListener('abort', stop);
+      resolve(there);
+    };
+    signal?.addEventListener('abort', stop);
     request.open('PUT', url);
     request.setRequestHeader('content-type', type);
     request.upload.onprogress = (event) => {
+      clearTimeout(still);
+      still = setTimeout(stop, STILL_MS);
       if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
     };
-    request.onload = () => resolve(request.status >= 200 && request.status < 300);
-    request.onerror = request.onabort = request.ontimeout = () => resolve(false);
+    request.onload = () => done(request.status >= 200 && request.status < 300);
+    request.onerror = request.onabort = request.ontimeout = () => done(false);
     request.send(file);
   });

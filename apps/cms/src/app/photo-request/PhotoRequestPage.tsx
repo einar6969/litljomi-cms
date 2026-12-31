@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { counted } from '@/editor/overview';
 import { asksFor } from '@/editor/media/requests/words';
 import { t } from '@/i18n/is';
@@ -19,7 +19,12 @@ const s = t.photoRequests.sender;
 /** From here on the page says how many more photos there is room for. */
 const NEARLY_FULL = PLACES_MAX / 4;
 
-const post = (act: 'open' | 'place' | 'arrived', body: Record<string, unknown>): Promise<LinkAnswer> => postByLink(`/api/photo-request/${act}`, body);
+/**
+ * How long each route may take. `arrived` waits its turn behind other files and then reads this one; given up too soon,
+ * it would only be asked again and stand in the line twice.
+ */
+const LIMIT_MS = { open: 20_000, place: 20_000, arrived: 60_000 } as const;
+const post = (act: 'open' | 'place' | 'arrived', body: Record<string, unknown>): Promise<LinkAnswer> => postByLink(`/api/photo-request/${act}`, body, LIMIT_MS[act]);
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 type Seen = { at: 'loading' } | { at: 'ended' } | { at: 'failed' } | { at: 'open'; asked: PhotoRequestInfo };
@@ -28,6 +33,8 @@ type Seen = { at: 'loading' } | { at: 'ended' } | { at: 'failed' } | { at: 'open
 export function PhotoRequestPage({ request = post, put = putPhoto, pause = wait }: { request?: typeof post; put?: SenderDeps['put']; pause?: SenderDeps['wait'] }) {
   const [seen, setSeen] = useState<Seen>({ at: 'loading' });
   const [key, setKey] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retried = useRef(false);
   const read = useCallback(
     async (of: string) => {
       setSeen({ at: 'loading' });
@@ -51,6 +58,13 @@ export function PhotoRequestPage({ request = post, put = putPhoto, pause = wait 
     return () => window.removeEventListener('hashchange', look);
   }, [read]);
 
+  // „Reyna aftur“ went with what it was in.
+  useEffect(() => {
+    if (!retried.current || seen.at === 'loading') return;
+    retried.current = false;
+    heading.current?.focus();
+  }, [seen]);
+
   if (seen.at === 'loading')
     return (
       <>
@@ -60,25 +74,33 @@ export function PhotoRequestPage({ request = post, put = putPhoto, pause = wait 
         </p>
       </>
     );
-  if (seen.at === 'ended') return <h1>{s.ended}</h1>;
+  if (seen.at === 'ended') return <h1 ref={heading} tabIndex={-1}>{s.ended}</h1>;
   if (seen.at === 'failed')
     return (
       <>
-        <h1>{s.title}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {s.title}
+        </h1>
         <Notice tone="error" role="alert">
           {s.failed}
         </Notice>
-        <Button className="btn-wide" onClick={() => void read(key)}>
+        <Button
+          className="btn-wide"
+          onClick={() => {
+            retried.current = true;
+            void read(key);
+          }}
+        >
           {s.again}
         </Button>
       </>
     );
-  return <Send key={key} linkKey={key} asked={seen.asked} request={request} put={put} pause={pause} />;
+  return <Send key={key} heading={heading} linkKey={key} asked={seen.asked} request={request} put={put} pause={pause} />;
 }
 
 const NOTHING = (left: number): SenderView => ({ lines: [], left, dropped: 0, ended: false, busy: false });
 
-function Send({ linkKey, asked, request, put, pause }: { linkKey: string; asked: PhotoRequestInfo; request: typeof post; put: SenderDeps['put']; pause: SenderDeps['wait'] }) {
+function Send({ heading, linkKey, asked, request, put, pause }: { heading: RefObject<HTMLHeadingElement | null>; linkKey: string; asked: PhotoRequestInfo; request: typeof post; put: SenderDeps['put']; pause: SenderDeps['wait'] }) {
   const id = useId();
   const [view, setView] = useState(() => NOTHING(asked.places_left));
   const [name, setName] = useState('');
@@ -86,10 +108,20 @@ function Send({ linkKey, asked, request, put, pause }: { linkKey: string; asked:
   const nameField = useRef<HTMLInputElement>(null);
   const chooser = useRef<HTMLInputElement>(null);
   const status = useRef<HTMLDivElement>(null);
+  const instead = useRef<HTMLDivElement>(null);
   const queue = useRef<PhotoSender | null>(null);
   const site = (words: string) => words.replace('{site}', () => asked.workspace);
 
   const getQueue = () => (queue.current ??= new PhotoSender(linkKey, asked.places_left, { post: request, put, wait: pause, onChange: setView }));
+
+  // Another link opened in this tab: nothing goes on being sent that no line tells of.
+  useEffect(
+    () => () => {
+      queue.current?.cancel();
+      queue.current = null;
+    },
+    [],
+  );
 
   // The browser's own question, only while something would be lost.
   useEffect(() => {
@@ -114,9 +146,17 @@ function Send({ linkKey, asked, request, put, pause }: { linkKey: string; asked:
   const shapes = asksFor(asked);
   const { lines, left, dropped, ended } = view;
   const full = left === 0 && !ended;
+  const noMore = ended || (full && !view.busy);
+  // „Velja myndir“ goes, perhaps with the focus: what stands in its place takes it, unless it is elsewhere.
+  useEffect(() => {
+    if (noMore && lines.length > 0 && (document.activeElement === null || document.activeElement === document.body)) instead.current?.focus({ preventScroll: true });
+    // As it goes, not at each line after.
+  }, [noMore]);
   return (
     <>
-      <h1>{site(s.heading)}</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        {site(s.heading)}
+      </h1>
       <div className="shp-q pho-asked">
         <h2>{s.asked}</h2>
         <p>{asked.asked}</p>
@@ -162,12 +202,16 @@ function Send({ linkKey, asked, request, put, pause }: { linkKey: string; asked:
             e.target.value = '';
           }}
         />
-        {ended ? (
-          <Notice tone="warning" role="alert">
-            {s.endedMeanwhile}
-          </Notice>
-        ) : full && !view.busy ? (
-          <Notice>{s.noneLeft}</Notice>
+        {noMore ? (
+          <div ref={instead} tabIndex={-1}>
+            {ended ? (
+              <Notice tone="warning" role="alert">
+                {s.endedMeanwhile}
+              </Notice>
+            ) : (
+              <Notice>{s.noneLeft}</Notice>
+            )}
+          </div>
         ) : (
           <>
             <Button variant="ink" className="btn-wide" aria-disabled={full || undefined} aria-describedby={`${id}-rules ${id}-terms`} onClick={() => (full ? undefined : choose())}>
@@ -182,11 +226,13 @@ function Send({ linkKey, asked, request, put, pause }: { linkKey: string; asked:
         )}
       </div>
       <div ref={status} className="pho-status">
-        {/* There from the start, so that what it comes to say is announced. */}
+        {/* Both there from the start, so that what they come to say is announced. */}
         <p role="status" className="pho-said">
           {lines.length > 0 ? saidOf(view) : ''}
         </p>
-        {dropped > 0 ? <Notice tone="warning">{counted(dropped, s.dropped)}</Notice> : null}
+        <div aria-live="polite" className="pho-dropped">
+          {dropped > 0 ? <Notice tone="warning">{counted(dropped, s.dropped)}</Notice> : null}
+        </div>
         {lines.length > 0 ? <Lines id={id} lines={lines} again={(line) => getQueue().again(line)} /> : null}
       </div>
     </>
@@ -211,7 +257,7 @@ function Lines({ id, lines, again }: { id: string; lines: readonly PhotoLine[]; 
       </h2>
       <ul className="lib-up-list pho-lines">
         {lines.map((line) => (
-          <li key={line.key} data-state={line.state} data-testid="photo-line">
+          <li key={line.key} data-state={line.state} data-testid="photo-line" tabIndex={-1}>
             {line.state === 'arrived' ? (
               <svg className="ic ic-line up-check" viewBox="0 0 24 24" aria-hidden="true">
                 <path pathLength={1} d="M4 12.5 9 17.5 20 6.5" />
@@ -229,7 +275,15 @@ function Lines({ id, lines, again }: { id: string; lines: readonly PhotoLine[]; 
               ) : null}
             </span>
             {line.again ? (
-              <Button size="sm" onClick={() => again(line.key)} aria-label={`${s.again}: ${line.name}`}>
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  // The button goes as it is pressed.
+                  e.currentTarget.closest('li')?.focus();
+                  again(line.key);
+                }}
+                aria-label={`${s.again}: ${line.name}`}
+              >
                 {s.again}
               </Button>
             ) : null}

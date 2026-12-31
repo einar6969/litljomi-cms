@@ -49,7 +49,8 @@ export type PhotoRefusal = 'size' | 'type' | 'unreadable';
 /**
  * What the page is told when it says that a file has arrived:
  *   received   it is with the editors of the site
- *   pending    it has come, and is looked at soon: nothing more is needed of the page
+ *   pending    not judged now: it is being read, or too many wait for that and nobody has looked whether the file is
+ *              there. A page that knows that it came needs do no more; one that doesn't asks again
  *   missing    no file has come for this place: ask for another address for it
  *   refused    it was refused; `reason`, the first time it is told
  *   gone       this place takes no file any more: ask for a new one

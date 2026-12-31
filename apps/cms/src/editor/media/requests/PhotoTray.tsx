@@ -10,7 +10,7 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { counted } from '../../overview';
 import type { WaitingPhoto } from '../../photo-requests';
-import { NO_ADDRESSES, TrayAddresses } from './tray-addresses';
+import { NO_ADDRESSES, TrayAddresses, type Address } from './tray-addresses';
 import { asksFor, differsFrom, failureWords, type Asked, type FailureCode } from './words';
 
 const p = t.photoRequests;
@@ -22,9 +22,9 @@ type Left = { what: 'taken' | 'declined' | 'goneSince'; photo: WaitingPhoto };
 /**
  * The photos of a request that wait (MD-10; decision 120). The browser draws each from an address that the server signs for
  * five minutes, as it comes into view: nothing of ours has decoded it. One that is taken or declined leaves the tray, and
- * the line over it says what became of it.
+ * the line over it says what became of it. `deletedOn`: the day what waits is deleted, where it is known.
  */
-export function PhotoTray({ tenantSlug, userId, asked, photos }: { tenantSlug: string; userId: string; asked: Asked; photos: readonly WaitingPhoto[] }) {
+export function PhotoTray({ tenantSlug, userId, asked, photos, deletedOn }: { tenantSlug: string; userId: string; asked: Asked; photos: readonly WaitingPhoto[]; deletedOn: string | null }) {
   const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
   const [last, setLast] = useState<Left | null>(null);
   const [view, setView] = useState(NO_ADDRESSES);
@@ -47,6 +47,7 @@ export function PhotoTray({ tenantSlug, userId, asked, photos }: { tenantSlug: s
       <h3 ref={heading} tabIndex={-1} className="pho-count" data-testid="tray-count">
         {waiting.length > 0 ? counted(waiting.length, p.tray) : p.none}
       </h3>
+      {deletedOn !== null && waiting.length > 0 ? <p className="pho-note">{p.deletedOn.replace('{day}', deletedOn)}</p> : null}
       <p role="status" className="pho-last">
         {last ? (
           <span key={last.photo.id}>
@@ -68,7 +69,14 @@ export function PhotoTray({ tenantSlug, userId, asked, photos }: { tenantSlug: s
             {p.notShownAll} {view.failure === 'auth' || view.failure === 'off' ? failureWords(view.failure, new Date()) : null}
           </p>
           <div className="note-acts">
-            <Button size="sm" onClick={() => addresses.again()}>
+            <Button
+              size="sm"
+              onClick={() => {
+                // The notice goes, and the button with it.
+                heading.current?.focus();
+                addresses.again();
+              }}
+            >
               {p.retry}
             </Button>
           </div>
@@ -77,7 +85,7 @@ export function PhotoTray({ tenantSlug, userId, asked, photos }: { tenantSlug: s
       {waiting.length > 0 ? (
         <ul ref={list} className="pho-tray">
           {waiting.map((photo) => (
-            <Photo key={photo.id} tenantSlug={tenantSlug} userId={userId} asked={asked} photo={photo} url={view.urls.get(photo.id)} without={view.without.has(photo.id)} ask={() => addresses.ask(photo.id)} leave={(what) => leave(what, photo)} />
+            <Photo key={photo.id} tenantSlug={tenantSlug} userId={userId} asked={asked} photo={photo} address={view.addresses.get(photo.id)} without={view.without.has(photo.id)} ask={() => addresses.ask(photo.id)} leave={(what) => leave(what, photo)} />
           ))}
         </ul>
       ) : null}
@@ -87,7 +95,7 @@ export function PhotoTray({ tenantSlug, userId, asked, photos }: { tenantSlug: s
 
 type Size = { width: number; height: number };
 
-function Photo({ tenantSlug, userId, asked, photo, url, without, ask, leave }: { tenantSlug: string; userId: string; asked: Asked; photo: WaitingPhoto; url: string | undefined; without: boolean; ask: () => void; leave: (what: Left['what']) => void }) {
+function Photo({ tenantSlug, userId, asked, photo, address, without, ask, leave }: { tenantSlug: string; userId: string; asked: Asked; photo: WaitingPhoto; address: Address | undefined; without: boolean; ask: () => void; leave: (what: Left['what']) => void }) {
   const id = useId();
   const [size, setSize] = useState<Size | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,7 +119,7 @@ function Photo({ tenantSlug, userId, asked, photo, url, without, ask, leave }: {
   const differs = size && asksFor(asked).length > 0 ? differsFrom(asked, size) : [];
   return (
     <li className="pho-card" data-photo={photo.id} data-testid="waiting-photo" tabIndex={-1} aria-labelledby={`${id}-name`} aria-busy={busy || undefined}>
-      <Picture url={url} without={without} ask={ask} onSize={setSize} />
+      <Picture address={address} without={without} ask={ask} onSize={setSize} />
       <p id={`${id}-name`} className="lib-name" title={name}>
         {name}
       </p>
@@ -210,11 +218,13 @@ const NEAR = '300px';
  * The picture, whole, in a box that keeps its size. Its address is asked for as it nears the window; one that could not be
  * loaded gets another, since the first may have run out, and then says that it can't be shown.
  */
-function Picture({ url, without, ask, onSize }: { url: string | undefined; without: boolean; ask: () => void; onSize: (size: Size) => void }) {
+function Picture({ address, without, ask, onSize }: { address: Address | undefined; without: boolean; ask: () => void; onSize: (size: Size) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const asking = useRef(ask);
   asking.current = ask;
   const [failures, setFailures] = useState(0);
+  /** The address that could not be loaded: nothing is drawn from it again. */
+  const [spent, setSpent] = useState<number | null>(null);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (typeof IntersectionObserver !== 'function') return asking.current();
@@ -239,6 +249,7 @@ function Picture({ url, without, ask, onSize }: { url: string | undefined; witho
             type="button"
             className="lnk"
             onClick={() => {
+              box.current?.closest('li')?.focus();
               setFailures(0);
               ask();
             }}
@@ -246,11 +257,11 @@ function Picture({ url, without, ask, onSize }: { url: string | undefined; witho
             {p.retry}
           </button>
         </span>
-      ) : url ? (
+      ) : address && address.nth !== spent ? (
         // A plain `img`: the address is for this browser alone, and the server must not fetch it.
         <img
-          key={url}
-          src={url}
+          key={address.nth}
+          src={address.url}
           alt=""
           loading="lazy"
           decoding="async"
@@ -262,6 +273,7 @@ function Picture({ url, without, ask, onSize }: { url: string | undefined; witho
             onSize({ width, height });
           }}
           onError={() => {
+            setSpent(address.nth);
             setFailures((n) => n + 1);
             if (failures === 0) ask();
           }}

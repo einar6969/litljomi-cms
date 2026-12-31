@@ -95,6 +95,7 @@ describe('what is asked', () => {
     expect(container.querySelector('[role="alert"]')!.textContent).toBe(s.failed);
     await click(s.again);
     expect(text()).toContain('14. janúar');
+    expect(document.activeElement).toBe(container.querySelector('h1'));
   });
 });
 
@@ -180,5 +181,62 @@ describe('sending', () => {
     expect(lines()).toEqual([`IMG_1.jpg${s.arrived}`, `b.jpg${s.reasons.ended}`]);
     expect(text()).toContain(s.endedMeanwhile);
     expect(button(s.chooseMore)).toBeUndefined();
+  });
+
+  it('puts the focus on the line, and on what takes the place of „Velja myndir“, when the pressed button goes', async () => {
+    const answer = request.getMockImplementation()!;
+    request.mockImplementation(async (what, body) => (what === 'place' ? { status: 0, body: null } : answer(what, body)));
+    asked = { ...ASKED, places_left: 1 };
+    await show();
+    await type('Jóna');
+    await choose(photo());
+    request.mockImplementation(answer);
+    const again = container.querySelector<HTMLButtonElement>(`[aria-label="${s.again}: IMG_1.jpg"]`)!;
+    again.focus();
+    let held: Element | null = null;
+    put.mockImplementation(async () => ((held = document.activeElement), true));
+    await act(async () => again.click());
+    expect((held as Element | null)?.getAttribute('data-testid')).toBe('photo-line');
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await show();
+    await type('Jóna');
+    button(s.choose)!.focus();
+    await choose(photo());
+    expect(document.activeElement!.textContent).toBe(s.noneLeft);
+  });
+
+  it('says that some were left out where a screen reader hears it', async () => {
+    asked = { ...ASKED, places_left: 1 };
+    await show();
+    const region = container.querySelector('.pho-dropped')!;
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    await type('Jóna');
+    await choose(photo(), photo('b.jpg'));
+    expect(region.isConnected).toBe(true);
+    expect(region.textContent).toBe('1 mynd komst ekki að og var ekki send.');
+  });
+
+  it('stops when another link is opened in the same tab, and shows what that one asks', async () => {
+    const other = 'o'.repeat(43);
+    let signal!: AbortSignal;
+    put.mockImplementation((_url, _file, _type, _onProgress, given) => new Promise((done) => ((signal = given), given.addEventListener('abort', () => done(false)))));
+    await show();
+    await type('Jóna');
+    await choose(photo(), photo('b.jpg'), photo('c.jpg'));
+    expect(asksToLeave()).toBe(true);
+    request.mockClear();
+    asked = { ...ASKED, asked: 'Myndir af garðinum' };
+    await act(async () => {
+      window.history.replaceState(null, '', `#${other}`);
+      window.dispatchEvent(new Event('hashchange'));
+      await new Promise((done) => setTimeout(done, 5));
+    });
+    expect(signal.aborted).toBe(true);
+    expect(request.mock.calls).toEqual([['open', { key: other }]]);
+    expect(text()).toContain('Myndir af garðinum');
+    expect(lines()).toEqual([]);
+    expect(asksToLeave()).toBe(false);
   });
 });

@@ -145,6 +145,24 @@ describe('„Myndabeiðnir“', () => {
     expect(card().textContent).toContain(p.closed);
     expect(card().textContent).toContain('Myndir sem bíða eyðast 30. janúar');
     expect(button(p.close)).toBeUndefined();
+    // Not of nothing: once the last has left, there is nothing to delete.
+    actions.takePhotoAction.mockResolvedValue({ ok: true, assetId: 'a', defaultAlt: null });
+    await press(labelled(`${p.take}: a.jpg`));
+    expect(card().textContent).toContain('Myndir sem bíða eyðast');
+    await press(labelled(`${p.take}: b.jpg`));
+    expect(card().textContent).toContain(p.none);
+    expect(card().textContent).not.toContain('Myndir sem bíða eyðast');
+  });
+
+  it('gives the page\'s heading the focus when the closed request leaves the list', async () => {
+    actions.closePhotoRequestAction.mockResolvedValue({ ok: true, requests: [] });
+    const page = (listed: Parameters<typeof PhotoRequests>[0]['listed']) => act(async () => root.render(<main><h1>{p.title}</h1><PhotoRequests {...who} now={new Date(NOW).toISOString()} listed={listed} /></main>));
+    await page([{ request: { ...REQUEST, waiting: 0 }, photos: [] }]);
+    await press(button(p.close));
+    await press(button(p.close, dialog()!));
+    expect(document.activeElement).toBe(card().querySelector('h2'));
+    await page([]);
+    expect(document.activeElement).toBe(document.querySelector('h1'));
   });
 
   it('says so when the photos could not be read, never that none wait', async () => {
@@ -201,16 +219,37 @@ describe('the tray', () => {
     await fail();
     expect(cards()[0]!.textContent).toContain(p.notShown);
     expect(actions.photoAddressesAction).toHaveBeenCalledTimes(2);
+    button(p.retry)!.focus();
     await press(button(p.retry));
+    expect(document.activeElement).toBe(cards()[0]);
     expect(cards()[0]!.querySelector('img')!.getAttribute('src')).toBe('https://storage.example/a?n=3');
+  });
+
+  it('tries again also where the new address is the same text, and says so when it fails', async () => {
+    actions.photoAddressesAction.mockImplementation(async ({ placeIds }: { placeIds: string[] }) => ({ ok: true, urls: Object.fromEntries(placeIds.map((id) => [id, `https://storage.example/${id}`])) }));
+    await showList();
+    const image = () => cards()[0]!.querySelector('img');
+    const fail = () =>
+      act(async () => {
+        image()!.dispatchEvent(new Event('error'));
+        await vi.advanceTimersByTimeAsync(50);
+      });
+    const first = image();
+    await fail();
+    expect(image()).not.toBeNull();
+    expect(image()).not.toBe(first);
+    await fail();
+    expect(cards()[0]!.textContent).toContain(p.notShown);
   });
 
   it('says when no address was given, and asks again on request', async () => {
     actions.photoAddressesAction.mockResolvedValueOnce({ ok: false, code: 'error' });
     await showList();
     expect(card().querySelector('[role="alert"]')!.textContent).toContain(p.notShownAll);
+    button(p.retry)!.focus();
     await press(button(p.retry));
     expect(card().querySelector('[role="alert"]')).toBeNull();
+    expect(document.activeElement).toBe(card().querySelector('[data-testid="tray-count"]'));
     expect(cards()[1]!.querySelector('img')).not.toBeNull();
   });
 
@@ -274,6 +313,16 @@ describe('the tray', () => {
     expect(card().querySelector('[role="status"]')!.textContent).toContain('Komin í safnið: a.jpg');
   });
 
+  it('says of a photo that waits no more when it is declined that it doesn\'t, not that it was declined', async () => {
+    actions.declinePhotoAction.mockResolvedValue({ ok: false, code: 'gone' });
+    await showList();
+    await press(labelled(`${p.decline}: a.jpg`));
+    await press(button(p.declineConfirm));
+    expect(dialog()).toBeNull();
+    expect(cards()).toHaveLength(1);
+    expect(card().querySelector('[role="status"]')!.textContent).toBe('Bíður ekki lengur yfirferðar: a.jpg');
+  });
+
   it('names a photo that came without a name, and one somebody is taking', async () => {
     await showList({}, [photo('a', { file_name: null, being_taken: true })]);
     expect(cards()[0]!.textContent).toContain(p.unnamed);
@@ -317,6 +366,6 @@ describe('the addresses', () => {
     expect(sign.mock.calls.map(([ids]) => ids.length)).toEqual([40, 5]);
     // One the answer leaves out waits no more.
     expect([...view.without]).toEqual(['0', '40']);
-    expect(view.urls.size).toBe(43);
+    expect(view.addresses.size).toBe(43);
   });
 });

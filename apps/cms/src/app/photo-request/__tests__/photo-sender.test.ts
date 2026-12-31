@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LinkAnswer } from '@/lib/link-fetch';
 import { PHOTO_MAX_BYTES } from '@/lib/photo-request';
-import { PhotoSender, type SenderView } from '../photo-sender';
+import { PhotoSender, putPhoto, STILL_MS, type PutRequest, type SenderView } from '../photo-sender';
 
 const KEY = 'k'.repeat(43);
 const ok = (body: unknown): LinkAnswer => ({ status: 200, body });
@@ -21,6 +21,7 @@ const photo = (name = 'IMG_1.jpg', type = 'image/jpeg', size = 10) => {
 function sender({ places = [], arrivals = [], puts = [], left = 40 }: { places?: LinkAnswer[]; arrivals?: LinkAnswer[]; puts?: boolean[]; left?: number } = {}) {
   let made = 100;
   const calls: string[] = [];
+  const waits: number[] = [];
   const bodies: Record<string, unknown>[] = [];
   let view!: SenderView;
   const queue = new PhotoSender(KEY, left, {
@@ -33,14 +34,14 @@ function sender({ places = [], arrivals = [], puts = [], left = 40 }: { places?:
       calls.push(`put ${url.split('/').pop()}`);
       return puts.shift() ?? true;
     },
-    wait: async () => undefined,
+    wait: async (ms) => void waits.push(ms),
     onChange: (next) => (view = next),
   });
   const send = async (files: File[] = [photo()], name = 'Jóna') => {
     queue.add(files, name);
     await vi.waitFor(() => expect(view.busy).toBe(false));
   };
-  return { queue, send, calls, bodies, view: () => view, line: (i = 0) => view.lines[i]! };
+  return { queue, send, calls, bodies, waits, arrivals, view: () => view, line: (i = 0) => view.lines[i]! };
 }
 
 describe('one photo', () => {
@@ -56,10 +57,60 @@ describe('one photo', () => {
     expect(s.view().left).toBe(39);
   });
 
-  it('has arrived for the person when it is looked at later', async () => {
-    const s = sender({ arrivals: [said('pending')] });
+  // `pending` says only that the server has not judged it, perhaps without looking whether it is there.
+  const pending = (n: number) => Array.from({ length: n }, () => said('pending'));
+
+  it('that the server has not judged yet is asked about again, until it has', async () => {
+    const s = sender({ places: [place(1)], arrivals: [...pending(2), said('received')] });
     await s.send();
+    expect(s.calls).toEqual(['place new', 'put 1', 'arrived p1', 'arrived p1', 'arrived p1']);
+    expect(s.waits).toEqual([2000, 4000]);
     expect(s.line().state).toBe('arrived');
+  });
+
+  it('that is refused after a wait says why, and was never said to have come', async () => {
+    const states: string[] = [];
+    const arrivals = [...pending(1), said('refused', 'type')];
+    const queue = new PhotoSender(KEY, 40, { post: async (act) => (act === 'place' ? place(1) : arrivals.shift()!), put: async () => true, wait: async () => undefined, onChange: ({ lines }) => void states.push(lines[0]!.state) });
+    queue.add([photo()], 'Jóna');
+    await vi.waitFor(() => expect(queue.view().busy).toBe(false));
+    expect(queue.view().lines[0]).toMatchObject({ state: 'failed', reason: 'type', again: false });
+    expect(states).not.toContain('arrived');
+  });
+
+  it('that is known to be there has arrived when half a minute brings no verdict', async () => {
+    const s = sender({ arrivals: pending(5) });
+    await s.send();
+    expect(s.waits).toEqual([2000, 4000, 8000, 16000]);
+    expect(s.line().state).toBe('arrived');
+    const there = sender({ places: [place(1, null)], arrivals: pending(5) });
+    await there.send();
+    expect(there.line().state).toBe('arrived');
+  });
+
+  it('whose sending failed is never said to have come on „pending“ alone', async () => {
+    const s = sender({ puts: [false], arrivals: pending(5) });
+    await s.send();
+    expect(s.line()).toMatchObject({ state: 'failed', reason: 'connection', again: true });
+    // Nor when tried again, which asks first whether it came.
+    s.arrivals.push(...pending(5));
+    s.queue.again(s.line().key);
+    await vi.waitFor(() => expect(s.arrivals).toEqual([]));
+    await vi.waitFor(() => expect(s.view().busy).toBe(false));
+    expect(s.line()).toMatchObject({ state: 'failed', reason: 'connection' });
+  });
+
+  it('whose sending failed goes again when the wait ends in that it is missing', async () => {
+    const s = sender({ places: [place(1), place(1)], puts: [false], arrivals: [...pending(1), said('missing')] });
+    await s.send();
+    expect(s.calls).toEqual(['place new', 'put 1', 'arrived p1', 'arrived p1', 'place p1', 'put 1', 'arrived p1']);
+    expect(s.line().state).toBe('arrived');
+  });
+
+  it('that was there and is missing after all is known to be there no more', async () => {
+    const s = sender({ places: [place(1), place(1)], puts: [true, false], arrivals: [said('missing'), ...pending(5)] });
+    await s.send();
+    expect(s.line()).toMatchObject({ state: 'failed', reason: 'connection' });
   });
 
   it('is not sent again where the place has its file already', async () => {
@@ -135,8 +186,8 @@ describe('one photo', () => {
     ['type', 'type'],
     ['size', 'size'],
     ['unreadable', 'unreadable'],
-    // Told a second time, the reason is not given.
-    [null, 'unreadable'],
+    // Told a second time, the reason is not given, and nothing is said of it that may be untrue.
+    [null, 'refused'],
   ])('that was refused (%s) says why, and is not offered again', async (reason, words) => {
     const s = sender({ arrivals: [said('refused', reason)] });
     await s.send();
@@ -237,5 +288,87 @@ describe('several photos', () => {
     queue.add([photo()], 'Jóna');
     await vi.waitFor(() => expect(queue.view().busy).toBe(false));
     expect([...new Set(seen)]).toEqual([0, 25, 100]);
+  });
+});
+
+it('a page nobody looks at any more sends nothing more, stops what is on its way, and says nothing', async () => {
+  const signals: AbortSignal[] = [];
+  const posted: string[] = [];
+  const onChange = vi.fn();
+  const queue = new PhotoSender(KEY, 40, {
+    post: async (act) => (posted.push(act), act === 'place' ? place(1) : said('received')),
+    put: (_url, _file, _type, _onProgress, signal) => new Promise((done) => (signals.push(signal), signal.addEventListener('abort', () => done(false)))),
+    wait: async () => undefined,
+    onChange,
+  });
+  queue.add([photo(), photo(), photo()], 'Jóna');
+  await vi.waitFor(() => expect(signals).toHaveLength(2));
+  onChange.mockClear();
+  queue.cancel();
+  await new Promise((done) => setTimeout(done, 5));
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
+  expect(posted).toEqual(['place', 'place']);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+describe('putPhoto', () => {
+  const start = (signal?: AbortSignal) => {
+    const request = { open: vi.fn(), setRequestHeader: vi.fn(), send: vi.fn(), abort: vi.fn(() => request.onabort!()), status: 200, upload: {} as { onprogress: (e: object) => void }, onload: () => {}, onabort: () => {}, onerror: () => {}, ontimeout: () => {} };
+    const onProgress = vi.fn();
+    const file = photo();
+    const there = putPhoto('https://storage.example/1?token=a', file, 'image/jpeg', onProgress, signal, () => request as unknown as PutRequest);
+    return { request, onProgress, file, there, progress: (loaded: number, total = 100) => request.upload.onprogress({ lengthComputable: true, loaded, total }) };
+  };
+
+  it('puts the file, with its type and nothing else, and says how much has gone', async () => {
+    const { request, onProgress, file, there, progress } = start();
+    expect(request.open.mock.calls).toEqual([['PUT', 'https://storage.example/1?token=a']]);
+    expect(request.setRequestHeader.mock.calls).toEqual([['content-type', 'image/jpeg']]);
+    expect(request.send.mock.calls).toEqual([[file]]);
+    progress(25);
+    expect(onProgress).toHaveBeenCalledWith(0.25);
+    request.onload();
+    expect(await there).toBe(true);
+  });
+
+  it.each([400, 403, 409, 413, 500])('is not there when Storage answers %i', async (status) => {
+    const { request, there } = start();
+    request.status = status;
+    request.onload();
+    expect(await there).toBe(false);
+  });
+
+  it('is not known to be there when the connection breaks', async () => {
+    const { request, there } = start();
+    request.onerror();
+    expect(await there).toBe(false);
+  });
+
+  it('gives up when nothing moves, and never while something does', async () => {
+    vi.useFakeTimers();
+    try {
+      const { request, there, progress } = start();
+      for (let i = 1; i <= 20; i += 1) {
+        vi.advanceTimersByTime(STILL_MS - 1);
+        progress(i);
+      }
+      expect(request.abort).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(STILL_MS);
+      expect(request.abort).toHaveBeenCalledOnce();
+      expect(await there).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops when it is told to, and does not begin after that', async () => {
+    const stop = new AbortController();
+    const { request, there } = start(stop.signal);
+    stop.abort();
+    expect(request.abort).toHaveBeenCalledOnce();
+    expect(await there).toBe(false);
+    const late = start(stop.signal);
+    expect(await late.there).toBe(false);
+    expect(late.request.open).not.toHaveBeenCalled();
   });
 });
