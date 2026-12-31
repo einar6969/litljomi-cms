@@ -12,13 +12,23 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Increments 1 to 8, PP-03 and releases 2 to 4 are released.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and then authorized increment 7. Its two releases went out on 2026-12-30 (production `6064133f` and `a4e28c21`; decision 116), and its two small follow-ups the same day (`aa48314f`). Release 1 of the rest, increment 8 with PP-03 (decision 117), went out later that day (`9d446db0`). Both are closed. Release 2 (timed withdrawal, the notice band and SDK 0.5.0), authorized with the later ones on 2026-12-30 (decision 118), went out the same day (`87ad98c9`) with its switch off, and is closed; the switch is on for `demo` since that evening, on his word, and so are the four of releases 3 and 4. Release 3 (timed publication and the link check) followed the same day (`c1a68776`), with both its switches off, and is closed. Release 4 (the shared preview, the share card, the quiet day and SDK 0.5.1) waited for his ruling on §8.1 and §8.3, got it (decision 119), and went out the same day (`ec761533`) with both its switches off. It is closed, and the two cases Einar wanted fixed before `shared_preview` goes on for anyone are too (SDK 0.5.2, `2e2a7e37`, the same day). **What is left is Release 5,** the photo request: a design with questions for Einar ([294](https://github.com/einar6969/litljomi-cms/pull/294)). SendGrid's requirements are still Einar's, and the mail switches stay off until he has seen to them.
+**Everything but the photo request is released and closed:** increments 1 to 8 on 2026-12-29 and 30 (decisions 114, 116 and 117), and releases 2 to 4 of the rest on 2026-12-30 (decisions 118 and 119): timed withdrawal and the notice band; timed publication and the link check; the shared preview, the share card and the quiet start page; and the SDK up to 0.5.2. Each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification rows there. **The seven switches they brought are on for `demo` alone,** since 2026-12-30. What each needs before a client gets it: [status.md](../status.md).
 
-**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), 5 and 6 with the friction record (finding; copy, safety and history), 7 (images and files), and 8 (people and the start page) with the preview of an unfinished draft; each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
+### Release 5, the photo request (MD-10): where a session starts
 
-**Release 5 (decision 117.9), the photo request, is authorized** (decision 118), but only a design is made until Einar has answered its questions ([294](https://github.com/einar6969/litljomi-cms/pull/294)).
+**It is a design that waits for Einar. Nothing is built.** Decision 118 authorizes the release, but the design changes the security boundary, which is his to accept: decision 119 leaves MD-10 open.
 
-**Left open by increments 0 to 8,** none of it begun:
+- **The design:** `docs/plans/photo-request.md` on the branch `claude/release-5`, in the draft [294](https://github.com/einar6969/litljomi-cms/pull/294). An independent security review passed it as a proposal (`34e0c7c4`). It is one new file, so it merges cleanly with `main`. It isn't merged before his answer.
+- **His four questions,** in full at the design's end:
+  1. **The new kind of sender:** files from strangers, a bucket for them, and reading them on our server, with the changes of Guarantee text the design lists. Recommended: accept, on the condition that the judging runs in a process without the secret key. What remains either way: a file an editor has accepted is read in processes that hold the key.
+  2. **The words to the sender:** that they have the right to the photos and allow their use, and what is kept and for how long. A legal statement in the client's name.
+  3. **The limits:** 40 files to a request, ten requests to a site, 14 days (30 at most), and 30 days in the tray afterwards: 8 GB for one site at the worst.
+  4. **Strangers' material in the project** for up to 60 days: whether the agreements with clients should say so, and what an editor does with something unlawful.
+- **When he has accepted:** record the ruling as a decision, then **run the probes before anything is built** (the design, "How it would be built and checked"). Two can send it back to him: whether the judging can run without the secret key, and whether the hosted Storage refuses unfinished uploads or clears them. They run on `demo`.
+- **Then as every release here:** one branch, the independent security review, the full browser suite once, one upgrade rehearsal, and a release behind a switch, `photo_request`, that is off.
+- **What needs no answer** is the field's half (shape, smallest size, an example), which touches no boundary. It is part of the same record and has not been asked about on its own.
+
+**Left open by what is released,** none of it begun:
 
 | What | State | Waits on |
 |---|---|---|
@@ -33,7 +43,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
 
-**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all eight increments ([status.md](../status.md), "To verify when the occasion comes").
+**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for any of it ([status.md](../status.md), "To verify when the occasion comes").
 
 ## In short
 
@@ -97,14 +107,14 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 | 1 | Small things | Refinement | **Released 2026-12-29.** OB-01 to OB-05, WR-07, WR-08, WR-13 (first half), WR-14, NV-01, MD-08, ST-02, ST-05, PP-12 | M | — | A |
 | 2 | Links in text | Refinement | **Released 2026-12-29.** WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
 | 3 | The form that guides | Refinement | **Released 2026-12-29.** WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
-| 4 | Mail and the studio's desk | Extension | **Released 2026-12-29,** its two switches off. SV-01, SV-02, SV-04. SV-10 was built afterwards, with increments 5 and 6 | M–L | First migrations; two Guarantees | B |
+| 4 | Mail and the studio's desk | Extension | **Released 2026-12-29,** behind two switches. SV-01, SV-02, SV-04. SV-10 was built afterwards, with increments 5 and 6 | M–L | First migrations; two Guarantees | B |
 | 5 | Finding | Extension | **Released 2026-12-29.** NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
 | 6 | Copy, safety and history | Extension | **Released 2026-12-29,** with SV-10. WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
 | 7 | Images and files | Extension | **Released 2026-12-30.** MD-01, MD-02, MD-05, MD-07, MD-09, MD-12 (editor's half), SI-09. MD-03 waits for a client that has such a document | XL | Batch publishing | A |
 | 8 | People and the start page | Extension | **Released 2026-12-30.** PP-04, PP-05, PP-06, PP-07, PP-10, NV-07, TM-03, TM-04 | L | Four tables; a design round | A |
-| 9 | Scheduling | New | TM-01, TM-02, TM-10 | XL | The draft lock; a read-only form | B |
-| 10 | Preview and outside readers | New | **PP-03 released 2026-12-30.** WR-05 (on the preview), NV-06, ST-01, PP-01, MD-12 (site's half), then MD-10 | XL | SDK 0.5.0; a new kind of actor | B |
-| 11 | The site's health | New | ST-03, SI-02 | M–L | Fetching addresses editors typed | B |
+| 9 | Scheduling | New | **Released 2026-12-30** (releases 2 and 3). TM-01, TM-02, TM-10 | XL | The draft lock; a read-only form | B |
+| 10 | Preview and outside readers | New | **Released 2026-12-30, but for MD-10** (release 1, 2 and 4). PP-03, WR-05 (on the preview), NV-06, ST-01, PP-01, MD-12 (site's half). **MD-10 is Release 5** | XL | SDK 0.5.0; a new kind of actor | B |
+| 11 | The site's health | New | **Released 2026-12-30** (releases 3 and 4). ST-03, SI-02 | M–L | Fetching addresses editors typed | B |
 
 ### 0. Evidence
 
@@ -126,7 +136,7 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 **Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". Its two switches are on for `demo` alone ("Where it stands" above). Its friction record, SV-10, was built with increments 5 and 6 after the ruling (decision 114).
 
-- **Before a switch goes on** ([operations.md](../operations.md), section 12): the CMS can send, Einar has checked SendGrid's limit and, for `help_request`, confirmed where a request's words are held. A request can be reported as failed while it was in fact sent, when the mail service is slow at every reply; the receipt tells the editor which arrived.
+- **Before a switch goes on for another tenant:** [operations.md](../operations.md), section 12. A request can be reported as failed while it was in fact sent, when the mail service is slow at every reply; the receipt tells the editor which arrived.
 
 ### 5. Finding
 
@@ -148,41 +158,17 @@ MD-03 is not built until a client has such a document; its file type rides in SD
 
 ### 9. Scheduling
 
-The design: a schedule is a row holding the intent. When due, the sweep makes an **ordinary publish request** in that editor's name, so the commit of §6.2, its membership check and "newest request wins" all hold unchanged. A request that waits with a `not_before` was considered and rejected: the claim fails requests older than an hour, and a waiting request would hide the live state.
-
-Three steps, each behind its own switch and tried on `demo`:
-
-1. **Timed withdrawal** with „Á dagskrá“ and the failure mail. Locks nothing.
-2. **The notice band** on `demo`, as a singleton type with a timed withdrawal. No SDK change. Each client's site opts in when wanted.
-3. **Timed publication:** the draft locked by a trigger from scheduling until the request is decided; a read-only form, which does not exist today; pairs; a referenced entry that is due at the same time goes first; `migrate-drafts` learns to skip a scheduled draft.
-
-"Exactly what was scheduled" means the entry's own content. A caption, a focal point or the order is what it is at release (decision 107.2). **Probe first:** the lock across schedule, save, fire, commit and cancel, as two-session tests. Rolling code back while schedules wait needs a rule in operations.md.
+**Released and closed, 2026-12-30,** in releases 2 and 3: [history.md](../history.md), "Shipped initiatives". How it works: [architecture.md](../architecture.md) §6.1. Each client's site opts in to the notice band when it is wanted.
 
 ### 10. Preview and outside readers
 
-1. **PP-03: released 2026-12-30** with increment 8 (decision 117).
-2. **SDK 0.5.0:** click-to-field and the gap marks, the case of a site deployed while a preview is open, an ended page that suits an outsider, and the file facts for MD-12. `demo` first, then one deploy per client, each on Einar's word. DLD goes from 0.3.0 straight to 0.5.0. **Probe first:** the invisible field marks on one real site. If it goes badly, 0.5.0 ships without click-to-field so the rest is not held.
-3. **„Deila forskoðun“:** a public page of the CMS, a hashed seven-day capability, a frozen copy of the draft, ordinary ten-minute site tokens that name the frozen version. The preview opens in a new tab: framing fails for four separate reasons. A switch per tenant, on only once that site runs 0.5.0.
-4. **Answers and the mail.** Then ST-01, which reads the meta tags of the site's own preview page: no client's site declares how its share card is derived, so fetching is truer than a mapping.
-5. **MD-10** last, with a security design of its own. It reuses F11's helpers, not its tables.
+**Released and closed, 2026-12-30, but for MD-10:** PP-03 with increment 8, the SDK in release 2, and the shared preview, its answers and the share card in release 4: [history.md](../history.md), "Shipped initiatives". How it works: [architecture.md](../architecture.md) §7.5. The SDK goes to each client's site on Einar's word ([status.md](../status.md)).
+
+**MD-10** is Release 5, with a security design of its own ("Where it stands" above). It reuses F11's helpers, not its tables.
 
 ### 11. The site's health
 
-The weekly link check, reading links from the published bundle and storing only results; a fetcher of its own that refuses private addresses and connects to the address it checked; 404 and 410 confirmed a day later are broken, everything else uncertain. Then „the quiet day“, last of all, because it may name only checks that ran: the start-page reads must first be able to say "not read", which one of them cannot today.
-
-## Order and execution
-
-```
-Now      0 Evidence ─────────────────────────────────────────────►
-Lane A   1 Small things → 2 Links → 3 Form → 6 Copy and history → 7 Images → 8 People
-Lane B   4 Mail and desk → 5 Finding → 9 Scheduling → 10 Preview → 11 Health
-```
-
-- **The lanes are an option, not a requirement.** They say which work can run side by side without meeting: A is the editor's surface, B the platform beneath it. A second lane is opened when it shortens the whole, and one session works through both when it does not.
-- **Within a lane the order is fixed by what is shared:** in A the form, then autosave, then the entry page; in B mail before scheduling and preview, and the link check last.
-- **Where the lanes meet:** 5 before 8 (both change the lists); 7's second step before 10's SDK version (the file facts); 8's line list before 9's „Á dagskrá“, or 9 adds its line the old way and 8 moves it; 11 after 8.
-- **Eight increments carry migrations** (4 to 11). Two lanes never rehearse an upgrade at once: the later one rebases and rehearses again.
-- **Early value:** 1 ships within days; 1 to 3 need no ruling at all.
+**Released and closed, 2026-12-30:** the link check in release 3 and the quiet start page in release 4: [history.md](../history.md), "Shipped initiatives". How it works: [architecture.md](../architecture.md) §8.1 and §8.4.
 
 ## Verification and delivery
 
@@ -190,21 +176,18 @@ The existing rules, applied by risk; nothing added.
 
 | Increment | Review | Browser | Einar sees | Deploy |
 |---|---|---|---|---|
-| 1, 2, 3 | One independent look; a security review for PP-12 and the moved validator mapping | Full suite once; WebKit for keys and focus | Screenshots and one copy batch each | One approval each, with the look |
-| 4, 5, 6, 8, 11 | Security and architecture reviews; upgrade rehearsal | Full suite on the integration branch | As above; a design round for 8 | One approval each; migrations first |
-| 7 | As above for steps 2 and 3 | As above | The replace flow and the alt session, designed first | One per step |
-| 9, 10 | As above, per step; each step dark behind a switch, tried on `demo` | As above, and the demo site's own suite | A design round each | One per step; switches on Einar's word; client-site deploys each on his word |
+| MD-10 | Security and architecture reviews; upgrade rehearsal | Full suite on the release's branch, and the demo site's own | The sender's page and the tray, in a design round | Migration first; dark behind a switch, tried on `demo`; the switch on his word |
 
 - **One branch and one pull request per increment** (per step, for 7, 9 and 10), with one copy batch, one look and one deploy approval, asked for in one message. Work is not split into smaller pull requests than that without a reason, and no check is added beyond what this table and [working.md](../working.md) call for.
-- **A design round only where several new things meet:** the entry page's side area (8), the scheduling controls and the read-only form (9), the reviewer's page and the marks on the preview (10), the alt session and the replace flow (7). Everything else is shown running, at 1440 and 375 px.
+- **A design round only where several new things meet.** Everything else is shown running, at 1440 and 375 px.
 - **Guarantees are amended in the change that makes them true** (decision 113.11).
 
 ## What needs Einar
 
 ### Now
 
-1. **The switches of releases 2 to 4 for each client** (all five are on for `demo` since 2026-12-30, and off for every client), and whether the photo request (Release 5) is built: its design and its questions are in [294](https://github.com/einar6969/litljomi-cms/pull/294).
-2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
+1. **The four questions of the photo request** ("Where it stands" above).
+2. **The seven switches, for each client,** and the SDK on each client's site: [status.md](../status.md), with what each needs first. And his word on the screens and the copy of releases 2 to 4, which went out on the session's judgement (decision 118).
 3. **SV-11:** arrange the session at DLD.
 4. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
@@ -219,24 +202,6 @@ The existing rules, applied by risk; nothing added.
 | §4.4 and decision 111.6, for increment 8 and PP-07 | Who may be named grows: a note's author, who confirmed, who has an entry open | **Settled (decision 117)** and built |
 | §7.3, for TM-10 | "An entry marker is never in a layout." A band on every page lives in one | Allow it for a band shown on every page; the home page proves it |
 | §8.1 and §8.3, for PP-01, MD-10 and ST-03 | A new outside actor; reviewers' names and comments as personal data; the first server fetch of addresses editors typed | Accept with each increment's security design. **Settled for PP-01 and ST-03 (decision 119),** which were built before it was asked for, by an oversight of the session's. **Open for MD-10** |
-
-### With each increment
-
-Kept until each increment opens, at Einar's word; nothing in this table is settled. The questions of increments 1 to 4 are gone: each was answered when its increment was approved (its pull request and its row in [history.md](../history.md)). Those of increments 5 and 6 are answered in decision 114. The right-hand column is a proposal to start from. Four rows of the first draft are gone, answered by his refinements above: ST-05's sums, MD-01's publishing, WR-16's reach and WR-03's cut.
-
-| # | Question | Recommendation |
-|---|---|---|
-| 9 | The scheduler has lost access by the due time: who is told? | Colleagues on the start page and the operator; no mail to a former member |
-| 9 | How late may a publication still go out after an outage? | 24 hours, then it fails loudly; a withdrawal always goes |
-| 9 | „Taka af vef“ before a waiting publication | It cancels the publication too, and says so |
-| 10 | How long a reviewer's name and comment are kept | As long as the entry; the frozen copy goes when the link ends |
-| 11 | A broken link that was put away | It returns at the next weekly check if still broken; uncertain links show in the list, not the count |
-
-## The larger designs
-
-Scheduling (9) and preview (10) each get a short technical design here in `docs/plans/` when their turn comes, opened by their probes. They are the two places where an error would misstate what is on a client's site. Everything else is built from this page and the records.
-
-What SV-11 and the friction counts show may reorder increments 7 and 8; that is put to Einar when it happens.
 
 ## Traceability
 
