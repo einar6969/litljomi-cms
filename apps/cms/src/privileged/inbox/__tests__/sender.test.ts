@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PHOTO_MAX_BYTES } from '@/lib/photo-request';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { WAITING_TO_JUDGE } from '../judging';
+import { judgePlace, WAITING_TO_JUDGE } from '../judging';
 import { handleRequestArrived, handleRequestOpen, handleRequestPlace, type SenderDeps } from '../sender';
 
 const KEY = 'k'.repeat(43);
@@ -263,6 +263,19 @@ describe('many files said to have arrived together', () => {
     await Promise.all(first);
     // And the turn is free again afterwards.
     expect(await arrived()).toEqual({ status: 200, body: { result: 'received' } });
+  });
+  it('the sweep waits its turn however long the line is, and its file is judged', async () => {
+    let letGo!: () => void;
+    held = new Promise((resolve) => (letGo = resolve));
+    const first = Array.from({ length: WAITING_TO_JUDGE + 1 }, () => arrived());
+    await vi.waitFor(() => expect(open_.now).toBe(1));
+    // The line is full: a page's arrival is told that it is looked at soon, and the sweep's still joins it.
+    expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
+    const sweeps = judgePlace(deps().admin, PLACE, null);
+    letGo();
+    await Promise.all(first);
+    expect(await sweeps).toEqual({ result: 'received' });
+    expect(calls.at(-3)).toEqual(['worker_claim_photo_judging', { p_place_id: PLACE, p_key_hash: null }]);
   });
   it('a fetch that fails gives the turn to the next', async () => {
     file = null;
