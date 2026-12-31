@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { env } from '../../../../../../tests/integration/src/env.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
 import { newLinkKey } from '@/lib/link-key';
+import { PLACES_MAX } from '@/lib/photo-request';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { MyTenant } from '@/lib/tenant';
 import { createAdminClient } from '../../admin-client';
@@ -208,9 +209,15 @@ async function run(seed: number): Promise<void> {
     // 5.
     const ids = [...new Set([...rows.map((p) => p.id), ...known.keys()])];
     if (ids.length > 0) {
-      expect(await trayAddresses({ editor: who.stranger, admin: createAdminClient }, tenant, ids.slice(0, 40)), 'rule 5').toEqual({ ok: false, code: 'off' });
-      const signed = await trayAddresses({ editor: who.b, admin: createAdminClient }, tenant, ids);
-      expect(signed.ok ? Object.keys(signed.urls).sort() : signed.code, 'rule 5').toEqual(on ? [...waiting].sort() : 'off');
+      expect(await trayAddresses({ editor: who.stranger, admin: createAdminClient }, tenant, ids.slice(0, PLACES_MAX)), 'rule 5').toEqual({ ok: false, code: 'off' });
+      const given: string[] = [];
+      // As many at a time as the action takes; far more don't fit in the address of the question.
+      for (let from = 0; from < ids.length; from += PLACES_MAX) {
+        const signed = await trayAddresses({ editor: who.b, admin: createAdminClient }, tenant, ids.slice(from, from + PLACES_MAX));
+        expect(signed.ok ? 'signed' : signed.code, 'rule 5').toBe(on ? 'signed' : 'off');
+        if (signed.ok) given.push(...Object.keys(signed.urls));
+      }
+      expect(given.sort(), 'rule 5').toEqual(on ? [...waiting].sort() : []);
     }
     // 6.
     if (swept) {
