@@ -119,6 +119,10 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_record_link', 'text'),
             -- „Deila forskoðun“ (157_shared_preview).
             ('worker_shared_preview', 'jsonb'), ('worker_answer_shared_preview', 'text'), ('worker_end_shared_previews', 'integer'),
+            -- The photo request (158_photo_request).
+            ('worker_photo_request', 'jsonb'), ('worker_reserve_photo_place', 'jsonb'), ('worker_claim_photo_judging', 'jsonb'),
+            ('worker_record_photo_verdict', 'text'), ('worker_tend_photo_requests', 'jsonb'), ('worker_unreported_photos', 'TABLE(place_id uuid)'),
+            ('worker_inbox_orphans', 'TABLE(name text)'),
             -- M3-10 (103_preview_secrets).
             ('worker_preview_sites', 'TABLE(id uuid, preview_url text, preview_secret text)'),
             ('admin_set_preview_secret', 'void'),
