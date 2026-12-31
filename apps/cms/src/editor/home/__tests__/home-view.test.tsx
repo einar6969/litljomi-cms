@@ -43,8 +43,8 @@ const overview = (over: Partial<TenantOverviewData> = {}): TenantOverviewData =>
 });
 const nothing: HomePeople = { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true as const, value: [] }, links: { ok: true, value: { broken: 0, repaired: 0, newest: null } }, linksCheckedAt: { ok: true, value: null } };
 
-type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; linksSeen?: string; showAll?: boolean; people?: People; has?: { alts: boolean; review: boolean } };
-async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, linksSeen, showAll = false, people = PEOPLE, has = { alts: true, review: true } }: Over = {}) {
+type Over = { overview?: Partial<TenantOverviewData>; together?: Partial<HomePeople>; notes?: Parameters<typeof HomeView>[0]['notes']; missingAlt?: number | null; linksSeen?: string; showAll?: boolean; people?: People; has?: { alts: boolean; review: boolean }; photos?: { offered: boolean; waiting: number | null } };
+async function render({ overview: o, together, notes = { ok: true, value: new Map() }, missingAlt = 0, linksSeen, showAll = false, people = PEOPLE, has = { alts: true, review: true }, photos = { offered: false, waiting: 0 } }: Over = {}) {
   const stream = await renderToReadableStream(
     <HomeView
       tenantSlug="acme"
@@ -58,6 +58,7 @@ async function render({ overview: o, together, notes = { ok: true, value: new Ma
       newTypes={[]}
       overview={overview(o)}
       missingAlt={missingAlt}
+      photos={photos}
       now={NOW}
       analytics={null}
       activity={null}
@@ -249,6 +250,21 @@ describe('„Breytingar frá síðustu heimsókn“', () => {
   });
 });
 
+describe('the photos that were sent (MD-10)', () => {
+  it('says how many wait, with the way to them', async () => {
+    const line = (page: Document) => page.querySelector('#home-photos')?.closest('li');
+    const page = await render({ photos: { offered: true, waiting: 3 } });
+    expect(line(page)!.textContent).toContain('3 aðsendar myndir til yfirferðar');
+    expect(line(page)!.querySelector('a')!.getAttribute('href')).toBe('/t/acme/assets/requests');
+    expect(line(await render({ photos: { offered: true, waiting: 21 } }))!.textContent).toContain('21 aðsend mynd til yfirferðar');
+    expect(line(await render())).toBeUndefined();
+  });
+
+  it('says so when they could not be counted', async () => {
+    expect((await render({ photos: { offered: true, waiting: null } })).querySelector('#home-photos-unread')!.textContent).toContain(t.photoRequests.notRead);
+  });
+});
+
 describe('the quiet day (SI-02)', () => {
   const q = t.home.quiet;
   const quiet = (page: Document) => page.querySelector('.home-quiet')?.textContent ?? null;
@@ -272,6 +288,7 @@ describe('the quiet day (SI-02)', () => {
     ['no site to publish to', { overview: { publishing: { ok: true, value: false } } }, [q.drafts, q.notes, q.alts, q.review]],
     ['no pictures', { has: { alts: false, review: true } }, [q.drafts, q.failed, q.notes, q.review]],
     ['nothing that goes stale', { has: { alts: true, review: false } }, [q.drafts, q.failed, q.notes, q.alts]],
+    ['photos can be asked for', { photos: { offered: true, waiting: 0 } }, [...all, q.photos]],
     ['none of the three', { overview: { publishing: { ok: true, value: false } }, has: { alts: false, review: false } }, [q.drafts, q.notes]],
   ])('never names what the tenant has not: %s', async (_name, over, what) => {
     expect(quiet(await render(over))).toBe(said(...what));
@@ -285,6 +302,8 @@ describe('the quiet day (SI-02)', () => {
     ['a note is due', { together: { due: { ok: true, value: [due('a')] } } }],
     ['a type is stale', { together: { stale: { ok: true, value: [stale('staff')] } } }],
     ['a picture lacks its text', { missingAlt: 1 }],
+    ['a photo was sent', { photos: { offered: true, waiting: 1 } }],
+    ['the photos could not be counted', { photos: { offered: true, waiting: null } }],
     ['a link is broken', { together: { links: { ok: true, value: { broken: 1, repaired: 0, newest: null } } } }],
     ['a link is repaired', { together: { links: { ok: true, value: { broken: 0, repaired: 1, newest: null } } } }],
     ['a broken link\'s line was put away', { together: { links: { ok: true, value: { broken: 1, repaired: 0, newest: '2027-01-02T12:00:00Z' } } }, linksSeen: String(Date.parse('2027-01-02T12:00:00Z')) }],

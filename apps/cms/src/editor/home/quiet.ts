@@ -10,12 +10,14 @@ export type QuietChecks = {
   alts: boolean;
   /** The module names content that goes stale. */
   review: boolean;
+  /** The tenant asks for photos, so some may have been sent. */
+  photos: boolean;
   /** Since when the link check has asked every address of this tenant; null where it is off or has any still to ask. */
   linksCheckedAt: string | null;
 };
 
 /** „Skoðað kl. 12:00: óbirt uppköst, … og tenglar (síðast athugaðir 28. des.).“ */
-export function checkedLine(now: Date, { publishing, alts, review, linksCheckedAt }: QuietChecks): string {
+export function checkedLine(now: Date, { publishing, alts, review, photos, linksCheckedAt }: QuietChecks): string {
   const q = t.home.quiet;
   const what = [
     q.drafts,
@@ -23,6 +25,7 @@ export function checkedLine(now: Date, { publishing, alts, review, linksCheckedA
     q.notes,
     alts ? q.alts : null,
     review ? q.review : null,
+    photos ? q.photos : null,
     linksCheckedAt === null ? null : q.links.replace('{day}', formatDayMonth(linksCheckedAt)),
   ].filter((item): item is NonNullable<typeof item> => item !== null);
   const list = `${what.slice(0, -1).join(', ')}${q.and}${what.at(-1)}`;

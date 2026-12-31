@@ -14,6 +14,7 @@ import { NoteVisit } from '@/editor/here';
 import { KeptPage } from '@/editor/KeptPage';
 import { countWaitingAlts } from '@/editor/server/alt-round';
 import { loadHomePeople } from '@/editor/server/home-people';
+import { readWaitingPhotos } from '@/editor/server/photo-requests';
 import { readNewestNotes } from '@/editor/server/people';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
 import { resolveTopPages } from '@/editor/server/top-pages';
@@ -72,12 +73,13 @@ export default async function TenantHome({ params, searchParams }: Props) {
   // The newest note on each row: started as soon as the overview knows its rows.
   let noted: ReturnType<typeof readNewestNotes> = Promise.resolve({ ok: true as const, value: new Map() });
   // The images in drafts that wait for an alt text, as a head count; null if unread.
-  const [{ id: userId, name }, overview, missingAlt, together] = await Promise.all([
+  const [{ id: userId, name }, overview, missingAlt, together, photos] = await Promise.all([
     currentUser(),
     loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now, onListed: (ids) => (noted = readNewestNotes(client, tenant.id, ids)) }),
     countWaitingAlts(client, tenant).catch(() => null),
     // With what others changed: read here, before `<NoteVisit>` below says that the reader came.
     loadHomePeople(client, { tenantId: tenant.id, structure, review: manifest?.review ?? {}, mediaPathOf, now }),
+    readWaitingPhotos(client, tenant.id),
   ]);
   const notes = await noted;
   // A waiting entry can be of a type outside the structure, so the module has the last word.
@@ -108,6 +110,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
           newTypes={newTypes}
           overview={overview}
           missingAlt={missingAlt}
+          photos={photos}
           now={now}
           analytics={
             summary && manifest ? (

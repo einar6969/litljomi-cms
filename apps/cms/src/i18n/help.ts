@@ -26,8 +26,9 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * and a new order change reaches the site by itself (the switch `shared_releases`); `nextPublish`:
  * it waits for the next publication. `schedules`: a time can be set for an entry to leave the site (the
  * switch `scheduled_withdrawal`), `publishLater`: or to be published at (`scheduled_publishing`). `linkCheck`: links in what is published are checked (the switch `link_check`). `sharesPreview`: an entry's preview can be shared (`shared_preview`, and a site that previews).
+ * `asksForPhotos`: photos can be asked for by a link (`photo_request`).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview';
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
 export type HelpTask = { readonly title: string; readonly lines: readonly HelpLine[] };
@@ -163,6 +164,15 @@ const tasks: Record<HelpTopic, HelpTask> = {
       '„{library.usage.title}“ sýnir í hvaða færslum skráin er. Flipinn „{library.filter.unused}“ sýnir skrár sem eru hvergi í notkun og „{library.filter.missingAlt}“ myndir án alt-texta.',
       // Phase V, increment 7, the second release (approved by Einar 2026-12-30).
       'Skrá sem er í notkun er ekki hægt að eyða. Fjarlægðu hana fyrst úr færslunum sem nota hana, eða settu aðra í staðinn með „{library.replace.title}“.',
+    ],
+  },
+  // MD-10 (DRAFT, for Einar's approval). Every line waits for the switch, so the task is there only where it is on.
+  'photo-requests': {
+    title: '{photoRequests.title}',
+    lines: [
+      { when: 'asksForPhotos', text: 'Með „{photoRequests.ask}“ býrðu til tengil fyrir þá sem eiga myndir en hafa ekki aðgang að vefstjórninni. Hægt er að senda allt að 40 myndir með hverjum tengli, til og með síðasta degi eða þangað til þú velur „{photoRequests.close}“.' },
+      { when: 'asksForPhotos', text: 'Aðsendar myndir eru undir „{photoRequests.title}“ þangað til þú velur „{photoRequests.take}“ eða „{photoRequests.decline}“. Þær sem enn bíða 30 dögum eftir að beiðninni lauk eyðast sjálfkrafa.' },
+      { when: 'asksForPhotos', text: 'Ef aðsend mynd gæti verið ólögleg skaltu hvorki taka hana í safnið né hafna henni, því mynd sem er hafnað eyðist strax. Hafðu samband við Litljóma í {email}.' },
     ],
   },
   ordering: {

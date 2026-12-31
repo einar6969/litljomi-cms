@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { openBlankTab, type PreviewTab } from '@/lib/blank-tab';
+import { errorOf, postByLink, type LinkAnswer } from '@/lib/link-fetch';
 import { ANSWER_COMMENT_MAX, ANSWER_NAME_MAX, showsSomething, type SharedPreviewInfo, type Verdict } from '@/lib/shared-preview';
 import { Button } from '@/ui/Button';
 import { Field, fieldErrorId } from '@/ui/Field';
@@ -12,28 +13,11 @@ import { openedCopy, type OpenedCopy } from './opened-copy';
 
 const r = t.sharedPreview.reader;
 
-type Answer = { status: number; body: unknown };
-
-/** The key goes in the body, never in an address. No cookie is sent: it is no session that opens a link. */
-async function post(act: 'read' | 'open' | 'answer', body: Record<string, unknown>): Promise<Answer> {
-  try {
-    const res = await fetch(`/api/shared-preview/${act}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'omit',
-      cache: 'no-store',
-      referrerPolicy: 'no-referrer',
-    });
-    return { status: res.status, body: await res.json().catch(() => null) };
-  } catch {
-    return { status: 0, body: null };
-  }
-}
+const post = (act: 'read' | 'open' | 'answer', body: Record<string, unknown>) => postByLink(`/api/shared-preview/${act}`, body);
 
 type Trouble = 'changed' | 'full' | 'unavailable' | 'failed';
-const troubleOf = ({ body }: Answer): Trouble | 'ended' => {
-  const code = (body as { error?: unknown } | null)?.error;
+const troubleOf = (answer: LinkAnswer): Trouble | 'ended' => {
+  const code = errorOf(answer);
   return code === 'ended' || code === 'changed' || code === 'full' || code === 'unavailable' ? code : 'failed';
 };
 

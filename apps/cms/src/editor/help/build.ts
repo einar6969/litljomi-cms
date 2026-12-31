@@ -64,12 +64,15 @@ export function buildHelp(module: HelpModule | undefined, switches: HelpSwitches
   const notes = (m.help?.notes ?? []).map(({ topic, title, text }) => ({ topic, note: { ...(title ? { title } : {}), text } }));
   return {
     lede: helpText.lede,
-    tasks: helpTopics(m).map((id) => ({
-      id,
-      title: fillHelp(helpText.tasks[id].title, values),
-      lines: helpText.tasks[id].lines.filter(said).map((line) => fillHelp(typeof line === 'string' ? line : line.text, values)),
-      notes: notes.filter((n) => n.topic === id).map((n) => n.note),
-    })),
+    tasks: helpTopics(m)
+      .map((id) => ({
+        id,
+        title: fillHelp(helpText.tasks[id].title, values),
+        lines: helpText.tasks[id].lines.filter(said).map((line) => fillHelp(typeof line === 'string' ? line : line.text, values)),
+        notes: notes.filter((n) => n.topic === id).map((n) => n.note),
+      }))
+      // A task that is one of the tenant's switches' alone has no line while that is off.
+      .filter((task) => task.lines.length > 0),
     notes: notes.filter((n) => n.topic === undefined).map((n) => n.note),
     contact: { before: fillHelp(helpText.contact.before, values), email: values.email, after: fillHelp(helpText.contact.after, values) },
     included: helpText.included.map((line) => fillHelp(line, values)),

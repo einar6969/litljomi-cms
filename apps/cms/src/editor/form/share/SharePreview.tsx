@@ -7,15 +7,13 @@ import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { MadeLink } from '../../MadeLink';
 import { aheadTime } from '../../publish/schedule';
 import { isBehind, isOutdated, type PreviewAnswer } from '../../shared-preview';
 import { dayWords } from '../together/Notes';
 import type { SharedPreview } from './use-shared-preview';
 
 const s = t.sharedPreview;
-
-/** How long „Hlekkur afritaður“ stands in the button after a copy. */
-const COPIED_MS = 1600;
 
 /**
  * What has been answered, the newest first: the name, the comment and when, as plain text. A name is what somebody
@@ -85,46 +83,6 @@ export function SharedCard({ sharing, place, onOpen }: { sharing: SharedPreview;
       {answers.length > 0 ? <Answers sharing={sharing} answers={answers} removed={() => show.current?.focus()} /> : null}
       <Problem sharing={sharing} />
     </section>
-  );
-}
-
-/** The address of a link just made: this once, to copy. The field is there for a clipboard that refuses. */
-function Made({ address, close }: { address: string; close: () => void }) {
-  const id = useId();
-  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => button.current?.focus(), []);
-  useEffect(() => {
-    if (copied !== 'yes') return;
-    const done = setTimeout(() => setCopied(null), COPIED_MS);
-    return () => clearTimeout(done);
-  }, [copied]);
-  const copy = async () => {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
-      await navigator.clipboard.writeText(address);
-      setCopied('yes');
-    } catch {
-      setCopied('failed');
-    }
-  };
-  return (
-    <>
-      <p role="status">{s.made}</p>
-      <Field label={s.address} htmlFor={id} error={copied === 'failed' ? s.copyFailed : undefined}>
-        <input id={id} type="text" readOnly value={address} onFocus={(e) => e.currentTarget.select()} data-testid="shared-address" />
-      </Field>
-      <span className="sr-only" aria-live="polite">
-        {copied === 'yes' ? s.copied : ''}
-      </span>
-      <div className="dlg-acts">
-        <Button onClick={close}>{s.done}</Button>
-        <Button ref={button} variant="ink" onClick={() => void copy()}>
-          <Icon name={copied === 'yes' ? 'check' : 'copy'} />
-          {copied === 'yes' ? s.copied : s.copy}
-        </Button>
-      </div>
-    </>
   );
 }
 
@@ -208,7 +166,9 @@ export function SharePreviewQuestion({ sharing, blocked, close, lock }: { sharin
     </section>
   ) : null;
   const body = made ? (
-    <Made address={made} close={close} />
+    <MadeLink address={made} words={s} close={close} testId="shared-address">
+      {s.made}
+    </MadeLink>
   ) : !link || another ? (
     <>
       <Ask sharing={sharing} blocked={blocked} act={act} cancel={another && link ? { label: s.back, run: () => setAnother(false) } : { label: t.publish.cancel, run: close }} />

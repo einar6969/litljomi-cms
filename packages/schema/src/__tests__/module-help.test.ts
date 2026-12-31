@@ -25,7 +25,7 @@ const type = (name: string, fields: ContentType['fields'], orderBy = 'title'): C
 const manifest = (over: Partial<ModuleManifest> = {}): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T' }, types: [], structure: [], site: {}, ...over });
 
 /** The topics every tenant has, whatever its module holds. */
-const ALWAYS = ['writing', 'publishing', 'site-status', 'unpublishing', 'history', 'library', 'trash', 'editors', 'password', 'keys'];
+const ALWAYS = ['writing', 'publishing', 'site-status', 'unpublishing', 'history', 'library', 'photo-requests', 'trash', 'editors', 'password', 'keys'];
 
 describe('helpTopics', () => {
   it('gives a module with nothing of its own the tasks every editor has, in the page\'s order', () => {

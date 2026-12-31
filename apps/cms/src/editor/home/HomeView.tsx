@@ -60,6 +60,8 @@ type Props = {
   overview: TenantOverviewData;
   /** The images that wait for an alt text; null when they could not be counted. */
   missingAlt: number | null;
+  /** Whether the tenant asks for photos, and how many that were sent wait; null when they could not be counted. */
+  photos: { offered: boolean; waiting: number | null };
   now: Date;
   /** What waits besides entries, and what others have changed (editor/server/home-people.ts). */
   together: HomePeople;
@@ -146,7 +148,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
  * since their last visit (decision 117); then the figures and the most visited pages (where the module
  * has analytics), the timeline, and the editors. The parts that wait on others (Umami, the names) stream in their own boundaries.
  */
-export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, now, analytics, activity, editors, together, notes, peoplePromise, showAll, linksSeen, has }: Props) {
+export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, structure, typeLabel, newTypes, overview, missingAlt, photos, now, analytics, activity, editors, together, notes, peoplePromise, showAll, linksSeen, has }: Props) {
   const { band, waiting, waitingTotal, showingWaiting, drafts, draftsHeld, thumbs, trashSoon } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const again = showAll ? `${base}?breytingar=1` : base;
@@ -161,6 +163,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const notesUnread = !together.due.ok || !notes.ok;
   const soon = trashSoon.ok && trashSoon.value.count > 0 && trashSoon.value.soonest ? trashLine(trashSoon.value.count, trashSoon.value.soonest, now) : null;
   const alt = missingAlt !== null && missingAlt > 0 ? waitingLine(missingAlt).replace(/\.$/, '') : null;
+  const sentPhotos = photos.waiting ? counted(photos.waiting, t.photoRequests.waiting) : null;
   const linksUnread = !together.links.ok;
   const { broken, repaired, newest } = together.links.ok && !linksPutAway(linksSeen, together.links.value.newest) ? together.links.value : { broken: 0, repaired: 0, newest: null };
   // Put away for a week, not mended: the page is then without the line, and never says that nothing waits.
@@ -168,7 +171,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const brokenLinks = broken > 0 ? counted(broken, t.links.brokenCount) : null;
   const repairedLinks = repaired > 0 ? counted(repaired, t.links.repairedCount) : null;
   const hasWork =
-    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || draftsHeld || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
+    waitingRows.length > 0 || draftRows.length > 0 || entriesUnread || draftsHeld || notesUnread || due.shown.length > 0 || !together.stale.ok || stale.shown.length > 0 || soon !== null || !trashSoon.ok || alt !== null || missingAlt === null || sentPhotos !== null || photos.waiting === null || linksUnread || brokenLinks !== null || repairedLinks !== null;
   const waits = waitingTotal > 0;
   // The site's own state counts a change that is set to be published by itself, which waits for nobody here.
   const unpublished = band.viewChanges;
@@ -177,7 +180,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
   const { linksCheckedAt } = together;
   const quiet =
     !hasWork && !linksKnown && !waits && publishing.ok && together.agenda.ok && together.changes.ok && linksCheckedAt.ok
-      ? checkedLine(now, { publishing: publishing.value, ...has, linksCheckedAt: linksCheckedAt.value })
+      ? checkedLine(now, { publishing: publishing.value, ...has, photos: photos.offered, linksCheckedAt: linksCheckedAt.value })
       : null;
   // A note that has its own line below is not said twice.
   const dueShown = new Set(due.shown.map(({ item }) => item.id));
@@ -269,6 +272,12 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
             {alt ? (
               <WaitingLine id="home-alts" icon="images" href={`${base}/assets/alt`} action={p.writeAlts}>
                 <span className="home-line-title">{alt}</span>
+              </WaitingLine>
+            ) : null}
+            {photos.waiting === null ? <UnreadLine id="home-photos-unread" message={t.photoRequests.notRead} href={again} /> : null}
+            {sentPhotos ? (
+              <WaitingLine id="home-photos" icon="upload" href={`${base}/assets/requests`} action={t.photoRequests.see}>
+                <span className="home-line-title">{sentPhotos}</span>
               </WaitingLine>
             ) : null}
             {linksUnread ? <UnreadLine id="home-links-unread" message={t.links.notRead} href={again} /> : null}

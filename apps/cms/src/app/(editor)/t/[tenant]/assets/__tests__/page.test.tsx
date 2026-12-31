@@ -27,6 +27,9 @@ const db = vi.hoisted(() => ({
   feature: { data: false as unknown, error: null as { code: string } | null } as { data: unknown; error: { code: string } | null } | 'throw',
   /** api.feature_enabled: the switch `asset_undo`. */
   undo: { data: false as unknown, error: null as { code: string } | null },
+  /** api.feature_enabled: the switch `photo_request`, and the requests of a tenant that has it. */
+  photos: false,
+  requests: { data: [] as unknown[], error: null as { code: string } | null },
   /** api.asset_publication (stage 6): the files with recent activity, or the one file named. */
   publication: { data: [] as unknown[], error: null as { code: string } | null },
   list: { data: [] as unknown[], error: null as { code: string } | null },
@@ -47,6 +50,7 @@ vi.mock('@/lib/supabase/server', () => ({
         if (name === 'asset_publication') return db.publication;
         if (name !== 'feature_enabled') return db.summary;
         if (args.p_feature === 'asset_undo') return db.undo;
+        if (args.p_feature === 'photo_request') return { data: db.photos, error: null };
         if (db.feature === 'throw') throw new Error('fetch failed');
         return db.feature;
       };
@@ -57,6 +61,7 @@ vi.mock('@/lib/supabase/server', () => ({
       db.queries.push(query);
       const answer = (): Answer => {
         if (table === 'asset_usage') return db.usage;
+        if (table === 'photo_request_list') return db.requests;
         if (table === 'publication_status') return db.status;
         if (table === 'entry_list') return db.abandoned;
         // A tab's head count (Phase C, M1): 7 files, 4 without alt text, 1 unused.
@@ -84,6 +89,8 @@ vi.mock('@/lib/supabase/server', () => ({
   })),
 }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => TENANT) }));
+vi.mock('@/lib/auth/session', () => ({ currentUser: vi.fn(async () => ({ id: 'u1', email: 'a@b.is', name: null })) }));
+vi.mock('@/app/(editor)/t/[tenant]/photo-actions', () => ({ openPhotoRequestAction: vi.fn() }));
 vi.mock('@/modules/registry', () => ({
   getType: (_slug: string, type: string) => (type === 'news' ? { name: 'news', label: 'Frétt' } : undefined),
   // A module without documents (LB-32): the library is „Myndasafn“, as before.
@@ -116,6 +123,8 @@ beforeEach(() => {
   db.feature = { data: false, error: null };
   db.undo = { data: false, error: null };
   db.publication = { data: [], error: null };
+  db.photos = false;
+  db.requests = { data: [], error: null };
   db.list = { data: [row(1), row(2, { default_alt: 'Brauð', thumb_path: null })], error: null };
   db.file = { data: null, error: null };
   db.usage = { data: [], error: null };
@@ -125,12 +134,43 @@ beforeEach(() => {
   db.signed = [];
 });
 
+describe('the photo requests in the library (MD-10)', () => {
+  const request = (waiting: number) => ({ id: `r${waiting}`, waiting });
+  const line = (html: string) => /data-testid="library-requests">(.*?)<\/p>/.exec(html)?.[1]?.replace(/<[^>]*>/g, '');
+
+  it('offers nothing and reads no request where the switch is off', async () => {
+    const html = await render();
+    expect(html).not.toContain(t.photoRequests.ask);
+    expect(line(html)).toBeUndefined();
+    expect(db.queries.some((q) => q.table.startsWith('photo_'))).toBe(false);
+  });
+
+  it('offers to ask, and says what waits, else how many requests there are, with the way to them', async () => {
+    db.photos = true;
+    expect(await render()).toContain(t.photoRequests.ask);
+    expect(line(await render())).toBeUndefined();
+    db.requests.data = [request(0)];
+    expect(line(await render())).toBe('1 myndabeiðni. Skoða');
+    db.requests.data = [request(2), request(3)];
+    const html = await render();
+    expect(line(html)).toBe('5 aðsendar myndir til yfirferðar. Skoða');
+    expect(html).toContain('href="/t/acme/assets/requests"');
+  });
+
+  it('says so when they could not be read', async () => {
+    db.photos = true;
+    db.requests = { data: [], error: { code: '57014' } };
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+    expect(line(await render())).toBe(`${t.photoRequests.notRead} Skoða`);
+  });
+});
+
 describe('the library page', () => {
   it("lists the tenant's files that are not taken out, newest first, the first 60 and one more", async () => {
     const html = await render();
     expect(html).toContain(`<h1>${t.library.title}</h1>`);
-    // No file's panel open: the switch for automatic releases is asked (the badges), the undo's is not.
-    expect(db.queries.filter((q) => q.table === 'rpc:feature_enabled').map((q) => q.calls)).toEqual([[[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]]]);
+    // No file's panel open: the switch for automatic releases is asked (the badges) and the photo request's, the undo's is not.
+    expect(db.queries.filter((q) => q.table === 'rpc:feature_enabled').map((q) => q.calls)).toEqual(['shared_releases', 'photo_request'].map((p_feature) => [[{ p_feature, p_tenant_id: TENANT.id }]]));
     expect(listQuery().calls).toEqual([
       ['select', 'id, filename:name, mime, kind, width, height, bytes, created_at, default_alt, thumb_path'],
       ['eq', 'tenant_id', TENANT.id],
@@ -252,6 +292,7 @@ describe('the library page', () => {
     expect(switchQueries()).toEqual([
       { table: 'rpc:feature_enabled', calls: [[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]] },
       { table: 'rpc:feature_enabled', calls: [[{ p_feature: 'asset_undo', p_tenant_id: TENANT.id }]] },
+      { table: 'rpc:feature_enabled', calls: [[{ p_feature: 'photo_request', p_tenant_id: TENANT.id }]] },
     ]);
     expect(html).toContain(t.library.detail.liveSoon);
     expect(html).not.toContain(t.library.detail.nextPublish);
@@ -261,7 +302,7 @@ describe('the library page', () => {
       db.feature = feature;
       db.queries = [];
       html = await render({ file: FILE });
-      expect(switchQueries()).toHaveLength(2);
+      expect(switchQueries()).toHaveLength(3);
       expect(html).toContain(t.library.detail.nextPublish);
       expect(html).not.toContain(t.library.detail.liveSoon);
     }
