@@ -20,11 +20,11 @@ Today everything in Storage is written by an editor with a session or by the wor
 
 **A place is reserved before an address is given.** The database, under the request's row lock, counts every place ever reserved, used or not, and stops at 40 to a request. A failed upload is tried again on the same place: a place is given at most three addresses. At most ten requests exist in a tenant at a time, counted under a lock on the tenant; a request exists exactly as long as it is open or still holds a file that waits. So one request holds at most 40 × 20 MB = 800 MB of finished files, and a tenant 8 GB, at any moment. The declared size, type and name are checked for the person's sake and trusted for nothing.
 
-**What the count doesn't bound:** unfinished uploads and repeated traffic. A signed address can start any number of resumable uploads, each held to the bucket's size, and their parts have no row that the count or the sweep could see (tried, below). **The switch is not turned on for a client before what such parts can do to the project's storage and availability on the hosted service is known and written down** (decision 120.8).
+**What the count doesn't bound:** unfinished uploads and repeated traffic. A signed address can start any number of resumable uploads, each held to the bucket's size, and their parts have no row that the count or the sweep could see (tried, below). **The switch is not turned on for a client before what such parts can do to the project's storage and availability on the hosted service is known and written down** (decision 120.9).
 
 **A place has three states: reserved, waiting, settled.** Settled is final and says how: taken, declined, refused or expired.
 
-- **Reserved:** an address has been given. When the person's page says that a file has arrived, the server judges it. A place is claimed for judging under a lock, by one caller at a time, for five minutes, and at most three times: so a page that says "arrived" again and again makes the server fetch a file at most three times.
+- **Reserved:** an address has been given. When the person's page says that a file has arrived, the server judges it. A place is claimed for judging under a lock, by one caller at a time, for five minutes, and at most three times: so a page that says "arrived" again and again makes the server fetch a file at most three times. **A server instance fetches and judges one file at a time,** whoever's it is, with a few waiting; one more is told that the file is looked at soon, and the sweep does it. Forty places said to have arrived together would otherwise be held in memory together (the security review's finding).
 - **Waiting:** judged, and in the tray.
 - **Settled:** nothing shows it, and its file is deleted.
 
@@ -70,12 +70,12 @@ The name the person typed (at most 80 characters, shown as typed and unverified)
 | Traffic out of Storage is run up through our server | A file is fetched for judging at most three times, and once when it is taken |
 | The link is used as a drop for sharing files | Nothing sent can be read back by whoever sent it, or by anyone without a session |
 | Unlawful or hurtful material | It is private to that site's editors, declined with one press, and deleted within 60 days of arriving at the most. **It has been in the project meanwhile.** „Hjálp“ says what to do: not to decline it, and to get in touch |
-| A file made to harm the reader, or to use up the server | No image library reads a file nobody has taken; our own reading is linear in its size. The editor's browser draws it, as it would a picture in a mail |
+| A file made to harm the reader, or to use up the server | No image library reads a file nobody has taken; our own reading is linear in its size, and of one file at a time on an instance. The editor's browser draws it, as it would a picture in a mail |
 | A file that says it is a picture and is something else | The bucket takes the three types by name only (tried: a page of HTML called a JPEG is stored). Our own reading settles what it is before any address for reading is made |
 | A file is changed between the check and the taking | No overwriting, the hash is compared, and the bytes are judged anew when taken |
 | A path outside its folder, or another tenant's | The person never names a path; the ids are the server's; the address is for that path alone |
 | A page or a program sends in somebody's name | The routes take JSON from the page's own origin only; the key is in the body; no cookie is used |
-| An address is used after the request is closed, or after its file was declined | It can't be revoked (tried). Nothing shows the file, and the sweep deletes it |
+| An address is used after the request is closed, or after its file was declined | It can't be revoked (tried). No new address for reading is made for it, and the sweep deletes it. **For up to five minutes** an address for reading that was made before the decline, and is still in that editor's browser, would show what came instead: one of the three types by name, unjudged, to that editor alone, and never taken |
 | The link is guessed or leaks | 256 bits; the fragment is in no log or referrer; what a leak gives is the right to send photos, and with it to use up the 40 places. The editor closes the request and makes another |
 | The person sends somebody else's picture | Can't be known by the CMS. The page says what sending means |
 
@@ -95,6 +95,7 @@ On a local stack, Storage 1.84.25, with a private bucket that has no policy. **N
 | The upload token used to read | Refused |
 | The same address after the server deleted its file | **Stored again,** for the address's two hours. The sweep's to remove |
 | Thirteen resumable uploads begun on one address, none finished | **All accepted.** No row exists for any until it is finished |
+| A second resumable upload finished on a path that has a file by now, with and without a header asking to overwrite | Refused: the file exists |
 
 **Image transformations stay off** (decision 120.4). They were the first answer for the tray's pictures, and are a setting of the whole project: on, anybody can have any public image resized through a public address, there are 528 of those, the plan allows 100 source images a month, and with the spend cap on an allowance that is used up refuses the rest of the month and, repeated, can restrict the organisation.
 

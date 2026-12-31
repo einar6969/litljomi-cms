@@ -1327,7 +1327,7 @@ done 3< files/list
 echo "PASSED: $n files, $(du -sh files | cut -f1)"
 ```
 
-**Verify:** it ends with `PASSED`. (`LEFT OUT` names a file with a name that no file of the library can have. It is not fetched or put back, counts as one in `compare.sql`'s `file_rows`, and should be looked into. One in `media-inbox` is a photo somebody sent on a request's link that no editor had taken: that is expected, and it is lost.) `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
+**Verify:** it ends with `PASSED`. (`LEFT OUT` names a file with a name that no file of the library can have. It is not fetched or put back, counts as one in `compare.sql`'s `file_rows`, and should be looked into. A file in `media-inbox` is listed so because the scripts take three buckets alone (`delivery`, `media-public` and `media-private`), whatever its name: it is a photo somebody sent on a request's link that no editor had taken. That is expected, and it is lost.) `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
 
 - **`missing` names something, or `sees_all_rows` is false:** a statement will fail after the restore, when it matters. Stop and ask.
 - **`running` above 0:** a request was waiting, perhaps a withdrawal, or a worker was cut off. `vercel project resume vefstjorn`, wait 10 minutes for the sweep to settle it, and go back to step 1.

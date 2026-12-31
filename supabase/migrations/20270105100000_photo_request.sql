@@ -655,8 +655,9 @@ begin
 end;
 $$;
 
--- What the judging found, under its claim: the file's facts, or no type for one that is refused. 'waiting', 'refused', or
--- 'late': the claim is another's by now, or the place or the request ended meanwhile, and nothing is written.
+-- What the judging found, under its claim: the file's facts, or no type for one that is refused. 'waiting' or 'refused';
+-- 'ended': the request was closed or its days ran out meanwhile, so the link is not open and the file is nobody's;
+-- 'late': the claim is another's by now, and nothing is written. A place that another judging has refused says 'refused'.
 create function api.worker_record_photo_verdict(p_place_id uuid, p_claim int, p_mime text, p_bytes bigint, p_width int,
                                                 p_height int, p_sha256 text)
 returns text
@@ -674,7 +675,7 @@ begin
   where r.id = (select p.request_id from cms.photo_request_places p where p.id = p_place_id)
   for no key update;
   if v_open is distinct from true then
-    return 'late';
+    return 'ended';
   end if;
   if p_mime is null then
     update cms.photo_request_places p set state = 'settled', outcome = 'refused'
@@ -685,7 +686,9 @@ begin
     where p.id = p_place_id and p.state = 'reserved' and p.judgings = p_claim;
   end if;
   if not found then
-    return 'late';
+    return case when exists (select 1 from cms.photo_request_places p
+                             where p.id = p_place_id and p.state = 'settled' and p.outcome = 'refused')
+                then 'refused' else 'late' end;
   end if;
   return case when p_mime is null then 'refused' else 'waiting' end;
 end;
@@ -749,8 +752,9 @@ begin
 end;
 $$;
 
--- The places whose file came at least ten minutes after their last address and that nobody has said so of, or whose judging
--- was cut short: the longest reserved first.
+-- The reserved places of open requests that have a file, were given their last address at least ten minutes ago, and are
+-- not being judged now: a file nobody said had arrived, or one whose judging was cut short. Those judged least often
+-- first, then the longest since their address.
 create function api.worker_unreported_photos(p_limit int default 5)
 returns table (place_id uuid)
 language sql

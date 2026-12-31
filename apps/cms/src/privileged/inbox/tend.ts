@@ -19,9 +19,11 @@ export const tendRequests = (db: SupabaseClient): Promise<unknown> => callRpc(db
 /** Judges files whose page was closed before it said that they had arrived. One that can't be fetched is tried again by a later sweep. */
 export async function judgeUnreported(db: SupabaseClient, options: { runDeadline?: number } = {}): Promise<void> {
   const rows = (await callRpc<{ place_id: string }[] | null>(db, 'worker_unreported_photos', { p_limit: JUDGED_PER_SWEEP })) ?? [];
+  const stillTime = () => options.runDeadline === undefined || options.runDeadline - Date.now() >= JUDGE_MARGIN_MS;
   for (const { place_id } of rows) {
-    if (options.runDeadline !== undefined && options.runDeadline - Date.now() < JUDGE_MARGIN_MS) return;
-    await judgePlace(db, place_id, null);
+    if (!stillTime()) return;
+    // Asked again when its turn has come: the page's own judgings share the line (./judging.ts).
+    await judgePlace(db, place_id, null, stillTime);
   }
 }
 

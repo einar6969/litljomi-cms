@@ -57,3 +57,10 @@ it('judges a few unreported files, without a key, and begins none when little of
   await judgeUnreported(db, { runDeadline: Date.now() + 59_000 });
   expect(calls).toHaveLength(1);
 });
+it('asks again when its turn has come, and claims nothing when the wait for it used up the run', async () => {
+  names = ['a'];
+  const start = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValueOnce(start).mockReturnValue(start + 100_000);
+  await judgeUnreported(db, { runDeadline: start + 120_000 });
+  expect(calls).toEqual([['worker_unreported_photos', { p_limit: JUDGED_PER_SWEEP }]]);
+});

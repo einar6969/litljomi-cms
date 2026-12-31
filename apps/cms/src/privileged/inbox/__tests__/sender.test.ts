@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PHOTO_MAX_BYTES } from '@/lib/photo-request';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { judgePlace, WAITING_TO_JUDGE } from '../judging';
 import { handleRequestArrived, handleRequestOpen, handleRequestPlace, type SenderDeps } from '../sender';
 
 const KEY = 'k'.repeat(43);
@@ -24,6 +25,10 @@ let file: Uint8Array | null;
 let removeError: { name: string } | null;
 let calls: [string, unknown][];
 let made: number;
+/** Downloads open at this moment and the most there have been; `held` keeps each open until it resolves. */
+let open_: { now: number; most: number };
+let held: Promise<void>;
+let signals: (AbortSignal | undefined)[];
 const deps = (): SenderDeps => {
   made += 1;
   const rpc = async (fn: string, args: unknown) => {
@@ -32,7 +37,15 @@ const deps = (): SenderDeps => {
   };
   const from = (bucket: string) => ({
     createSignedUploadUrl: async (path: string, options: unknown) => (calls.push(['sign', { bucket, path, options }]), { data: { signedUrl: 'https://storage.example/put?token=t', token: 't', path }, error: null }),
-    download: async (path: string) => (calls.push(['download', { bucket, path }]), file ? { data: new Blob([Uint8Array.from(file)]), error: null } : { data: null, error: { name: 'StorageApiError' } }),
+    download: async (path: string, _options: unknown, fetching?: { signal?: AbortSignal }) => {
+      calls.push(['download', { bucket, path }]);
+      signals.push(fetching?.signal);
+      open_.now += 1;
+      open_.most = Math.max(open_.most, open_.now);
+      await held;
+      open_.now -= 1;
+      return file ? { data: new Blob([Uint8Array.from(file)]), error: null } : { data: null, error: { name: 'StorageApiError' } };
+    },
     remove: async (paths: string[]) => (calls.push(['remove', { bucket, paths }]), { data: [], error: removeError }),
   });
   return { admin: { rpc, storage: { from } } as unknown as SupabaseClient };
@@ -58,6 +71,9 @@ beforeEach(() => {
     worker_record_photo_verdict: 'waiting',
   };
   failing = null;
+  open_ = { now: 0, most: 0 };
+  held = Promise.resolve();
+  signals = [];
   file = JPEG;
   removeError = null;
   calls = [];
@@ -155,10 +171,18 @@ describe('a place', () => {
   });
 });
 
+/** What the judging asked after the link was found open, which every arrival asks first. */
+const judging = () => calls.filter(([fn]) => fn !== 'worker_photo_request');
+
 describe('a file that has arrived', () => {
+  it('asks first whether the link is open, by the hash of the key, and joins no line when it is not', async () => {
+    answers.worker_photo_request = null;
+    expect(await arrived()).toEqual(ENDED);
+    expect(calls).toEqual([['worker_photo_request', { p_key_hash: HASH }]]);
+  });
   it('is fetched once, judged by its bytes and let in', async () => {
     expect(await arrived()).toEqual({ status: 200, body: { result: 'received' } });
-    expect(calls).toEqual([
+    expect(judging()).toEqual([
       ['worker_claim_photo_judging', { p_place_id: PLACE, p_key_hash: HASH }],
       ['download', { bucket: 'media-inbox', path: PATH }],
       ['worker_record_photo_verdict', { p_place_id: PLACE, p_claim: 1, p_mime: 'image/jpeg', p_bytes: JPEG.byteLength, p_width: 8, p_height: 6, p_sha256: createHash('sha256').update(JPEG).digest('hex') }],
@@ -168,7 +192,7 @@ describe('a file that has arrived', () => {
     file = new TextEncoder().encode('<!doctype html>');
     answers.worker_record_photo_verdict = 'refused';
     expect(await arrived()).toEqual({ status: 200, body: { result: 'refused', reason: 'type' } });
-    expect(calls.slice(2)).toEqual([
+    expect(judging().slice(2)).toEqual([
       ['worker_record_photo_verdict', { p_place_id: PLACE, p_claim: 1, p_mime: null, p_bytes: null, p_width: null, p_height: null, p_sha256: null }],
       ['remove', { bucket: 'media-inbox', paths: [PATH] }],
     ]);
@@ -182,13 +206,18 @@ describe('a file that has arrived', () => {
   it('that can not be fetched is left for the next', async () => {
     file = null;
     expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
-    expect(calls.map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
+    expect(judging().map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
   });
   it('whose claim ran out meanwhile is deleted by nobody here', async () => {
     file = new Uint8Array([1]);
     answers.worker_record_photo_verdict = 'late';
     expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
-    expect(calls.map(([fn]) => fn)).not.toContain('remove');
+    expect(judging().map(([fn]) => fn)).not.toContain('remove');
+  });
+  it('whose request ended while it was read is told what any link that is not open is told', async () => {
+    answers.worker_record_photo_verdict = 'ended';
+    expect(await arrived()).toEqual(ENDED);
+    expect(judging().map(([fn]) => fn)).not.toContain('remove');
   });
   it.each([
     ['busy', { result: 'pending' }],
@@ -199,7 +228,60 @@ describe('a file that has arrived', () => {
   ])('is not fetched when the database says %s', async (result, body) => {
     answers.worker_claim_photo_judging = { result };
     expect(await arrived()).toEqual({ status: 200, body });
-    expect(calls).toHaveLength(1);
+    expect(judging()).toHaveLength(1);
+  });
+});
+
+describe('many files said to have arrived together', () => {
+  it('are fetched one at a time on an instance, each with a limit on its time, and each is judged', async () => {
+    let letGo!: () => void;
+    held = new Promise((resolve) => (letGo = resolve));
+    const all = Array.from({ length: WAITING_TO_JUDGE + 1 }, () => arrived());
+    await vi.waitFor(() => expect(open_.now).toBe(1));
+    // The turn comes before the claim: those that wait have asked the database for nothing yet.
+    expect(judging().map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
+    letGo();
+    for (const answer of await Promise.all(all)) expect(answer).toEqual({ status: 200, body: { result: 'received' } });
+    expect(open_.most).toBe(1);
+    expect(calls.filter(([fn]) => fn === 'download')).toHaveLength(WAITING_TO_JUDGE + 1);
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+  });
+  it('beyond those that may wait are told that it is looked at soon, with nothing claimed or fetched, whatever the key', async () => {
+    let letGo!: () => void;
+    held = new Promise((resolve) => (letGo = resolve));
+    const first = Array.from({ length: WAITING_TO_JUDGE + 1 }, () => arrived());
+    await vi.waitFor(() => expect(open_.now).toBe(1));
+    const before = judging().length;
+    expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
+    expect(judging()).toHaveLength(before);
+    // A key that opens nothing is told so at once, and joins no line.
+    answers.worker_photo_request = null;
+    expect(await arrived({ key: 'x'.repeat(43), place: PLACE })).toEqual(ENDED);
+    answers.worker_photo_request = INFO;
+    expect(judging()).toHaveLength(before);
+    letGo();
+    await Promise.all(first);
+    // And the turn is free again afterwards.
+    expect(await arrived()).toEqual({ status: 200, body: { result: 'received' } });
+  });
+  it('the sweep waits its turn however long the line is, and its file is judged', async () => {
+    let letGo!: () => void;
+    held = new Promise((resolve) => (letGo = resolve));
+    const first = Array.from({ length: WAITING_TO_JUDGE + 1 }, () => arrived());
+    await vi.waitFor(() => expect(open_.now).toBe(1));
+    // The line is full: a page's arrival is told that it is looked at soon, and the sweep's still joins it.
+    expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
+    const sweeps = judgePlace(deps().admin, PLACE, null);
+    letGo();
+    await Promise.all(first);
+    expect(await sweeps).toEqual({ result: 'received' });
+    expect(calls.at(-3)).toEqual(['worker_claim_photo_judging', { p_place_id: PLACE, p_key_hash: null }]);
+  });
+  it('a fetch that fails gives the turn to the next', async () => {
+    file = null;
+    expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
+    file = JPEG;
+    expect(await arrived()).toEqual({ status: 200, body: { result: 'received' } });
   });
 });
 
