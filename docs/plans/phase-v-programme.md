@@ -26,8 +26,8 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **Letters stored in decomposed form are not found by the search** (increment 5) | Recorded in [status.md](../status.md), open issues; a fix was built and withdrawn | A fix of its own, for titles, texts and files together |
 | **`confirmOnCopy` on clients' fields** (increment 6) | Only `demo` marks any; a client's prices or names kept as plain text are not asked about in a copy | A client's model, read per client |
 | **Review intervals on clients' types** (increment 8) | Only `demo` has any (decision 117) | Einar's word, per client |
-| **`publish_mail` and `help_request`** | Built and deployed, **both off** (no row in `cms.feature_switches`). Turning one on is [operations.md](../operations.md), section 12 | Einar's word for each. In order: SendGrid's sending limit and where a request's words are held and processed, both his; then the switch on `demo`; then a mail seen to arrive there; then any other tenant |
-| **A mail actually delivered** | Never seen: every run used a stand-in for the mail service. Nor has the form in „Hjálp“ been tried on the hosted project. Neither can be, with its switch off | The switches, on `demo` first |
+| **`publish_mail` and `help_request`** | **On for `demo` alone** since 2026-12-30, and tried there with real mail ([history.md](../history.md)). SendGrid's limit and where a request's words are held are settled (decision 113, addendum) | Einar's word for any other tenant ([operations.md](../operations.md), section 12) |
+| **Two mails not yet seen delivered** | That the site has confirmed a publish after all, and that a withdrawal at a set time did not go through: run only against a stand-in | An occasion, or Einar's word to pause the demo site during a publish |
 | **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
 | **A picture's smallest size and a rule between dates** (increment 3) | The notices are built; only `demo`'s fields name any | A client's layout, read per client |
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
@@ -124,7 +124,7 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 4. Mail and the studio's desk
 
-**Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". Its two switches are off ("Where it stands" above). Its friction record, SV-10, was built with increments 5 and 6 after the ruling (decision 114).
+**Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". Its two switches are on for `demo` alone ("Where it stands" above). Its friction record, SV-10, was built with increments 5 and 6 after the ruling (decision 114).
 
 - **Before a switch goes on** ([operations.md](../operations.md), section 12): the CMS can send, Einar has checked SendGrid's limit and, for `help_request`, confirmed where a request's words are held. A request can be reported as failed while it was in fact sent, when the mail service is slow at every reply; the receipt tells the editor which arrived.
 
