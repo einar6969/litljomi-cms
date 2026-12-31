@@ -35,9 +35,13 @@ let free: Promise<void> = Promise.resolve();
 /** Callers in the line: the one whose file is being fetched and judged, and those that wait behind it. */
 let inLine = 0;
 
-/** Runs `work` once no other file is being fetched and judged here; undefined, and nothing run, when too many wait already. */
-async function inTurn<T>(work: () => Promise<T>): Promise<T | undefined> {
-  if (inLine > WAITING_TO_JUDGE) return undefined;
+/**
+ * Runs `work` once no other file is being fetched and judged here; undefined, and nothing run, when too many wait
+ * already. `always`: the sweep's, which waits however long the line is, so that a flood of callers on an instance
+ * can't keep it from the files nobody else will judge.
+ */
+async function inTurn<T>(work: () => Promise<T>, always: boolean): Promise<T | undefined> {
+  if (!always && inLine > WAITING_TO_JUDGE) return undefined;
   inLine += 1;
   const previous = free;
   let release!: () => void;
@@ -58,11 +62,14 @@ type Claim = { result: 'claimed'; claim: number; path: string } | { result: 'clo
  * null. The database gives the claim, to one caller at a time and three times at most, so the bytes are
  * fetched no more often than that, and one file at a time on this instance (`inTurn`). A refused file is settled
  * first and deleted after. A file that can't be fetched, or whose claim ran out meanwhile, is left for the next.
- * Null: the link isn't open. With too many waiting for the turn nothing is asked, of the database either, and
- * the answer is that the file is looked at soon, whatever the key: it says nothing about any link.
+ * Null: the link isn't open, **which is asked before the line is joined,** so that a key that opens nothing
+ * takes nobody's place in it; the claim asks again. With too many waiting for the turn the answer is that the
+ * file is looked at soon, with nothing claimed or fetched. `stillTime`, the sweep's: asked when its turn has
+ * come, since the wait for it may have used up what the run had left.
  */
-export async function judgePlace(admin: SupabaseClient, place: string, keyHash: string | null): Promise<PhotoArrival | null> {
-  const judged = await inTurn(() => judgeNow(admin, place, keyHash));
+export async function judgePlace(admin: SupabaseClient, place: string, keyHash: string | null, stillTime?: () => boolean): Promise<PhotoArrival | null> {
+  if (keyHash !== null && (await callRpc<unknown>(admin, 'worker_photo_request', { p_key_hash: keyHash })) === null) return null;
+  const judged = await inTurn(async () => (stillTime && !stillTime() ? ({ result: 'pending' } as const) : judgeNow(admin, place, keyHash)), keyHash === null);
   return judged === undefined ? { result: 'pending' } : judged;
 }
 

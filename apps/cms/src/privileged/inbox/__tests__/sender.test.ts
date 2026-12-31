@@ -171,10 +171,18 @@ describe('a place', () => {
   });
 });
 
+/** What the judging asked after the link was found open, which every arrival asks first. */
+const judging = () => calls.filter(([fn]) => fn !== 'worker_photo_request');
+
 describe('a file that has arrived', () => {
+  it('asks first whether the link is open, by the hash of the key, and joins no line when it is not', async () => {
+    answers.worker_photo_request = null;
+    expect(await arrived()).toEqual(ENDED);
+    expect(calls).toEqual([['worker_photo_request', { p_key_hash: HASH }]]);
+  });
   it('is fetched once, judged by its bytes and let in', async () => {
     expect(await arrived()).toEqual({ status: 200, body: { result: 'received' } });
-    expect(calls).toEqual([
+    expect(judging()).toEqual([
       ['worker_claim_photo_judging', { p_place_id: PLACE, p_key_hash: HASH }],
       ['download', { bucket: 'media-inbox', path: PATH }],
       ['worker_record_photo_verdict', { p_place_id: PLACE, p_claim: 1, p_mime: 'image/jpeg', p_bytes: JPEG.byteLength, p_width: 8, p_height: 6, p_sha256: createHash('sha256').update(JPEG).digest('hex') }],
@@ -184,7 +192,7 @@ describe('a file that has arrived', () => {
     file = new TextEncoder().encode('<!doctype html>');
     answers.worker_record_photo_verdict = 'refused';
     expect(await arrived()).toEqual({ status: 200, body: { result: 'refused', reason: 'type' } });
-    expect(calls.slice(2)).toEqual([
+    expect(judging().slice(2)).toEqual([
       ['worker_record_photo_verdict', { p_place_id: PLACE, p_claim: 1, p_mime: null, p_bytes: null, p_width: null, p_height: null, p_sha256: null }],
       ['remove', { bucket: 'media-inbox', paths: [PATH] }],
     ]);
@@ -198,18 +206,18 @@ describe('a file that has arrived', () => {
   it('that can not be fetched is left for the next', async () => {
     file = null;
     expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
-    expect(calls.map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
+    expect(judging().map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
   });
   it('whose claim ran out meanwhile is deleted by nobody here', async () => {
     file = new Uint8Array([1]);
     answers.worker_record_photo_verdict = 'late';
     expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
-    expect(calls.map(([fn]) => fn)).not.toContain('remove');
+    expect(judging().map(([fn]) => fn)).not.toContain('remove');
   });
   it('whose request ended while it was read is told what any link that is not open is told', async () => {
     answers.worker_record_photo_verdict = 'ended';
     expect(await arrived()).toEqual(ENDED);
-    expect(calls.map(([fn]) => fn)).not.toContain('remove');
+    expect(judging().map(([fn]) => fn)).not.toContain('remove');
   });
   it.each([
     ['busy', { result: 'pending' }],
@@ -220,7 +228,7 @@ describe('a file that has arrived', () => {
   ])('is not fetched when the database says %s', async (result, body) => {
     answers.worker_claim_photo_judging = { result };
     expect(await arrived()).toEqual({ status: 200, body });
-    expect(calls).toHaveLength(1);
+    expect(judging()).toHaveLength(1);
   });
 });
 
@@ -231,7 +239,7 @@ describe('many files said to have arrived together', () => {
     const all = Array.from({ length: WAITING_TO_JUDGE + 1 }, () => arrived());
     await vi.waitFor(() => expect(open_.now).toBe(1));
     // The turn comes before the claim: those that wait have asked the database for nothing yet.
-    expect(calls.map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
+    expect(judging().map(([fn]) => fn)).toEqual(['worker_claim_photo_judging', 'download']);
     letGo();
     for (const answer of await Promise.all(all)) expect(answer).toEqual({ status: 200, body: { result: 'received' } });
     expect(open_.most).toBe(1);
@@ -243,10 +251,14 @@ describe('many files said to have arrived together', () => {
     held = new Promise((resolve) => (letGo = resolve));
     const first = Array.from({ length: WAITING_TO_JUDGE + 1 }, () => arrived());
     await vi.waitFor(() => expect(open_.now).toBe(1));
-    const before = calls.length;
+    const before = judging().length;
     expect(await arrived()).toEqual({ status: 200, body: { result: 'pending' } });
-    expect(await arrived({ key: 'x'.repeat(43), place: PLACE })).toEqual({ status: 200, body: { result: 'pending' } });
-    expect(calls).toHaveLength(before);
+    expect(judging()).toHaveLength(before);
+    // A key that opens nothing is told so at once, and joins no line.
+    answers.worker_photo_request = null;
+    expect(await arrived({ key: 'x'.repeat(43), place: PLACE })).toEqual(ENDED);
+    answers.worker_photo_request = INFO;
+    expect(judging()).toHaveLength(before);
     letGo();
     await Promise.all(first);
     // And the turn is free again afterwards.
