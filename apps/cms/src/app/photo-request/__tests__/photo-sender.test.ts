@@ -292,6 +292,28 @@ describe('several photos', () => {
     expect(s.line(1)).toMatchObject({ state: 'failed', reason: 'ended', again: false });
   });
 
+  it('say it too of one whose answers were lost on both sides of the link ending, in whichever order they came', async () => {
+    let view!: SenderView;
+    let made = 0;
+    const first = { place: '', asked: 0 };
+    const queue = new PhotoSender(KEY, 40, {
+      post: async (act, body) => {
+        if (act === 'place') return place((made += 1));
+        if (first.place === '') first.place = String(body.place);
+        // The first photo's answers never come; the second's is that the link has ended.
+        return body.place === first.place ? ((first.asked += 1), LOST) : no(404, 'ended');
+      },
+      put: async () => true,
+      wait: async () => {},
+      onChange: (next) => (view = next),
+    });
+    queue.add([photo(), photo()], 'Jóna');
+    await vi.waitFor(() => expect(view.busy).toBe(false));
+    expect(first.asked).toBeGreaterThan(0);
+    expect(view.ended).toBe(true);
+    for (const line of view.lines) expect(line).toMatchObject({ state: 'failed', reason: 'unsure', again: false });
+  });
+
   it('say how much of each has been sent', async () => {
     const seen: number[] = [];
     const queue = new PhotoSender(KEY, 40, {

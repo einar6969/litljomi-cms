@@ -214,7 +214,8 @@ export class PhotoSender {
           break;
         default:
           lost += 1;
-          if (lost === LOST_ANSWERS) return 'connection';
+          // With the link ended meanwhile there is no trying again: of a file that is there, nothing more can be known.
+          if (lost === LOST_ANSWERS) return this.ended && entry.there ? 'unsure' : 'connection';
           await this.deps.wait(PAUSE_MS);
       }
     }
