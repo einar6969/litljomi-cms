@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { BundlePreview } from './bundle.ts';
-import { boxOf, fieldAddress, gapElement, markedTexts, textAt, type MarkedText } from './marked-page.ts';
+import { boxOf, fieldAddress, gapElement, markedTexts, showsDraft, textAt, type MarkedText } from './marked-page.ts';
 import { fieldId, withoutPreviewMarks } from './marks.ts';
 import { PREVIEW_END_PATH } from './preview-cookie.ts';
 
 /** Everything a visitor of a preview reads here. The sites it stands on are Icelandic. */
 const WORDS = {
   preview: 'Forskoðun',
+  onlyPublished: 'Hér sést aðeins birt efni',
   missing: (n: number) => `${n} atriði vantar`,
   show: 'Sýna',
   showAll: 'Sýna það sem vantar',
@@ -30,11 +31,16 @@ const STYLES = `
 * { box-sizing: border-box; }
 .bar, .edit { font: 500 14px/20px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff; background: #171717; }
 .bar { position: fixed; z-index: 2147483647; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 16px); padding: 6px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 8px 28px -8px rgba(0,0,0,.45); }
-.name { padding: 0 8px 0 10px; }
+.name { flex: 1 0 92px; min-width: 92px; max-width: 240px; padding: 0 8px 0 10px; }
+.name b { display: block; font-weight: inherit; }
+.name i { display: block; overflow: hidden; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; text-overflow: ellipsis; white-space: nowrap; }
 .gaps { display: flex; align-items: center; min-width: 0; gap: 4px; }
 .now { min-width: 0; padding: 0 4px 0 8px; color: #d4d4d4; }
+.now:empty { padding: 0; }
 .now b { display: block; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .now i { display: block; font-size: 12px; font-style: normal; line-height: 16px; color: #bdbdbd; }
+.now.only { color: #fff; }
+.now.only b { white-space: normal; }
 .act { flex: none; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 8px; font: inherit; color: inherit; background: #333; text-decoration: none; cursor: pointer; }
 .act.quiet { background: transparent; white-space: pre; }
 .act:hover { background: #454545; }
@@ -45,7 +51,7 @@ const STYLES = `
 .edit.on:hover { background: #333; }
 .edit.on:focus-visible { outline: 2px solid #171717; outline-offset: 2px; }
 @media (pointer: coarse) { .edit.on { height: 40px; padding: 10px 16px; } .act { min-height: 44px; padding: 12px; } }
-@media (max-width: 479px) { .bar.at .name, .wide { display: none; } }
+@media (max-width: 479px) { :host { height: 104px; } .wide { display: none; } .bar.at { flex-wrap: wrap; } .bar.at .name { display: flex; flex: 1 0 100%; align-items: baseline; gap: 8px; max-width: none; padding-top: 4px; } .bar.at .name i { min-width: 0; } .bar.at .gaps { flex: 1 1 0; } .bar.at .now { flex: 1; } }
 @media print { :host { display: none; } }
 `;
 
@@ -113,6 +119,29 @@ function useMarkedTexts(): MarkedText[] {
   return texts;
 }
 
+/**
+ * Whether this page shows anything of what is previewed (0.5.2). A preview is of one entry, and the rest of the site is as
+ * it is published: another entry's page too, though a preview of that one was opened in the same browser. Known before
+ * the page is painted, as it is drawn anew: published content never stands under a bar that says only „Forskoðun“.
+ */
+function useDraftHere(entryId: string): boolean {
+  const [here, setHere] = useState(() => showsDraft(document.body, entryId));
+  useEffect(() => {
+    let was: boolean | undefined;
+    const look = () => {
+      const now = showsDraft(document.body, entryId);
+      if (now !== was) flushSync(() => setHere(now));
+      was = now;
+    };
+    const observer = new MutationObserver(look);
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributeFilter: ['data-cms-entry'] });
+    // Not in the effect itself, where React can't draw at once.
+    queueMicrotask(look);
+    return () => observer.disconnect();
+  }, [entryId]);
+  return here;
+}
+
 /** What is copied or dragged out of a preview goes without the marks. */
 function useCleanCopy(): void {
   useEffect(() => {
@@ -147,6 +176,7 @@ function useCleanCopy(): void {
 export default function PreviewOverlay({ preview }: { preview: BundlePreview }) {
   const [attach, shadow] = useShadow();
   const texts = useMarkedTexts();
+  const draftHere = useDraftHere(preview.entryId);
   useCleanCopy();
   const [active, setActive] = useState<Active | null>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -171,8 +201,11 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     return text ? { ...active, text } : null;
   }, [active, texts]);
 
-  // The site's own clicks are never touched: this only looks at where the pointer and the focus are.
+  // The site's own clicks are never touched: this only looks at where the pointer and the focus are. The reader of a
+  // shared link has nothing to change: no text is outlined for them by itself, only a gap they ask for.
+  const editable = Boolean(preview.entryUrl);
   useEffect(() => {
+    const pointedAt = (event: PointerEvent) => (editable && event.target instanceof Element ? textAt(texts, event.target, event.clientX, event.clientY) : null);
     const own = (event: Event) => (event.target as Element | null)?.shadowRoot != null && (event.target as Element).shadowRoot === shadow;
     const stay = () => {
       window.clearTimeout(leaving.current);
@@ -181,7 +214,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     const move = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       if (own(event)) return stay();
-      const text = event.target instanceof Element ? textAt(texts, event.target, event.clientX, event.clientY) : null;
+      const text = pointedAt(event);
       if (text) {
         stay();
         setActive((was) => (was?.text === text && was.by === 'pointer' ? was : { text, element: text.element, by: 'pointer' }));
@@ -194,13 +227,13 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     };
     const press = (event: PointerEvent) => {
       if (event.pointerType !== 'touch' || own(event)) return;
-      const text = event.target instanceof Element ? textAt(texts, event.target, event.clientX, event.clientY) : null;
+      const text = pointedAt(event);
       setActive(text && { text, element: text.element, by: 'touch' });
     };
     const focus = (event: FocusEvent) => {
       const target = event.target;
       if (own(event) || !(target instanceof Element)) return;
-      const text = target.matches('a, button, summary') ? texts.find((t) => target.contains(t.element) || t.element.contains(target)) : undefined;
+      const text = editable && target.matches('a, button, summary') ? texts.find((t) => target.contains(t.element) || t.element.contains(target)) : undefined;
       setActive(text ? { text, element: text.element, by: 'focus' } : null);
     };
     const key = (event: KeyboardEvent) => {
@@ -217,7 +250,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
       document.removeEventListener('focusin', focus);
       document.removeEventListener('keydown', key);
     };
-  }, [texts, shadow]);
+  }, [texts, shadow, editable]);
 
   // The outline follows its text while the page scrolls or changes its size.
   useEffect(() => {
@@ -265,7 +298,7 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     bringIntoView(element, true);
   };
 
-  const gap = gapAt ? gaps[gapAt.index] : undefined;
+  const gap = draftHere && gapAt ? gaps[gapAt.index] : undefined;
   const gapAddress = gap ? fieldAddress(preview.entryUrl, gap.path) : null;
 
   const links = useMemo(
@@ -290,23 +323,28 @@ export default function PreviewOverlay({ preview }: { preview: BundlePreview }) 
     <>
       {current && box ? <div className="edge" style={box} /> : null}
       <div className={gap ? 'bar at' : 'bar'} role="region" aria-label={WORDS.preview}>
-        <span className="name">{WORDS.preview}</span>
-        {gaps.length > 0 ? (
-          <div className="gaps">
-            <div className="now" role="status">
-              <b>{gap && gapAt ? WORDS.at(gapAt.index + 1, gaps.length, gap.label) : WORDS.missing(gaps.length)}</b>
-              {gapAt && !gapAt.here ? <i>{WORDS.elsewhere}</i> : null}
-            </div>
+        <span className="name">
+          <b>{WORDS.preview}</b>
+          {/* A page may show other entries beside this one, and they are as they are published. */}
+          {preview.name ? <i title={preview.name}>{preview.name}</i> : null}
+        </span>
+        <div className="gaps">
+          {/* Always there, so that a screen reader says what comes into it. */}
+          <div className={draftHere ? 'now' : 'now only'} role="status">
+            {!draftHere ? <b>{WORDS.onlyPublished}</b> : gaps.length > 0 ? <b>{gap && gapAt ? WORDS.at(gapAt.index + 1, gaps.length, gap.label) : WORDS.missing(gaps.length)}</b> : null}
+            {gap && gapAt && !gapAt.here ? <i>{WORDS.elsewhere}</i> : null}
+          </div>
+          {draftHere && gaps.length > 0 ? (
             <button type="button" className="act" aria-label={gap && gaps.length > 1 ? WORDS.nextAll : WORDS.showAll} onClick={showGap}>
               {gap && gaps.length > 1 ? WORDS.next : WORDS.show}
             </button>
-            {gap && gapAddress ? (
-              <a className="act" href={gapAddress} target="_blank" rel="noopener noreferrer" aria-label={WORDS.editField(gap.label)}>
-                {WORDS.edit}
-              </a>
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+          {gap && gapAddress ? (
+            <a className="act" href={gapAddress} target="_blank" rel="noopener noreferrer" aria-label={WORDS.editField(gap.label)}>
+              {WORDS.edit}
+            </a>
+          ) : null}
+        </div>
         <a className="act quiet" href={PREVIEW_END_PATH} aria-label={WORDS.leave + WORDS.leaveWhat}>
           {WORDS.leave}
           <span className="wide">{WORDS.leaveWhat}</span>

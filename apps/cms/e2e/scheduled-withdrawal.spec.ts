@@ -1,14 +1,14 @@
 // Decision 113.1: an editor sets when an entry leaves the site. In a browser: the question's „Síðar“, the line
 // that says what waits, the ways to move it and to cancel it, „Á dagskrá“ on the start page, and the phone. The
 // sweep doesn't run under the e2e, so that the time comes and the entry leaves is
-// scheduled-withdrawal.integration.test.ts's. As editor_demo, with the switch on for this file only.
+// schedules.integration.test.ts's. As editor_demo, with the switch on for this file only.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { toSiteInput } from '../src/lib/icelandic-date';
 import { setSwitch } from './support/console-admin';
 import { newDemoEvent } from './support/demo-release';
-import { chooseFromMenu } from './support/entry-bar';
+import { chooseFromMenu, hasUnpublish, unpublishFromBar, untilHydrated } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -18,7 +18,7 @@ test.beforeAll(() => setSwitch('demo', 'scheduled_withdrawal', true));
 test.afterAll(() => setSwitch('demo', 'scheduled_withdrawal', false));
 
 const s = t.publish.schedule;
-/** Committed: the entry is published, and a time can be set, whatever the demo site has shown by then. */
+/** The demo site has shown it. */
 const PUBLISHED = { timeout: 60_000 };
 const question = (page: Page) => page.getByTestId('unpublish-dialog');
 const line = (page: Page) => page.getByTestId('schedule-line').filter({ visible: true });
@@ -29,12 +29,12 @@ async function publishedEvent(page: Page): Promise<{ title: string; slug: string
   const title = `Tímasett ${randomBytes(3).toString('hex')}`;
   const { slug } = await newDemoEvent(page, title);
   await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
-  await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toHaveCount(0, PUBLISHED);
-  await expect(async () => {
-    await page.reload();
-    await chooseFromMenu(page, t.publish.unpublishMenu);
-    await expect(question(page)).toBeVisible({ timeout: 2_000 });
-  }).toPass(PUBLISHED);
+  // Not „Birta“ gone, which the press itself does: a page reloaded then may take the request with it.
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, PUBLISHED);
+  await page.reload();
+  await untilHydrated(page, t.entries.bar.more);
+  await chooseFromMenu(page, t.publish.unpublishMenu);
+  await expect(question(page)).toBeVisible();
   return { title, slug };
 }
 
@@ -86,6 +86,76 @@ test('a time is set, moved and cancelled, and waits on the start page meanwhile'
   await page.goto('/t/demo?breytingar=1');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: title }).filter({ hasText: 'Fer af vef' })).toHaveCount(0);
+});
+
+test('where the bar is over the form it is said under it, and changed and cancelled there', async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await publishedEvent(page);
+  const under = page.getByTestId('schedule-line-under');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await question(page).getByRole('radio', { name: s.later }).check();
+  await question(page).getByLabel(s.at).fill(at10(1));
+  await question(page).getByRole('button', { name: s.set }).click();
+  await expect(question(page)).toHaveCount(0);
+
+  // At every width it is in view once: under the bar, in the column, or in the foot.
+  await expect(under).toContainText('Fer af vef á morgun kl. 10:00');
+  await expect(line(page)).toHaveCount(0);
+  await page.setViewportSize({ width: 1279, height: 800 });
+  await expect(under).toBeInViewport();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(under).toBeHidden();
+  await expect(line(page)).toHaveCount(1);
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await expect(under).toBeHidden();
+  await expect(page.locator('.bar-dock')).toContainText('Fer af vef á morgun kl. 10:00');
+
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const change = under.getByRole('button', { name: s.change });
+  await change.click();
+  await expect(question(page).getByLabel(s.at)).toHaveValue(at10(1));
+  await page.keyboard.press('Escape');
+  await expect(question(page)).toHaveCount(0);
+  await expect(change).toBeFocused();
+  await under.getByRole('button', { name: /^Hætta við að taka/ }).click();
+  await expect(under.getByRole('button')).toHaveCount(0);
+  // Empty, it takes no room, and the focus it had is not lost.
+  await expect(under).toBeFocused();
+  await expect(under).toHaveCSS('position', 'absolute');
+});
+
+test('a single page, which has no publishing column, says it under the bar at every width from 1024 px', async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  const state = page.getByTestId('publish-state');
+  // No site shows this page, so a publish and a withdrawal of it are never confirmed (shared-page.spec.ts).
+  const withdraw = async () => {
+    await unpublishFromBar(page);
+    await expect(state).toHaveText(t.publish.removedNothingChecked, PUBLISHED);
+  };
+  await page.goto('/t/demo/site-info');
+  await untilHydrated(page, t.entries.bar.more);
+  if (await hasUnpublish(page)) await withdraw();
+  await page.getByLabel('Site name').fill(`Demó ${randomBytes(3).toString('hex')}`);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(state).toHaveText(t.publish.liveNothingChecked, PUBLISHED);
+
+  await chooseFromMenu(page, t.publish.unpublishMenu);
+  await question(page).getByRole('radio', { name: s.later }).check();
+  await question(page).getByLabel(s.at).fill(at10(1));
+  await question(page).getByRole('button', { name: s.set }).click();
+  await expect(question(page)).toHaveCount(0);
+  const under = page.getByTestId('schedule-line-under');
+  for (const width of [1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(under).toBeInViewport();
+    await expect(under).toContainText('Fer af vef á morgun kl. 10:00');
+    await expect(line(page)).toHaveCount(0);
+  }
+  await under.getByRole('button', { name: /^Hætta við að taka/ }).click();
+  await expect(under.getByRole('button')).toHaveCount(0);
+  // As the other specs expect the demo tenant to be.
+  await withdraw();
 });
 
 test('on a phone it is said in the foot, and changed and cancelled in „Birting“', async ({ page }) => {

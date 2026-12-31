@@ -61,6 +61,9 @@ vi.mock('../deliver', async (importOriginal) => ({
 /** Step 7, the mail to editors: its own behaviour is in mail/__tests__/due.test.ts. */
 const sendDueMailsMock = vi.fn(async () => {});
 vi.mock('../../mail/due', () => ({ sendDueMails: () => sendDueMailsMock() }));
+/** Step 8, the link check: its own behaviour is in links/__tests__/link-check.test.ts. */
+const checkLinksMock = vi.fn(async (_db: unknown, _options: Record<string, unknown>) => {});
+vi.mock('../../links/link-check', () => ({ checkLinks: (db: unknown, options: Record<string, unknown>) => checkLinksMock(db, options) }));
 
 const {
   failStaleReleases,
@@ -84,6 +87,7 @@ beforeEach(() => {
   args.length = 0;
   alertMock.mockClear();
   sendDueMailsMock.mockClear();
+  checkLinksMock.mockClear();
   processPendingMock.mockClear();
   deliverTenantMock.mockClear();
   followOnMock.mockClear();
@@ -105,6 +109,7 @@ beforeEach(() => {
     worker_delete_expired_replaced_drafts: () => ({ data: 0 }),
     worker_delete_stale_presence: () => ({ data: 0 }),
     worker_delete_ended_presence_windows: () => ({ data: 0 }),
+    worker_end_shared_previews: () => ({ data: 0 }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
   };
 });
@@ -167,6 +172,7 @@ describe('runSweep', () => {
       'worker_delete_expired_replaced_drafts',
       'worker_delete_stale_presence',
       'worker_delete_ended_presence_windows',
+      'worker_end_shared_previews',
     ]);
   });
 
@@ -209,6 +215,7 @@ describe('runSweep', () => {
       'worker_delete_expired_replaced_drafts',
       'worker_delete_stale_presence',
       'worker_delete_ended_presence_windows',
+      'worker_end_shared_previews',
     ]);
   });
 
@@ -260,6 +267,20 @@ describe('runSweep', () => {
 
     expect(order).toContain('sendDueMails');
     expect(sendDueMailsMock).toHaveBeenCalledTimes(1);
+  });
+
+  // It waits for strangers' servers, so everything else is done by then, alerts included.
+  it('checks links last of all, also when a step failed, with the run\'s deadline', async () => {
+    handlers.worker_fail_stale_releases = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    checkLinksMock.mockImplementationOnce(async () => {
+      expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toHaveLength(1);
+      expect(sendDueMailsMock).toHaveBeenCalledTimes(1);
+    });
+
+    await expect(runSweep({ ...clock, runDeadline: 123 })).rejects.toThrow(AggregateError);
+
+    expect(checkLinksMock).toHaveBeenCalledTimes(1);
+    expect(checkLinksMock.mock.calls[0]![1]).toMatchObject({ runDeadline: 123 });
   });
 
   it('alerts no step failure when every step succeeds', async () => {
@@ -314,10 +335,10 @@ describe('runSweep', () => {
 
   // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 5): step 6 purges what has been in the trash past
   // its window, at the sweep's clock; the database chooses what is due and what may go.
-  it('purges expired trash, then the expired copies of replaced drafts at its clock, 50 and 200 at most, and last stale presence and the windows that are over', async () => {
+  it('purges expired trash, then the expired copies of replaced drafts at its clock, 50 and 200 at most, stale presence and the windows that are over, and last the shared previews past their time', async () => {
     await runSweep(clock);
 
-    expect(withoutRetryReads(order).slice(-4)).toEqual(['worker_purge_expired', 'worker_delete_expired_replaced_drafts', 'worker_delete_stale_presence', 'worker_delete_ended_presence_windows']);
+    expect(withoutRetryReads(order).slice(-5)).toEqual(['worker_purge_expired', 'worker_delete_expired_replaced_drafts', 'worker_delete_stale_presence', 'worker_delete_ended_presence_windows', 'worker_end_shared_previews']);
     expect(args.find((c) => c.fn === 'worker_delete_expired_replaced_drafts')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 200 });
     expect(args.find((c) => c.fn === 'worker_purge_expired')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 50 });
   });
@@ -338,15 +359,16 @@ describe('runSweep', () => {
     ]);
   });
 
-  it('a failing deletion of expired copies, stale presence or ended windows is reported like any other step, and a failure before it does not stop it', async () => {
+  it('a failing deletion of expired copies, stale presence, ended windows or shared previews is reported like any other step, and a failure before it does not stop it', async () => {
     handlers.worker_purge_expired = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
     handlers.worker_delete_expired_replaced_drafts = () => ({ error: { code: '08006', message: 'connection failure' } });
     handlers.worker_delete_stale_presence = () => ({ error: { code: '08006', message: 'connection failure' } });
     handlers.worker_delete_ended_presence_windows = () => ({ error: { code: '08006', message: 'connection failure' } });
+    handlers.worker_end_shared_previews = () => ({ error: { code: '08006', message: 'connection failure' } });
 
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
 
-    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed').map((c) => c[1].step)).toEqual(['trash_purge', 'replaced_drafts', 'stale_presence', 'presence_windows']);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed').map((c) => c[1].step)).toEqual(['trash_purge', 'replaced_drafts', 'stale_presence', 'presence_windows', 'shared_previews']);
   });
 
   it('a failing step before it does not stop the purge of expired trash', async () => {

@@ -1,6 +1,6 @@
 import 'server-only';
-import { entryContentHash, isManuallyOrdered } from '@litljomi/cms-schema';
-import { readUnverifiedPreviewClaims, verifyPreviewToken, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
+import { entryContentHash, isManuallyOrdered, isSingleton } from '@litljomi/cms-schema';
+import { markPreviewTexts, readUnverifiedPreviewClaims, verifyPreviewToken, withoutPreviewMarks, type Bundle, type BundleEntry, type BundlePreview } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
 import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
@@ -8,7 +8,10 @@ import { callRpc } from '../worker/rpc';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
 import { entryHref } from '@/editor/entry-url';
 import { withPreviewed } from '@/lib/preview-pages';
-import { deliveredBundle, judgeDraft, readDraft, type DraftAsset } from './draft';
+import { structureLabel } from '@/editor/structure';
+import { getModule } from '@/modules/registry';
+import { deliveredBundle, judgeDraft, readDraft, type DraftAsset, type DraftRead } from './draft';
+import { sharedPreviewById } from './shared';
 import { textPlaces } from './site-places';
 
 /**
@@ -27,10 +30,13 @@ import { textPlaces } from './site-places';
  * is in the delivery bucket) with the token's entry overlaid: its draft as it is saved now, upcast
  * and projected like a release (§7.1, §7.2), replacing the entry's published record or added to its
  * type. The token covers the entry until it expires, so a preview follows the editor's later saves;
- * its `draft_version` says which version it was made from and limits nothing (decision 96). Every
+ * its `draft_version` says which version it was made from and limits nothing (decision 96). A token made
+ * from a shared link names the link instead, and covers the copy frozen in it, for as long as the link is
+ * open: it is asked for on every request, so closing one ends an open preview (`shared.ts`). Every
  * request judges the draft again, exactly as the token route did (`judgeDraft`): a missing text or
  * picture is marked in the page (decision 117.8), and anything else publishing would refuse the draft
- * for is refused here, whatever the token. The other entries are the release's records unchanged. The draft's
+ * for is refused here, whatever the token. The other entries are the release's records, less a preview's marks where
+ * one was pasted into them. The draft's
  * media are short-lived signed URLs of the private originals, since they may not be public yet,
  * valid no longer than the token.
  * Never cached (`private, no-store`).
@@ -70,7 +76,7 @@ export type PreviewDeps = {
 export type PreviewFailure =
   /** No token, or a token that is malformed, tampered, expired, of another tenant, or for a tenant that cannot preview. */
   | 'invalid_token'
-  /** The token's entry is not in the tenant, or is archived. */
+  /** The token's entry is not in the tenant, or is archived; or it names a shared link that is not open. */
   | 'not_found'
   /** The draft cannot be previewed (an unknown type, a schema it cannot be upcast from, or data refused for more than its gaps). */
   | 'draft_invalid';
@@ -107,8 +113,12 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   const claims = secrets.length === 0 ? null : verifyPreviewToken({ token: input.token, secrets, nowSeconds: now });
   if (claims === null || claims.tenant !== slug) return fail('invalid_token');
 
-  // 2. Exactly the token's entry, in this tenant, and its draft as it is now (decision 96).
-  const read = await readDraft(db, tenantId, claims.entry_id);
+  // 2. What the token names. A shared link's id is asked for first: that link's frozen copy while the link is
+  // open, and otherwise nothing, never the entry behind it. Any other id is an entry's, in this tenant, with
+  // its draft as it is now (decision 96).
+  const link = await sharedPreviewById(db, claims.entry_id);
+  if (link !== null && (!link.open || link.tenant_id !== tenantId)) return fail('not_found');
+  const read: DraftRead | null = link ?? (await readDraft(db, tenantId, claims.entry_id));
   if (read === null || read.entry.archived) return fail('not_found');
 
   // 3. The published content: the latest delivered release's bundle.
@@ -152,8 +162,22 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
 
   // 6. The overlay: the draft replaces its published record in place, or is added to its type.
   const entries: Record<string, BundleEntry[]> = {};
-  for (const [t, list] of Object.entries(bundle?.entries ?? {})) entries[t] = [...list];
+  // A mark in what is published was pasted out of a preview, and would be taken for the draft's.
+  const published = JSON.parse(withoutPreviewMarks(JSON.stringify(bundle?.entries ?? {}))) as Bundle['entries'];
+  for (const [t, list] of Object.entries(published)) entries[t] = [...list];
   entries[read.entry.type] = withPreviewed(entries[read.entry.type] ?? [], overlaid, isManuallyOrdered(judged.type));
+
+  // Which texts of the page are the draft's, for the bar that says when there are none (SDK 0.5.2). An editor's are
+  // marked by the site, from `fields`.
+  const places = textPlaces(judged.type, judged.data);
+  if (link !== null) markPreviewTexts(entries, overlaid.id, places);
+
+  // What the bar calls the entry. A title that is missing is a mark in the page, and no name; that of the only entry
+  // of its type is one of its values, an address say. The CMS calls that one as its list does.
+  const manifest = getModule(slug)!;
+  const only = isSingleton(manifest, judged.type.name);
+  const untitled = only || judged.gaps.some((gap) => gap.path === judged.type.preview.title);
+  const name = (untitled ? null : judged.title?.trim()) || (only && structureLabel(manifest.structure, judged.type.name)) || judged.type.label;
 
   return {
     ok: true,
@@ -167,10 +191,12 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
         entryId: overlaid.id,
         draftVersion: read.draft.version,
         expiresAt: claims.exp,
+        name,
         // SDK 0.5.0; an older one reads none of these. By the entry's id: that address always leads to it.
-        ...(deps.cmsOrigin ? { entryUrl: new URL(entryHref(slug, judged.type.name, { id: overlaid.id }), deps.cmsOrigin).href } : {}),
+        // The reader of a shared link gets neither the address in the CMS nor the fields, but for the gaps.
+        ...(link === null && deps.cmsOrigin ? { entryUrl: new URL(entryHref(slug, judged.type.name, { id: overlaid.id }), deps.cmsOrigin).href } : {}),
         gaps: judged.gaps,
-        fields: textPlaces(judged.type, judged.data),
+        ...(link === null ? { fields: places } : {}),
       },
     },
   };

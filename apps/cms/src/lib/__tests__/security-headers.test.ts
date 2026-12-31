@@ -60,13 +60,20 @@ describe('next.config headers', () => {
 
   it('sends nosniff, the referrer policy and HSTS on CMS paths', async () => {
     const rules = await nextConfig.headers!();
-    expect(rules).toHaveLength(1);
+    expect(rules).toHaveLength(2);
     expect(rules[0]!.source).toBe(CMS_PAGES_SOURCE);
     expect(Object.fromEntries(rules[0]!.headers.map(({ key, value }) => [key, value]))).toEqual({
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
       'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
     });
+  });
+
+  // Next.js sends the later of two that name the same header.
+  it("over them, the page of a shared preview sends no referrer at all and is in no search", async () => {
+    const [, shared] = await nextConfig.headers!();
+    expect(shared!.source).toBe('/shared-preview');
+    expect(Object.fromEntries(shared!.headers.map(({ key, value }) => [key, value]))).toEqual({ 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
   });
 
   it.each(['/', '/login', '/auth/confirm', '/t/labak/news/1', '/console/mfa', '/_next/static/chunks/a.js', '/apiary'])('covers %s', (path) => {

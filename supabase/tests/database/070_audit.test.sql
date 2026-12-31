@@ -106,14 +106,17 @@ select triggers_are('cms', 'entries', array['entries_force_actor', 'entries_chec
     'entries_set_trashed_by',
     'entries_bump_type_order', -- the release record (128_release_record)
     'entries_activity_insert', 'entries_activity_update', -- the activity record (129_activity)
-    'entries_end_schedule'], -- a withdrawal that waits ends when the entry leaves the site (153_timed_withdrawal)
-  'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check, trashed_by (119_trash), the type''s order version, the activity record and the schedule''s end');
+    'entries_end_schedule', -- a withdrawal that waits ends when the entry leaves the site (153_timed_withdrawal)
+    'entries_close_shared_previews', -- a link to the preview, when the entry goes to the trash (157_shared_preview)
+    'entries_end_publish_schedule'], -- a publication that waits, when the entry reaches it or goes to the trash (156_timed_publication)
+  'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check, trashed_by (119_trash), the type''s order version, the activity record, the schedule''s end and the shared links''');
 select triggers_are('cms', 'releases', array['releases_audit_update', 'releases_schedule_retry'],
   'releases triggers: audit on status change, and the retry schedule on failure (M3-02)');
-select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation'],
-  'memberships triggers: audit on insert and delete, and the record of revocations (126)');
+select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation', 'memberships_close_shared_previews'],
+  'memberships triggers: audit on insert and delete, the record of revocations (126), and the end of the links they made (157)');
 select triggers_are('cms', 'drafts', array['drafts_bump_version', 'drafts_check_version', 'drafts_force_actor',
-    'drafts_check_actor', 'drafts_sync_refs_on_insert', 'drafts_sync_refs_on_update', 'drafts_sync_text_on_insert', 'drafts_sync_text_on_update', 'drafts_same_as_published', 'drafts_keep_replaced'],
+    'drafts_check_actor', 'drafts_sync_refs_on_insert', 'drafts_sync_refs_on_update', 'drafts_sync_text_on_insert', 'drafts_sync_text_on_update', 'drafts_same_as_published', 'drafts_keep_replaced',
+    'drafts_check_unlocked'], -- a draft with a time to be published is not changed (156_timed_publication)
   'drafts have no audit trigger (autosaves are not audited, §4.7); same_as_published is set on each write (120_status_by_content); the searchable text follows the document (145); a replaced draft is copied (147)');
 select set_eq($$ select t.trigger_name::text, t.event_manipulation::text, t.action_timing::text, t.action_orientation::text,
             t.action_statement::text

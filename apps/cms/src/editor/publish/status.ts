@@ -5,6 +5,7 @@
 // failure visibility").
 // The constant only, from its own module: the package's index would bring the validators into the panel's bundle.
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
+import { SCHEDULE_LATE } from './schedule';
 import { t } from '@/i18n/is';
 
 /** What the entry's request asks. `redeliver` is „send again“: what is published, delivered again and proven as a publish is. */
@@ -309,6 +310,7 @@ function invalidState(row: PublicationStatusRow, labels: Readonly<Record<string,
   }
   // §5.3, M2-05: the draft was written at an older schema version; the editor updates it first (M2-14).
   if (error.code === DRAFT_OUTDATED) return { label: `${t.publish.invalid} ${t.publish.outdated}`, tone: 'error', detail: t.publish.outdatedDetail };
+  if (error.code === SCHEDULE_LATE) return { label: t.publish.schedule.publish.late, tone: 'error', detail: t.publish.schedule.publish.lateDetail };
   if (error.code === 'slug_required') return named([t.editor.slug.label], t.publish.invalidDetail);
   const keys = fieldKeysOf(error);
   const names = keys.map((key) => fieldName(key, labels));

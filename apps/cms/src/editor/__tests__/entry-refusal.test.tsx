@@ -6,11 +6,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
+import type { FieldDescriptor } from '../form/descriptors';
 import type { PublicationStatusRow } from '../publish/status';
 
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), schedulePublishAction: vi.fn(), unschedulePublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) } }) }));
 
 const { EntryForm } = await import('../form/EntryForm');
@@ -130,6 +131,8 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
   const red = (key: string) => container.querySelector(`[data-testid="refusal-${key}"]`)?.textContent ?? null;
   const over = (n: number, max: number) => g.overMany.replace('{n}', String(n)).replace('{max}', String(max));
   const tooLong = (n: number, max: number) => r.tooLongByMany.replace('{n}', String(n)).replace('{max}', String(max));
+  /** The ids of the fields that carry the mark: each mark stands in the frame of its own. */
+  const marked = () => [...container.querySelectorAll('[data-refused-here]')].map((mark) => mark.parentElement!.querySelector('[id^="field-"]')?.id.replace(/-(label|end|notice)$/, '') ?? mark.parentElement!.id);
   async function type(id: string, value: string) {
     const input = document.getElementById(id) as HTMLInputElement;
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value);
@@ -201,6 +204,41 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
     expect(document.getElementById('field-facts-client')!.getAttribute('aria-describedby')).not.toContain('refusal');
   });
 
+  it('marks what its line is about inside a group, of every kind a group can hold', async () => {
+    const of: FieldDescriptor = { key: 'x', kind: 'text', label: 'Atriði', required: true };
+    const inner: FieldDescriptor[] = [
+      { key: 'line1', kind: 'text', label: 'Lína 1', required: true, max: 5 },
+      { key: 'line2', kind: 'text', label: 'Lína 2', required: true },
+      { key: 'kind', kind: 'select', label: 'Tegund', required: true, options: [{ value: 'a', label: 'A' }] },
+      { key: 'body', kind: 'richText', label: 'Texti', required: true },
+      { key: 'to', kind: 'link', label: 'Tengill', required: true },
+      { key: 'film', kind: 'video', label: 'Myndband', required: true, still: 'optional' as const },
+      { key: 'lines', kind: 'list', view: 'lines' as const, label: 'Línur', required: false, of },
+      { key: 'rows', kind: 'list', label: 'Raðir', required: true, min: 2, of },
+    ];
+    const data = { title: 'a', card: { line1: 'a'.repeat(9), to: { entry: { type: 'x', id: ENTRY } }, lines: [{ _key: 'l1', value: 'a' }, { _key: 'l2', value: 'b' }], rows: [{ _key: 'r1', value: 'a' }, { _key: 'r2', value: 'b' }] } };
+    const at = async (...paths: (string | number)[][]) => {
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      await act(async () =>
+        root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={[LIMITED[0]!, { key: 'card', kind: 'group', label: 'Spjald', required: false, fields: inner }]} titleKey="title" initialData={data} initialVersion={1} initialStatus={refused({ code: 'invalid_data', issues: paths.map((path) => ({ code: 'invalid_type', path: ['card', ...path] })) })} />),
+      );
+      await act(async () => vi.advanceTimersByTime(50));
+      return [marked(), [...container.querySelectorAll('li[data-refused]')].map((li) => li.getAttribute('data-item-key'))];
+    };
+    for (const key of ['line2', 'kind', 'body', 'film', 'rows']) expect(await at([key]), key).toEqual([[`field-card-${key}`], []]);
+    // A link to an entry has no control, only its words.
+    await at(['to']);
+    expect(container.querySelector('[data-refused-here]')!.parentElement!.textContent).toBe(`Tengill${t.editor.entryLink}`);
+    expect(await at(['film', 'url'])).toEqual([['field-card-film-url'], []]);
+    expect((await at(['lines', 1, 'value']))[1]).toEqual(['l2']);
+    expect(await at(['rows', 1, 'value'])).toEqual([['field-card-rows-r2'], ['r2']]);
+    // Two at once: the group says the first, so the first alone is marked and described by it.
+    expect((await at(['line2'], ['kind']))[0]).toEqual(['field-card-line2']);
+    expect(document.getElementById('field-card-line2')!.getAttribute('aria-describedby')).toContain('field-card-refusal-0');
+    expect(document.getElementById('field-card-kind')!.getAttribute('aria-describedby') ?? '').not.toContain('refusal');
+  });
+
   it('is what a rich text is described by too', async () => {
     const fields = [LIMITED[0]!, { key: 'body', kind: 'richText', label: 'Texti', required: true }];
     await act(async () =>
@@ -219,6 +257,9 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
     expect(amber('title')).toEqual([over(2, 10)]);
     // The refusal names the group and the list; the notice is what says where in them.
     expect(amber('facts')).toEqual([over(2, 5)]);
+    // It is marked, and not described by the line as well, which would say it twice.
+    expect(marked()).toEqual(['field-facts-client']);
+    expect(document.getElementById('field-facts-client')!.getAttribute('aria-describedby')).not.toContain('refusal');
     expect(red('slogans')).toBe(r.tooLong);
     expect(amber('slogans')).toEqual([`Slagorð 1: ${over(4, 5)}`]);
   });

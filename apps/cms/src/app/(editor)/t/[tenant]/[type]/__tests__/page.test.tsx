@@ -270,7 +270,9 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
       { name: 'feature_enabled', args: { p_feature: 'shared_releases', p_tenant_id: TENANT.id } },
       { name: 'feature_enabled', args: { p_feature: 'send_again', p_tenant_id: TENANT.id } },
       { name: 'feature_enabled', args: { p_feature: 'scheduled_withdrawal', p_tenant_id: TENANT.id } },
+      { name: 'feature_enabled', args: { p_feature: 'scheduled_publishing', p_tenant_id: TENANT.id } },
       { name: 'entry_uses', args: { p_entry_id: ENTRY_ID } },
+      { name: 'feature_enabled', args: { p_feature: 'shared_preview', p_tenant_id: TENANT.id } },
     ]);
     expect(rows.getUser).toBe(1);
   });

@@ -23,7 +23,7 @@ const Here = createContext<Notes | null>(null);
 export const NotesProvider = Here.Provider;
 
 /** „í dag“, „í gær“, „3. október“. */
-function dayWords(day: string, now: Date): string {
+export function dayWords(day: string, now: Date): string {
   const words = dayDistance(day, now);
   return words === t.overview.today || words === t.overview.yesterday ? words : formatDayHeading(`${day}T12:00:00Z`, now);
 }
@@ -222,8 +222,11 @@ function AtLabel({ notes, field, label }: { notes: Notes; field: string; label: 
  * A field of the form with its notes: their mark by its label, and under it, once the field has had the focus or the
  * mark was pressed, the notes themselves. They then stay until the mark is pressed again, so that nothing moves away
  * under a pointer on its way to what stands below.
+ *
+ * `locked`: the field's control is disabled, and what stands by its label with it. Notes are not a part of the draft,
+ * so their mark then stands under the field.
  */
-export function NotedField({ field, label, children }: { field: string; label: string; children: ReactNode }) {
+export function NotedField({ field, label, locked = false, children }: { field: string; label: string; locked?: boolean; children: ReactNode }) {
   const notes = useContext(Here);
   if (notes === null) return children;
   const now = new Date();
@@ -232,7 +235,12 @@ export function NotedField({ field, label, children }: { field: string; label: s
   const shown = notes.isOpen(field) ? listed : listed.filter((note) => notes.writing.has(writingKey({ field, noteId: note.id })));
   return (
     <>
-      <LabelEnds value={{ id: `field-${field}`, end: <AtLabel notes={notes} field={field} label={label} /> }}>{children}</LabelEnds>
+      <LabelEnds value={locked ? null : { id: `field-${field}`, end: <AtLabel notes={notes} field={field} label={label} /> }}>{children}</LabelEnds>
+      {locked && listed.length > 0 ? (
+        <div className="memos-locked">
+          <AtLabel notes={notes} field={field} label={label} />
+        </div>
+      ) : null}
       {shown.length > 0 || notes.writing.has(at) ? (
         <div className="memos-on" role="group" aria-label={n.hasNote} aria-description={label} data-testid="field-notes">
           {shown.map((note) => {

@@ -5,6 +5,7 @@
 // rather than a copy that could drift. It loads sharp, a native library: import it from server code
 // (./thumbnail.ts, which is server-only) or from Node, never from a client component.
 import sharp, { type Metadata } from 'sharp';
+import { readable } from './image-header';
 
 /** The longest side of a thumbnail, in pixels. */
 export const THUMBNAIL_SIZE = 480;
@@ -22,11 +23,6 @@ export const MAX_DECODE_BYTES = 320 * 1024 * 1024;
 export const THUMBNAIL_TIMEOUT_SECONDS = 10;
 /** How many thumbnails may wait for the decoder while one is made; one more is not made. */
 export const MAX_WAITING_DECODES = 8;
-
-// libvips caches the operations it has run, and a cached JPEG load keeps its decoder's memory: each
-// progressive JPEG made stayed held (three 100 MP ones in turn peaked at 1.75 GB). The server never
-// decodes the same image twice, so the cache is off for the whole process.
-sharp.cache(false);
 
 // The formats the server decodes: the three it accepts at registration (§5.6). Anything else sharp
 // could read (GIF, SVG, HEIF, TIFF, ...) is never decoded here.
@@ -81,6 +77,52 @@ export async function withDecoder<T>(decode: () => Promise<T>): Promise<T | null
 }
 
 /**
+ * An image the server may decode, with its header, or null: one it does not read (`readable`,
+ * ./image-header.ts), one over the pixel limit, and one whose decoding would hold more than
+ * MAX_DECODE_BYTES. Called in the decoder's turn (`withDecoder`), and nothing is decoded but its answer.
+ */
+async function decodable(bytes: Uint8Array): Promise<{ image: Uint8Array; meta: Metadata } | null> {
+  const image = readable(bytes);
+  if (image === null) return null;
+  const meta = await sharp(image).metadata();
+  if (!meta.format || !DECODED_FORMATS.has(meta.format)) return null;
+  if (!meta.width || !meta.height || meta.width * meta.height > MAX_THUMBNAIL_PIXELS) return null;
+  const footprint = decodeFootprint(meta);
+  if (footprint === null || footprint > MAX_DECODE_BYTES) return null;
+  return { image, meta };
+}
+
+/** The widest the picture of a shared link is drawn for the editor (ST-01). */
+export const SHARE_IMAGE_WIDTH = 600;
+
+/**
+ * The picture a site names for its shared link, as the editor is shown it (ST-01): its own width and height, upright,
+ * and a JPEG at most `SHARE_IMAGE_WIDTH` wide as a data URL, which the page's policy allows. Under the same limits as a
+ * thumbnail; null for what a thumbnail is not made of, SVG among them.
+ */
+export async function makeShareImage(bytes: Uint8Array): Promise<{ width: number; height: number; src: string } | null> {
+  try {
+    return await withDecoder(async () => {
+      const checked = await decodable(bytes);
+      if (checked === null) return null;
+      const { image, meta } = checked;
+      const small = await sharp(image, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
+        .rotate()
+        .resize({ width: SHARE_IMAGE_WIDTH, withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 80 })
+        .timeout({ seconds: THUMBNAIL_TIMEOUT_SECONDS })
+        .toBuffer();
+      // Orientations 5 to 8 lie on their side.
+      const turned = (meta.orientation ?? 1) >= 5;
+      return { width: turned ? meta.height : meta.width, height: turned ? meta.width : meta.height, src: `data:image/jpeg;base64,${small.toString('base64')}` };
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The one place a file's thumbnail may be: `{tenant_id}/{asset_id}/thumb/480.webp`, four path
  * segments where an original has three, so it can never be another file's original. The form
  * `cms.assets.thumb_path`'s check and `set_asset_thumbnail` accept.
@@ -90,23 +132,19 @@ export const thumbnailPath = (tenantId: string, assetId: string): string => `${t
 /**
  * A thumbnail of an original: its longest side at most 480 px (never enlarged), WebP, turned
  * upright as its EXIF orientation says, with no metadata (no EXIF, GPS, ICC or XMP: sharp copies
- * none unless asked). Null for anything but a JPEG, PNG or WebP, for an image over 100 megapixels
- * or whose decoding would hold more than MAX_DECODE_BYTES (both checked from the header, before any
- * pixel is decoded), for one that fails to decode or takes longer than the time limit, and when too
- * many others wait for the decoder (`withDecoder`). The header is read in the decoder's turn too: a
- * WebP's alone can briefly take its canvas's memory. Only the first frame of an animated image is
- * read.
+ * none unless asked). Null for a file the server does not read (`readable`, ./image-header.ts:
+ * anything but a JPEG, PNG or WebP among them), for an image over 100 megapixels or whose decoding
+ * would hold more than MAX_DECODE_BYTES (both checked from the header, before any pixel is decoded),
+ * for one that fails to decode or takes longer than the time limit, and when too many others wait for
+ * the decoder (`withDecoder`), in whose turn the header is read too. Only the first frame of an
+ * animated image is read.
  */
 export async function makeThumbnail(bytes: Uint8Array): Promise<Uint8Array | null> {
-  if (bytes.byteLength === 0) return null;
   try {
     return await withDecoder(async () => {
-      const meta = await sharp(bytes).metadata();
-      if (!meta.format || !DECODED_FORMATS.has(meta.format)) return null;
-      if (!meta.width || !meta.height || meta.width * meta.height > MAX_THUMBNAIL_PIXELS) return null;
-      const footprint = decodeFootprint(meta);
-      if (footprint === null || footprint > MAX_DECODE_BYTES) return null;
-      const thumbnail = await sharp(bytes, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
+      const checked = await decodable(bytes);
+      if (checked === null) return null;
+      const thumbnail = await sharp(checked.image, { limitInputPixels: MAX_THUMBNAIL_PIXELS })
         .rotate()
         .resize({ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 80 })

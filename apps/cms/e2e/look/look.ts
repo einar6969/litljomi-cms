@@ -13,10 +13,11 @@ import { SESSION_DIR } from '../support/session';
  * `scan`: a PDF of pictures alone. `run`: what the pictures of this content were made with (`picture`).
  * `noted`: a project with notes that the other editor saved last and has open (look-notes).
  * `leaving`: a published project with a time set to leave the site (decision 113.1).
+ * `locked`: a project with a time set to be published, and one to leave the site after it.
  * `clean`, `dirty`, `refused`, `waiting`:
  * projects with a week's history (stage 7; console-admin's look-history).
  */
-export type LookIds = { leaving: string; clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; noted: string; scan: string; run: string };
+export type LookIds = { leaving: string; locked: string; clean: string; dirty: string; refused: string; waiting: string; project: string; asset: string; changed: string; draft: string; bare: string; pending: string; replaced: string; lost: string; unsure: string; noted: string; scan: string; run: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 /**
@@ -24,8 +25,10 @@ export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
  * these): `help`, a workshop that ends before it starts; `near` and `over`, a video's title close to its
  * limit and past it; `target`, an introduction with a length to aim for; `gallery`, a picture too small
  * for its place beside one that is not; `alt`, another such gallery, for a paste into its alt text.
+ * `share`, `shared`: events to share a preview of, the second with a link and answers; `sharedAt`, `endedAt`: the addresses of its
+ * link and of one that has ended.
  */
-export type LookDemoIds = { help: string; near: string; over: string; target: string; gallery: string; alt: string };
+export type LookDemoIds = { share: string; shared: string; sharedAt: string; endedAt: string; help: string; near: string; over: string; target: string; gallery: string; alt: string };
 /** An editor who is the only one of their site: the seed's labak (the others' looks give their sites a second). */
 export const LOOK_ALONE_SESSION = join(SESSION_DIR, 'look-alone.json');
 export const LOOK_DEMO_SESSION = join(SESSION_DIR, 'look-demo.json');

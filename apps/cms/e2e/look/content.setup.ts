@@ -1,12 +1,13 @@
 // Content for the screenshots: pictures, projects (one of them published) and the front page, in the
 // workspace tenant of console-admin's arrange-workspace, which retires what an earlier run left.
 // `--no-deps` skips this and uses what is there.
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
+import { ageFileChange, arrangeLinks, arrangeWorkspace, lookHistory, lookNotes, lookPeople, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
@@ -121,6 +122,24 @@ test('content', async ({ page }) => {
     await rpc('schedule_unpublish', { p_entry_id: others[i], p_due_at: at.toISOString() });
   }
 
+  // And one that waits to be published, with a list, texts and a time to leave the site to follow.
+  await setSwitch('dld', 'scheduled_publishing', true);
+  const locked = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `birtist-${run}`, p_schema_version: 1 })) as string;
+  await save(locked, { title: 'Vetrargarðurinn', lead: 'Upplýstur garður sem er opinn allan veturinn', images: items([image(0), image(1)]) }, 'Vetrargarðurinn');
+  const soon = new Date(Date.now() + 86_400_000);
+  soon.setUTCHours(9, 0, 0, 0);
+  await rpc('schedule_publish', { p_entry_id: locked, p_expected_version: 2, p_due_at: soon.toISOString() });
+  await rpc('schedule_unpublish', { p_entry_id: locked, p_due_at: new Date(soon.getTime() + 14 * 86_400_000).toISOString() });
+
+  // ST-03: what the weekly link check would have found, one of each kind and an address in several projects.
+  await setSwitch('dld', 'link_check', true);
+  await arrangeLinks('dld', [
+    { address: 'https://www.example.is/verkefni/2019/skipulagstillaga-vid-hofnina.pdf', state: 'broken', entries: [projects[0]!, projects[1]!, others[0]!], days: 9 },
+    { address: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', state: 'broken', entries: [others[1]!], days: 3 },
+    { address: 'https://is.example.org/wiki/G%C3%B6ngust%C3%ADgar', state: 'repaired', entries: [projects[1]!], days: 2 },
+    { address: 'https://www.example.com/keppnir/urslit', state: 'uncertain', entries: [others[2]!, others[3]!], days: 1 },
+  ]);
+
   // Increment 6: a draft that „Halda minni útgáfu“ replaced, and the one that replaced it, taken over in its turn.
   const replaced = await bare('Bryggjusvæðið', 2);
   const over = (version: number, data: object, title: string) =>
@@ -137,7 +156,7 @@ test('content', async ({ page }) => {
   await save(noted, { title: 'Garður á þaki', lead: 'Skjólgóður garður á þaki fjölbýlishúss við höfnina', images: items([image(1), image(2)]) }, 'Garður á þaki');
   await lookNotes({ entry: noted, me: mine!.updated_by });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, leaving: others[0]!, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, leaving: others[0]!, locked, replaced, lost, unsure, noted, scan, run, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
 test('the one editor of a site', async ({ page }) => {
@@ -189,7 +208,22 @@ test('content on demo', async ({ page }) => {
   const video = (title: string) => ({ videos: [{ _key: 'v0', value: { url: 'https://vimeo.com/1', title, still: null } }] });
   const long = 'Upptaka frá vorhátíðinni í Hörpu þar sem kórinn og hljómsveitin fluttu saman ný og gömul lög fyrir fullum sal. ';
   const photos = () => ({ gallery: [assets[0]!, assets[1]!].map((asset, i) => ({ _key: `p${i}`, value: { _ref: asset.id, _kind: 'asset', alt: i ? 'Salurinn séður frá sviðinu' : 'Kórinn á sviðinu' } })) });
+  // „Deila forskoðun“ (PP-01): the key is made here, as the server makes it.
+  await setSwitch('demo', 'shared_preview', true);
+  const keyed = () => {
+    const key = randomBytes(32).toString('base64url');
+    return { hash: createHash('sha256').update(key).digest('hex'), path: `/shared-preview#${key}` };
+  };
+  const [link, ended] = [keyed(), keyed()];
+  const shared = await event('deilt', 'Þorláksmessutónleikar', { location: 'Harpa' });
+  const share = (hash: string) => rpc('share_preview', { p_entry_id: shared, p_expected_version: 2, p_question: 'Er dagsetningin rétt og er staðurinn réttur?', p_key_hash: hash });
+  await share(ended.hash);
+  await share(link.hash);
   const ids: LookDemoIds = {
+    share: await event('deila', 'Þrettándabrenna', { location: 'Harpa' }),
+    shared,
+    sharedAt: link.path,
+    endedAt: ended.path,
     help: await event('hjalp', 'Þjóðlagasmiðja', { endDate: '2027-05-01', category: 'workshop', location: 'Harpa' }),
     near: await event('nalaegt', 'Þjóðlagakvöld', { program: video(long.repeat(2).slice(0, 172)) }),
     over: await event('yfir', 'Þorrablót', { program: video(long.repeat(2).slice(0, 212)) }),
@@ -198,6 +232,29 @@ test('content on demo', async ({ page }) => {
     alt: await event('alt', 'Þjóðdansakvöld', { program: photos() }),
   };
   writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
+  // Two answers by the reader's own page, and the draft changed after them.
+  const r = t.sharedPreview.reader;
+  // An answer needs the preview opened first. No site is up here, so another page stands in for it.
+  await page.route('**/api/shared-preview/open', (route) => route.fulfill({ json: { url: new URL('/login', page.url()).href, copy: 1 } }));
+  for (const [name, verdict, field, comment] of [
+    ['Jóna Jónsdóttir', r.change, r.whatChange, 'Tónleikarnir byrja klukkan átta en ekki sjö. Annað er rétt.'],
+    ['Páll Pálsson', r.ok, r.comment, ''],
+  ] as const) {
+    // A new page each time: the same address with another fragment is no load.
+    await page.goto('about:blank');
+    await page.goto(link.path);
+    const preview = page.waitForEvent('popup');
+    await page.getByRole('button', { name: r.open }).click();
+    await (await preview).close();
+    await page.getByRole('radio', { name: verdict }).check();
+    await page.getByLabel(r.name).fill(name);
+    await page.getByLabel(field).fill(comment);
+    await page.getByRole('button', { name: r.send }).click();
+    await expect(page.getByRole('heading', { name: r.thanks })).toBeVisible();
+  }
+  await rpc('save_draft', { p_entry_id: shared, p_expected_version: 2, p_data: { title: 'Þorláksmessutónleikar', startDate: '2027-05-11', location: 'Harpa' }, p_schema_version: 1, p_title: 'Þorláksmessutónleikar', p_sort_at: null, p_preview_detail: null });
+  // ST-01: „Svona birtist færslan“ in an event's „Meira“.
+  await setSwitch('demo', 'share_card', true);
 
   // Increment 8: partners to go stale, events a colleague has changed and left notes on, and one for the trash.
   for (const [i, name] of ['Hljómahöllin', 'Bakaríið við höfnina', 'Vélsmiðjan'].entries()) {

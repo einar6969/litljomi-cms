@@ -25,9 +25,9 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * where it is „Færa fremst“; `orderedCards`: none is a table. `autoReleases`: what a file's details
  * and a new order change reaches the site by itself (the switch `shared_releases`); `nextPublish`:
  * it waits for the next publication. `schedules`: a time can be set for an entry to leave the site (the
- * switch `scheduled_withdrawal`).
+ * switch `scheduled_withdrawal`), `publishLater`: or to be published at (`scheduled_publishing`). `linkCheck`: links in what is published are checked (the switch `link_check`). `sharesPreview`: an entry's preview can be shared (`shared_preview`, and a site that previews).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules';
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
 export type HelpTask = { readonly title: string; readonly lines: readonly HelpLine[] };
@@ -70,6 +70,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Uppkastið þarf ekki að vera tilbúið. Þar sem texta vantar stendur hvaða reit vantar og þar sem mynd vantar er grár flötur. Það á líka við um titil og kyrrmynd myndbands. Þetta sést aðeins í forskoðuninni. Tenglar á færslur sem eru ekki á vefnum sjást ekki í forskoðun.',
       'Ef annað vantar sem þarf til að birta færsluna, til dæmis dagsetningu, er ekki hægt að forskoða hana. Þá eru reitirnir sem þarf að laga taldir upp.',
       'Forskoðun gildir í stutta stund. Veldu „{preview.open}“ aftur ef vefurinn segir að henni sé lokið.',
+      // PP-01 (DRAFT, for Einar's approval).
+      { when: 'sharesPreview', text: 'Til að fá einhvern án aðgangs til að lesa yfir velurðu „{entries.bar.more}“ og „{sharedPreview.menu}“ og sendir viðkomandi hlekkinn. Hlekkurinn gildir í sjö daga og sýnir færsluna eins og hún var þegar þú bjóst hann til, þangað til þú velur „{sharedPreview.update}“. Svörin birtast við færsluna.' },
     ],
   },
   publishing: {
@@ -80,6 +82,10 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Breytingar á birtri færslu fara ekki á vefinn fyrr en þú birtir aftur. Þangað til stendur „{entries.statuses.changed}“ við uppkastið og gestir sjá síðustu birtu útgáfuna.',
       { when: 'workspace', text: 'Þar sem nokkrar síður eru saman í flipum er hver síða birt fyrir sig. Hnappurinn segir hvaða síðu hann birtir.' },
       'Hvort breytingin er komin á vefinn sést á línunni „{publish.controls.site}“.',
+      // Phase V, Release 3 (decision 118).
+      { when: 'publishLater', text: 'Ef færslan á að birtast síðar velurðu „{entries.bar.more}“, „{publish.schedule.publish.menu}“ og síðan dag og tíma. Hún birtist þá sjálfkrafa, eins og hún var þegar þú valdir tímann. Þangað til er hún læst. Þú eða annar ritstjóri getur hætt við með „{publish.schedule.publish.cancel}“ og þá er aftur hægt að breyta henni.' },
+      // ST-03 (DRAFT, for Einar's approval).
+      { when: 'linkCheck', text: '{links.lede} Ef tengill virkar ekki stendur það undir „{home.waiting}“ á síðunni „{tenant.home}“. Þar sérðu líka í hvaða færslum hann er.' },
     ],
   },
   'site-status': {

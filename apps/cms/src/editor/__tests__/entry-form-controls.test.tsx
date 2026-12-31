@@ -15,7 +15,9 @@ const rpc = vi.hoisted(() => vi.fn());
 const requestUnpublishAction = vi.hoisted(() => vi.fn(async () => ({ requestId: '00000000-0000-4000-8000-0000000000d7' })));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction, requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), schedulePublishAction: vi.fn(), unschedulePublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+const sharePreviewAction = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(editor)/t/[tenant]/share-actions', () => ({ sharePreviewAction, updateSharedPreviewAction: vi.fn(), closeSharedPreviewAction: vi.fn(), removePreviewAnswerAction: vi.fn() }));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
@@ -83,16 +85,75 @@ async function type(text: string) {
   });
 }
 
-describe('a set time that could not be read', () => {
-  const again = async (initialSchedule: 'unread' | null) => {
+describe('„Deila forskoðun“ (architecture §7.5)', () => {
+  const shared = { link: null, answers: [{ id: 'a1', question: 'Rétt?', name: 'Jóna', verdict: 'ok' as const, comment: null, draft_version: 1, copy_replaced: false, link_open: false, answered_on: '2026-12-27', place: 1 }] };
+  const form = async (over: object) => {
     await act(async () => root.unmount());
     root = createRoot(container);
-    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialSchedule={initialSchedule} />));
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={{ ...TENANT, sharesPreview: true }} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialShared={shared} {...over} />));
+  };
+  const card = () => container.querySelector('[data-testid="shared-card"]');
+
+  it('has its card only where it can be shared, and not on an introduction above a list', async () => {
+    await form({});
+    expect(card()!.textContent).toContain('Jóna');
+    await form({ tenant: TENANT });
+    expect(card()).toBeNull();
+    await form({ inline: { publish: 'Birta' }, frame: 'page', fixedHeading: 'Inngangur' });
+    expect(card()).toBeNull();
+    expect(container.innerHTML).not.toContain(t.sharedPreview.menu);
+  });
+
+  it('is there for an entry that waits to be published, whose form is locked', async () => {
+    sharePreviewAction.mockResolvedValue({ ok: false, code: 'unavailable' });
+    await form({ tenant: { ...TENANT, sharesPreview: true, publishLater: true }, initialSchedules: { publish: { at: new Date(Date.now() + 86_400_000).toISOString() }, unpublish: null } });
+    expect(container.querySelector('#field-excerpt')!.matches(':disabled')).toBe(true);
+    await act(async () => card()!.querySelector('button')!.click());
+    const dialog = document.querySelector('[data-testid="share-dialog"]')!;
+    await act(async () => [...dialog.querySelectorAll('button')].find((b) => b.textContent === t.sharedPreview.make)!.click());
+    await pause(0);
+    expect(sharePreviewAction).toHaveBeenCalledExactlyOnceWith({ tenant: 'acme', userId: USER, entryId: ENTRY, version: 1, question: t.sharedPreview.questionDefault });
+  });
+});
+
+describe('a set time that could not be read', () => {
+  const again = async (initialSchedules: 'unread' | undefined) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialSchedules={initialSchedules} />));
     return container.querySelector('[data-testid="schedule-line"]')!.textContent;
   };
   it('is said, and never shown as nothing waiting', async () => {
     expect(await again('unread')).toBe(t.publish.schedule.notRead);
-    expect(await again(null)).toBe('');
+    expect(await again(undefined)).toBe('');
+  });
+});
+
+describe('a form whose draft waits to be published', () => {
+  const lockedForm = async () => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    const at = new Date(Date.now() + 86_400_000).toISOString();
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={{ ...TENANT, publishLater: true }} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} initialSchedules={{ publish: { at }, unpublish: null }} />));
+    return container.querySelector<HTMLTextAreaElement>('#field-excerpt')!;
+  };
+
+  it('is read, not changed: no control takes anything, and nothing is saved', async () => {
+    const input = await lockedForm();
+    expect(input.matches(':disabled')).toBe(true);
+    expect(container.querySelector('#field-title')!.matches(':disabled')).toBe(true);
+    expect(container.querySelector('[data-testid="locked"]')!.textContent).toContain(t.publish.schedule.publish.locked);
+    await type('Annað');
+    await pause(5_000);
+    expect(actions.saveDraftAction).not.toHaveBeenCalled();
+  });
+
+  it('opens again as soon as the publication is cancelled', async () => {
+    const input = await lockedForm();
+    vi.mocked((await import('@/app/(editor)/t/[tenant]/publish-actions')).unschedulePublishAction).mockResolvedValue({ cancelled: true });
+    await act(async () => [...container.querySelectorAll('button')].find((b) => b.textContent === t.publish.schedule.publish.cancel)!.click());
+    expect(input.matches(':disabled')).toBe(false);
+    expect(container.querySelector('[data-testid="locked"]')).toBeNull();
   });
 });
 

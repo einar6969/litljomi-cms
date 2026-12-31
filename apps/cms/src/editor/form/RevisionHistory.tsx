@@ -66,7 +66,7 @@ type Props = HistoryFrame &
 const h = t.editor.history;
 const NONE: readonly ReplacedDraft[] = [];
 
-/** The entry's requests that were set beforehand, read once there is a withdrawal to say it of. A read that fails says nothing. */
+/** The entry's requests that were set beforehand, read once there is a request to say it of. A read that fails says nothing. */
 function useSetAhead(entryId: string, asked: string, load: typeof loadSetAhead): ReadonlySet<string> {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
@@ -135,8 +135,8 @@ export function RevisionHistory({
     if (name === null) return '\u00a0';
     return item.action === 'publish' ? h.publishedBy.replace('{name}', () => name) : name;
   };
-  // A withdrawal the clock asked for, in the name of whoever had set the time: they may not have been here then.
-  const setAhead = useSetAhead(entryId, items.flatMap((item) => (item.action === 'unpublish' ? [item.id] : [])).join(), readSetAhead);
+  // A publication or a withdrawal the clock asked for, in the name of whoever had set the time: they may not have been here then.
+  const setAhead = useSetAhead(entryId, items.map((item) => item.id).join(), readSetAhead);
   const whoAndHow = (item: HistoryItem): string => (setAhead.has(item.id) ? `${who(item)}, ${t.publish.schedule.ahead}` : who(item));
 
   const list = useRef<HTMLElement>(null);

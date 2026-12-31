@@ -15,10 +15,13 @@ import { COLUMN, useMedia } from '@/ui/use-media';
 import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
 import { PreviewOpen, PreviewPages, usePreview, type PreviewOptions } from '../publish/PreviewButton';
-import { leavesLine } from '../publish/schedule';
+import { aheadLine } from '../publish/schedule';
 import type { Publication } from '../publish/use-publication';
 import type { Scheduling } from '../publish/use-schedule';
 import type { HistoryFrame } from './RevisionHistory';
+import { SharePreviewQuestion } from './share/SharePreview';
+import type { SharedPreview } from './share/use-shared-preview';
+import { ShareCardDialog } from './ShareCardDialog';
 import { SiteShare } from './SiteShare';
 import { ScheduleLine } from './Unpublish';
 
@@ -161,10 +164,10 @@ function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
  * The two lines of the publishing controls (B.2): „Vefurinn“, what visitors see and its proof, and
  * „Uppkast“, what is saved here; under the site line „Reyna aftur“ where a send again can help, or,
  * once the site has confirmed, the entry's address to copy and share (`share`, ST-02), and the time set for it
- * to leave (`leaves`, decision 113.1). In the column
+ * to leave (`leaves`, decision 113.1); under the draft's, the time set for it to appear (`appears`). In the column
  * from 1280 px and in the „Birting“ panel.
  */
-export function PublishLines({ controls, saveWord, retry, share = null, leaves = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; leaves?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
+export function PublishLines({ controls, saveWord, retry, share = null, leaves = null, appears = null, lastSaved = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode; leaves?: ReactNode; appears?: ReactNode; /** Who saved the draft last, when it was not the reader. */ lastSaved?: string | null }) {
   const { site, draft } = controls;
   return (
     <div className="pub-lines">
@@ -208,6 +211,7 @@ export function PublishLines({ controls, saveWord, retry, share = null, leaves =
             {draft.detail.text}
           </p>
         ) : null}
+        {appears}
       </div>
     </div>
   );
@@ -234,8 +238,15 @@ type BarProps = {
   siteUrl: string | null;
   /** The address is known to be the one the site serves now (not a slug from before a first publish). */
   addressSure?: boolean;
+  /** „Svona birtist færslan“ (ST-01), where the switch is on and the site shows the type: what is on the screen is saved first. */
+  shareCard?: { save: () => Promise<boolean> } | null;
   /** The time set for the entry to leave the site, and what sets and cancels it. */
   scheduling: Scheduling;
+  /** The time set for the draft to be published, and the question „Birta síðar…“ asks, given its close. */
+  appearing: Scheduling;
+  publishLaterQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
+  /** „Deila forskoðun…“ (§7.5): the link and its answers; null where nothing can be shared. `ref`: opens its dialog from elsewhere on the page. */
+  sharing?: { preview: SharedPreview; open: RefObject<((from: HTMLElement) => void) | null> } | null;
   /** The question „Taka af vef…“ asks, given its close. */
   unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   /** The question „Eyða færslu…“ asks, given its close; null for a single page. */
@@ -275,7 +286,7 @@ type BarProps = {
   untouched?: boolean;
 };
 
-type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
+type Open = 'history' | 'unpublish' | 'later' | 'share' | 'card' | 'trash' | 'publication' | null;
 
 /**
  * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
@@ -287,7 +298,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, scheduling, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, shareCard = null, scheduling, appearing, publishLaterQuestion, sharing = null, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -369,7 +380,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // The way from the publishing controls to their task on the help page (SV-02), last in Meira: null
   // where the tenant has no help page to lead to.
   const helpHref = useHelpHref('publishing');
-  const acts = copy !== null || canCopy || published || trashQuestion !== null;
+  // A time to publish at: where there is something to publish, and none is set. One to leave at: of what is on the site, or is to be.
+  const canPublishLater = appearing.offered && appearing.waiting === null && !appearing.fired && controls.action !== 'open' && !untouched;
+  const canLeave = published || (!!appearing.waiting && scheduling.offered);
+  const canShowCard = shareCard !== null && preview.entryId !== null && siteLink !== null;
+  const acts = canShowCard || copy !== null || canCopy || sharing !== null || canPublishLater || canLeave || trashQuestion !== null;
   const noteItem = writing?.offered ? writing : null;
   const hasMenu = acts || helpHref !== null || noteItem !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
@@ -381,11 +396,26 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     timeReturn.current = null;
     setOpen(which);
   };
-  const changeTime = (from: HTMLElement) => {
+  const changeTime = (which: Open) => (from: HTMLElement) => {
     timeReturn.current = open === 'publication' ? returnTo.current : from;
-    setOpen('unpublish');
+    setOpen(which);
   };
-  const leaves = <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={changeTime} />;
+  const openSharing = (from: HTMLElement | null) => {
+    sharing?.preview.opened();
+    timeReturn.current = from;
+    setOpen('share');
+  };
+  useEffect(() => {
+    if (!sharing) return;
+    const { open: opener } = sharing;
+    opener.current = openSharing;
+    return () => {
+      opener.current = null;
+    };
+  });
+  const leavesAt = (under: boolean) => <ScheduleLine scheduling={scheduling} blocked={blocked || publication.publishing} onChange={changeTime('unpublish')} under={under} />;
+  const leaves = leavesAt(false);
+  const appears = <ScheduleLine scheduling={appearing} blocked={blocked || publication.publishing} onChange={changeTime('later')} />;
 
   // ⌘K finds these here (editor/entry-actions.ts), each as available as its button and doing what it
   // does; „Birta“ only opens „Birting“, where it is pressed. None that opens a dialog while another of
@@ -517,211 +547,256 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   const about = (title: string) => (scope ? `${title}: ${scope.name}` : title);
 
   return (
-    <header className={scope ? 'bar bar-scoped' : 'bar'} data-scrolled={scrolled || scope ? '' : undefined}>
-      <div className="bar-row">
-        <Link href={back.href} className="bar-back" data-home={back.home ? '' : undefined} aria-label={back.name} title={back.name}>
-          <Icon name="chevronLeft" />
-          <span className="bar-back-label">{back.label}</span>
-          <LinkPending />
-        </Link>
-        <span className="bar-name" aria-hidden={scrolled || scope ? undefined : true}>
-          {scope && scrolled ? <span className="bar-of">{scope.workspace}</span> : null}
-          <span className="bar-title">{scope ? scope.name : scrolled || back.home ? title : back.label}</span>
-        </span>
-        {/* Not between the way back and the name: the styles go by the two being side by side. */}
-        {here?.line}
-        <div className="bar-side">
-          <div className="bar-pub">
-            <span className="bar-status">
-              <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
-              {save}
-            </span>
-            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} lastSaved={lastSaved} />
-            {here?.face}
-            <button
-              ref={historyButton}
-              type="button"
-              className="icbtn bar-icon"
-              aria-label={t.entries.bar.history}
-              title={t.entries.bar.history}
-              aria-haspopup="dialog"
-              aria-expanded={open === 'history'}
-              disabled={unmade}
-              onClick={openHistory}
-            >
-              <Icon name="clock" size={20} />
-              <span className="bar-word">{t.editor.history.title}</span>
-            </button>
-            {hasMenu ? (
-              <span ref={menuWrap} className="bar-menu">
-                <Menu label={t.entries.bar.more} open={menuOpen} onOpenChange={(next) => (copied ? undefined : setMenuOpen(next))} triggerClassName="icbtn bar-icon" returnFocus={writing?.returnFocus} trigger={
-                  <>
-                    <Icon name="more" size={20} />
-                    <span className="bar-word">{t.entries.bar.more}</span>
-                  </>
-                }>
-                  {noteItem ? (
-                    <MenuItem icon="noteAdd" disabled={!noteItem.made} onSelect={noteItem.write}>
-                      {t.people.notes.addNamed}
-                    </MenuItem>
-                  ) : null}
-                  {copy ? (
-                    <MenuItem icon="layers" disabled={blocked || copy.state === 'busy'} onSelect={copy.run}>
-                      {t.entries.copy}
-                    </MenuItem>
-                  ) : null}
-                  {canCopy ? (
-                    <MenuItem icon={copied ? 'check' : 'copy'} onSelect={(e) => void copyLink(e)}>
-                      <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
-                    </MenuItem>
-                  ) : null}
-                  {(noteItem || copy || canCopy) && (published || trashQuestion) ? <MenuSeparator /> : null}
-                  {published ? (
-                    <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
-                      {t.publish.unpublishMenu}
-                    </MenuItem>
-                  ) : null}
-                  {trashQuestion ? (
-                    <MenuItem icon="trash" danger disabled={blocked} onSelect={ask('trash')}>
-                      {t.trash.entry.menu}
-                    </MenuItem>
-                  ) : null}
-                  {(noteItem || acts) && helpHref ? <MenuSeparator /> : null}
-                  {helpHref ? (
-                    <MenuLink href={helpHref} icon="help" label={t.help.linkNewTab}>
-                      {t.help.link}
-                    </MenuLink>
-                  ) : null}
-                </Menu>
+    <>
+      <header className={scope ? 'bar bar-scoped' : 'bar'} data-scrolled={scrolled || scope ? '' : undefined}>
+        <div className="bar-row">
+          <Link href={back.href} className="bar-back" data-home={back.home ? '' : undefined} aria-label={back.name} title={back.name}>
+            <Icon name="chevronLeft" />
+            <span className="bar-back-label">{back.label}</span>
+            <LinkPending />
+          </Link>
+          <span className="bar-name" aria-hidden={scrolled || scope ? undefined : true}>
+            {scope && scrolled ? <span className="bar-of">{scope.workspace}</span> : null}
+            <span className="bar-title">{scope ? scope.name : scrolled || back.home ? title : back.label}</span>
+          </span>
+          {/* Not between the way back and the name: the styles go by the two being side by side. */}
+          {here?.line}
+          <div className="bar-side">
+            <div className="bar-pub">
+              <span className="bar-status">
+                <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
+                {save}
               </span>
-            ) : null}
-            {/* Below 1024 px pinned at the bottom: one line about the site, which opens „Birting“, and the action under it. */}
-            <div ref={dock} className="bar-dock" data-single={single ? '' : undefined}>
-              <div className="bar-sum-row">
-                <button ref={summaryButton} type="button" className="bar-sum" aria-haspopup="dialog" aria-expanded={open === 'publication'} onClick={openPublication(summaryButton)}>
-                  <Icon name="globe" />
-                  <span className="bar-sum-text" suppressHydrationWarning>
-                    {c.site}: {site.summary}
-                  </span>
-                  {site.mark ? <LineMark mark={site.mark} /> : null}
-                  <Icon name="chevronUp" />
-                </button>
-                {single ? (
-                  <a href={siteLink} target="_blank" rel="noopener noreferrer" className="icbtn bar-open" aria-label={c.open}>
-                    <Icon name="arrowUpRight" />
-                  </a>
-                ) : null}
-              </div>
-              {note ? (
-                <p className="bar-note" data-tone={note.tone}>
-                  {note.text}
-                </p>
-              ) : null}
-              {scheduling.waiting && !note ? (
-                <p className="bar-note" suppressHydrationWarning>
-                  {leavesLine(scheduling.waiting.at, new Date())}
-                </p>
-              ) : null}
-              {/* What the draft still lacks, in words; the panel it opens has the way to each (WR-05). */}
-              {readiness ? (
-                <p className="bar-note bar-ready">
-                  <button type="button" className="lnk" aria-haspopup="dialog" onClick={openPublication(summaryButton)}>
-                    {readiness.words}
-                  </button>
-                </p>
-              ) : null}
-              <span className="bar-acts">
-                {site.retry ? <span className="bar-retry">{retry}</span> : null}
-                {action('bar-open-btn', true)}
-              </span>
-            </div>
-          </div>
-          {preview_.notice || notes || copySaid || copy?.state ? (
-            <div className="bar-notes">
-              {copy?.state === 'busy' ? (
-                <p className="copying" aria-live="polite">
-                  <span className="spin" />
-                  {t.entries.copying}
-                </p>
-              ) : copy?.state === 'failed' ? (
-                <Notice tone="error" role="alert">
-                  {t.entries.copyFailed}
-                </Notice>
-              ) : null}
-              {copySaid ? (
-                <Notice tone={copySaid === 'copied' ? 'success' : 'error'} role="alert">
-                  {copySaid === 'copied' ? t.entries.linkCopied : t.search.linkNotCopied}
-                </Notice>
-              ) : null}
-              {preview_.notice ? (
-                <Notice tone="error" role="alert">
-                  {preview_.notice}
-                </Notice>
-              ) : null}
-              {notes}
-            </div>
-          ) : null}
-          {memos}
-          {sections}
-        </div>
-      </div>
-      {scope?.others}
-      {open === 'publication' ? (
-        <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
-          {(close) => (
-            <div className="pub-sheet" ref={sheet}>
-              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} lastSaved={lastSaved} />
-              {readiness?.line(close)}
-              <div ref={sheetActs} className="pub-sheet-acts">
-                {action()}
-              </div>
-              {/* The page behind is inert while the panel is open: what a request or the preview answers is said here too. */}
-              {preview_.notice ? (
-                <Notice tone="error" role="alert">
-                  {preview_.notice}
-                </Notice>
-              ) : null}
-              {publication.notice ? (
-                <Notice tone="error" role="alert">
-                  {publication.notice}
-                </Notice>
-              ) : null}
+              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} appears={appears} lastSaved={lastSaved} />
+              {here?.face}
               <button
+                ref={historyButton}
                 type="button"
-                className="btn btn-quiet pub-sheet-hist"
+                className="icbtn bar-icon"
+                aria-label={t.entries.bar.history}
+                title={t.entries.bar.history}
+                aria-haspopup="dialog"
+                aria-expanded={open === 'history'}
                 disabled={unmade}
-                onClick={() => {
-                  historyReturn.current = returnTo.current;
-                  setOpen('history');
-                }}
+                onClick={openHistory}
               >
-                <Icon name="clock" />
-                {t.editor.history.title}
+                <Icon name="clock" size={20} />
+                <span className="bar-word">{t.editor.history.title}</span>
               </button>
+              {hasMenu ? (
+                <span ref={menuWrap} className="bar-menu">
+                  <Menu label={t.entries.bar.more} open={menuOpen} onOpenChange={(next) => (copied ? undefined : setMenuOpen(next))} triggerClassName="icbtn bar-icon" returnFocus={writing?.returnFocus} trigger={
+                    <>
+                      <Icon name="more" size={20} />
+                      <span className="bar-word">{t.entries.bar.more}</span>
+                    </>
+                  }>
+                    {noteItem ? (
+                      <MenuItem icon="noteAdd" disabled={!noteItem.made} onSelect={noteItem.write}>
+                        {t.people.notes.addNamed}
+                      </MenuItem>
+                    ) : null}
+                    {canShowCard ? (
+                      <MenuItem icon="globe" disabled={blocked} onSelect={ask('card')}>
+                        {t.shareCard.title}
+                      </MenuItem>
+                    ) : null}
+                    {copy ? (
+                      <MenuItem icon="layers" disabled={blocked || copy.state === 'busy'} onSelect={copy.run}>
+                        {t.entries.copy}
+                      </MenuItem>
+                    ) : null}
+                    {sharing ? (
+                      <MenuItem icon="link" disabled={blocked || unmade} onSelect={() => openSharing(null)}>
+                        {t.sharedPreview.menu}
+                      </MenuItem>
+                    ) : null}
+                    {canCopy ? (
+                      <MenuItem icon={copied ? 'check' : 'copy'} onSelect={(e) => void copyLink(e)}>
+                        <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
+                      </MenuItem>
+                    ) : null}
+                    {canPublishLater ? (
+                      <MenuItem icon="calendar" disabled={blocked || unmade || publication.publishing} onSelect={ask('later')}>
+                        {t.publish.schedule.publish.menu}
+                      </MenuItem>
+                    ) : null}
+                    {(noteItem || canShowCard || copy || sharing || canCopy || canPublishLater) && (canLeave || trashQuestion) ? <MenuSeparator /> : null}
+                    {canLeave ? (
+                      <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
+                        {t.publish.unpublishMenu}
+                      </MenuItem>
+                    ) : null}
+                    {trashQuestion ? (
+                      <MenuItem icon="trash" danger disabled={blocked} onSelect={ask('trash')}>
+                        {t.trash.entry.menu}
+                      </MenuItem>
+                    ) : null}
+                    {(noteItem || acts) && helpHref ? <MenuSeparator /> : null}
+                    {helpHref ? (
+                      <MenuLink href={helpHref} icon="help" label={t.help.linkNewTab}>
+                        {t.help.link}
+                      </MenuLink>
+                    ) : null}
+                  </Menu>
+                </span>
+              ) : null}
+              {/* Below 1024 px pinned at the bottom: one line about the site, which opens „Birting“, and the action under it. */}
+              <div ref={dock} className="bar-dock" data-single={single ? '' : undefined}>
+                <div className="bar-sum-row">
+                  <button ref={summaryButton} type="button" className="bar-sum" aria-haspopup="dialog" aria-expanded={open === 'publication'} onClick={openPublication(summaryButton)}>
+                    <Icon name="globe" />
+                    <span className="bar-sum-text" suppressHydrationWarning>
+                      {c.site}: {site.summary}
+                    </span>
+                    {site.mark ? <LineMark mark={site.mark} /> : null}
+                    <Icon name="chevronUp" />
+                  </button>
+                  {single ? (
+                    <a href={siteLink} target="_blank" rel="noopener noreferrer" className="icbtn bar-open" aria-label={c.open}>
+                      <Icon name="arrowUpRight" />
+                    </a>
+                  ) : null}
+                </div>
+                {note ? (
+                  <p className="bar-note" data-tone={note.tone}>
+                    {note.text}
+                  </p>
+                ) : null}
+                {/* A time that waits is said beside what went wrong, not instead of it: it comes all the same. */}
+                {[appearing, scheduling].map(({ action: what, waiting }) =>
+                  waiting ? (
+                    <p key={what} className="bar-note" suppressHydrationWarning>
+                      {aheadLine(what, waiting.at, new Date())}
+                    </p>
+                  ) : null,
+                )}
+                {/* What the draft still lacks, in words; the panel it opens has the way to each (WR-05). */}
+                {readiness ? (
+                  <p className="bar-note bar-ready">
+                    <button type="button" className="lnk" aria-haspopup="dialog" onClick={openPublication(summaryButton)}>
+                      {readiness.words}
+                    </button>
+                  </p>
+                ) : null}
+                <span className="bar-acts">
+                  {site.retry ? <span className="bar-retry">{retry}</span> : null}
+                  {action('bar-open-btn', true)}
+                </span>
+              </div>
             </div>
-          )}
-        </Dialog>
-      ) : null}
-      {open === 'history'
-        ? history({
-            sub: scope?.name ?? title,
-            onClosed: () => {
-              historyReturn.current = null;
+            {preview_.notice || notes || copySaid || copy?.state ? (
+              <div className="bar-notes">
+                {copy?.state === 'busy' ? (
+                  <p className="copying" aria-live="polite">
+                    <span className="spin" />
+                    {t.entries.copying}
+                  </p>
+                ) : copy?.state === 'failed' ? (
+                  <Notice tone="error" role="alert">
+                    {t.entries.copyFailed}
+                  </Notice>
+                ) : null}
+                {copySaid ? (
+                  <Notice tone={copySaid === 'copied' ? 'success' : 'error'} role="alert">
+                    {copySaid === 'copied' ? t.entries.linkCopied : t.search.linkNotCopied}
+                  </Notice>
+                ) : null}
+                {preview_.notice ? (
+                  <Notice tone="error" role="alert">
+                    {preview_.notice}
+                  </Notice>
+                ) : null}
+                {notes}
+              </div>
+            ) : null}
+            {memos}
+            {sections}
+          </div>
+        </div>
+        {scope?.others}
+        {open === 'card' && shareCard && preview.entryId !== null ? (
+          <ShareCardDialog entryId={preview.entryId} save={shareCard.save} fieldLabels={preview.fieldLabels} onClosed={() => setOpen(null)} returnFocus={menuTrigger} />
+        ) : null}
+        {open === 'publication' ? (
+          <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
+            {(close) => (
+              <div className="pub-sheet" ref={sheet}>
+                <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} leaves={leaves} appears={appears} lastSaved={lastSaved} />
+                {readiness?.line(close)}
+                <div ref={sheetActs} className="pub-sheet-acts">
+                  {action()}
+                </div>
+                {/* The page behind is inert while the panel is open: what a request or the preview answers is said here too. */}
+                {preview_.notice ? (
+                  <Notice tone="error" role="alert">
+                    {preview_.notice}
+                  </Notice>
+                ) : null}
+                {publication.notice ? (
+                  <Notice tone="error" role="alert">
+                    {publication.notice}
+                  </Notice>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-quiet pub-sheet-hist"
+                  disabled={unmade}
+                  onClick={() => {
+                    historyReturn.current = returnTo.current;
+                    setOpen('history');
+                  }}
+                >
+                  <Icon name="clock" />
+                  {t.editor.history.title}
+                </button>
+              </div>
+            )}
+          </Dialog>
+        ) : null}
+        {open === 'history'
+          ? history({
+              sub: scope?.name ?? title,
+              onClosed: () => {
+                historyReturn.current = null;
+                setOpen(null);
+              },
+              returnFocus: historyReturn.current ? historyReturn : historyButton,
+            })
+          : null}
+        {open === 'unpublish' ? (
+          <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={timeReturn.current ? timeReturn : menuTrigger} testId="unpublish-dialog">
+            {unpublishQuestion}
+          </Dialog>
+        ) : null}
+        {open === 'later' ? (
+          <Dialog title={about(t.publish.schedule.publish.title)} icon={{ name: 'calendar' }} onClosed={() => setOpen(null)} returnFocus={timeReturn.current ? timeReturn : menuTrigger} testId="publish-later-dialog">
+            {publishLaterQuestion}
+          </Dialog>
+        ) : null}
+        {open === 'share' && sharing ? (
+          <Dialog
+            title={about(t.sharedPreview.title)}
+            icon={{ name: 'link' }}
+            onClosed={() => {
+              sharing.preview.forget();
               setOpen(null);
-            },
-            returnFocus: historyReturn.current ? historyReturn : historyButton,
-          })
-        : null}
-      {open === 'unpublish' ? (
-        <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={timeReturn.current ? timeReturn : menuTrigger} testId="unpublish-dialog">
-          {unpublishQuestion}
-        </Dialog>
-      ) : null}
-      {open === 'trash' && trashQuestion ? (
-        <Dialog title={t.trash.entry.title} icon={{ name: 'trash', danger: true }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="trash-dialog">
-          {trashQuestion}
-        </Dialog>
-      ) : null}
-    </header>
+            }}
+            returnFocus={timeReturn.current ? timeReturn : menuTrigger}
+            testId="share-dialog"
+          >
+            {(close, lock) => <SharePreviewQuestion sharing={sharing.preview} blocked={blocked} close={close} lock={lock} />}
+          </Dialog>
+        ) : null}
+        {open === 'trash' && trashQuestion ? (
+          <Dialog title={t.trash.entry.title} icon={{ name: 'trash', danger: true }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="trash-dialog">
+            {trashQuestion}
+          </Dialog>
+        ) : null}
+      </header>
+      {/* Under the bar, not in it, as the readiness line: a bar over the form has no site line in view. A publication's
+          time needs none here, for the notice over the locked form says it (LockedNotice). */}
+      {leavesAt(true)}
+    </>
   );
 }

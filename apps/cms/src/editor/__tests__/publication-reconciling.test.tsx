@@ -11,7 +11,7 @@ import type { PublicationStatusRow } from '../publish/status';
 import type { Publication } from '../publish/use-publication';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), schedulePublishAction: vi.fn(), unschedulePublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/editor/publish/PreviewButton', () => ({ usePreview: () => ({ busy: false, notice: null, open: vi.fn() }) }));
 
 const { usePublication } = await vi.importActual<typeof import('../publish/use-publication')>('../publish/use-publication');

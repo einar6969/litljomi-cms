@@ -6,7 +6,7 @@
 //
 // Every URL this file reaches is loopback (the browser context aborts anything else, support/test.ts).
 import { randomBytes } from 'node:crypto';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent, TITLE } from './support/demo-release';
 import { createEvent, pickReference, referenceButton } from './support/editor';
@@ -122,6 +122,15 @@ test.describe('A10: editor fixes from the probe', () => {
     await expect(strip.getByRole('link')).toHaveText(['Start date', 'Program']);
     await expect(page.getByTestId('refusal-startDate')).toHaveText(t.publish.refusal.required);
     await expect(page.getByTestId('refusal-program')).toHaveText(t.editor.video.unknown);
+    // Of the group's fields only the address is marked, and it is described by the line.
+    const red = (field: Locator) => field.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const address = videos.getByRole('textbox', { name: t.editor.video.url, exact: true });
+    const plain = await red(page.getByLabel('Location'));
+    expect(await red(address)).toBe(await red(page.getByLabel('Start date')));
+    expect(await red(address)).not.toBe(plain);
+    expect(await red(videos.getByRole('textbox', { name: t.editor.video.title, exact: true }))).toBe(plain);
+    expect(await red(page.getByRole('group', { name: 'Program' }).getByLabel('Introduction'))).toBe(plain);
+    await expect(address).toHaveAccessibleDescription(new RegExp(t.editor.video.unknown.slice(0, 12)));
     // Nothing of the worker's own message reaches the editor (S25).
     await expect(strip).not.toContainText('url must be');
     await strip.getByRole('link', { name: 'Start date' }).click();

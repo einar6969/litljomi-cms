@@ -6,7 +6,7 @@ import { readEntryDetail } from './entry-detail';
 
 export type UpdateDraftSchemaResult =
   | { ok: true; version: number }
-  | { ok: false; code: 'version_conflict' | 'upcast_failed' | 'invalid' | 'auth' | 'error' };
+  | { ok: false; code: 'version_conflict' | 'draft_locked' | 'upcast_failed' | 'invalid' | 'auth' | 'error' };
 
 /**
  * Brings an outdated draft to its type's current schema version (spec §5.3; plan M2-14): the
@@ -86,6 +86,6 @@ export async function upcastAndSave(
   };
   const result =
     restoredFrom === undefined ? await client.rpc('save_draft', save) : await client.rpc('restore_draft', { ...save, p_revision_id: restoredFrom });
-  if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
+  if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict', 'draft_locked']) };
   return typeof result.data === 'number' ? { ok: true, version: result.data } : { ok: false, code: 'error' };
 }

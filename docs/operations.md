@@ -440,6 +440,10 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
 - **Look for text of the CMS that the site computes with.** In a preview the entry's texts end with invisible characters. They show nowhere and survive `trim()`, a split into words and a change of case, but they don't belong in an address or a comparison. Where a text goes into one (a street address in a map's `src`), pass it through `withoutPreviewMarks`, in server code. Fields with a `format`, links, choices, dates and numbers are never marked, nor a text that is only an address or a number.
 - **A link to a PDF** says „(PDF, 2,4 MB, 18 síður)“ after its words with the renderer 0.2.8, in `<span class="cms-file-facts">`. Turn it off with `<RichText fileFacts={false}>`. A site that draws such links itself reads `attrs.file` on the link's mark and says it with `fileFacts`.
 
+**From 0.5.0 to 0.5.1** nothing is changed in the site. With `CmsPreview` in the root layout, a tab whose preview has given way to another one, opened in another tab of the same browser, says that the preview has ended as soon as it is loaded again, a link in it is followed or the site draws another page in it (`next/link`), where it showed that entry's published page under the preview's bar (architecture §7.5). The cookie `cms-preview-open` now holds the id of what was opened, where it held `1`. „Forskoða“ now leads to an address that ends with `#cms-preview=<id>`, which `CmsPreview` takes off as the page starts; **a site without `CmsPreview` keeps it in the address,** where it does nothing. A site that compares the preview route's `Location` in a test of its own changes that. **Taken back to 0.5.0,** the site doesn't know the cookie's new value: a preview open over that deploy can show the published page in its place until a new one is opened.
+
+**From 0.5.1 to 0.5.2** nothing is changed in the site. The preview's bar names the entry it is of, and on a page that shows nothing of it says „Hér sést aðeins birt efni“ (architecture §7.5). It goes by the entry's marker (Site 7) and by its marked texts: **open a preview of one entry of each type and see that the bar doesn't say it where the entry is shown.** Where it does, the component that shows the entry has no marker. A site with Next.js's `cacheComponents` hasn't been tried: it keeps the page that was left in the document, hidden, and the bar would take that for the draft. **`shared_preview` needs this version** ("Shared previews").
+
 **The renderer 0.2.5** needs nothing changed to be taken: links to other sites in rich text open in a new tab at once. The site then passes `siteUrls` and looks at the links it renders itself (Site 8e).
 
 **The version rule.** A package's version names one set of shipped files.
@@ -2404,7 +2408,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last three have no row: they are off.** Turning on one of the two of decision 113.3 is below ("Editor mail"), and `scheduled_withdrawal` after it.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last seven, the five of Phase V and the two of decision 113.3, are on for `demo` alone** (since 2026-12-30). What is on now: the query below, and [status.md](status.md). Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing`, `link_check` and `shared_preview` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. No client's site has been tried: after turning one on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2417,6 +2421,10 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `publish_mail` | The sweep mails an editor whose publish a site has still not confirmed an hour after its commit, and once more when the site confirms it (§7.4) | Nothing is listed or claimed (`feature_off`), so nothing is sent. Mails already sent stay sent; a first mail whose second was still to come gets none |
 | `help_request` | The form in „Hjálp“: a request to Litljómi's help address with its context, and a receipt to the editor (§4.4) | The form is not offered and the dialog is the address alone; a request from a page still open is refused (`feature_off`), and the form says that it could not be sent |
 | `scheduled_withdrawal` | „Síðar“ in „Taka af vef“: an editor sets when an entry leaves the site (architecture §6.1) | „Síðar“ is not offered, and `schedule_unpublish` refuses (`feature_off`). **Times already set still fire**, and can be cancelled: see "Withdrawal at a chosen time" |
+| `scheduled_publishing` | „Birta síðar…“ in an entry's „Meira“: an editor sets when a draft is published, and it is locked until then (architecture §6.1) | „Birta síðar…“ is not offered, and `schedule_publish` refuses (`feature_off`). **Times already set still fire,** and can be cancelled: see "Publication at a chosen time" |
+| `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
+| `shared_preview` | „Deila forskoðun…“ in an entry's „Meira“: a link to one version of a draft, for somebody without an account, and their answers on the entry (architecture §7.5). **Only for a tenant whose site runs SDK 0.5.2** | Every link stops working at once, and the entry shows neither link nor answers. Nothing is deleted: turned on again, the answers show, and a link still within its seven days works. See "Shared previews" |
+| `share_card` | „Svona birtist færslan“ in an entry's „Meira“, where the site shows the type: the server reads the site's preview page and shows the shared link and the search result (architecture §7.5) | Not offered, and the route refuses (`feature_off`) |
 
 What is on, read-only:
 
@@ -2428,13 +2436,13 @@ Taking one back deletes its row for all and any row for a tenant: `delete from c
 
 ### Editor mail: its two switches and its record
 
-**HOSTED: Einar's word first, for each switch and each tenant.** Both are off since their migration (`20261229120000_editor_mail`), and no session turns one on by its own judgement, on `demo` either (decision 107.10; `CLAUDE.md`). The mail principle and what each mail says are in §4.4 and §7.4.
+**HOSTED: Einar's word first, for each switch and each tenant.** Both are on for `demo` alone, since 2026-12-30, on his word, and no session turns one on by its own judgement (decision 107.10; `CLAUDE.md`). The mail principle and what each mail says are in §4.4 and §7.4.
 
 **Before either is turned on, check that the CMS can send:** the `vefstjorn` project has `CMS_ALERT_SMTP_HOST`, `CMS_ALERT_SMTP_USER`, `CMS_ALERT_SMTP_PASSWORD`, `CMS_ALERT_EMAIL_FROM`, `CMS_ALERT_EMAIL_TO`, `CMS_NOTIFY_EMAIL_FROM` and `CMS_PUBLIC_URL` ([environment.md](environment.md), sections 6 and 9; names only, Vercel doesn't show the values). Without the SMTP settings or the CMS's own address nothing is claimed and nothing sent, the sweep says so in the log, and the form says that the request could not be sent. The switch then does no harm, and no good.
 
-**And Einar has checked SendGrid's sending limit,** which these mails share with password resets, invitations and alerts ([environment.md](environment.md), section 6).
+**And Einar has checked SendGrid's sending limit,** which these mails share with password resets, invitations and alerts. He did on 2026-12-30: the figure is in [environment.md](environment.md), section 6. Check it again when the plan changes.
 
-**For `help_request`, Einar has also confirmed where a request's words are held:** they go through the mail service and stay in the studio's mailbox, outside the places and agreements that [architecture.md](architecture.md), §8.3, names for the Hub's data.
+**For `help_request`, Einar has also confirmed where a request's words are held:** they go through the mail service and stay in the studio's mailbox, outside the places and agreements that [architecture.md](architecture.md), §8.3, names for the Hub's data. He approved that arrangement on 2026-12-30.
 
 One statement in the SQL editor turns on one switch, so each stands in a block of its own. `demo` first, `publish_mail`:
 
@@ -2460,7 +2468,7 @@ For every tenant, `help_request`:
 insert into cms.feature_switches (feature) values ('help_request');
 ```
 
-**Verify:** the query under the table above lists the row. For `help_request`, „Hjálp“ in that tenant then shows the form after a reload; one request from `demo` arrives at the help address with the editor's address as Reply-To, and its receipt at the editor's. For `publish_mail` nothing shows until a publish stays unconfirmed for an hour: do not bring that about on a client's site. On `demo`, a publish made while its site can't confirm it (as the local tests do) is the trial; what the local stack has proven is in the pull request.
+**Verify:** the query under the table above lists the row. For `help_request`, „Hjálp“ in that tenant then shows the form after a reload; one request from `demo` arrives at the help address, `einsi@vefstjorn.is`, with the editor's address as Reply-To, and its receipt at the editor's. Look in Junk too: the first one landed there ([environment.md](environment.md), section 6). For `publish_mail` nothing shows until a publish stays unconfirmed for an hour: do not bring that about on a client's site. On `demo`, the trial is a test entry whose text makes its own page larger than the 5 MB the live check reads (§7.4): it is published, and stays unconfirmed with `too_large`. An event with 400,000 „&“ in its program does it: a draft holds at most 1 MB, and each „&“ is written as five characters in the page. Make no other release there for the hour (a publish, a withdrawal, a set time, a file's details, a new order), since a newer one ends the older one's checks, and take the entry off the site afterwards.
 
 **`publish_mail` looks back three hours when it is turned on:** a publish committed between one and three hours earlier, still its entry's newest request and still unconfirmed, is mailed at the next sweep. This lists the publishes it will ask about at once, read-only (ids and times, no content). Of those, only the ones the site has not confirmed are mailed, which the editor's page for each entry shows; an empty answer means nothing goes out at once:
 
@@ -2625,7 +2633,7 @@ It prints a line per day, kind and reason, then the totals, the greatest first. 
 
 ### Withdrawal at a chosen time: its switch, and stopping what waits
 
-**HOSTED: Einar's word first, for each tenant.** Off since its migration (`20270102100000_timed_withdrawal`). It needs nothing set beforehand. `demo` first:
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30, off elsewhere. It needs nothing set beforehand. `demo` first:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'scheduled_withdrawal', id from cms.tenants where slug = 'demo';
@@ -2648,3 +2656,77 @@ select t.slug, t.status, s.entry_id, s.due_at, s.due_at < now() - interval '10 m
 A late one in an active tenant means that the sweep's step fails (`schedules`, in the alerts and the server log). In a suspended tenant it waits, and fires at the first sweep after the tenant is active again: **read this list before reactivating one.**
 
 **To stop what waits,** taking the switch back is not enough: it only stops new times. An editor cancels a time with „Hætta við“. All of a tenant's at once is a deletion of production data, so Einar's word on the exact statement: `delete from cms.entry_schedules where tenant_id = (select id from cms.tenants where slug = '<slug>');`. The entries stay on the site, and nothing tells the editors.
+
+### Publication at a chosen time: its switch, and stopping what waits
+
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30, off elsewhere. `demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'scheduled_publishing', id from cms.tenants where slug = 'demo';
+```
+
+For every tenant:
+
+```sql
+insert into cms.feature_switches (feature) values ('scheduled_publishing');
+```
+
+**Verify:** after a reload „Meira“ on an unpublished event has „Birta síðar…“. On `demo`, set a time ten minutes ahead: the entry can't be changed and says „Birtist í dag kl. …“, and within a few minutes of the time it reads „Birt á vef“ and can be changed again.
+
+What waits, read-only: the query under "Withdrawal at a chosen time" lists both kinds (add `s.action` to tell them apart), and reactivating a tenant is the same: read it before. A publication more than 24 hours late is refused, not published.
+
+**To stop what waits:** as for a withdrawal, an editor cancels it („Hætta við birtingu“); all of a tenant's at once is Einar's word on the exact statement, `delete from cms.entry_schedules s using cms.entries e where e.tenant_id = s.tenant_id and e.id = s.entry_id and (s.action = 'publish' or e.published_rev_id is null) and s.tenant_id = (select id from cms.tenants where slug = '<slug>');`. It takes along the withdrawals that were to follow, of entries that aren't on the site. The drafts can be changed again at once.
+
+**Rolling the code back past this release while a publication waits:** the time still fires and the draft stays locked, but the older editor shows neither, and says only that it can't save. Read the list first, and have what waits cancelled.
+
+### The weekly link check: its switch, and stopping it
+
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30, off elsewhere. It needs nothing set beforehand. From then on the server asks the addresses in the tenant's published content, from the hosting service's own addresses. `demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'link_check', id from cms.tenants where slug = 'demo';
+```
+
+For every tenant:
+
+```sql
+insert into cms.feature_switches (feature) values ('link_check');
+```
+
+**Verify:** the query under the table in section 12 lists the row. Within a few minutes the query below has a row for the tenant, `unchecked` falls to 0 at up to five addresses a minute, and the server log has `[link-check]` lines with counts. **Nothing is called broken before the next day,** since that takes two answers 20 hours apart. `/t/<slug>/links` opens.
+
+How far it is, read-only (counts, no address):
+
+```sql
+select t.slug, c.state, count(*), min(c.last_checked_at) as asked_longest_ago, max(c.last_checked_at) as asked_last from cms.link_checks c join cms.tenants t on t.id = c.tenant_id group by 1, 2 order by 1, 2;
+```
+
+`uncertain` for nearly every address means that the server's requests don't get through, not that the links fail: many sites refuse a hosting service's addresses, and those stay uncertain.
+
+**To stop it,** delete the switch's row (section 12, "The switches"): `delete from cms.feature_switches where feature = 'link_check';` for all, or with `and tenant_id = (select id from cms.tenants where slug = '<slug>')` for one tenant that has a row of its own. A row for all covers every tenant: to stop one of them, delete it and add a row for each of the others. No address is given out after that; one that is being asked already is finished within 10 s, and its result changes nothing an editor sees. The next sweep deletes the tenant's rows. No deployment is needed.
+
+### Shared previews: the switch, and ending what is open
+
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30, off elsewhere. **There is no statement for every tenant: it goes on for one at a time, and only when that tenant's own site runs SDK 0.5.2 with `CmsPreview` in its root layout.** On an older one, a preview left open over a deploy, or while another one was opened, can show the published page in its place, and the reader can't tell. On this one it doesn't, or the bar says that only published content is there, except in the cases architecture §7.5 lists ("One preview to a browser"). Check it in the site's repository, at the commit that is deployed: its vendored SDK is 0.5.2 or later, no link has `prefetch={true}`, which can draw a page that another preview read, and `cacheComponents` is not turned on in its `next.config`, which keeps the page that was left in the document. The tenant also needs one active site with a preview address and a preview secret, as „Forskoða“ does.
+
+`demo` first:
+
+```sql
+insert into cms.feature_switches (feature, tenant_id) select 'shared_preview', id from cms.tenants where slug = 'demo';
+```
+
+**Verify:** the query under the table in section 12 lists the row. On `demo`, after a reload, „Meira“ on an event has „Deila forskoðun…“. Make a link and open it in a private window: the question shows, and the preview opens on the site without „Breyta“. Answer it: the answer is on the entry after a reload. Then „Loka hlekknum“: the page says that the link is no longer open, and a reload of the preview that it has ended.
+
+The mail about an answer needs `publish_mail` too ("Editor mail").
+
+What is open, read-only (ids and times, no content):
+
+```sql
+select t.slug, l.entry_id, l.copy, l.ends_at, (select count(*) from cms.shared_preview_answers a where a.tenant_id = l.tenant_id and a.preview_id = l.id) as answers from cms.shared_previews l join cms.tenants t on t.id = l.tenant_id where l.closed_at is null order by l.ends_at;
+```
+
+One long past `ends_at` means that the sweep's step fails (`shared_previews`, in the alerts and the server log). No such link opens meanwhile.
+
+**To end links:** an editor closes one („Loka hlekknum“). All of a tenant's at once: take its switch back, `delete from cms.feature_switches where feature = 'shared_preview' and tenant_id = (select id from cms.tenants where slug = '<slug>');`, which stops them at the next request and is undone by the statement above. To end them for good is Einar's word on the exact statement: `update cms.shared_previews set closed_at = now() where closed_at is null and tenant_id = (select id from cms.tenants where slug = '<slug>');`. It deletes the frozen copies, and links without an answer with them.
+
+**Rolling the code back past this release while a link is open:** its page is gone and a preview made from it is refused. Nothing needs to be done first.

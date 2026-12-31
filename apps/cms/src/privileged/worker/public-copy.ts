@@ -3,7 +3,8 @@
 // sharp, has to agree that the copy is still the same picture: same format, size, orientation,
 // colour space, channels and profile. Only headers are read. An original with no such copy is
 // refused there, so a build, which makes the same copy again from the same bytes, never meets one.
-import sharp, { type Metadata } from 'sharp';
+import type { Metadata } from 'sharp';
+import { readImageHeader } from '../../editor/server/image-header';
 import { publicImage } from '../../lib/public-image';
 import { pdfjsPages, publicPdf } from '../../lib/public-pdf';
 
@@ -21,7 +22,7 @@ const drawnAs = (m: Metadata) =>
 export async function hasPublicCopy(original: Uint8Array): Promise<boolean> {
   try {
     const copy = publicImage(original);
-    return drawnAs(await sharp(original).metadata()) === drawnAs(await sharp(copy).metadata());
+    return drawnAs(await readImageHeader(original)) === drawnAs(await readImageHeader(copy));
   } catch {
     return false;
   }

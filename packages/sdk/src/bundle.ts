@@ -37,18 +37,25 @@ export interface PreviewField {
   label: string;
 }
 
-/** What a preview says of itself. The last three came with SDK 0.5.0: a CMS from before it leaves them out. */
+/** What a preview says of itself. What is optional came with SDK 0.5.0 or later: a CMS from before it leaves it out. */
 export interface BundlePreview {
   entryId: string;
   draftVersion: number;
   /** Unix seconds. */
   expiresAt: number;
+  /** What the bar calls the entry (0.5.2): its title in the draft, or what the CMS calls its type. */
+  name?: string;
   /** The entry's page in the CMS. */
   entryUrl?: string;
   /** What publishing asks for and the draft lacks. `text` is what stands on the page in its place. */
   gaps?: (PreviewField & { text: string })[];
   /** The places whose values are text a visitor reads, which `CmsPreview` can lead to the CMS from. */
   fields?: PreviewField[];
+  /**
+   * What the browser's preview was opened for: the entry's id, or that of a link somebody was sent. Not from the CMS:
+   * the client reads it from the token (0.5.1), and `CmsPreview` knows by it a tab that showed another preview.
+   */
+  openedFor?: string;
 }
 
 /** An image's focal point: fractions of its width and height, each in 0..1 from the top left. */

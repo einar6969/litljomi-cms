@@ -17,7 +17,7 @@ type Props = {
 };
 
 /** The places of one part of the question: a sentence, and the fields it is about. */
-function Places({ asked, one, many }: { asked: AskedPlaces; one: string; many: string }) {
+export function Places({ asked, one, many }: { asked: AskedPlaces; one: string; many: string }) {
   return (
     <div className="dlg-places">
       <p>{asked.places.length === 1 && asked.more === 0 ? one : many}</p>

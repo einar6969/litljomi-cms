@@ -5,7 +5,7 @@
 //      one alert each (api.worker_fail_stale_releases), so they no longer block their tenant's
 //      builds; their requests are in no release, so step 2 builds them once the tenant's next build
 //      attempt is due (M3-02).
-//   0b. Withdrawals whose set time has come (decision 113.1; api.worker_fire_schedules) each become an
+//   0b. Publications and withdrawals whose set time has come (decision 113.1; api.worker_fire_schedules) each become an
 //      ordinary request in the name of the editor who set the time, at most SCHEDULES_PER_SWEEP per
 //      sweep, by the database's clock. Just before step 1, which processes them like any other. What is
 //      not made in one sweep still waits for the next: nothing is dropped for being late.
@@ -74,10 +74,15 @@
 //      database's clock (api.worker_delete_stale_presence). It stopped being shown after 90 seconds. So are the lists that limit
 //      how many entries an editor may ask that about, once their ten minutes are over
 //      (api.worker_delete_ended_presence_windows): they must not become a history of what was opened.
+//   6d. Shared previews past their seven days are closed, by the database's clock, and their frozen copies deleted
+//      (api.worker_end_shared_previews; §7.5). None opens after them, whether or not this step has run.
 //   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
 //      still not confirmed an hour after its commit, the one when the site then confirms it, and another
-//      attempt at mails whose sending failed. Last, after the alerts for the steps that failed, so that
+//      attempt at mails whose sending failed. After the alerts for the steps that failed, so that
 //      it holds nothing else back; where its switch (`publish_mail`, `help_request`) is on. It never fails the sweep, and a mail given up on raises its own alert.
+//   8. The weekly link check (ST-03; links/link-check.ts): what each tenant's newest release links to is read,
+//      and a few addresses that are due are asked. Last of all, since it waits for strangers' servers; where the
+//      switch `link_check` is on. It never fails the sweep.
 //
 // Steps 2 and 3 follow M3-02's schedule, kept by the database: after the n-th failed attempt the
 // next is due 2^(n-1) minutes later (1, 2, 4 … minutes), until 24 hours after the first failure;
@@ -111,6 +116,7 @@ import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { checkProofs, openLostProofs } from './proof-checks';
+import { checkLinks } from '../links/link-check';
 import { sendDueMails } from '../mail/due';
 import { isMissingFunction } from './proofs';
 import { recordExpiry, removeExpiredReleaseFiles } from './retention';
@@ -294,6 +300,7 @@ const STEP_LABELS = {
   replaced_drafts: 'deleting expired copies of replaced drafts',
   stale_presence: 'deleting stale presence',
   presence_windows: 'deleting the ended windows of presence',
+  shared_previews: 'ending shared previews past their seven days',
 } as const;
 
 export type SweepStep = keyof typeof STEP_LABELS;
@@ -395,6 +402,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   await callRpc(db, 'worker_delete_stale_presence', {}).catch(failed('stale_presence'));
   await callRpc(db, 'worker_delete_ended_presence_windows', {}).catch(failed('presence_windows'));
 
+  // 6d. Shared previews past their seven days.
+  await callRpc(db, 'worker_end_shared_previews', {}).catch(failed('shared_previews'));
+
   // One alert per failed step; alert() never rejects. Platform alerts: no tenant. Before the mail, which
   // can take what is left of the run.
   const bucket = hourBucket(clockOf(options));
@@ -402,6 +412,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 7. Editor mail. It never throws: nothing here is a failed step.
   await sendDueMails(db, { now: options.now, runDeadline: options.runDeadline });
+
+  // 8. The links in what is published. It never throws either.
+  await checkLinks(db, { now: options.now, runDeadline: options.runDeadline });
 
   if (errors.length > 0) throw new AggregateError(errors, `sweep: ${errors.length} step(s) failed`);
 }

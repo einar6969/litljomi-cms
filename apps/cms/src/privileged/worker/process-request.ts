@@ -17,6 +17,7 @@
 // request (`asset_mismatch`) with an alert, and the entry is not committed. Originals are
 // immutable for editors (media-private has no update or delete policy), and the metadata columns
 // for every writer but the owner, so what is checked here is what the release build copies.
+import { SCHEDULE_LATE } from '@/editor/publish/schedule';
 import { DRAFT_OUTDATED, DRAFT_SCHEMA_AHEAD, ProjectionError, projectEntry, supportsDocuments, type ContentType, type ProjectionContext } from '@litljomi/cms-schema';
 import { inspectImage } from '@/editor/server/image-metadata';
 import { getModule, getType } from '@/modules/registry';
@@ -89,8 +90,11 @@ type ClaimedRow = {
 /** A row the claim returned: its id is set. */
 type ClaimedRequest = ClaimedRow & { id: string };
 
+/** A publication asked for this long after the time that was set for it is refused: the sweep was away, or the tenant suspended. */
+const PUBLICATION_LATE_MS = 24 * 60 * 60_000;
+
 type WorkerRead = {
-  request: ClaimedRequest & { error: unknown };
+  request: ClaimedRequest & { error: unknown; /** The time an editor had set, of a request the sweep made of it. */ scheduled_for?: string | null; requested_at?: string };
   entry: { id: string; tenant_id: string; type: string; slug: string | null };
   tenant: { id: string; slug: string; status: string };
   draft: { data: unknown; version: number; schema_version: number };
@@ -195,7 +199,7 @@ async function processClaimed(db: SupabaseClient, row: ClaimedRequest, originals
     const result = await commitAs(db, row, read, originals);
     if (result.status !== 'committed' && result.errors === undefined) await addRecordedErrors(db, row.id, result);
     // Nobody is there to see a refusal of what the clock asked for: the editor who set the time has lost
-    // access, or the tenant was suspended just then. The entry is still on the site, so the operator is told.
+    // access, or the tenant was suspended just then. The site is as it was, so the operator is told.
     if (result.status === 'rejected' && row.scheduled_for) {
       await alert('publish_request.schedule_rejected', { tenantId: row.tenant_id, requestId: row.id, entryId: row.entry_id, action: row.action, scheduledFor: row.scheduled_for, errors: result.errors });
     }
@@ -312,6 +316,9 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
     await callRpc(db, 'worker_reject_request', { p_request_id: request.id, p_status: 'failed_validation', p_error: errors });
     return { status: 'failed_validation', errors };
   };
+
+  // What was set for a day is not published long after it (§6.1).
+  if (request.scheduled_for && Date.parse(request.requested_at ?? '') - Date.parse(request.scheduled_for) > PUBLICATION_LATE_MS) return reject({ code: SCHEDULE_LATE });
 
   // The draft moved on after the request: no validation; the commit records superseded itself.
   if (draft.version !== request.draft_version) return { status: await commit(request.draft_version, null, null) };

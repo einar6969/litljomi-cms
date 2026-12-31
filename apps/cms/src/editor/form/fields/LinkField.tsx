@@ -3,7 +3,7 @@
 import { link } from '@litljomi/cms-schema/src/fields/link.ts';
 import { useState } from 'react';
 import { t } from '@/i18n/is';
-import { describedByOf, Field } from '@/ui/Field';
+import { describedByOf, Field, FieldNotices } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import { LabelEnd } from '@/ui/LabelEnd';
 import { withHelp } from '../FieldGuide';
@@ -36,6 +36,7 @@ export function LinkField({ id, label, required, value, onChange, help: guide, n
         <span className="lab">{label}</span>
         <Notice role="note">{t.editor.entryLink}</Notice>
         <LabelEnd id={id} />
+        {notices ? <FieldNotices id={id} notices={notices} /> : null}
       </div>
     );
   }

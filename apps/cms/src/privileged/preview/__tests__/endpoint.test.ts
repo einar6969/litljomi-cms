@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken, type Bundle, type BundleEntry } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { getModule } from '@/modules/registry';
 import { PREVIEW_MEDIA_TTL_SECONDS, handlePreviewRequest, readPreview, type PreviewBundle, type PreviewDeps } from '../endpoint';
 
 // The preview endpoint's logic with fake clients (spec §7.5, plan M3-11). Tokens, RLS-free reads,
@@ -11,6 +12,7 @@ const NOW = 1_800_000_000;
 const TENANT = '00000000-0000-4000-8000-00000000a001';
 const ENTRY = '0b5d4c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e';
 const OTHER = '1c6e5d2f-3a4b-4c5d-9e8f-0a1b2c3d4e5f';
+const LINK = '3e8a7f4b-5c6d-4e7f-9a0b-2c3d4e5f6a7b';
 const ASSET = '2d7f6e3a-4b5c-4d6e-8f9a-1b2c3d4e5f6a';
 // Test values only, each 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
 const SECRET = 'labak-preview-secret-0123456789abcdef';
@@ -41,6 +43,8 @@ type State = {
   tenantId: string | null;
   sites: unknown[];
   draft: Record<string, unknown> | null;
+  /** The shared link with the id `LINK`; null when there is none. */
+  link: Record<string, unknown> | null;
   release: Record<string, unknown> | null;
   bundle: unknown;
   calls: string[];
@@ -54,6 +58,7 @@ function deps(o: Partial<PreviewDeps> = {}): PreviewDeps {
       state.calls.push(fn);
       if (fn === 'worker_preview_tenant') return { data: args.p_slug === 'labak' ? state.tenantId : null, error: null };
       if (fn === 'worker_preview_sites') return { data: state.sites, error: null };
+      if (fn === 'worker_shared_preview') return { data: args.p_id === LINK && args.p_key_hash === null ? state.link : null, error: null };
       if (fn === 'worker_preview_draft') return { data: args.p_entry_id === ENTRY && args.p_tenant_id === TENANT ? state.draft : null, error: null };
       if (fn === 'worker_previous_release') return { data: state.release, error: null };
       throw new Error(`unexpected rpc ${fn}`);
@@ -91,6 +96,7 @@ beforeEach(() => {
         { id: ASSET, filename: 'mynd.jpg', mime: 'image/jpeg', width: 8, height: 6, focal_x: null, focal_y: null, default_alt: null, original_path: ORIGINAL, archived: false, caption: 'Kanilsnúðar á bakka', credit: 'Anna Önnudóttir' },
       ],
     },
+    link: null,
     release: { id: 'r7', number: 7, bundle_path: 'labak/releases/7.json' },
     bundle,
     calls: [],
@@ -126,6 +132,7 @@ describe('readPreview', () => {
     expect(state.calls).toEqual([
       'worker_preview_tenant',
       'worker_preview_sites',
+      'worker_shared_preview',
       'worker_preview_draft',
       'worker_previous_release',
       'download:delivery/labak/releases/7.json',
@@ -139,6 +146,7 @@ describe('readPreview', () => {
       entryId: ENTRY,
       draftVersion: 4,
       expiresAt: NOW + 600,
+      name: 'Drög',
       entryUrl: `https://cms.example/t/labak/news/${ENTRY}`,
       gaps: expect.any(Array),
       fields: expect.arrayContaining([{ path: 'title', label: expect.any(String) }]),
@@ -328,6 +336,70 @@ describe('readPreview', () => {
   it('throws when the delivered bundle is another tenant\'s or release\'s', async () => {
     state.bundle = { ...(state.bundle as Bundle), release: 6 };
     await expect(readPreview(deps(), { tenant: 'labak', token: token() })).rejects.toThrow(/is not release 7/);
+  });
+});
+
+// „Deila forskoðun“: the token's id is a link's.
+describe('a shared link', () => {
+  const shared = (title: string) => ({ ...state.draft, open: true, id: LINK, tenant_id: TENANT, draft: { data: news(title), version: 3, schema_version: 1 } });
+  const read = (claims: Parameters<typeof token>[0] = { entry_id: LINK }) => readPreview(deps({ cmsOrigin: new URL('https://cms.example') }), { tenant: 'labak', token: token(claims) });
+
+  it('shows its frozen copy in the entry\'s place, whatever the draft has become, and never reads the draft', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const r = await read();
+    expect(r).toMatchObject({ ok: true, bundle: { preview: { entryId: ENTRY, draftVersion: 3 } } });
+    if (!r.ok) return;
+    expect(r.bundle.entries.news!.map((e) => [e.id, e.title])).toEqual([[ENTRY, 'Eins og henni var deilt'], [OTHER, 'Önnur']]);
+    expect(state.calls).not.toContain('worker_preview_draft');
+  });
+  it('gives no address in the CMS and none of the texts to change there', async () => {
+    state.link = shared('x');
+    const r = await read();
+    expect(r.ok && Object.keys(r.bundle.preview).sort()).toEqual(['draftVersion', 'entryId', 'expiresAt', 'gaps', 'name']);
+    expect(JSON.stringify(r)).not.toContain('cms.example');
+  });
+  it('has its texts marked, and no other entry\'s, so that the site can say when a page shows nothing of it', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const r = await read();
+    const MARK = /[\u200c\u200d]{41}/;
+    expect(r.ok && r.bundle.entries.news!.map((e) => MARK.test(String(e.data.title)))).toEqual([true, false]);
+    expect(r.ok && MARK.test(String(r.bundle.entries.news![0]!.title))).toBe(false);
+    // Not even where one was pasted out of a preview, and published.
+    (state.bundle as Bundle).entries.news = [record(OTHER, `Önnur${'\u200c\u200d\u200c\u200c\u200d\u200d\u200c\u200d'}${'\u200c'.repeat(33)}`)];
+    const pasted = await read();
+    expect(pasted.ok && pasted.bundle.entries.news!.filter((e) => e.id === OTHER).map((e) => e.title)).toEqual(['Önnur']);
+    // An editor's are marked by the site itself.
+    const own = await read({});
+    expect(own.ok && JSON.stringify(own.bundle)).not.toMatch(MARK);
+  });
+  it('is named by its title, or by its type where it has none', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const named = async () => ((r) => r.ok && r.bundle.preview.name)(await read());
+    expect(await named()).toBe('Eins og henni var deilt');
+    state.link = shared('');
+    expect(await named()).toBe(getModule('labak')!.types.find((type) => type.name === 'news')!.label);
+  });
+  it('to the only entry of its type is named as the CMS\'s list names it, not by one of its values', async () => {
+    const link = shared('');
+    state.link = { ...link, entry: { ...(state.draft!.entry as object), type: 'contact', slug: null }, draft: { data: { email: 'labak@example.is' }, version: 3, schema_version: 1 } };
+    const r = await read();
+    expect(r.ok && r.bundle.preview.name).toBe('Tengiliðaupplýsingar');
+  });
+  it('that is not open shows nothing, and never the entry', async () => {
+    state.link = { open: false };
+    expect(await read()).toEqual({ ok: false, failure: 'not_found' });
+    expect(state.calls).not.toContain('worker_preview_draft');
+    expect(state.calls).not.toContain('worker_previous_release');
+  });
+  it('of another tenant shows nothing, though this tenant signed the token', async () => {
+    state.link = { ...shared('x'), tenant_id: '00000000-0000-4000-8000-00000000a002' };
+    expect(await read()).toEqual({ ok: false, failure: 'not_found' });
+  });
+  it('an editor\'s token shows the draft though the entry has a link', async () => {
+    state.link = shared('Eins og henni var deilt');
+    const r = await read({});
+    expect(r.ok && r.bundle.entries.news![0]!.title).toBe('Drög');
+    expect(r.ok && r.bundle.preview.entryUrl).toContain('https://cms.example/');
   });
 });
 

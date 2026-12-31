@@ -31,7 +31,7 @@ describe('GET /api/cms/preview', () => {
     const t = token();
     const res = await get(`token=${t}&path=${encodeURIComponent('/events/x')}`);
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe('/events/x');
+    expect(res.headers.get('location')).toBe(`/events/x#cms-preview=${ENTRY}`);
     expect(res.headers.get('set-cookie')).toContain(`${PREVIEW_COOKIE}=${t};`);
     expect(enable).toHaveBeenCalledTimes(1);
   });

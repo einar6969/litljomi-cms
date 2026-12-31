@@ -15,7 +15,7 @@ import type { PublicationStatusRow } from '../publish/status';
 import type { Publication, PublicationOptions } from '../publish/use-publication';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), scheduleUnpublishAction: vi.fn(), unscheduleUnpublishAction: vi.fn(), schedulePublishAction: vi.fn(), unschedulePublishAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
 
 const { EditorBar } = await import('../form/EditorBar');
 const { HelpPageProvider } = await import('@/ui/HelpLink');
@@ -100,6 +100,8 @@ type Setup = {
   column?: boolean;
   /** The tenant's help page, as its layout provides it (ui/HelpLink); without it there is none to lead to. */
   help?: string;
+  /** A time set for the entry to leave the site (decision 113.1). */
+  leavesAt?: string;
 };
 
 let current: Publication | null = null;
@@ -162,7 +164,9 @@ function Harness(setup: Setup) {
         addressSure={setup.addressSure}
         column={setup.column}
         siteLink={siteLink}
-        scheduling={NO_TIME}
+        scheduling={setup.leavesAt ? { ...NO_TIME, waiting: { at: setup.leavesAt } } : NO_TIME}
+        appearing={{ ...NO_TIME, action: 'publish' }}
+        publishLaterQuestion={() => null}
         unpublishQuestion={() => null}
         trashQuestion={null}
         notes={null}
@@ -172,7 +176,7 @@ function Harness(setup: Setup) {
   );
 }
 
-const NO_TIME = { offered: false, waiting: null, busy: false, set: async () => null, cancel: async () => undefined, problem: null, said: '' };
+const NO_TIME = { action: 'unpublish', offered: false, waiting: null, busy: false, set: async () => null, cancel: async () => false, forget: () => undefined, fired: false, problem: null, said: '' } as const;
 
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 async function renderBar(setup: Setup) {
@@ -526,6 +530,12 @@ describe("the phone's foot and the pill", () => {
     expect(q('.bar-pill')?.textContent).toBe(c.pill.notConfirmed);
     expect(q('.bar-pill')?.getAttribute('aria-label')).toBe(`${t.publish.heading}: ${c.pill.notConfirmed}`);
     expect(q('[data-testid="publish-state"]')?.textContent).toBe(t.publish.deliveryFailed);
+  });
+
+  it('says a time that waits also beside what went wrong', async () => {
+    await renderBar({ status: () => exhausted, changed: true, leavesAt: '2099-01-05T10:00:00Z' });
+    const notes = [...container.querySelectorAll('.bar-dock .bar-note')].map((note) => note.textContent);
+    expect(notes).toEqual([c.publishResolves, expect.stringMatching(/^Fer af vef 5\. jan\. 2099 kl\. 10:00$/)]);
   });
 });
 

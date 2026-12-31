@@ -5,13 +5,14 @@
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 import { imageInspector, safeFilename as cliSafeFilename, slugBase as cliSlugBase, slugFits as cliSlugFits } from '../../../../../tools/cli/src/import/media.ts';
+import { readImageHeader } from '../server/image-header';
 import { inspectImage } from '../server/image-metadata';
 import { safeFilename } from '../upload';
 
 vi.mock('server-only', () => ({}));
 const { slugBase, slugFits } = await import('../server/auto-slug');
 
-const cliInspect = imageInspector((bytes) => sharp(bytes).metadata());
+const cliInspect = imageInspector(readImageHeader);
 const solid = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: { r: 10, g: 200, b: 90 } } });
 
 describe('the import command\'s copies agree with the editor', () => {

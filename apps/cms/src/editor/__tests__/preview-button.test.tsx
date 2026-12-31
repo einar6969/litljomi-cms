@@ -4,7 +4,8 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
-import { PreviewButton, PreviewOpen, PreviewPages, usePreview, type PreviewOptions, type PreviewTab, type PreviewTokenAnswer } from '../publish/PreviewButton';
+import { PreviewButton, PreviewOpen, PreviewPages, usePreview, type PreviewOptions, type PreviewTokenAnswer } from '../publish/PreviewButton';
+import type { PreviewTab } from '@/lib/blank-tab';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

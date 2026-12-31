@@ -1,0 +1,90 @@
+@layer components {
+  /* ---- „Tenglar“ (editor/links/LinkList.tsx): the start page's cards, an address to a row ---- */
+  .links-h {
+    font: 500 20px/26px var(--brand);
+    letter-spacing: -0.025em;
+  }
+
+  .links-about {
+    max-width: 68ch;
+    margin: 4px 0 14px;
+    color: var(--ink-muted);
+    font-size: 13.5px;
+    line-height: 20px;
+  }
+
+  .links-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    line-height: 20px;
+  }
+
+  .links-row:last-child {
+    padding-bottom: 0;
+  }
+
+  .links-address {
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .links-address:hover {
+    text-decoration: underline;
+  }
+
+  .links-address .ic {
+    display: inline-block;
+    margin-left: 4px;
+    color: var(--ink-subtle);
+    vertical-align: -3px;
+  }
+
+  .links-meta,
+  .links-in {
+    color: var(--ink-muted);
+  }
+
+  .links-in {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 10px;
+    min-width: 0;
+  }
+
+  .links-in a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+
+  .links-in a:hover {
+    text-decoration-color: currentcolor;
+  }
+
+  /* A phone: room for a finger, taken from the row's own. */
+  @media (max-width: 767px) {
+    .links-row {
+      padding: 2px 0;
+    }
+
+    .links-address,
+    .links-in a {
+      padding: 12px 0;
+    }
+
+    .links-in {
+      align-items: center;
+    }
+  }
+}

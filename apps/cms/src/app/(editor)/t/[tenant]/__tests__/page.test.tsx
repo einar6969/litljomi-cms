@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
     throw new Error('NOT_FOUND');
@@ -26,7 +27,7 @@ const moduleTypes: Record<string, string> = vi.hoisted(() => ({ news: 'Frétt', 
 const extra = vi.hoisted(() => ({ structure: [] as object[] }));
 const website = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('@/modules/registry', () => ({
-  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, ...extra.structure], types: [] }),
+  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, ...extra.structure], types: [], site: {} }),
   getType: (slug: string, type: string) => (slug === 'acme' && moduleTypes[type] ? { name: type, label: moduleTypes[type] } : undefined),
   getAnalyticsWebsiteId: () => website.id,
 }));
@@ -93,7 +94,7 @@ const together = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 vi.mock('@/editor/server/home-people', () => ({
   loadHomePeople: vi.fn(async (...args: unknown[]) => {
     together.calls.push(args);
-    return { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true, value: [] } };
+    return { due: { ok: true, value: [] }, moreDue: false, stale: { ok: true, value: [] }, changes: { ok: true, value: [] }, changeThumbs: new Map(), agenda: { ok: true, value: [] }, links: { ok: true, value: { broken: 0, repaired: 0, newest: null } } };
   }),
 }));
 const notes = vi.hoisted(() => ({ calls: [] as unknown[][] }));

@@ -598,6 +598,11 @@
     min-width: 0;
   }
 
+  /* What disables a field's control while the form is locked (locked.tsx): no box of its own. */
+  .as-one {
+    display: contents;
+  }
+
   .page-ed .ed-head {
     padding: 4px 6px 10px;
   }
@@ -790,8 +795,8 @@
   }
 
   /* A name already said by the section's heading: kept for a screen reader. */
-  [data-named] > .fld > .lab,
-  [data-named] > .fld > fieldset > legend,
+  [data-named] > .as-one > .fld > .lab,
+  [data-named] > .as-one > .fld > fieldset > legend,
   .ed-sec-aside [data-named] .lv-title {
     position: absolute;
     width: 1px;
@@ -802,7 +807,7 @@
   }
 
   /* And the box of a group that is its section. */
-  [data-named] > .fld > fieldset > .grp {
+  [data-named] > .as-one > .fld > fieldset > .grp {
     padding: 0;
     border: 0;
     background: none;
@@ -998,11 +1003,23 @@
     height: 14px;
   }
 
-  [data-refused] > .fld :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select),
-  [data-refused] > .fld .drop,
-  [data-refused] > .fld .seg {
+  /* A list marks the item the refusal names (below, and in lists.css) and a group the control inside it, never all they hold. */
+  :is([data-refused]:not([data-kind='list'], [data-kind='group']) > .as-one > .fld, [data-refused][data-kind='group'] .fld:has(> [data-refused-here]))
+    :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select, .drop, .seg) {
     border-color: var(--danger);
     background-color: var(--danger-bg);
+  }
+
+  /* A text with its toolbar, and a link to an entry, which has no input. */
+  [data-refused][data-kind='group'] .fld:has(> [data-refused-here]) > :is(.rt-box, [role='note']) {
+    border-color: var(--danger);
+  }
+
+  /* A whole list in a group (too few items): the line stands under the group, so the list shows that it is meant. */
+  [data-refused][data-kind='group'] .lv:has(> [data-refused-here]) {
+    border-radius: 2px;
+    outline: 2px solid var(--danger);
+    outline-offset: 6px;
   }
 
   .li[data-refused] {
@@ -1468,6 +1485,55 @@
     font: 500 13px/18px var(--body);
   }
 
+  /* Under the bar over the form, whose site line is only in „Birting“: one row, in the page, where the
+     readiness line stands. The column (1280 px, an entry of a list) has the site line itself, and below
+     1024 px the foot says it. */
+  .pub-when[data-place='under'] {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    .pub-when[data-place='under'] {
+      display: flex;
+      flex-basis: auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      margin-top: 0;
+      padding: 0 2px;
+    }
+
+    /* Marked and lighter, so that beside it the two ways out read as buttons. */
+    .pub-when[data-place='under'] .pub-when-t {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 400;
+    }
+
+    .pub-when[data-place='under'] .pub-when-t .ic {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--ink-muted);
+    }
+
+    .pub-when[data-place='under'] .pub-share {
+      margin-left: 0;
+    }
+
+    /* What went wrong with a cancelling, on a row of its own. */
+    .pub-when[data-place='under'] > [role='alert'] {
+      flex: 1 0 100%;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .page-entry .pub-when[data-place='under'] {
+      display: none;
+    }
+  }
+
   /* „Afrita slóð“ and „Deila“ under a confirmed site line (SiteShare): quiet, their words in line with
      the line's own. */
   .pub-share {
@@ -1553,5 +1619,78 @@
     align-self: flex-start;
     margin: 12px 0 0 -8px;
     padding-inline: 8px;
+  }
+
+  /* ---- „Svona birtist færslan“ (ShareCardDialog; ST-01) ---- */
+  .share-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .share-body > .btn {
+    align-self: flex-start;
+  }
+
+  .share-reading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-muted);
+  }
+
+  .share-part {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .share-part h3 {
+    font-weight: 600;
+  }
+
+  .share-card,
+  .share-result {
+    overflow: hidden;
+    border: 1px solid var(--muted);
+    border-radius: var(--r-control);
+    overflow-wrap: anywhere;
+  }
+
+  /* The shape of a large card's picture; a picture of another shape is cut as the services cut it. */
+  .share-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    background: var(--muted);
+  }
+
+  .share-words,
+  .share-result {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+  }
+
+  .share-site,
+  .share-address {
+    color: var(--ink-subtle);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .share-title {
+    font-weight: 600;
+  }
+
+  .share-description {
+    color: var(--ink-muted);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
   }
 }

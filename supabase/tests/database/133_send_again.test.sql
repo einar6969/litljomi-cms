@@ -17,7 +17,7 @@
 --   c335  published before the site a331 was connected (sections 5 and 6)
 begin;
 \ir _helpers.sql
-select plan(94);
+select plan(95);
 
 create function tests.k(p_key text) returns uuid
 language sql
@@ -148,13 +148,15 @@ select is(tests.insert_one(), 'P0001 feature_off', 'a row inserted past the func
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.insert_one(), 'P0001 feature_off', 'for a member');
 select tests.act_as_service();
-select is(tests.insert_one() ~ '^42501', true, 'and the worker may insert no request at all');
+select is(tests.insert_one(), 'P0001 feature_off', 'and for the worker');
 select tests.act_as_owner();
 select is_empty($$ select 1 from cms.publish_requests where action = 'redeliver' $$, 'none is there');
 
 -- ---------------------------------------------------------------------------
 -- 3. The request, with the switch on for labak.
 update cms.feature_switches set tenant_id = tests.tenant('labak') where feature = 'send_again';
+select tests.act_as_service();
+select is(tests.insert_one(), '23514 publish_requests: no schedule asks for this', 'on: the worker still asks for none');
 select tests.act_as(tests.persona('editor_demo'));
 select is(tests.ask('c331', 2), 'P0001 not_found', 'on for labak: demo''s editor is refused as before');
 select tests.act_as(tests.persona('editor_labak'));

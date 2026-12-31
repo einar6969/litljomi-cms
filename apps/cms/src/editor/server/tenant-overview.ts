@@ -2,6 +2,7 @@ import 'server-only';
 import type { StructureNode } from '@litljomi/cms-schema';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ActivityCursor } from '../history';
+import { LISTED } from '../people';
 import {
   deriveBand,
   needsPublishedCount,
@@ -47,6 +48,11 @@ export type TenantOverviewData = {
   /** Entries in the trash that are deleted for good within `TRASH_WARNING_DAYS`, and the soonest. */
   trashSoon: Read<TrashSoon>;
   status: Read<StatusSummary>;
+  /**
+   * Whether the reads behind what waits to be published all succeeded, and if so whether the tenant has a site: what
+   * the quiet day (SI-02) may claim. A failed one leaves `waiting` empty, which is not „nothing waits“.
+   */
+  publishing: Read<boolean>;
 };
 
 export type TrashSoon = { count: number; soonest: string | null };
@@ -124,10 +130,16 @@ export async function loadPublishProof(client: SupabaseClient, tenantId: string)
   return summarizeReads(status, abandoned);
 }
 
-const draftsRead = (showWaiting: boolean) => (showWaiting ? WAITING_LIMIT : DRAFTS_SHOWN + 1);
+/**
+ * The times that are set, each beside its entry (§6.1), read only as far as „Á dagskrá“ is sure to list them
+ * all. A failed or capped read is a failure, and then nothing is held out of „Bíður þín“ for it: an entry is
+ * listed there needlessly rather than nowhere.
+ */
+const readSet = (client: SupabaseClient, tenantId: string): Promise<Read<{ entry_id: string; action: string }[]>> =>
+  allRows<{ entry_id: string; action: string }>(client.from('entry_schedule_list').select('entry_id, action', { count: 'exact' }).eq('tenant_id', tenantId).limit(LISTED - 1));
 
-/** What the page lists above „Virkni“, as read: the changed entries, the requests, and the unfinished drafts of the known types. */
-const readListed = (client: SupabaseClient, tenantId: string, known: readonly string[], showWaiting: boolean) =>
+/** What the page lists above „Virkni“, as read: the changed entries, the requests, the unfinished drafts of the known types, and which entries have a time set. */
+const readListed = (client: SupabaseClient, tenantId: string, known: readonly string[]) =>
   Promise.all([
     allRows<{ id: string }>(
       client.from('entry_list').select('id', { count: 'exact' }).eq('tenant_id', tenantId).eq('status', 'changed').order('updated_at', { ascending: false }).limit(MAX_ROWS),
@@ -146,24 +158,31 @@ const readListed = (client: SupabaseClient, tenantId: string, known: readonly st
             .is('archived_at', null)
             .in('type', [...known])
             .order('updated_at', { ascending: false })
-            // One more than is shown, which tells whether any is held back.
-            .limit(draftsRead(showWaiting)),
+            // More than are shown: those that wait or have a time set are taken out first.
+            .limit(WAITING_LIMIT),
         ),
+    readSet(client, tenantId),
   ]);
 
-/** Which entries those reads list: `listed` as waiting, `drafts` after them, and `ids`, both together. */
-function listedBy([changed, status, abandoned, found]: Awaited<ReturnType<typeof readListed>>, showWaiting: boolean) {
+/**
+ * Which entries those reads list: `listed` as waiting, `drafts` after them, and `ids`, both together. An
+ * entry with a time set for its publication waits for nobody and is locked meanwhile, so neither lists it:
+ * „Á dagskrá“ does. One whose latest request went wrong is listed all the same. The band still counts it
+ * (`changedIds`), for its change is not yet on the site.
+ */
+function listedBy([changed, status, abandoned, found, set]: Awaited<ReturnType<typeof readListed>>, showWaiting: boolean) {
   const summary = summarizeReads(status, abandoned);
   const changedIds = mapRead(changed, (rows) => rows.map((row) => row.id));
-  const waiting = changedIds.ok && summary.ok ? waitingIds(changedIds.value, summary.value) : [];
+  const setIds = new Set(set.ok ? set.value.filter((row) => row.action === 'publish').map((row) => row.entry_id) : []);
+  const waiting = changedIds.ok && summary.ok ? waitingIds(changedIds.value.filter((id) => !setIds.has(id)), summary.value) : [];
   const showingWaiting = showWaiting && waiting.length > WAITING_SHOWN;
   const listed = waiting.slice(0, showingWaiting ? WAITING_LIMIT : WAITING_SHOWN);
   // A draft that already waits (a refused or unconfirmed first publish) is listed once, as waiting.
   const waitingSet = new Set(waiting);
-  const unlisted = mapRead(found, (rows) => rows.filter((row) => !waitingSet.has(row.id)));
+  const unlisted = mapRead(found, (rows) => rows.filter((row) => !waitingSet.has(row.id) && !setIds.has(row.id)));
   const drafts = mapRead(unlisted, (rows) => (showWaiting ? rows : rows.slice(0, DRAFTS_SHOWN)));
   // Held back: more than are shown, or a read that was full and lost some of it to what waits.
-  const draftsHeld = unlisted.ok && found.ok && (unlisted.value.length > DRAFTS_SHOWN || (found.value.length === draftsRead(showWaiting) && unlisted.value.length < found.value.length));
+  const draftsHeld = unlisted.ok && found.ok && (unlisted.value.length > DRAFTS_SHOWN || (found.value.length === WAITING_LIMIT && unlisted.value.length < found.value.length));
   return { summary, changedIds, waiting, showingWaiting, listed, drafts, draftsHeld, ids: new Set([...listed, ...(drafts.ok ? drafts.value.map((row) => row.id) : [])]) };
 }
 
@@ -196,7 +215,7 @@ export function thumbsOf(types: ReadonlyMap<string, string>, refs: Read<MediaRef
  * own into a result the page can show. No read selects `data` or a column it does not use.
  *
  * First round: the band (site, changed ids, status, abandoned), the newest activity
- * (`api.tenant_activity`), the unfinished drafts, and what the trash deletes soon.
+ * (`api.tenant_activity`), the unfinished drafts, the entries with a time set, and what the trash deletes soon.
  * Second round, only when needed: the published counts at "nothing proven, n = 0", the waiting
  * entries by id, one read of the pictures of every entry the page shows with one (`mediaPathOf`
  * gives a type's `preview.media` reference path), and which of the files „Virkni“ names are in the library.
@@ -235,7 +254,7 @@ export async function loadTenantOverview(
         return { ok: true, value: row ? { url: usableSiteUrl(row.base_url) } : null };
       },
     ),
-    readListed(client, tenantId, known, showWaiting),
+    readListed(client, tenantId, known),
     readActivity(client, source, null),
     // The warning: how many entries are deleted for good within TRASH_WARNING_DAYS, and the soonest.
     settle<TrashSoon>(
@@ -280,7 +299,11 @@ export async function loadTenantOverview(
   // Pictures are for the types of the module's own lists and pages.
   const thumbs = thumbsOf(types, refs, (type) => (known.includes(type) ? mediaPathOf(type) : null));
 
+  // The first of the reads that failed, else whether there is a site.
+  const failed = [site, changedIds, summary, published, currentlyPublished].find((read) => read !== null && !read.ok);
+
   return {
+    publishing: failed && !failed.ok ? failed : { ok: true, value: site.ok && site.value !== null },
     band: deriveBand({ ...bandReads, published, currentlyPublished }),
     waiting: waitingSorted,
     waitingTotal: waiting.length,
@@ -304,7 +327,7 @@ export async function loadOlderActivity(
 ): Promise<Read<ActivityFacts>> {
   const known = knownTypes(structure);
   const source = { tenantId, types: known };
-  const [reads, first] = await Promise.all([readListed(client, tenantId, known, showWaiting), readActivity(client, source, before)]);
+  const [reads, first] = await Promise.all([readListed(client, tenantId, known), readActivity(client, source, before)]);
   const page = await pageOf(client, source, first, listedBy(reads, showWaiting).ids);
   if (!page.ok) return page;
   const { groups } = page.value;

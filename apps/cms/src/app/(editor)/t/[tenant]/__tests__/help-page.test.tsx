@@ -24,6 +24,11 @@ vi.mock('@/lib/supabase/server', () => ({
       rpc.calls.push(args);
       return rpc.answer;
     },
+    // Whether the tenant has a site that previews: only asked where the switch `shared_preview` is on.
+    from: () => {
+      const chain = { select: () => chain, eq: () => chain, not: () => chain, limit: async () => ({ data: [{ id: 'site' }], error: null }) };
+      return chain;
+    },
   })),
 }));
 
@@ -74,10 +79,13 @@ describe('the help page', () => {
     expect(none).toContain('<section id="publishing"');
   });
 
-  it('asks once for each of the two switches a line depends on, and words those lines by the answers', async () => {
+  it('asks once for each of the switches a line depends on, and words those lines by the answers', async () => {
     expect(await render('dld')).toContain(t.library.detail.liveSoon);
-    expect(rpc.calls).toEqual(['shared_releases', 'scheduled_withdrawal'].map((p_feature) => ['feature_enabled', { p_feature, p_tenant_id: 'id-dld' }]));
+    expect(rpc.calls).toEqual(['shared_releases', 'scheduled_withdrawal', 'scheduled_publishing', 'link_check', 'shared_preview'].map((p_feature) => ['feature_enabled', { p_feature, p_tenant_id: 'id-dld' }]));
     expect(await render('dld')).toContain('Ef færslan á að fara síðar');
+    expect(await render('dld')).toContain('Ef færslan á að birtast síðar');
+    expect(await render('dld')).toContain(t.links.lede);
+    expect(await render('dld')).toContain(t.sharedPreview.menu);
     rpc.answer = { data: false, error: null };
     expect(await render('dld')).toContain(t.library.detail.nextPublish);
     // A read that fails is "off": the page never says that a change reaches the site by itself unless it is known to.
@@ -86,5 +94,8 @@ describe('the help page', () => {
     expect(failed).toContain(t.library.detail.nextPublish);
     expect(failed).not.toContain(t.library.detail.liveSoon);
     expect(failed).not.toContain('Ef færslan á að fara síðar');
+    expect(failed).not.toContain('Ef færslan á að birtast síðar');
+    expect(failed).not.toContain(t.links.lede);
+    expect(failed).not.toContain(t.sharedPreview.menu);
   });
 });
