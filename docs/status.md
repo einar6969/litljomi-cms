@@ -104,6 +104,7 @@ Reasoned from the code unless it says otherwise.
 | — | P3 | **When more than eight publishes are on their way or refused, the overview shows any eight of them.** The read of the requests has no order, so one that was refused a moment ago can stand behind „Sýna allar“. Seen on 2026-12-29 on a test database with many refused publishes; whether a client has had so many waiting was not looked at. An order, newest first, would settle it | — |
 | — | P3 | **A false „Annar notandi breytti færslunni“ in rare orders around a reload,** when a save landed unheard and the form no longer has the exact text that was sent (architecture §5.5, "After a reload", lists them). The conflict asks before anything is replaced, and nothing is lost. The common case, a page showing the text from before the last words, was fixed on 2026-12-29 | — |
 | — | P3 | **The entry list is 2 to 6 px wider than its place on Linux,** at 989, 990 and 1024 px, with a picture, a contextual column and the longest status in one row, which no type in the demo module has. Text is a little wider there than on a Mac. Not looked at on Windows. Found on 2026-12-29 by `list-widths.spec.ts` in all three finished runs of the browser trial on GitHub | — |
+| — | P3 | **A damaged PNG can pass the check before publishing** and show up empty on the site. Older than [295](https://github.com/einar6969/litljomi-cms/pull/295), whose work noted it on 2026-12-30 and left it as it was. Not looked at further |
 
 ### Acknowledged limitations
 
