@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_MARK_MAX_BYTES, defineModule, defineType, ENTRY_ICONS, entryViews, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
+import { BRAND_MARK_MAX_BYTES, defineModule, defineType, ENTRY_ICONS, entryViews, hasOwnPage, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
 
 describe('newsType', () => {
   it('has the library shape', () => {
@@ -244,6 +244,32 @@ describe('defineModule: site.ordered (decision 107)', () => {
     expect(() => defineModule(m('title', { card: ordered }))).toThrow('site: type "card" declares ordered pages but is not ordered by hand');
     expect(() => defineModule(m('manual', { other: ordered }))).toThrow('site: type "other" declares ordered pages');
     expect(() => defineModule(m('title', { card: { checks: () => [] } }))).not.toThrow();
+  });
+});
+
+describe('defineModule: site.ownPage', () => {
+  const m = (site: ModuleManifest['site'], singleton = true): ModuleManifest => ({
+    tenant: 't',
+    locale: 'is',
+    branding: { name: 'T' },
+    types: [defineType({ name: 'home', version: 1, label: 'Home', fields: { title: text({ label: 'Title' }) }, preview: { title: 'title' }, orderBy: 'title' })],
+    structure: [{ type: 'home', label: 'Home', ...(singleton && { singleton }) }],
+    site,
+  });
+  const checks = () => [];
+
+  it('accepts it on a single page', () => {
+    expect(() => defineModule(m({ home: { ownPage: true, checks } }))).not.toThrow();
+  });
+
+  it('is what says that an entry without a path has a page of its own', () => {
+    expect([{ checks }, { ownPage: true as const, checks }, { path: () => '/a', checks }].map(hasOwnPage)).toEqual([false, true, true]);
+  });
+
+  it('refuses it on a type with many entries, on one the module does not list, and beside a path', () => {
+    expect(() => defineModule(m({ home: { ownPage: true, checks } }, false))).toThrow('site: type "home" is said to be a page itself but is not a single page');
+    expect(() => defineModule(m({ other: { ownPage: true, checks } }))).toThrow('site: type "other" is said to be a page itself');
+    expect(() => defineModule(m({ home: { ownPage: true, path: () => '/', checks } }))).toThrow('site: type "home" has a path');
   });
 });
 

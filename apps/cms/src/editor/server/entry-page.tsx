@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest, type StructureIntro } from '@litljomi/cms-schema';
+import { hasOwnPage, imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest, type StructureIntro } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -127,12 +127,13 @@ export const namesOf = (read: Promise<People>): Promise<Names> =>
 
 /**
  * „Svona birtist færslan“ (ST-01), offered where the site shows entries of the type and the switch `share_card` is
- * on; null otherwise. `ownPage`: the module gives an entry of the type a page of its own (`path`, architecture §3.2).
+ * on; null otherwise. `ownPage`: the entry has a page of its own (its `path`) or is one, as a home page is (the
+ * module's `ownPage`; architecture §3.2).
  */
 const cardOffered = async (client: EditorProps['client'], tenant: EditorProps['tenant'], type: EditorProps['type']): Promise<{ ownPage: boolean } | null> => {
   const { site } = getModule(tenant.slug)!;
   if (!Object.hasOwn(site, type.name) || !(await featureEnabled(client, 'share_card', tenant.id))) return null;
-  return { ownPage: site[type.name]!.path !== undefined };
+  return { ownPage: hasOwnPage(site[type.name]!) };
 };
 
 /**
