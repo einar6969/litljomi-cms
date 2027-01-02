@@ -89,7 +89,7 @@ async function withDrawings<F extends ListedFile>(client: SupabaseClient, tenant
     if (error) throw new Error(`asset_list: ${error.code}`);
     for (const row of (data ?? []) as { id: string; original_path: string }[]) paths.set(row.id, row.original_path);
   }
-  return files.map((f) => (paths.has(f.id) ? { ...f, thumb_path: paths.get(f.id)! } : f));
+  return files.map((f) => (isSvgMime(f.mime) && paths.has(f.id) ? { ...f, thumb_path: paths.get(f.id)! } : f));
 }
 
 /**

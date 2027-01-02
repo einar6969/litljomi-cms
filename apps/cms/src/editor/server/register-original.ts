@@ -51,13 +51,8 @@ export async function registerOriginal(client: SupabaseClient, tenant: MyTenant,
     recordFriction(client, 'upload_rejected', code === 'size' || code === 'svg-size' ? 'size' : 'type');
     return { ok: false, code };
   };
-  // A PDF only where the tenant's module takes documents (LB-32): enforced here, whatever the
-  // browser offered. The database and the bucket allow PDFs for every tenant.
-  const svg = isSvgPath(file.filename);
-  const pdf = !svg && looksLikePdf(bytes);
-  if (pdf && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return refuse('type');
-  const kept: { copy?: Uint8Array } = {};
-  if (svg) {
+  // An SVG by its name, whatever it holds: what the reader doesn't take goes, and nothing else looks at it.
+  if (isSvgPath(file.filename)) {
     const read = supportsSvg(getModule(tenant.slug) ?? { types: [] }) ? inspectSvg(bytes) : null;
     if (!read?.ok) {
       await discard();
@@ -65,8 +60,14 @@ export async function registerOriginal(client: SupabaseClient, tenant: MyTenant,
     }
     return record(client, tenant, file, { ...read, defaultAlt: null, pages: null, hasText: null });
   }
+  // A PDF only where the tenant's module takes documents (LB-32): enforced here, whatever the
+  // browser offered. The database and the bucket allow PDFs for every tenant.
+  const pdf = looksLikePdf(bytes);
+  if (pdf && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return refuse('type');
+  const kept: { copy?: Uint8Array } = {};
   const image = pdf ? await inspectPdf(bytes, kept) : await inspectImage(bytes);
   if (!image.ok) {
+    // Of no kind the library has, by its first bytes: markup under another name, perhaps.
     if (!pdf && typeOf(bytes) === null) await discard();
     return refuse(image.reason);
   }

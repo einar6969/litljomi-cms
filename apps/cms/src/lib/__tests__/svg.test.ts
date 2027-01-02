@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MAX_ATTRIBUTES, MAX_DEPTH, MAX_ELEMENTS, MAX_PATH_LENGTH, MAX_SIDE, MAX_SVG_BYTES, MAX_VALUE_LENGTH, publicSvg, readSvg, writeSvg, type SvgReason } from '../svg';
 
-// The rule these hold: docs/plans/svg-files.md. Every drawing here is made for the tests.
+// The rule these hold is at the top of ../svg.ts. Every drawing here is made for the tests.
 
 const NS = 'http://www.w3.org/2000/svg';
 const bytes = (text: string) => new TextEncoder().encode(text);

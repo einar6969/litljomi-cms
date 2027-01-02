@@ -1315,8 +1315,15 @@
     object-fit: contain;
   }
 
+  /* Small ones in a wide row, whose width the padding above is a share of. */
+  :is(.picker-chosen, .sev-list li) > img[src*='.svg?'] {
+    padding: 4px;
+  }
+
   .svg-preview {
     display: flex;
+    /* In a panel's column it would give up its height to what is under it. */
+    flex: none;
     align-items: center;
     justify-content: center;
     width: 100%;
@@ -1330,7 +1337,7 @@
     height: 160px;
   }
 
-  .lib-preview .svg-preview img,
+  .lib-panel .svg-preview img,
   .imgp .svg-preview img {
     height: 220px;
   }

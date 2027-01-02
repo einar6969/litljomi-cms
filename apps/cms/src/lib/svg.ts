@@ -5,7 +5,12 @@
 //
 // The upload, the worker and the import command read a file with this one piece of code. It imports nothing
 // (a test holds that), takes time and memory linear in the file's size, and knows no more of XML than the
-// subset needs. The rule in words, and what must always hold: docs/plans/svg-files.md.
+// subset needs. What must always hold:
+//
+//   1. no original the CMS registers and no public copy holds an element, attribute or value outside the lists;
+//   2. a file is taken whole or refused whole;
+//   3. the public copy of an accepted file, read again, is accepted and is the same picture;
+//   4. what isn't positively recognised refuses.
 
 export const SVG_MIME = 'image/svg+xml';
 
