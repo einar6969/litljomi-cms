@@ -193,19 +193,141 @@ describe('pasting', () => {
     ['too many columns', [Array.from({ length: RICH_TEXT_TABLE_MAX_COLUMNS + 1 }, () => 'x')]],
     ['too many rows', Array.from({ length: RICH_TEXT_TABLE_MAX_ROWS + 1 }, () => ['x'])],
   ])('a table with %s is refused whole, with words', (_name, rows) => {
-    const onRefused = vi.fn();
-    const editor = open({ ...ALL, onRefused }, '<p>a</p>');
+    const onSays = vi.fn();
+    const editor = open({ ...ALL, onSays }, '<p>a</p>');
     editor.view.pasteHTML(html(rows));
-    expect(onRefused).toHaveBeenCalledWith('tooLarge');
+    expect(onSays).toHaveBeenCalledWith('tooLarge');
     expect(saved(editor).map(textOf)).toEqual(['a']);
   });
   it('so is one that would make the table it is pasted into too large', () => {
-    const onRefused = vi.fn();
-    const editor = open({ ...ALL, onRefused }, html([Array.from({ length: RICH_TEXT_TABLE_MAX_COLUMNS }, (_, i) => String(i))]));
+    const onSays = vi.fn();
+    const editor = open({ ...ALL, onSays }, html([Array.from({ length: RICH_TEXT_TABLE_MAX_COLUMNS }, (_, i) => String(i))]));
     caretIn(editor, 11);
     editor.view.pasteHTML(html([['x', 'y']]));
-    expect(onRefused).toHaveBeenCalledWith('tooLarge');
+    expect(onSays).toHaveBeenCalledWith('tooLarge');
     expect(cells(saved(editor)[0])[0]!.at(-1)).toBe('11');
+  });
+});
+
+/** Selects the cells from the nth to the mth. */
+const selectCells = (editor: Editor, n: number, m: number) => {
+  const at: number[] = [];
+  editor.state.doc.descendants((node, pos) => void (node.type.name === 'tableCell' && at.push(pos)));
+  editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, at[n]!, at[m]!)));
+};
+const grid = (rows: number, columns: number) => Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_cell, c) => String(r * columns + c + 1)));
+
+describe('copied cells into selected cells', () => {
+  it('go in whole from the top left, whatever the selection’s size, and the table grows', () => {
+    const onSays = vi.fn();
+    const editor = open({ ...ALL, onSays }, html([['', ''], ['', '']]));
+    selectCells(editor, 3, 2);
+    editor.view.pasteHTML(html(grid(3, 3)));
+    expect(cells(saved(editor)[0])).toEqual([['', '', ''], ['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']]);
+    expect(onSays).not.toHaveBeenCalled();
+  });
+  it('words of cells that were not selected are said to have given way', () => {
+    const onSays = vi.fn();
+    const editor = open({ ...ALL, onSays }, html([['a', 'b'], ['c', 'd']]));
+    selectCells(editor, 0, 0);
+    editor.view.pasteHTML(html([['1', '2']]));
+    expect(cells(saved(editor)[0])).toEqual([['1', '2'], ['c', 'd']]);
+    expect(onSays.mock.calls).toEqual([['replaced']]);
+  });
+  it('over the bounds nothing is put in, and it is said', () => {
+    const onSays = vi.fn();
+    const editor = open({ ...ALL, onSays }, html([['a', 'b']]));
+    selectCells(editor, 0, 1);
+    editor.view.pasteHTML(html(grid(100, 1).concat([['x']])));
+    expect(onSays.mock.calls).toEqual([['tooLarge']]);
+    expect(cells(saved(editor)[0])).toEqual([['a', 'b']]);
+  });
+});
+
+describe('a drop on a cell', () => {
+  const two = [['a', 'b'], ['c', 'd']];
+  const drop = (editor: Editor, n: number, content: string, move = false) => {
+    let at = 0;
+    let seen = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell' && ++seen === n) at = pos + 1;
+    });
+    const spy = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: at, inside: -1 });
+    const event = new MouseEvent('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/html'], files: [], getData: (type: string) => (type === 'text/html' ? content : '') } });
+    if (move) editor.view.dragging = { slice: editor.state.selection.content(), move: true } as never;
+    editor.view.dom.dispatchEvent(event);
+    spy.mockRestore();
+  };
+  it.each([
+    ['a list', '<ul><li>one</li><li>two</li></ul>', 'one twoa'],
+    ['a quote', '<blockquote><p>one</p><p>two</p></blockquote>', 'one twoa'],
+    ['a paragraph with a line break', '<p>one<br>two</p>', 'one twoa'],
+    ['two paragraphs', '<p>one</p><p>two</p>', 'one twoa'],
+  ])('%s is one line in it, and the table is whole', (_name, content, first) => {
+    const editor = open(ALL, html(two));
+    drop(editor, 0, content);
+    expect(saved(editor).filter((b) => b.type !== 'paragraph')).toHaveLength(1);
+    expect(cells(saved(editor)[0])).toEqual([[first, 'b'], ['c', 'd']]);
+  });
+  it('cells go in as pasted ones do', () => {
+    const onSays = vi.fn();
+    const editor = open({ ...ALL, onSays }, html([['a', 'b'], ['', '']]));
+    drop(editor, 2, html([['1', '2', '3']]));
+    expect(cells(saved(editor)[0])).toEqual([['a', 'b', ''], ['1', '2', '3']]);
+    expect(onSays).not.toHaveBeenCalled();
+  });
+  it('a list moved there from the same text leaves its place', () => {
+    const editor = open(ALL, `${html(two)}<ul><li>one</li><li>two</li></ul>`);
+    const { doc } = editor.state;
+    const list = doc.firstChild!.nodeSize;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, list + 3, doc.child(1).nodeSize + list - 3)));
+    drop(editor, 3, '', true);
+    expect(cells(saved(editor)[0])).toEqual([['a', 'b'], ['c', 'one twod']]);
+    expect(saved(editor).slice(1).map(textOf).join('')).toBe('');
+  });
+  it('moved cells leave theirs empty, and a selection that holds a part of a table does not move', () => {
+    const editor = open(ALL, `${html([['a', 'b'], ['', '']])}<p>x</p>`);
+    selectCells(editor, 0, 1);
+    drop(editor, 2, '', true);
+    expect(cells(saved(editor)[0])).toEqual([['', ''], ['a', 'b']]);
+    const before = JSON.stringify(saved(editor));
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, editor.state.doc.firstChild!.nodeSize - 4, editor.state.doc.firstChild!.nodeSize + 2)));
+    drop(editor, 0, '', true);
+    expect(JSON.stringify(saved(editor))).toBe(before);
+  });
+  it('a component goes beside the table', () => {
+    const source = open(ALL, { type: 'doc', content: [{ type: 'component', attrs: { name: 'map' } }, { type: 'paragraph' }] });
+    source.view.dispatch(source.state.tr.setSelection(NodeSelection.create(source.state.doc, 0)));
+    const editor = open(ALL, `${html(two)}<p></p>`);
+    drop(editor, 0, source.view.serializeForClipboard(source.state.selection.content()).dom.innerHTML);
+    expect(saved(editor).map((b) => b.type).filter((t) => t !== 'paragraph').sort()).toEqual(['component', 'table']);
+    expect(cells(saved(editor).find((b) => b.type === 'table'))).toEqual(two);
+  });
+});
+
+it('a table with a caption pasted into a cell, or blocks with one among them, go after the table, whole', () => {
+  const captioned = `<table><caption>Heiti</caption><tbody><tr><td>1</td><td>2</td></tr></tbody></table>`;
+  for (const content of [captioned, `<p>á undan</p>${html([['1', '2']])}`]) {
+    const editor = open(ALL, html([['a', 'b']]));
+    caretIn(editor, 0);
+    editor.view.pasteHTML(content);
+    expect(cells(saved(editor)[0])).toEqual([['a', 'b']]);
+    expect(saved(editor).filter((b) => b.type === 'table').map(cells)).toEqual([[['a', 'b']], [['1', '2']]]);
+  }
+});
+
+describe('several lines of code', () => {
+  it('pasted from a block of code are lines of inline code, and save', () => {
+    const editor = open({ code: true });
+    editor.view.pasteHTML('<pre><code>npm install\nnpm test</code></pre>');
+    const code = (text: string) => ({ type: 'text', text, marks: [{ type: 'code' }] });
+    expect(saved(editor)).toEqual([{ type: 'paragraph', content: [code('npm install'), { type: 'hardBreak' }, code('npm test')] }]);
+  });
+  it('„Kóði“ over words with a line break between them saves', () => {
+    const editor = open({ code: true }, '<p>a<br>b</p>');
+    editor.chain().selectAll().toggleMark('code').run();
+    expect(saved(editor)[0]!.content).toEqual([{ type: 'text', text: 'a', marks: [{ type: 'code' }] }, { type: 'hardBreak' }, { type: 'text', text: 'b', marks: [{ type: 'code' }] }]);
   });
 });
 
@@ -293,8 +415,8 @@ it('whatever is done in the editor, what it would save is in the format', { time
         }
       },
       insert: () => {
-        const done = insertBlocks(editor.state, Fragment.from(editor.schema.nodes.component!.create({ name: 'map' })));
-        if (done) editor.view.dispatch(done.tr);
+        const { tr } = editor.state;
+        if (insertBlocks(tr, Fragment.from(editor.schema.nodes.component!.create({ name: 'map' }))) !== null) editor.view.dispatch(tr);
       },
       undo: () => editor.commands.undo(),
       slice: () => editor.view.dispatch(editor.state.tr.replaceSelection(Slice.empty)),

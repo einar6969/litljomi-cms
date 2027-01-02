@@ -3,9 +3,9 @@ import Image from '@tiptap/extension-image';
 import Link, { type LinkOptions } from '@tiptap/extension-link';
 import { OrderedList } from '@tiptap/extension-list';
 import { isHistoryTransaction } from '@tiptap/pm/history';
-import { Fragment, Slice, type MarkType, type Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
+import { Fragment, Slice, type MarkType, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { addRowAfter, cellAround, CellSelection, goToNextCell, isInTable, selectedRect, tableEditing, __clipCells as clipCells, __insertCells as insertCells } from '@tiptap/pm/tables';
+import { addRowAfter, cellAround, CellSelection, goToNextCell, isInTable, selectedRect, tableEditing, TableMap } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { find } from 'linkifyjs';
@@ -363,8 +363,8 @@ const HubImage = Image.extend({
 // Tiptap's table extension, whose cells hold any blocks and whose headings are cells of another kind.
 // Here a cell is one line of text, and the headings are two properties of the table.
 
-/** Why a paste or a drop was not taken whole: a table that would be over the bounds, or something a cell can't hold. */
-export type Refused = 'tooLarge' | 'notInCell';
+/** What a paste or a drop has to say: a table that would be over the bounds was not put in, or words that stood in a table's cells gave way to copied ones. */
+export type PasteSays = 'tooLarge' | 'replaced';
 
 export type RichTextEditorOptions = {
   /** The field's `code` option. */
@@ -373,8 +373,8 @@ export type RichTextEditorOptions = {
   tables?: boolean;
   /** The names of the field's `components`. */
   components?: readonly string[];
-  /** Called when something pasted was left out, so that the field can say so. */
-  onRefused?: (why: Refused) => void;
+  /** Called when a paste or a drop left something out or replaced something, so that the field can say so. */
+  onSays?: (what: PasteSays) => void;
 };
 
 // ---- Inline code ----------------------------------------------------------------------------------
@@ -428,12 +428,13 @@ const TOP_BLOCK = 'topBlock';
 const HubDocument = Node.create({ name: 'doc', topNode: true, content: `(block | ${TOP_BLOCK})+` });
 
 /**
- * Puts whole blocks in at the selection: in place of an empty paragraph, between the two halves of one
- * that is divided, or after the whole list, quote or table that the caret is in, which can't hold them.
- * Null when the document can't take them.
+ * Puts whole blocks in at the transaction's selection: in place of an empty paragraph, between the two
+ * halves of one that is divided, or after the whole list, quote or table that the caret is in, which
+ * can't hold them. Where they begin, or null when the document can't take them (the transaction is then
+ * of no use).
  */
-export function insertBlocks(state: EditorState, blocks: Fragment): { tr: Transaction; at: number } | null {
-  const { tr, selection } = state;
+export function insertBlocks(tr: Transaction, blocks: Fragment): number | null {
+  const { selection } = tr;
   // After a selected block (an image, a component) or the table the caret is in; words that are selected are replaced.
   const $beside = selection instanceof NodeSelection ? selection.$to : cellAround(selection.$from);
   if (!$beside && !selection.empty) tr.deleteSelection();
@@ -446,7 +447,8 @@ export function insertBlocks(state: EditorState, blocks: Fragment): { tr: Transa
     const index = $from.index(0);
     if (!tr.doc.canReplace(index, index + 1, blocks)) return null;
     at = $from.before(1);
-    return { tr: tr.replaceWith(at, $from.after(1), blocks), at };
+    tr.replaceWith(at, $from.after(1), blocks);
+    return at;
   } else if ($from.parentOffset === 0) at = $from.before(1);
   else if ($from.parentOffset === $from.parent.content.size) at = $from.after(1);
   else {
@@ -455,7 +457,8 @@ export function insertBlocks(state: EditorState, blocks: Fragment): { tr: Transa
   }
   const index = tr.doc.resolve(at).index(0);
   if (!tr.doc.canReplace(index, index, blocks)) return null;
-  return { tr: tr.insert(at, blocks), at };
+  tr.insert(at, blocks);
+  return at;
 }
 
 const holds = (fragment: Fragment, names: readonly string[]): boolean => {
@@ -480,14 +483,14 @@ const overBounds = (table: ProseMirrorNode): boolean => {
 };
 
 /** A slice as one line of text: its words with their marks, a space where a block or a line ended. */
-function asLine(slice: Slice, state: EditorState): Fragment {
+function asLine(slice: Slice, schema: Schema): Fragment {
   const nodes: ProseMirrorNode[] = [];
   let gap = false;
   slice.content.descendants((node) => {
     if (node.isText) {
       const words = node.text!.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ');
-      if (gap && nodes.length > 0) nodes.push(state.schema.text(' '));
-      nodes.push(state.schema.text(words, node.marks));
+      if (gap && nodes.length > 0) nodes.push(schema.text(' '));
+      nodes.push(schema.text(words, node.marks));
       gap = false;
     } else if (!node.isInline || node.type.name === 'hardBreak') gap = true;
     return true;
@@ -542,76 +545,136 @@ function wholeCells(slice: Slice, schema: Schema): Cells | null {
 /** A change made by a paste says so, as ProseMirror's own does: the paste rules (an address becomes a link) go by it. */
 const asPaste = (tr: Transaction): Transaction => tr.scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste');
 
-const BEYOND_CELL = ['image', 'component'];
+/** What is no words, and so never becomes a line in a cell. */
+const BEYOND_LINE = ['image', 'component', 'table'];
+
+const captionOfCopied = (slice: Slice): string => (slice.content.childCount === 1 && isTable(slice.content.firstChild!) ? (slice.content.firstChild!.attrs.caption as string) : '');
 
 /**
- * A paste where a table is on the clipboard or under the caret; anything else is ProseMirror's own.
- * In a cell: copied cells go into the cells from there on, and anything else becomes one line.
- * Elsewhere: copied cells become a table of their own, and blocks with a table or a component among
- * them go in whole, after the list or quote the caret is in. Nothing is cut: a table that would be
- * over the bounds is not put in, and `refused` says so.
+ * Puts copied cells into a table, from the cell at `$cell` on: the table grows for them, within its
+ * bounds, and what stood in the cells they come to gives way, as in a spreadsheet. Cells that were
+ * selected are meant to; words in any other are said to have been replaced. Over the bounds nothing is
+ * put in, and that is said.
  */
-function handlePaste(view: EditorView, slice: Slice, refused: (why: Refused) => void): boolean {
-  const { state } = view;
-  const { schema, selection } = state;
+function putCells(tr: Transaction, $cell: ResolvedPos, cells: Cells, says: (what: PasteSays) => void): boolean {
+  const { selection } = tr;
+  const table = $cell.node(-1);
+  const at = $cell.before(-1);
+  const selected = (row: number, column: number): boolean => {
+    if (!(selection instanceof CellSelection)) return false;
+    const [a, b] = [selection.$anchorCell, selection.$headCell];
+    const between = (n: number, x: number, y: number) => n >= Math.min(x, y) && n <= Math.max(x, y);
+    return between(row, a.index(-1), b.index(-1)) && between(column, a.index(), b.index());
+  };
+  const [top, left] = selection instanceof CellSelection ? [Math.min(selection.$anchorCell.index(-1), selection.$headCell.index(-1)), Math.min(selection.$anchorCell.index(), selection.$headCell.index())] : [$cell.index(-1), $cell.index()];
+  const height = Math.max(table.childCount, top + cells.height);
+  const width = Math.max(table.firstChild!.childCount, left + cells.width);
+  if (height > RICH_TEXT_TABLE_MAX_ROWS || width > RICH_TEXT_TABLE_MAX_COLUMNS) {
+    says('tooLarge');
+    return false;
+  }
+  const { tableRow, tableCell } = tr.doc.type.schema.nodes;
+  let replaced = false;
+  const rows = Array.from({ length: height }, (_, r) =>
+    tableRow!.create(
+      null,
+      Array.from({ length: width }, (_cell, c) => {
+        const stood = table.maybeChild(r)?.maybeChild(c);
+        const comes = cells.rows[r - top]?.maybeChild(c - left);
+        if (!comes) return stood ?? tableCell!.create();
+        replaced ||= stood != null && stood.content.size > 0 && !selected(r, c);
+        return comes;
+      }),
+    ),
+  );
+  const grown = table.copy(Fragment.from(rows));
+  tr.replaceWith(at, at + table.nodeSize, grown);
+  const map = TableMap.get(grown);
+  tr.setSelection(CellSelection.create(tr.doc, at + 1 + map.positionAt(top, left, grown), at + 1 + map.positionAt(top + cells.height - 1, left + cells.width - 1, grown)));
+  if (replaced) says('replaced');
+  return true;
+}
+
+/**
+ * Puts what was pasted or dropped in at the transaction's selection, where a table or a component is
+ * part of it or a table is where it goes. One rule for both:
+ * - in a cell, copied cells go into the cells from there on, and words become one line of text;
+ * - anything a line can't hold (an image, a component, a table among other blocks or with a caption)
+ *   goes in whole, after the table, list or quote the caret is in;
+ * - elsewhere, copied cells become a table of their own.
+ * Nothing is cut, and no table is divided. 'ordinary': it is none of these, and ProseMirror's own to
+ * do. 'nothing': it was not put in, and `says` has said why.
+ */
+function put(tr: Transaction, slice: Slice, says: (what: PasteSays) => void): 'done' | 'nothing' | 'ordinary' {
+  const { schema } = tr.doc.type;
   const cells = schema.nodes.table ? wholeCells(slice, schema) : null;
-  if (schema.nodes.table && isInTable(state)) {
-    if (cells === null) {
-      if (holds(slice.content, BEYOND_CELL)) refused('notInCell');
-      const line = asLine(slice, state);
-      if (line.size > 0) view.dispatch(asPaste(state.tr.replaceSelection(new Slice(line, 0, 0))));
-      return true;
+  // A table that is alone and no whole cells is the words of one cell.
+  const wordsOfCell = cells === null && slice.content.childCount === 1 && isTable(slice.content.firstChild!);
+  const $cell = tr.selection instanceof CellSelection ? tr.selection.$anchorCell : cellAround(tr.selection.$from);
+  const captioned = cells !== null && captionOfCopied(slice) !== '';
+  if ($cell && !captioned) {
+    // One cell at a caret is its words; into selected cells it is a cell.
+    if (cells !== null && (cells.width * cells.height > 1 || tr.selection instanceof CellSelection)) return putCells(tr, $cell, cells, says) ? 'done' : 'nothing';
+    if (cells !== null || wordsOfCell || !holds(slice.content, BEYOND_LINE)) {
+      const line = asLine(slice, schema);
+      if (line.size > 0) tr.replaceSelection(new Slice(line, 0, 0));
+      return 'done';
     }
-    const rect = selectedRect(state);
-    // Into selected cells, they are repeated or clipped to those, as a spreadsheet does.
-    if (!(selection instanceof CellSelection) && (rect.top + cells.height > RICH_TEXT_TABLE_MAX_ROWS || rect.left + cells.width > RICH_TEXT_TABLE_MAX_COLUMNS)) {
-      refused('tooLarge');
-      return true;
-    }
-    const fitted = selection instanceof CellSelection ? clipCells(cells, rect.right - rect.left, rect.bottom - rect.top) : cells;
-    insertCells(state, (tr) => view.dispatch(asPaste(tr)), rect.tableStart, rect, fitted);
-    return true;
   }
   let blocks: Fragment;
-  // A table that is alone and no whole cells is the words of one cell: they go in as words do.
   if (cells !== null) {
     const copied = slice.content.firstChild!;
-    const rows = cells.rows.map((row) => schema.nodes.tableRow!.create(null, row));
-    blocks = Fragment.from(schema.nodes.table!.create(isTable(copied) ? copied.attrs : null, rows));
-  } else if (holds(slice.content, ['table', 'component']) && !(slice.content.childCount === 1 && isTable(slice.content.firstChild!))) blocks = completed(slice.content);
-  else return false;
+    blocks = Fragment.from(schema.nodes.table!.create(isTable(copied) ? copied.attrs : null, cells.rows.map((row) => schema.nodes.tableRow!.create(null, row))));
+  } else if (!wordsOfCell && ($cell || holds(slice.content, ['table', 'component']))) blocks = completed(slice.content);
+  else return 'ordinary';
   let tooLarge = false;
   blocks.forEach((node) => {
     tooLarge ||= isTable(node) && overBounds(node);
   });
   if (tooLarge) {
-    refused('tooLarge');
-    return true;
+    says('tooLarge');
+    return 'nothing';
   }
-  const done = insertBlocks(state, blocks);
-  if (done === null) return false;
-  const { tr, at } = done;
+  const at = insertBlocks(tr, blocks);
+  if (at === null) return 'ordinary';
   const only = blocks.childCount === 1 ? blocks.firstChild! : null;
   tr.setSelection(only?.type.name === 'component' ? NodeSelection.create(tr.doc, at) : Selection.near(tr.doc.resolve(at + blocks.size), -1));
-  view.dispatch(asPaste(tr));
-  return true;
+  return 'done';
 }
 
-/** Several blocks dropped on a cell become one line there, as in a paste; they would divide the table otherwise. */
-function handleDrop(view: EditorView, event: DragEvent, slice: Slice, moved: boolean, refused: (why: Refused) => void): boolean {
-  const found = view.posAtCoords({ left: event.clientX, top: event.clientY });
-  if (!found || slice.content.childCount < 2 || cellAround(view.state.doc.resolve(found.pos)) === null) return false;
-  if (holds(slice.content, BEYOND_CELL)) {
-    refused('notInCell');
-    return true;
-  }
+function handlePaste(view: EditorView, slice: Slice, says: (what: PasteSays) => void): boolean {
   const { tr } = view.state;
-  if (moved) tr.deleteSelection();
-  const at = tr.mapping.map(found.pos);
-  if (cellAround(tr.doc.resolve(at)) === null) return false;
-  tr.replaceRange(at, at, new Slice(asLine(slice, view.state), 0, 0));
-  view.dispatch(tr.setMeta('uiEvent', 'drop'));
-  return true;
+  const result = put(tr, slice, says);
+  if (result === 'done') view.dispatch(asPaste(tr));
+  return result !== 'ordinary';
+}
+
+const isInsideTable = ($pos: ResolvedPos): boolean => $pos.depth > 0 && isTable($pos.node(1));
+
+/** A drop goes by the paste's rule, at the place it was dropped on. */
+function handleDrop(view: EditorView, event: DragEvent, slice: Slice, moved: boolean, says: (what: PasteSays) => void): boolean {
+  const found = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  if (!found) return false;
+  const { state } = view;
+  const { selection, tr } = state;
+  // One image or component goes beside the block, or the table, it was dropped on: ProseMirror's own way.
+  if (slice.content.childCount === 1 && slice.content.firstChild!.isAtom) return false;
+  if (!isInsideTable(state.doc.resolve(found.pos)) && !holds(slice.content, ['table', 'component', 'tableCell'])) return false;
+  if (moved) {
+    // Dropped on itself, or with a part of a table in it: that would divide the table, so nothing moves.
+    const [from, to] = [cellAround(selection.$from), cellAround(selection.$to)];
+    if (selection.ranges.some(({ $from, $to }) => found.pos >= $from.pos && found.pos <= $to.pos) || from?.before(1) !== to?.before(1)) return true;
+    // A whole table that is moved leaves nothing behind; cells of one leave it with those empty.
+    if (selection instanceof CellSelection && selection.isRowSelection() && selection.isColSelection()) tr.delete(selection.$anchorCell.before(-1), selection.$anchorCell.after(-1));
+    else tr.deleteSelection();
+  }
+  tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(found.pos))));
+  const result = put(tr, slice, says);
+  if (result === 'done') {
+    view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'drop'));
+    view.focus();
+  }
+  return result !== 'ordinary';
 }
 
 /** The selection as whole cells, when it is words that reach from one cell into another of the same table. */
@@ -796,7 +859,7 @@ const HubComponent = Node.create<{ names: readonly string[] }>({
 // ---- Together -------------------------------------------------------------------------------------
 
 /** The paste and the drop of blocks that stand only in the document itself. */
-const topBlockPaste = (onRefused: (why: Refused) => void) =>
+const topBlockPaste = (onSays: (what: PasteSays) => void) =>
   Extension.create({
     name: 'topBlockPaste',
     priority: 300,
@@ -805,8 +868,8 @@ const topBlockPaste = (onRefused: (why: Refused) => void) =>
         new Plugin({
           key: new PluginKey('hubTopBlocks'),
           props: {
-            handlePaste: (view, _event, slice) => handlePaste(view, slice, onRefused),
-            handleDrop: (view, event, slice, moved) => this.editor.schema.nodes.table !== undefined && handleDrop(view, event, slice, moved, onRefused),
+            handlePaste: (view, _event, slice) => handlePaste(view, slice, onSays),
+            handleDrop: (view, event, slice, moved) => handleDrop(view, event, slice, moved, onSays),
           },
         }),
       ];
@@ -814,13 +877,13 @@ const topBlockPaste = (onRefused: (why: Refused) => void) =>
   });
 
 /** The extensions of the options that are on, and whether the document is one that holds top-level blocks. */
-export function extrasFor({ code = false, tables = false, components = [], onRefused = () => {} }: RichTextEditorOptions): { extensions: Extensions; topBlocks: boolean } {
+export function extrasFor({ code = false, tables = false, components = [], onSays = () => {} }: RichTextEditorOptions): { extensions: Extensions; topBlocks: boolean } {
   const topBlocks = tables || components.length > 0;
   return {
     topBlocks,
     extensions: [
       ...(code ? [HubCode] : []),
-      ...(topBlocks ? [HubDocument, topBlockPaste(onRefused)] : []),
+      ...(topBlocks ? [HubDocument, topBlockPaste(onSays)] : []),
       ...(tables ? [HubTable, HubTableRow, HubTableCell] : []),
       ...(components.length > 0 ? [HubComponent.configure({ names: [...components] })] : []),
     ],

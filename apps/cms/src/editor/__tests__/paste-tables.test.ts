@@ -83,6 +83,17 @@ describe('a field that takes tables', () => {
     expect((doc.content ?? []).map(textOf)).toEqual(['á undan', 'á eftir']);
     expect(droppedNotice(dropped)).toBe(t.editor.richText.tableTooLarge.replace('{columns}', '12').replace('{rows}', '100'));
   });
+  it('a hidden row with words is a row; only one without any is left out', () => {
+    expect(cells(read('<table><tr><td>a</td><td>b</td></tr><tr style="display:none"><td>falin</td><td>lína</td></tr><tr style="display:none"><td></td><td></td></tr></table>').tables[0])).toEqual([['a', 'b'], ['falin', 'lína']]);
+  });
+  it('cells merged downwards over a row without cells of its own end where they did', () => {
+    expect(cells(read('<table><tr><td rowspan="2">A</td><td rowspan="2">B</td></tr><tr></tr><tr><td>C</td><td>D</td></tr></table>').tables[0])).toEqual([['A', 'B'], ['', ''], ['C', 'D']]);
+    // A hidden row without words is under the merge too, and takes its place with it when it goes.
+    expect(cells(read('<table><tr><td rowspan="2">A</td><td>B</td></tr><tr style="display:none"><td></td></tr><tr><td>C</td><td>D</td></tr></table>').tables[0])).toEqual([['A', 'B'], ['C', 'D']]);
+  });
+  it('a caption over no cells is a paragraph', () => {
+    expect(read('<table><caption>Heiti</caption><tr></tr></table>').doc.content).toEqual([{ type: 'paragraph', content: [{ type: 'text', text: 'Heiti' }] }]);
+  });
   it('a cell said to reach past the last row ends there', () => {
     expect(cells(read('<table><tr><td rowspan="99999999">a</td><td>b</td></tr><tr><td>c</td></tr></table>').tables[0])).toEqual([['a', 'b'], ['', 'c']]);
   });

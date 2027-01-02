@@ -24,8 +24,8 @@ export type Dropped = {
   tooLarge?: true;
   /** A component („Innskot“) this field can't be given: another field's, or copied in another window. */
   components?: true;
-  /** An image or a component pasted into a table's cell. */
-  notInCell?: true;
+  /** Words that stood in a table's cells gave way to copied cells. */
+  replaced?: true;
 };
 
 /** What the field takes beyond the text every field does. */
@@ -178,13 +178,23 @@ const span = (cell: Element, name: 'colspan' | 'rowspan'): number => {
   return Number.isSafeInteger(n) && n > 1 ? n : 1;
 };
 
-/** The table's cells by row and column, each merged cell at its first place and nothing at the others; null when it is over the bounds. */
+const cellsOf = (row: Element): Element[] => [...row.children].filter((child) => child.tagName === 'TD' || child.tagName === 'TH');
+/** A row that is there for its measures alone, as Excel's last one: hidden, with no words. One with words is a row, hidden or not. */
+const isBlankHidden = (row: Element): boolean => isHidden(row) && oneLine(row.textContent) === '';
+/** How many rows are looked at, those that are no rows included. */
+const ROWS_LOOKED_AT = 10 * RICH_TEXT_TABLE_MAX_ROWS;
+
+/**
+ * The table's cells by row and column, each merged cell at its first place and nothing at the others;
+ * null when it is over the bounds. It is laid out over every row, since a cell merged downwards counts
+ * those without cells of their own too; only then are the rows left out that hold nothing at all.
+ */
 function gridOf(rows: readonly Element[]): (Element | null)[][] | null {
-  if (rows.length > RICH_TEXT_TABLE_MAX_ROWS) return null;
+  if (rows.length > ROWS_LOOKED_AT) return null;
   const grid: (Element | null)[][] = rows.map(() => []);
   for (const [r, row] of rows.entries()) {
     let c = 0;
-    for (const cell of [...row.children].filter((child) => child.tagName === 'TD' || child.tagName === 'TH')) {
+    for (const cell of cellsOf(row)) {
       while (grid[r]![c] !== undefined) c += 1;
       const width = span(cell, 'colspan');
       if (c + width > RICH_TEXT_TABLE_MAX_COLUMNS) return null;
@@ -195,16 +205,22 @@ function gridOf(rows: readonly Element[]): (Element | null)[][] | null {
       c += width;
     }
   }
-  const width = Math.max(...grid.map((row) => row.length));
-  return grid.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? null));
+  const kept = grid.filter((row, r) => row.length > 0 && !isBlankHidden(rows[r]!));
+  if (kept.length > RICH_TEXT_TABLE_MAX_ROWS) return null;
+  const width = Math.max(...kept.map((row) => row.length));
+  return kept.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? null));
 }
 
 /** Puts a table into the standard shape where it stands. False: it is over the bounds and was taken out. */
 function standardTable(table: Element, fromEditor: boolean): boolean {
   const doc = table.ownerDocument;
-  const rows = [...table.querySelectorAll('tr')].filter((row) => row.closest('table') === table && !isHidden(row) && row.querySelector(':scope > td, :scope > th') !== null);
-  if (rows.length === 0) {
-    table.replaceWith(...table.childNodes);
+  const rows = [...table.querySelectorAll('tr')].filter((row) => row.closest('table') === table);
+  if (!rows.some((row) => cellsOf(row).length > 0 && !isBlankHidden(row))) {
+    // No cells: what words there are (a caption's) are a paragraph.
+    const words = doc.createElement('p');
+    words.textContent = oneLine(table.textContent);
+    if (words.textContent === '') table.remove();
+    else table.replaceWith(words);
     return true;
   }
   const grid = gridOf(rows);
@@ -249,10 +265,37 @@ function standardTable(table: Element, fromEditor: boolean): boolean {
   return true;
 }
 
+/** The blocks a copy of words alone can have been inside of (`serializeForClipboard`): those that hold blocks. */
+const AROUND_WORDS = new Set(['blockquote', 'bulletList', 'orderedList', 'listItem']);
+
+/**
+ * `data-pm-slice` is how ProseMirror tells itself what stood around a copy: names of nodes, and their
+ * attributes, which it makes without asking the parser. Any page can write it, so it is held to the
+ * lists and quotes a copy of words comes from; one that names anything else (a component, a table, an
+ * image) keeps its words and loses that. The editor's own copies lose nothing: what stands around
+ * theirs is a list or a quote, or a table's cell, whose words are the same without it.
+ */
+function plainSurroundings(body: HTMLElement): void {
+  for (const el of body.querySelectorAll('[data-pm-slice]')) {
+    const [, open, context] = /^(\d+ \d+(?: -\d+)?) (.*)$/s.exec(el.getAttribute('data-pm-slice') ?? '') ?? [];
+    let names: unknown[] = [null];
+    try {
+      const around: unknown = JSON.parse(context ?? '');
+      if (Array.isArray(around)) names = around.filter((_, i) => i % 2 === 0);
+    } catch {
+      // No context that can be read: taken off below.
+    }
+    if (names.every((name) => typeof name === 'string' && AROUND_WORDS.has(name))) continue;
+    if (open === undefined) el.removeAttribute('data-pm-slice');
+    else el.setAttribute('data-pm-slice', `${open} []`);
+  }
+}
+
 /** The pasted HTML in the shapes the v1 parser keeps, and those the field `takes` besides, and what was left out. */
 export function normalizePastedHtml(html: string, takes: Takes = {}): { html: string; dropped: Dropped } {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const body = doc.body;
+  plainSurroundings(body);
   const images = [...body.querySelectorAll('img, picture, svg'), ...body.getElementsByTagName('v:imagedata')];
   const tables = [...body.querySelectorAll('table')];
   const dropped: Dropped = { images: images.length > 0, tables: takes.tables !== true && tables.length > 0 };
@@ -280,7 +323,7 @@ export function droppedNotice(dropped: Dropped): string | null {
     dropped.images && dropped.tables ? r.droppedBoth : dropped.images ? r.droppedImages : dropped.tables ? r.droppedTables : null,
     dropped.tooLarge ? r.tableTooLarge.replace('{columns}', String(RICH_TEXT_TABLE_MAX_COLUMNS)).replace('{rows}', String(RICH_TEXT_TABLE_MAX_ROWS)) : null,
     dropped.components ? r.droppedComponent : null,
-    dropped.notInCell ? r.notInCell : null,
+    dropped.replaced ? r.cellsReplaced : null,
   ].filter((line) => line !== null);
   return lines.length > 0 ? lines.join(' ') : null;
 }

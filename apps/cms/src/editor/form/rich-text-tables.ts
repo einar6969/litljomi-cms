@@ -51,9 +51,10 @@ export function insertTable(editor: Editor): boolean {
   const { table, tableRow, tableCell } = state.schema.nodes;
   if (!table || !tableRow || !tableCell || isInTable(state)) return false;
   const row = tableRow.create(null, Array.from({ length: NEW_COLUMNS }, () => tableCell.create()));
-  const done = insertBlocks(state, Fragment.from(table.create({ headingRow: true }, Array.from({ length: NEW_ROWS }, () => row))));
-  if (done === null) return false;
-  view.dispatch(done.tr.setSelection(Selection.near(done.tr.doc.resolve(done.at + 3))).scrollIntoView());
+  const { tr } = state;
+  const at = insertBlocks(tr, Fragment.from(table.create({ headingRow: true }, Array.from({ length: NEW_ROWS }, () => row))));
+  if (at === null) return false;
+  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(at + 3))).scrollIntoView());
   return true;
 }
 
@@ -69,7 +70,7 @@ export function setTable(editor: Editor, pos: number, attrs: Partial<Pick<Curren
   const node = editor.state.doc.nodeAt(pos);
   if (node?.type.name !== 'table') return false;
   // One line, as the format has it: an input strips line breaks itself, a paste that was cut may not.
-  const caption = attrs.caption === undefined ? {} : { caption: attrs.caption.replace(/[\r\n]+/g, ' ') };
+  const caption = attrs.caption === undefined ? {} : { caption: attrs.caption.replace(/[\r\n\u2028\u2029]+/g, ' ') };
   editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs, ...caption }));
   return true;
 }
@@ -90,9 +91,10 @@ export function insertComponent(editor: Editor, component: { name: string; choic
   const type = state.schema.nodes.component;
   if (!type) return false;
   const choice = component.choices?.[0]?.value;
-  const done = insertBlocks(state, Fragment.from(type.create({ name: component.name, ...(choice === undefined ? {} : { choice }) })));
-  if (done === null) return false;
-  view.dispatch(done.tr.setSelection(NodeSelection.create(done.tr.doc, done.at)).scrollIntoView());
+  const { tr } = state;
+  const at = insertBlocks(tr, Fragment.from(type.create({ name: component.name, ...(choice === undefined ? {} : { choice }) })));
+  if (at === null) return false;
+  view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)).scrollIntoView());
   return true;
 }
 

@@ -120,7 +120,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     const { slug } = tenant;
     return imagePreviews((ref) => loadAssetPreview(slug, ref));
   });
-  /** What was left out by the editor itself, after the tidying: said beside what that left out. */
+  /** What the last paste or drop has to say: of the tidying, and then of the editor's own part. */
   const lost = useRef<Dropped>({ images: false, tables: false });
   const editor = useEditor({
     // WR-17: a standalone „XX“ is marked where it stands (a decoration; the document is as it was).
@@ -131,8 +131,8 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
             code,
             tables,
             components: names,
-            onRefused: (why) => {
-              lost.current = { ...lost.current, ...(why === 'tooLarge' ? { tooLarge: true } : { notInCell: true }) };
+            onSays: (what) => {
+              lost.current = { ...lost.current, [what]: true };
               setPasteNote(droppedNotice(lost.current));
             },
           }),

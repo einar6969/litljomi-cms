@@ -1112,7 +1112,7 @@ export const is = {
       componentUnknown: 'Þetta innskot er ekki lengur til á vefnum. Fjarlægðu það til að geta birt.',
       tableTooLarge: 'Taflan er of stór og kom ekki með. Tafla getur mest verið {columns} dálkar og {rows} línur.',
       droppedComponent: 'Innskot kom ekki með. Settu það inn af tækjastikunni.',
-      notInCell: 'Myndir og innskot komast ekki í töflu og var sleppt.',
+      cellsReplaced: 'Texti sem var fyrir í reitum töflunnar vék fyrir því sem kom inn.',
       invalid: 'Textinn inniheldur eitthvað sem ekki er hægt að vista. Síðasta gilda útgáfan er vistuð.',
       unreadable: 'Ekki er hægt að opna þennan texta hér. Gildi hans helst óbreytt.',
       // A10 (draft): one line after a paste that left something out.
