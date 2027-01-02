@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clipOfGroup, clipOfPath, clipOfShapes, clipsInGroups, dashes, faded, gradientOfStops, manyClips, scribble, shapes } from '../../../e2e/svg-cost/recipes';
-import { CLIP_CHARACTERS, MAX_ATTRIBUTES, MAX_CLIP_WORK, MAX_DEPTH, MAX_ELEMENTS, MAX_GRADIENT_STEPS, MAX_LAYERS, MAX_PATH_LENGTH, MAX_SIDE, MAX_STOPS, MAX_SVG_BYTES, MAX_VALUE_LENGTH, publicSvg, readSvg, writeSvg, type SvgReason } from '../svg';
+import { bigCurves, clipOfGroup, clipOfPath, clipOfShapes, clipsInGroups, dashes, faded, gradientOfStops, manyClips, onePath, outlines, scribble, shapes } from '../../../e2e/svg-cost/recipes';
+import { CLIP_CHARACTERS, MAX_ATTRIBUTES, MAX_CLIP_WORK, MAX_CROSSINGS, MAX_DEPTH, MAX_ELEMENTS, MAX_GRADIENT_PAINTS, MAX_GRADIENT_STEPS, MAX_LAYERS, MAX_PATH_LENGTH, MAX_SIDE, MAX_STOPS, MAX_SVG_BYTES, MAX_VALUE_LENGTH, publicSvg, readSvg, writeSvg, type SvgReason } from '../svg';
 
 // The rule these hold is at the top of ../svg.ts. Every drawing here is made for the tests.
 
@@ -404,7 +404,7 @@ describe('files it refuses', () => {
     const deep = (n: number) => around('<g>'.repeat(n - 1) + '</g>'.repeat(n - 1));
     const attributes = (n: number) => around(`<g ${Array.from({ length: n }, (_, i) => `data-${i}="a"`).join(' ')}/>`);
     const value = (n: number) => around(`<g class="${'a'.repeat(n)}"/>`);
-    const line = (n: number) => around(`<path d="M${'1'.repeat(n - 1)}"/>`);
+    const line = (n: number) => around(`<path d="M1 1h${'1'.repeat(200)}${' '.repeat(n - 206)}1"/>`);
     const pad = (n: number) => `${around(DOT)}${' '.repeat(n - around(DOT).length)}`;
     for (const [make, bound, reason] of [
       [many, MAX_ELEMENTS, 'limits'],
@@ -418,6 +418,8 @@ describe('files it refuses', () => {
       [(n: number) => gradientOfStops(2, 1, n), MAX_GRADIENT_STEPS, 'limits'],
       [(n: number) => clipOfShapes(1, n), MAX_LAYERS, 'limits'],
       [(n: number) => faded(n, 1), MAX_LAYERS, 'limits'],
+      [(n: number) => shapes(n, ' opacity=".5"'), MAX_LAYERS, 'limits'],
+      [(n: number) => gradientOfStops(2, n), MAX_GRADIENT_PAINTS, 'limits'],
     ] as const) {
       expect(reasonOf(make(bound))).toBe('taken');
       expect(reasonOf(make(bound + 1))).toBe(reason);
@@ -444,16 +446,29 @@ describe('files it refuses', () => {
   it('bounds what multiplies the work of drawing, and not a clip around a whole picture', () => {
     // A clip's shapes and the characters of its paths, times the shapes it is drawn over, summed over the file.
     for (const costly of [
-      clipOfShapes(500, 500), clipOfShapes(2_400, 2_400), clipOfShapes(2, MAX_LAYERS + 1), clipOfShapes(MAX_CLIP_WORK / 50 + 1, 50),
+      clipOfShapes(500, 500), clipOfShapes(2_400, 2_400), clipOfShapes(2, MAX_LAYERS + 1), clipOfShapes(MAX_CLIP_WORK / 25 + 1, 25),
       clipOfPath(scribble(20_000), 20), clipOfPath(scribble(CLIP_CHARACTERS * 200), 50),
       manyClips(20, 20, 20), manyClips(MAX_LAYERS, 80, 1), clipOfGroup(100, 2_400), clipsInGroups(30, 20, 2_000), clipsInGroups(30, 5, 50),
       faded(MAX_LAYERS * 2, 1), faded(300, 30), gradientOfStops(2_400, 2_400),
+      // A group's gradient is each of its shapes'.
+      around(`<linearGradient id="a"/><g stroke="url(#a)">${DOT.repeat(MAX_GRADIENT_PAINTS + 1)}</g>`),
+      // A path that crosses itself, by itself, in parts, as a polygon and in a clip; and one that only looks long side by side.
+      onePath(scribble(10_000)), around(`<path d="${scribble(3_000)}"/>`.repeat(4)), around(`<polygon points="${scribble(10_000).replace(/[ML]/g, ' ').trim()}"/>`), clipOfPath(scribble(2_400), 10), bigCurves(1_000),
+      around(`<path d="M0 0${'h1000M0 0'.repeat(9_000)}"/>`),
     ])
       expect(reasonOf(costly)).toBe('limits');
     for (const costly of [dashes(1), around('<g stroke-dasharray=".001" stroke="red"><path d="M0 0h9"/></g>')]) expect(reasonOf(costly)).toBe('content');
-    for (const ordinary of [clipOfGroup(1, 4_900), clipOfShapes(MAX_CLIP_WORK / 50, 50), clipOfPath(scribble(9_000), 10), shapes(4_900, ' opacity=".5"')]) expect(reasonOf(ordinary)).toBe('taken');
+    for (const ordinary of [clipOfGroup(1, MAX_ELEMENTS - 4), clipOfShapes(MAX_CLIP_WORK / 25, 25), clipOfPath(outlines(6_000), 10), shapes(MAX_ELEMENTS - 1, ' fill-opacity=".5"'), onePath(outlines(MAX_PATH_LENGTH - 2_000)), onePath(scribble(3_000))]) expect(reasonOf(ordinary)).toBe('taken');
     // What is only defined is not drawn, and a clip nobody uses costs nothing.
     expect(reasonOf(around(`<defs>${'<g clip-path="url(#a)"/>'.repeat(MAX_LAYERS + 1)}<clipPath id="a"><rect/></clipPath></defs>`))).toBe('taken');
+  });
+
+  it('reads a path’s data to its end, as it may be written', () => {
+    for (const d of ['M1 1', 'm1,1', 'M1 1 2 2', 'M1-1.5.5.5', 'M1 1zm2 2z', 'M1 1Zl1 1', 'M0 0h1 2v1,2', 'M0 0c1 1 2 2 3 3 4 4 5 5 6 6s1 1 2 2', 'M0 0q1 1 2 2t3 3 4 4', 'M0 0a1 1 0 01.5.5', 'M0 0A1 1 30 1,0 5 5 1 1 0 00 6 6', 'M0 0L1e1 1E-1'])
+      expect(reasonOf(around(`<path d="${d}"/>`)), d).toBe('taken');
+    for (const d of ['', 'z', 'M1-1.5.5', 'L1 1', 'M', 'M1', 'M1 1 2', 'M1 1L', 'M1 1z1 1', 'M1 1c1 1 2 2 3', 'M0 0a1 1 0 2 0 1 1', 'M0 0a1 1 0 0', 'M1 1b2 2', 'M1,,1', 'M1 1,', 'M1e999 1', 'M1 1 L 1 1 x', 'M.  1', 'M1 1h+'])
+      expect(reasonOf(around(`<path d="${d}"/>`)), d).toBe('malformed');
+    for (const [points, reason] of [['1 1', 'taken'], ['1,1 2,2', 'taken'], ['1 1 2', 'malformed'], ['', 'malformed'], ['1 1L2 2', 'malformed'], ['M1 1', 'malformed'], ['1 1z', 'malformed']] as const) expect(reasonOf(around(`<polygon points="${points}"/>`)), points).toBe(reason);
   });
 
   it('takes time in proportion to the file, whatever it holds', () => {

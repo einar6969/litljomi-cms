@@ -16,30 +16,45 @@ export const SVG_MIME = 'image/svg+xml';
 
 /** The largest file, looked at before anything is read. The database's check and the editor's are the same (a test holds them equal). */
 export const MAX_SVG_BYTES = 1_048_576;
-export const MAX_ELEMENTS = 5_000;
+/** As large as the picture, half transparent and stroked, 1,000 shapes take WebKit 0.45 s; plain ones 0.1 s. The most of the marks this was first for has 39. */
+export const MAX_ELEMENTS = 1_000;
 /** How deep elements may stand in one another, the root counted. */
 export const MAX_DEPTH = 32;
 /** On one element. */
 export const MAX_ATTRIBUTES = 64;
 /** Characters in an attribute, a title or a description. */
 export const MAX_VALUE_LENGTH = 4_096;
-/** Characters in a path's `d` or a polygon's `points`. Provisional until it is measured (docs/plans/svg-files.md). */
+/** Characters in a path's `d` or a polygon's `points`. The longest of the marks this was first for has 176,325. */
 export const MAX_PATH_LENGTH = 262_144;
+
+// What multiplies the work of drawing is bounded below; the rest of a file's cost follows its size. Each bound is set
+// from timings in Chromium and WebKit (docs/plans/svg-files.md), by the slower of the two, which is nearly always WebKit:
+// it draws an SVG anew at every repaint of the page. A file at every bound at once takes it 0.6 s.
+
 /**
- * What multiplies the work of drawing is bounded; the rest of a file's cost follows its size. Each element with a
- * clip, and each group faded by its own `opacity`, is drawn on a layer of its own, as large as the picture: about 5 ms
- * each in WebKit on a dense screen. Provisional, as above.
+ * The uses of clips, and the elements with an `opacity` of their own: each is drawn on a layer as large as the picture,
+ * however little is in it. 32 take 0.1 s, and 512 take 0.5 to 1.3 s.
  */
-export const MAX_LAYERS = 64;
+export const MAX_LAYERS = 32;
 /**
  * For each use of a clip, what is in the clip times the shapes drawn under that use; the sum over the file. A shape in
- * a clip counts 1, and 1 more for every CLIP_CHARACTERS of its path, which cost about what a plain shape does. One plain
- * shape around a whole picture, as drawing programs write it, can never reach this. Provisional, as above.
+ * a clip counts 1, and 1 more for every CLIP_CHARACTERS of its path. At the bound 0.2 s, at four times it 0.6 s.
  */
-export const MAX_CLIP_WORK = 5_000;
+export const MAX_CLIP_WORK = 2_500;
 export const CLIP_CHARACTERS = 32;
-/** In one gradient: every shape filled with it may cost as many. Provisional, as above. */
+/** Shapes drawn with a gradient, a fill and a stroke apart, each costing the gradient's area anew: 128 take 0.2 s, and 990 take 0.9 s. */
+export const MAX_GRADIENT_PAINTS = 128;
+/** In one gradient. So many make no difference that can be measured. */
 export const MAX_STOPS = 64;
+/**
+ * Pairs of a path's lines and curves that may cross, by the boxes around them, the sum over the file, with a clip's
+ * counted at each use. WebKit takes far more than twice as long for twice as many: 88,000 pairs take under 0.1 s, 358,000
+ * take 0.4 s and 1,460,000 take 6.5 s, and a little over that it gives up after 15 s and shows nothing. An outline
+ * hardly crosses itself: the most of any of those marks is 3,004.
+ */
+export const MAX_CROSSINGS = 50_000;
+/** What counting those pairs may take, in pairs looked at: the most of any of those marks is 929,779. */
+const MAX_COMPARISONS = 20_000_000;
 /** Either side of the `viewBox`. */
 export const MAX_SIDE = 100_000;
 /** How many times a gradient may refer on to another, so that a circle of them is refused. */
@@ -122,8 +137,90 @@ const LOCAL_HREF = new RegExp(`^#(${ID})$`);
 const paint: Grammar = (value) => value === 'none' || colour(value) || LOCAL_URL.test(value);
 const clip: Grammar = (value) => value === 'none' || LOCAL_URL.test(value);
 
-const path = matching(/^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+\-., ]*$/);
-const points = matching(/^[0-9eE+\-., ]+$/);
+/** The numbers each of a path's letters takes, over and over. */
+const PATH_NUMBERS: Readonly<Record<string, number>> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+const PATH_LETTER = / ?([MmZzLlHhVvCcSsQqTtAa])/y;
+const PATH_NUMBER = new RegExp(`(?: ?, ?| )?(${NUMBER})`, 'y');
+/** The fourth and fifth number of an arc: one digit, which the next number may follow at once. */
+const PATH_FLAG = /(?: ?, ?| )?([01])/y;
+
+/** The boxes around what is drawn from point to point, four numbers each: left, right, top, bottom. */
+type Boxes = number[];
+function addBox(boxes: Boxes, xs: readonly number[], ys: readonly number[], margin = 0): void {
+  boxes.push(Math.min(...xs) - margin, Math.max(...xs) + margin, Math.min(...ys) - margin, Math.max(...ys) + margin);
+}
+
+/**
+ * Reads a path's data: the boxes around its lines and curves, or null for what is not path data to its end. A curve's
+ * box holds the points it is drawn by, and an arc's is as wide as the arc can reach.
+ */
+function readPath(data: string): Boxes | null {
+  const boxes: Boxes = [];
+  let position = 0;
+  const take = (pattern: RegExp): string | undefined => {
+    pattern.lastIndex = position;
+    const found = pattern.exec(data);
+    if (found !== null) position = pattern.lastIndex;
+    return found?.[1];
+  };
+  let [x, y, startX, startY, controlX, controlY] = [0, 0, 0, 0, 0, 0];
+  let before = '';
+  while (position < data.length) {
+    const letter = take(PATH_LETTER);
+    const command = letter?.toUpperCase() ?? '';
+    if (letter === undefined || (before === '' && command !== 'M')) return null;
+    const relative = letter !== command;
+    if (command === 'Z') {
+      addBox(boxes, [x, startX], [y, startY]);
+      [x, y, before] = [startX, startY, command];
+      continue;
+    }
+    for (let round = 0; ; round++) {
+      const numbers: number[] = [];
+      while (numbers.length < PATH_NUMBERS[command]!) {
+        const next = take(command === 'A' && (numbers.length === 3 || numbers.length === 4) ? PATH_FLAG : PATH_NUMBER);
+        if (next === undefined) break;
+        numbers.push(Number(next));
+      }
+      if (numbers.length === 0 && round > 0) break;
+      if (numbers.length < PATH_NUMBERS[command]! || !numbers.every(Number.isFinite)) return null;
+      const [fromX, fromY] = relative ? [x, y] : [0, 0];
+      const xs = [x];
+      const ys = [y];
+      let margin = 0;
+      if (command === 'H') xs.push(fromX + numbers[0]!), ys.push(y);
+      else if (command === 'V') xs.push(x), ys.push(fromY + numbers[0]!);
+      else if (command === 'A') {
+        xs.push(fromX + numbers[5]!);
+        ys.push(fromY + numbers[6]!);
+        // The short way round stays within its chord's length of its ends; the long way, within the whole ellipse too.
+        margin = Math.hypot(xs[1]! - x, ys[1]! - y) + (numbers[3] === 1 ? 2 * Math.max(Math.abs(numbers[0]!), Math.abs(numbers[1]!)) : 0);
+      } else {
+        // The first point of a smooth curve mirrors the last one of the curve before it.
+        if (command === 'S' || command === 'T') {
+          const follows = (command === 'S' ? 'CS' : 'QT').includes(before);
+          xs.push(follows ? 2 * x - controlX : x);
+          ys.push(follows ? 2 * y - controlY : y);
+        }
+        for (let i = 0; i < numbers.length; i += 2) xs.push(fromX + numbers[i]!), ys.push(fromY + numbers[i + 1]!);
+      }
+      [x, y] = [xs.at(-1)!, ys.at(-1)!];
+      if (command === 'M' && round === 0) [startX, startY] = [x, y];
+      else addBox(boxes, xs, ys, margin);
+      [controlX, controlY] = 'CSQT'.includes(command) ? [xs.at(-2)!, ys.at(-2)!] : [x, y];
+      before = command;
+    }
+  }
+  return before === '' ? null : boxes;
+}
+
+/** As `readPath`, for a polygon's points: pairs of numbers. */
+function readPoints(data: string): Boxes | null {
+  return /^[0-9+\-.][0-9eE+\-., ]*$/.test(data) ? readPath(`M${data}`) : null;
+}
+
+const path: Grammar = (value) => readPath(value) !== null;
+const points: Grammar = (value) => readPoints(value) !== null;
 const TRANSFORM_STEP = /(?:matrix|translate|scale|rotate|skewX|skewY) ?\([0-9eE+\-., ]+\)(?: ?, ?| |$|(?=[a-z]))/y;
 const transform: Grammar = (value) => {
   TRANSFORM_STEP.lastIndex = 0;
@@ -369,29 +466,63 @@ function readTag(text: string, position: number): { name: string; given: Map<str
 const workOf = (clipPath: SvgNode): number =>
   clipPath.children.reduce((sum, shape) => sum + 1 + Math.floor((shape.attributes.find(([name]) => name === 'd' || name === 'points')?.[1].length ?? 0) / CLIP_CHARACTERS), 0);
 
+/** What counting the crossings has found and looked at so far, in the whole file. */
+type Counted = { pairs: number; looks: number };
+
+/** Counts the pairs of a shape's lines and curves whose boxes overlap, `times` over, and stops at the bound. */
+function countCrossings(shape: SvgNode, times: number, counted: Counted): void {
+  const data = shape.attributes.find(([name]) => name === 'd' || name === 'points');
+  if (data === undefined) return;
+  const boxes = (data[0] === 'd' ? readPath(data[1]) : readPoints(data[1])) ?? [];
+  // From left to right, each against those that reach as far as it starts.
+  const order = Array.from({ length: boxes.length / 4 }, (_, i) => i * 4).sort((a, b) => boxes[a]! - boxes[b]!);
+  let open: number[] = [];
+  for (const box of order) {
+    counted.looks += open.length;
+    if (counted.looks > MAX_COMPARISONS) refuse('limits', 'paths with too much side by side');
+    open = open.filter((other) => boxes[other + 1]! > boxes[box]!);
+    for (const other of open) if (boxes[other + 2]! < boxes[box + 3]! && boxes[other + 3]! > boxes[box + 2]!) counted.pairs += times;
+    if (counted.pairs > MAX_CROSSINGS) refuse('limits', `paths that cross themselves more than ${MAX_CROSSINGS} times`);
+    open.push(box);
+  }
+}
+
 /**
- * Holds what multiplies to its bounds: the layers, and each clip's work times the shapes it is drawn over. One walk
- * of the tree. What is only defined draws nothing by itself. What is hidden counts as if it were shown.
+ * Holds what multiplies to its bounds: the layers, each clip's work times the shapes it is drawn over, the shapes
+ * drawn with a gradient, and the crossings in paths. One walk of the tree. What is only defined draws nothing by
+ * itself. What is hidden counts as if it were shown.
  */
 function boundDrawing(root: SvgNode, clips: ReadonlyMap<string, SvgNode>): void {
   const works = new Map([...clips].map(([id, clipPath]) => [id, workOf(clipPath)]));
+  const uses = new Map<string, number>();
+  const counted: Counted = { pairs: 0, looks: 0 };
   let layers = 0;
   let total = 0;
+  let paints = 0;
   /** The shapes drawn by a node. */
   const drawnBy = (node: SvgNode): number => {
     if (node.name === 'defs' || node.name === 'clipPath' || node.name.endsWith('Gradient')) return 0;
     const isShape = CHILDREN.get(node.name) === NOTHING;
     const drawn = isShape ? 1 : node.children.reduce((sum, child) => sum + drawnBy(child), 0);
     for (const [name, value] of node.attributes) {
-      const used = name === 'clip-path' ? LOCAL_URL.exec(value)?.[1] : undefined;
-      if (used !== undefined) total += works.get(used)! * Math.max(1, drawn);
-      if (used !== undefined || (name === 'opacity' && !isShape)) layers++;
+      if (name === 'opacity') layers++;
+      const used = name === 'clip-path' || name === 'fill' || name === 'stroke' ? LOCAL_URL.exec(value)?.[1] : undefined;
+      if (used === undefined) continue;
+      if (name === 'clip-path') {
+        layers++;
+        total += works.get(used)! * Math.max(1, drawn);
+        uses.set(used, (uses.get(used) ?? 0) + 1);
+        // A group's paint is inherited by what is in it.
+      } else paints += Math.max(1, drawn);
     }
+    if (isShape) countCrossings(node, 1, counted);
     return drawn;
   };
   drawnBy(root);
-  if (layers > MAX_LAYERS) refuse('limits', `more than ${MAX_LAYERS} clips used and groups faded`);
+  if (layers > MAX_LAYERS) refuse('limits', `more than ${MAX_LAYERS} clips used and elements faded`);
+  if (paints > MAX_GRADIENT_PAINTS) refuse('limits', `more than ${MAX_GRADIENT_PAINTS} shapes drawn with a gradient`);
   if (total > MAX_CLIP_WORK) refuse('limits', `clips that take more than ${MAX_CLIP_WORK} to draw`);
+  for (const [id, times] of uses) for (const shape of clips.get(id)!.children) countCrossings(shape, times, counted);
 }
 
 /** Every reference leads to one element of its kind, and no gradient refers on for ever. */

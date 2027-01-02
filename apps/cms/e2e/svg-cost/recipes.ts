@@ -58,52 +58,57 @@ export const gradientOfStops = (stops: number, uses: number, chain = 0) =>
   );
 export const shapes = (n: number, more = '') => file(`<circle cx="500" cy="500" r="400"${more}/>`.repeat(n));
 export const onePath = (d: string, more = '') => file(`<path d="${d}"${more}/>`);
+/** `n` curves from side to side, each crossing the others several times, in one path. */
+export function bigCurves(n: number, seed = 122): string {
+  const next = numbers(seed);
+  const spot = () => `${Math.floor(next() * SIDE)} ${Math.floor(next() * SIDE)}`;
+  return onePath(`M${spot()}${many(n, () => `C${spot()} ${spot()} ${spot()}`)}`);
+}
 /** `n` groups, each faded by itself, `deep` in one another. */
 export const faded = (n: number, deep: number) => file(many(Math.floor(n / deep), () => `${'<g opacity=".9">'.repeat(deep)}${circle}${'</g>'.repeat(deep)}`));
 
 const painted = ' stroke="red" stroke-width="3" opacity=".5"';
 /** As `outlines`, in paths of `each` characters: a whole file of them. */
-const sheet = (paths: number, each: number) => file(many(paths, (i) => `<path d="${outlines(each, i + 1)}"/>`));
+export const sheet = (paths: number, each: number) => file(many(paths, (i) => `<path d="${outlines(each, i + 1)}"/>`));
 
-/**
- * What ./measure.ts times, in the order the questions stand in docs/plans/svg-files.md. None is meant to take
- * minutes: the ones that did (a clip of 500 used 500 times, dashes of .001) are refused, and known.
- */
+/** Every bound nearly reached in one file. */
+const everything = file(
+  `<clipPath id="a">${circle.repeat(77)}</clipPath><linearGradient id="g"><stop stop-color="red"/><stop offset="1"/></linearGradient>` +
+    plate(' clip-path="url(#a)" fill="url(#g)"').repeat(31) + plate(' fill="url(#g)"').repeat(95) + `<path d="${scribble(3_500)}"/>` +
+    '<circle cx="500" cy="500" r="400" stroke="red" stroke-width="3" fill-opacity=".5" stroke-opacity=".5"/>'.repeat(780),
+);
+
+/** What ./measure.ts times: at each bound, and some way over it, so that the margin is seen. */
 export const measured = (): [name: string, svg: string][] => [
-  // What one layer costs, and whether 64 of them are well under a second.
   ['layers: clip of 2, used 32 times', clipOfShapes(2, 32)],
-  ['layers: clip of 2, used 64 times', clipOfShapes(2, 64)],
-  ['layers: clip of 2, used 128 times', clipOfShapes(2, 128)],
-  ['layers: 64 faded groups side by side', faded(64, 1)],
-  ['layers: 60 faded groups, 30 deep', faded(60, 30)],
+  ['layers: clip of 2, used 512 times', clipOfShapes(2, 512)],
+  ['layers: 32 faded groups side by side', faded(32, 1)],
+  ['layers: 30 faded groups, 30 deep', faded(30, 30)],
   ['layers: 512 faded groups side by side', faded(512, 1)],
-  // The work of clips, at the bound of 5,000 and at four times it.
-  ['clips: 78 circles x 64 uses', clipOfShapes(78, 64)],
-  ['clips: 312 circles x 64 uses', clipOfShapes(312, 64)],
-  ['clips: 2,500 circles x 2 uses', clipOfShapes(2_450, 2)],
-  ['clips: 2 circles around a group of 2,450', clipOfGroup(2, 2_450)],
-  ['clips: 30 groups deep, 5 circles each, 33 shapes', clipsInGroups(30, 5, 33)],
-  ['clips: 30 groups deep, 5 circles each, 133 shapes', clipsInGroups(30, 5, 133)],
-  ['clips: 2,400 characters across, 64 uses', clipOfPath(scribble(2_400), 64)],
-  ['clips: 9,600 characters across, 64 uses', clipOfPath(scribble(9_600), 64)],
+  ['layers: 32 shapes, stroked and faded', shapes(32, painted)],
+  ['layers: 512 shapes, stroked and faded', shapes(512, painted)],
+  ['clips: 78 circles x 32 uses', clipOfShapes(78, 32)],
+  ['clips: 312 circles x 32 uses', clipOfShapes(312, 32)],
+  ['clips: 990 circles x 2 uses', clipOfShapes(990, 2)],
+  ['clips: 2 circles around a group of 990', clipOfGroup(2, 990)],
+  ['clips: 30 groups deep, 2 circles each, 40 shapes', clipsInGroups(30, 2, 40)],
+  ['clips: 2,400 characters across, 2 uses', clipOfPath(scribble(2_400), 2)],
+  ['clips: 2,400 characters across, 32 uses', clipOfPath(scribble(2_400), 32)],
   ['clips: 78,000 characters of outlines, 2 uses', clipOfPath(outlines(78_000), 2)],
-  // What should follow the file's size, at the most the size allows.
-  ['size: 4,900 circles', shapes(4_900)],
-  ['size: 4,900 circles, stroked and faded', shapes(4_900, painted)],
-  ['size: 4,900 circles, a stroke of 1e6', shapes(4_900, ' stroke="red" stroke-width="1e6"')],
-  ['size: 4,900 circles, scaled by 1e6', shapes(4_900, ' transform="scale(1000000)"')],
-  ['size: 4,900 circles, scaled up and down again', shapes(4_900, ' transform="scale(1e6) scale(1e-6)"')],
-  ['size: a gradient of 64 stops, 4,800 shapes', gradientOfStops(64, 4_800)],
-  ['size: a gradient of 64 stops through 8 others, 4,800 shapes', gradientOfStops(64, 4_800, 8)],
-  ['size: coordinates of 1e9', onePath(scribble(20_000).replace(/\d+/g, (n) => `${n}e6`))],
-  // The length of a path: as drawn, and at random.
-  ['path: 100,000 characters of outlines', onePath(outlines(100_000))],
-  ['path: 260,000 characters of outlines', onePath(outlines(260_000))],
-  ['path: 260,000 characters of outlines, round stroke', onePath(outlines(260_000), ' stroke="red" stroke-width="2" stroke-linejoin="round"')],
-  ['path: 1 MB of outlines in ten paths', sheet(10, 100_000)],
-  ['path: 10,000 characters across', onePath(scribble(10_000))],
-  ['path: 20,000 characters across', onePath(scribble(20_000))],
-  ['path: 50,000 characters across', onePath(scribble(50_000))],
-  ['path: 100,000 characters across', onePath(scribble(100_000))],
-  ['path: 260,000 characters across', onePath(scribble(260_000))],
+  ['gradients: 2 stops, 128 shapes', gradientOfStops(2, 128)],
+  ['gradients: 64 stops through 8 others, 128 shapes', gradientOfStops(64, 128, 8)],
+  ['gradients: 2 stops, 990 shapes', gradientOfStops(2, 990)],
+  ['crossings: 3,500 characters across', onePath(scribble(3_500))],
+  ['crossings: 10,000 characters across', onePath(scribble(10_000))],
+  ['crossings: 20,000 characters across', onePath(scribble(20_000))],
+  ['crossings: 250 curves across', bigCurves(250)],
+  ['crossings: 1,000 curves across', bigCurves(1_000)],
+  ['size: 990 circles', shapes(990)],
+  ['size: 990 circles, half-filled and stroked', shapes(990, ' stroke="red" stroke-width="3" fill-opacity=".5" stroke-opacity=".5"')],
+  ['size: 990 circles, a stroke of 1e6', shapes(990, ' stroke="red" stroke-width="1e6"')],
+  ['size: 990 circles, scaled up and down again', shapes(990, ' transform="scale(1e6) scale(1e-6)"')],
+  ['size: 260,000 characters of outlines', onePath(outlines(260_000))],
+  ['size: 260,000 characters of outlines, round stroke', onePath(outlines(260_000), ' stroke="red" stroke-width="2" stroke-linejoin="round"')],
+  ['all: every bound nearly reached at once', everything],
+  ['size: 500 KB of outlines in five paths', sheet(5, 100_000)],
 ];

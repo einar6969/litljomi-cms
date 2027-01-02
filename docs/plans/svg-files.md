@@ -1,6 +1,6 @@
 # SVG files, as a strict subset
 
-**Status: built, its drawing bounds provisional until the timings below are taken,** on `claude/122-svg` for the release of decision 122 (point 7; Einar, 2027-01-02). When it is released, what lasts goes to [architecture.md](../architecture.md) §5.6 and this file is deleted.
+**Status: built, its stack tests still to run again (below),** on `claude/122-svg` for the release of decision 122 (point 7; Einar, 2027-01-02). When it is released, what lasts goes to [architecture.md](../architecture.md) §5.6 and this file is deleted.
 
 An SVG opened at its own address is a document: it runs the script it holds and loads what it names. The storage host sends no header that would stop it. So the check is the whole protection, and it is one file of ours that loads no library: `apps/cms/src/lib/svg.ts`.
 
@@ -68,8 +68,8 @@ Read after character references are resolved and whitespace is brought to single
 | Clip | `none` or `url(#id)` |
 | Gradient's reference | `#id` |
 | `id` that is referred to | A letter or `_`, then letters a to z, digits, `_ . : -` |
-| Path | Starts with `M` or `m`; then only path letters, digits, signs, points, commas and spaces |
-| Points | Digits, signs, points, `e`, commas and spaces |
+| Path | Path data to its end: `M` or `m` first, each letter with the numbers it takes, an arc's flags `0` or `1` |
+| Points | Pairs of numbers |
 | Transform | `matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`, each with numbers in parentheses |
 | The rest | One of a short list of words |
 
@@ -80,16 +80,18 @@ Read after character references are resolved and whitespace is brought to single
 | Bound | Limit |
 |---|---|
 | `MAX_SVG_BYTES` | 1,048,576 bytes, looked at before anything is read |
-| `MAX_ELEMENTS` | 5,000 |
+| `MAX_ELEMENTS` | 1,000 |
 | `MAX_DEPTH` | 32 |
 | `MAX_ATTRIBUTES` | 64 on one element |
 | `MAX_VALUE_LENGTH` | 4,096 characters in an attribute, or in a title |
-| `MAX_PATH_LENGTH` | 262,144 characters in `d` or `points` (provisional) |
+| `MAX_PATH_LENGTH` | 262,144 characters in `d` or `points` |
 | `MAX_SIDE` | 100,000, either side of the `viewBox` |
 | `MAX_GRADIENT_STEPS` | 8 references from one gradient to the next |
-| `MAX_STOPS` | 64 in one gradient (provisional) |
-| `MAX_LAYERS` | 64: the uses of clips, and the groups with an `opacity` of their own (provisional) |
-| `MAX_CLIP_WORK` | 5,000 (provisional): for each use of a clip, its shapes, and one more for every 32 characters of their paths (`CLIP_CHARACTERS`), times the shapes drawn under that use; the sum over the file |
+| `MAX_STOPS` | 64 in one gradient |
+| `MAX_GRADIENT_PAINTS` | 128 shapes drawn with a gradient, a fill and a stroke apart; a group's counts for each shape in it |
+| `MAX_LAYERS` | 32: the uses of clips, and the elements with an `opacity` of their own |
+| `MAX_CROSSINGS` | 50,000 pairs of a path's lines and curves whose boxes overlap, the sum over the file, a clip's at each use. Counting them looks at 20,000,000 pairs at most |
+| `MAX_CLIP_WORK` | 2,500: for each use of a clip, its shapes, and one more for every 32 characters of their paths (`CLIP_CHARACTERS`), times the shapes drawn under that use; the sum over the file |
 
 Reading takes time and memory linear in the file's size: one pass, no pattern that backtracks over what it has read.
 
@@ -97,14 +99,14 @@ Reading takes time and memory linear in the file's size: one pass, no pattern th
 
 | Where | How it could multiply | What holds it |
 |---|---|---|
-| A clip used many times, or over many shapes | Its contents are drawn again for each use; in groups within groups, Chromium applies it to each shape under it | `MAX_CLIP_WORK` |
-| A clip's use, a faded group | Each is a layer as large as the picture, however little is in it | `MAX_LAYERS` |
+| A clip used many times, or over many shapes | Its contents are drawn again for each use | `MAX_CLIP_WORK` |
+| A clip's use, and an `opacity`, on a shape too | Each is a layer as large as the picture, however little is in it | `MAX_LAYERS` |
 | Clips within clips | Each level draws the one under it again | Not taken. Groups with clips inside one another are counted by `MAX_CLIP_WORK` |
+| A path that crosses itself | WebKit's time grows with about the fourth power of the length: 0.4 s at 10 KB, 6 s at 20 KB, and then nothing is drawn at all | `MAX_CROSSINGS`. A bound on the length can't do it: a real mark has a path of 176,325 characters, drawn in 21 ms, since an outline hardly crosses itself |
 | Dashes | A short pattern on a long line | Not taken |
-| A gradient on many shapes | Its stops, and its chain of references, for each shape | `MAX_STOPS`, `MAX_GRADIENT_STEPS`: a constant for each shape |
+| A gradient on many shapes | Each shape fills its area anew. Its stops and its chain of references make no difference that can be measured | `MAX_GRADIENT_PAINTS`, and `MAX_STOPS` and `MAX_GRADIENT_STEPS` all the same |
 | A small pattern scaled up | `pattern` isn't taken, and nothing else repeats | Not taken |
-| `opacity` on a shape, a very wide stroke, a large scale, coordinates far outside the picture | By reasoning, each costs its own shape a constant; **to be shown by the timings** | The number of elements |
-| One long path whose lines all cross | An engine sorts the edges that cross each row: more than linear within one path | `MAX_PATH_LENGTH`; **to be measured** |
+| A half-transparent stroke, a very wide one, a large scale, coordinates far outside the picture | Each costs its own shape a constant, as the timings show | `MAX_ELEMENTS` |
 
 ## The copy
 
@@ -114,36 +116,52 @@ Written from what was read, never from the file's text: the elements and their d
 
 Registration reads the stored bytes. What it refuses, and what is by its first bytes none of the library's other kinds, is removed from `media-private` at once by the privileged zone (`privileged/refused/`), which reads the object again and removes it only while no file of the library has its id and only if it refuses it too. Editors have no right to delete, before or after: with one, a member could change a file between its reading and its registration. If the removal fails, the editor is told the same, the failure is logged, and the sweep removes the object after a day as any that no file names. Meanwhile nothing in the CMS lists it or makes an address for it.
 
-## The timings, and what the heavy turn runs
+## The timings
 
-The provisional bounds come from a first, partial run (2027-01-02, this Mac, headless, one run each, a picture of 300 px on a screen of two to one), cut short when the machine ran out of memory. Milliseconds, Chromium / WebKit:
+Taken on 2027-01-02, on an Apple laptop with ten cores, headless: Playwright's Chromium and WebKit, a picture of 300 px on a screen of two to one. Milliseconds from the picture's address being set to the page having been painted with it, less the same for an empty picture. **The least of three runs,** since other work on the machine can only make a drawing slower; its load over the last minute is in brackets. In WebKit one run of the three, in a browser just opened, was mostly about 0.1 s slower than the others.
 
-| File | Chromium | WebKit |
-|---|---|---|
-| A clip of 500 circles, used 500 times (44 KB) | 17,771 | 24,340 |
-| 200 by 200 | 2,935 | 4,279 |
-| 100 by 100 | 619 | 1,295 |
-| 50 by 50 | 65 | 433 |
-| A clip of 2 circles, used 2,400 times | 769 | 13,002 |
-| A clip of 2,400, used twice | 315 | 436 |
-| A clip of 1, used 4,900 times | 1,625 | 1,615 |
-| A clip of 100 around a group of 2,400 shapes | 132 | 369 |
-| 30 groups in one another, each with a clip of 20, around 2,000 shapes | 5,882 | 525 |
-| A clip of one path of 20,000 characters across, used 200 times | 8,672 | 15,074 |
-| The same, used 20 times | 796 | 15,008 |
-| The same, used twice | 113 | 14,992 |
-| One of 2,000 characters, used 200 times | 922 | 2,608 |
-| The same, used 20 times | 63 | 220 |
-| One of 20,000 characters of outlines, used 200 times | 119 | 485 |
+| File | Size | Chromium | WebKit | The reader |
+|---|---|---|---|---|
+| Layers: clip of 2, used 32 times | 2 KB | 2 (7.6) | 98 (8.1) | Taken |
+| Layers: clip of 2, used 512 times | 27 KB | 52 (7.6) | 1,300 (8.0) | Refused |
+| Layers: 32 faded groups side by side | 2 KB | 2 (7.6) | 62 (8.0) | Taken |
+| Layers: 30 faded groups, 30 deep | 1 KB | 2 (7.6) | 56 (8.1) | Taken |
+| Layers: 512 faded groups side by side | 28 KB | 19 (7.6) | 919 (8.1) | Refused |
+| Layers: 32 shapes, stroked and faded | 3 KB | 3 (7.6) | 71 (8.1) | Taken |
+| Layers: 512 shapes, stroked and faded | 39 KB | 53 (7.9) | 1,049 (7.9) | Refused |
+| Clips: 78 circles x 32 uses | 4 KB | 52 (7.9) | 184 (7.9) | Taken |
+| Clips: 312 circles x 32 uses | 12 KB | 185 (7.9) | 561 (7.9) | Refused |
+| Clips: 990 circles x 2 uses | 34 KB | 36 (7.9) | 108 (7.8) | Taken |
+| Clips: 2 circles around a group of 990 | 33 KB | 18 (7.9) | 126 (7.8) | Taken |
+| Clips: 30 groups deep, 2 circles each, 40 shapes | 5 KB | 0 (7.9) | 89 (7.8) | Taken |
+| Clips: 2,400 characters across, 2 uses | 3 KB | 8 (7.9) | 32 (8.7) | Taken |
+| Clips: 2,400 characters across, 32 uses | 4 KB | 37 (7.9) | 486 (8.7) | Refused |
+| Clips: 78,000 characters of outlines, 2 uses | 77 KB | 1 (7.9) | 31 (9.8) | Refused |
+| Gradients: 2 stops, 128 shapes | 6 KB | 36 (7.7) | 182 (9.8) | Taken |
+| Gradients: 64 stops through 8 others, 128 shapes | 9 KB | 41 (7.7) | 202 (9.8) | Taken |
+| Gradients: 2 stops, 990 shapes | 49 KB | 338 (7.7) | 915 (9.6) | Refused |
+| Crossings: 3,500 characters across | 3 KB | 7 (7.7) | 17 (9.3) | Taken |
+| Crossings: 10,000 characters across | 10 KB | 8 (7.7) | 389 (9.3) | Refused |
+| Crossings: 20,000 characters across | 20 KB | 8 (7.7) | 5,996 (7.8) | Refused |
+| Crossings: 250 curves across | 6 KB | 5 (7.7) | 31 (7.8) | Taken |
+| Crossings: 1,000 curves across | 23 KB | 8 (7.7) | 3,532 (7.2) | Refused |
+| Size: 990 circles | 34 KB | 0 (7.7) | 92 (6.9) | Taken |
+| Size: 990 circles, half-filled and stroked | 100 KB | 32 (7.7) | 426 (6.9) | Taken |
+| Size: 990 circles, a stroke of 1e6 | 65 KB | 31 (7.5) | 125 (6.9) | Taken |
+| Size: 990 circles, scaled up and down again | 68 KB | 15 (7.5) | 98 (6.9) | Taken |
+| Size: 260,000 characters of outlines | 254 KB | 3 (7.5) | 22 (7.0) | Taken |
+| Size: 260,000 characters of outlines, round stroke | 254 KB | 38 (7.5) | 243 (7.0) | Taken |
+| All: every bound nearly reached at once | 91 KB | 131 (7.5) | 610 (7.0) | Taken |
+| Size: 500 KB of outlines in five paths | 491 KB | 31 (7.5) | 35 (6.8) | Refused |
 
-So: about 5 ms a layer in WebKit; about 65 µs for a shape in a clip and 2 µs for a character in Chromium; and **a WebKit time of almost exactly 15 s that doesn't change with the work,** which looks like a time limit of its own and not a cost. The timings have to say which.
+- **WebKit draws an SVG anew at every repaint,** so its time comes back each time the page is painted; Chromium keeps what it has drawn.
+- **WebKit's 15 seconds are a time limit, not a cost.** A path of 50,000, 100,000 and 260,000 characters across took 15.00 s each, with 60 s allowed. The picture is then missing (392 dark pixels on the page, all of them the text beside it, where Chromium had 333,302), and the next repaint waits 15 s again. What such a path would really cost can't be measured this way; below the limit it grows from 0.4 s at 10,000 characters to 1.3 s at 14,000, 3.9 s at 18,000 and 6 s at 20,000.
+- **Long lines that don't cross cost nothing much:** 2,600 of them side by side took 17 ms.
+- **The 31 real marks,** read where they are: 30 are taken, and none is refused by a bound. The slowest is 345 KB with one path of 176,325 characters: 21 ms in WebKit and under 4 ms in Chromium. In Chromium the slowest took 6 ms. They have at most 39 elements and 3,004 crossings, and no clip, opacity or gradient.
 
-**To run, in this order, alone on the machine, from `apps/cms`.** `e2e/svg-cost/measure.ts` uses one engine at a time and a new browser for each file, closed before the next, and gives a file up after 20 s. Nothing in it needs a stack.
+**To take them again:** `e2e/svg-cost/measure.ts`, from `apps/cms`, says how: `ENGINE=webkit node e2e/svg-cost/measure.ts`, then `ENGINE=chromium`. It needs no stack, and runs one browser at a time. Under a minute each.
 
-1. `ENGINE=chromium RUNS=1 node e2e/svg-cost/measure.ts`, then the same with `ENGINE=webkit`: the 32 recipes once each, about two minutes an engine and at most eleven.
-2. `ENGINE=webkit RUNS=3 ONLY='across' node e2e/svg-cost/measure.ts`, and with `ENGINE=chromium`: the paths whose lines cross, several times, for the 15 s.
-3. `ENGINE=webkit RUNS=3 ONLY='layers' …` and `ONLY='clips' …`, and Chromium's: the medians the two bounds are set from.
-4. The 31 real marks, read where they are and never copied here: `ENGINE=chromium ONLY=logo-white node e2e/svg-cost/measure.ts <the site's folder of clients' files>`, then WebKit.
-5. Then, without a browser: the constants set from 1 to 4 and no longer called provisional, and the reader's unit tests.
-6. On a stack: `pnpm db:reset`; in `apps/cms`, `npx vitest run --config vitest.integration.config.ts svg-files thumbnails preview-endpoint shared-preview`. It is the only proof that Storage answers a file's stored type to an editor's session and to the worker's key.
-7. On the same stack: `npx playwright test e2e/svg-files.spec.ts`, and the picture of the one screen that changed, the file's panel with „Sækja frumrit“: `npx playwright test -c playwright.look.config.ts -g "content|svg-file"`.
+## Still to run, on a stack
+
+1. `pnpm db:reset`; then in `apps/cms`, `npx vitest run --config vitest.integration.config.ts svg-files thumbnails preview-endpoint shared-preview`. It is the only proof that Storage answers a file's stored type to an editor's session and to the worker's key.
+2. `npx playwright test e2e/svg-files.spec.ts`, and the picture of the one screen that changed, the file's panel with „Sækja frumrit“: `npx playwright test -c playwright.look.config.ts -g "content|svg-file"`.
