@@ -20,8 +20,8 @@ import { LITLJOMI_MARK } from './mark.ts';
 
 // Litljómi's own tenant module (decision 122, points 10 to 16); the reasons, and the site's key for
 // every field, are in README.md. Type names, field keys and kinds are final; a limit or a required
-// flag may only be loosened. Every label, help text, note and event label is a DRAFT until Einar
-// has approved the batch.
+// flag may only be loosened. Einar approved the structure and the copy on 2027-01-02: a change to a
+// string goes to him.
 
 /** The service a work was: the words the site prints, so a value is never renamed without a new version. */
 export const SERVICES = [
@@ -89,7 +89,7 @@ const scores = (help?: string) => {
       seo: score('SEO'),
       accessibility: score('Aðgengi'),
       bestPractices: score('Bestu venjur'),
-      lcpMs: number({ label: 'Stærsta efni birt (millisekúndur)', min: 0, integer: true }),
+      lcpMs: number({ label: 'LCP (ms)', min: 0, integer: true }),
       measuredOn: date({ label: 'Mælt' }),
     },
   });
@@ -166,7 +166,8 @@ const workType = defineType({
     { label: 'Leitarvélar', fields: ['seoDescription'] },
     { label: 'Vefskoðun', fields: ['proofCard', 'inAverage', 'matchWords', 'scores'] },
   ],
-  // Curated by hand, never by year: on the site two law firms never stand side by side.
+  // Curated by hand, never by year: on the site two law firms never stand side by side. It also decides
+  // between equal scores among Vefskoðun's proof cards (README).
   orderBy: 'manual',
 });
 

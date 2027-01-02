@@ -14,7 +14,7 @@ The tenant `litljomi`, Litljómi's own marketing site ([decision 122](../../docs
 - **The site's `main` deploys `litljomi.is`.** Work on a branch; the merge needs Einar's authorization.
 - **The content is carried word for word** (122.3). Nothing is reworded or corrected on the way.
 - **Names are final once content is stored:** the tenant's slug, type and field names, each field's kind, and the stored value of every choice. Loosening a limit, making a required field optional, adding a field or a choice, and changing a label are free.
-- **The labels, help texts, notes and event labels are drafts** until Einar has approved them in one batch.
+- **The structure and the copy are approved** (Einar, 2027-01-02): labels, help texts, notes and event labels. A change to a string goes to him.
 - **The site needs `@litljomi/rich-text` 0.2.9 or later** before an article is published: an older renderer drops words in code without a sign.
 
 ## Every field, and the site's key it answers to
@@ -51,8 +51,6 @@ The site's types are `Project` (`src/core/model/project.ts`), `Article` (`src/co
 | `scores` | group | `VefskodunSite`, joined | See "Scores" |
 
 Every work joins: all 31 have a record in the scores file under their own `slug`.
-
-**Awaits Einar: the order of proof cards with the same performance.** The site sorts the cards by performance, and ties fall in the scores file's order, which the CMS doesn't have. He has been asked whether ties follow the works' own order.
 
 ### `article` (from `Article`)
 
@@ -148,6 +146,8 @@ Every page's own copy, the quote wizard and the forms, the Vefskoðun tool, the 
 
 ## The model's reasons
 
+- **The order of the works decides two things:** the page `/verkefni`, and which comes first among Vefskoðun's proof cards when works have the same performance (Einar, 2027-01-02). No field of its own says the second.
+- **`details` holds both the email address and the location** (Einar, 2027-01-02): 122.12's "its address" is both.
 - **Articles of one day** keep their order by their address. The platform promises no order among entries of a date, so the site sorts by day, newest first, and then by slug (`byNewest` in its `article-select.ts`), as it does today; both come with the entry. The imported articles therefore stand exactly as they do now. An editor who wants another order within a day chooses the address before the first publication. The editor's own list goes by last edit until „Dagsetning“ is sorted by.
 - **The address may be chosen** for works and articles (`chooseAddress`), until the first publication.
 - **Challenges are pairs,** one list and not two: the site sets each challenge beside its solution, and all four works that have them have as many of each.
@@ -168,6 +168,7 @@ Every page's own copy, the quote wizard and the forms, the Vefskoðun tool, the 
 - Skip a reference whose target is unpublished, and drop a work that stands twice in the lineup: the platform refuses neither.
 - Handle an unpublished single page without failing: its content and its marker go together, and every page still answers 200.
 - Answer 404 on `/greinar` while no article is published, as today.
+- **Sort Vefskoðun's proof cards by performance, and then by the works' order** (Einar, 2027-01-02), both the works whose match words fit and the ones that fill the remaining places. Today ties fall in the order of the site's scores file. The three default cards change with it, to the first three by hand among the top scorers: with the data of that day, Drangi, Dagný Land Design and Fortuno in place of Stemma, Brettakantar.is and Dagný Land Design. **The change is expected and approved.**
 - **Move the five charts' data and words into the site's code,** under the names in "The charts", before the article files are deleted. The export doesn't hold them: it carries only each chart's name.
 - **Read the contact address from `details` everywhere.** It is also hard-coded as `EMAIL` in `src/content/service-landing.ts`, which doesn't follow the CMS until the site is changed.
 - **Mind the storage size on `/netfong`.** One of its answers takes the figure from `netfongFacts.storageGb` today. Once the answer comes from the CMS it is plain text there, while the rest of the page still follows the constant: a change is made in both.
