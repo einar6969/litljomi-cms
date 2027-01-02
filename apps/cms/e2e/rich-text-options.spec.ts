@@ -78,14 +78,15 @@ test('a table by the keyboard: cells, rows, headings, caption, removal and the w
   await test.step('a cell takes no block, and Shift+Enter puts no line break in it', async () => {
     for (const name of [r.heading2, r.bulletList, r.blockquote, r.hardBreak, r.table]) await expect(control(page, name)).toBeDisabled();
     await page.keyboard.press('Shift+Enter');
-    await page.keyboard.press('Home');
+    // Home moves no caret on a Mac.
+    for (const _ of 'Laugardagur') await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Backspace');
     expect((await rows(body))[1]).toEqual(['Laugardagur', '', '']);
   });
   await test.step('its controls', async () => {
     await expect(tools(page).getByText(r.tableCaptionHelp)).toBeVisible();
     await tools(page).getByLabel(r.tableCaption).fill('Opnunartímar');
-    await expect(body.locator('caption')).toHaveText('Opnunartímar');
+    await expect(body.getByRole('table', { name: 'Opnunartímar' })).toBeVisible();
     await tools(page).getByRole('button', { name: r.removeColumn }).click();
     await expect(body).toBeFocused();
     await tools(page).getByRole('button', { name: r.addRow }).click();
@@ -117,10 +118,16 @@ test('cells selected by a drag and with Shift and the arrows, emptied alone; the
   await expect(body.locator('.selectedCell')).toHaveCount(2);
   await page.keyboard.press('Backspace');
   await expect.poll(() => rows(body)).toEqual([['', ''], ['c', 'd']]);
-  await cell(2).click();
-  await page.keyboard.press('End');
+  await cell(2).click({ position: { x: 2, y: 10 } });
+  // The caret is there: the cells of before are selected no more.
+  await expect(body.locator('.selectedCell')).toHaveCount(0);
+  // A letter, then the cell beside it, and at the table's edge no further.
   await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('c');
   await page.keyboard.press('Shift+ArrowRight');
+  await expect(body.locator('.selectedCell')).toHaveCount(2);
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
   await expect(body.locator('.selectedCell')).toHaveCount(2);
   // Copied cells into two selected ones go in whole, and the table grows for them.
   await paste(body, '<table><tr><td>1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>6</td></tr></table>');
@@ -134,8 +141,18 @@ test('words dragged from the text into a cell become a line of it', async ({ pag
   const body = text(page);
   await body.click();
   await paste(body, '<table><tr><td>a</td><td>b</td></tr></table><p>Orð</p>');
-  await body.getByText('Orð').dblclick();
-  await body.getByText('Orð').dragTo(body.locator('td').first());
+  // The paragraph is as wide as the text; the word is at its start.
+  const word = (await body.getByText('Orð').boundingBox())!;
+  const target = (await body.locator('td').first().boundingBox())!;
+  await page.mouse.dblclick(word.x + 10, word.y + word.height / 2);
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString().trim())).toBe('Orð');
+  // Longer than a third click of the same would be, and then a press that lasts: Chromium takes it for a drag only then.
+  await page.waitForTimeout(700);
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.mouse.move(target.x + 20, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.move(target.x + 14, target.y + target.height / 2, { steps: 2 });
+  await page.mouse.up();
   await expect(body.locator('table')).toHaveCount(1);
   await expect(body.locator('td').first()).toContainText('Orð');
   await expect(body.locator('td').first()).toContainText('a');
@@ -166,6 +183,25 @@ test('„Innskot“: chosen from the menu, its choice, copied, removed and taken
   await page.getByTestId('undo-line').getByRole('button', { name: t.editor.list.undo }).click();
   await expect(card).toHaveCount(2);
   await saved(page);
+});
+
+test('a component put in from a table’s cell goes after the table, and is the one selected', async ({ page }) => {
+  await createEvent(page);
+  const body = text(page);
+  await body.click();
+  await paste(body, '<p>orð</p><table><caption>Heiti</caption><tr><td>a</td><td>b</td></tr></table>');
+  await expect(tools(page)).toBeVisible();
+  await control(page, r.component).click();
+  await page.getByRole('menuitem', { name: 'Attendance, chart' }).click();
+  await expect(body).toBeFocused();
+  await expect(body.locator('.rt-comp')).toHaveAttribute('data-selected', 'true');
+  await expect(tools(page)).toHaveCount(0);
+  // And stays so: drawing the page anew once took the selection back into the table, when its caption was
+  // an element in the text.
+  await page.screenshot();
+  await page.waitForTimeout(200);
+  await expect(body.locator('.rt-comp')).toHaveAttribute('data-selected', 'true');
+  await expect(tools(page)).toHaveCount(0);
 });
 
 test('at 375 px a wide table scrolls in its own frame, and every control is within the form', async ({ page }) => {
