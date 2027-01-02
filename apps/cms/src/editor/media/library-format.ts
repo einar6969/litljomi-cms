@@ -50,7 +50,7 @@ export function uploadResult(done: number, failed: number, identical = 0, asked 
   return parts.join(' ');
 }
 
-const KIND_LABELS: Record<string, string> = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP', 'application/pdf': 'PDF' };
+const KIND_LABELS: Record<string, string> = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'application/pdf': 'PDF' };
 
 /** A file's type as editors know it ("JPEG"); an unknown type as itself. */
 export const kindLabel = (mime: string): string => KIND_LABELS[mime] ?? mime;

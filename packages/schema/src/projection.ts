@@ -53,8 +53,11 @@ export interface ProjectionContext {
 
 const textOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
-/** The library's image types (§5.6); an image field or node resolves only to one of them. */
+/** The library's image types (§5.6); an image field or node resolves only to one of them, and to an SVG only where the field takes it. */
 const IMAGE_MIMES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** The library's drawn type (decision 122.7): what an image field with the `svg` option takes too. */
+export const DRAWING_MIME = 'image/svg+xml';
 
 /** The library's document type (LB-32): what a rich-text file link resolves to. */
 export const DOCUMENT_MIME = 'application/pdf';
@@ -77,12 +80,13 @@ export function resolveFile(ctx: ProjectionContext, id: string): ({ url: string 
  * on a local stack `http:` URLs on exactly its own loopback origin (`ctx.localMediaOrigin`);
  * anything else counts as unresolved (null). Returns a copy with exactly the `PublicAsset` fields,
  * the URL in its canonical form (`new URL(url).href`), and a caption or credit that is not a
- * string delivered as null, so every image carries both keys.
+ * string delivered as null, so every image carries both keys. An SVG resolves only when `svg` says that
+ * the place takes one, which an image field with the option alone does.
  */
-export function resolveAsset(ctx: ProjectionContext, id: string): PublicAsset | null {
+export function resolveAsset(ctx: ProjectionContext, id: string, svg = false): PublicAsset | null {
   const a = ctx.asset(id);
   // An image use: a document (a PDF) is never delivered as an image.
-  if (a === null || !IMAGE_MIMES.has(a.mime)) return null;
+  if (a === null || !(IMAGE_MIMES.has(a.mime) || (svg && a.mime === DRAWING_MIME))) return null;
   const url = canonicalMediaUrl(a.url, ctx.localMediaOrigin ?? null);
   if (url === null) return null;
   return {

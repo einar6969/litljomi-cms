@@ -8,6 +8,8 @@ export interface FieldOptionOverrides {
   images?: boolean;
   /** Rich text only: the text may link to PDFs of the library (`richText`'s `documents`). */
   documents?: boolean;
+  /** Images only: the field takes SVG files too (`image`'s `svg`). */
+  svg?: boolean;
   /** Help text the editor shows with the field (`FieldKind.help`). */
   help?: string;
   /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`). */

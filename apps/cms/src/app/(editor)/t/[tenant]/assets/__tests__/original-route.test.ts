@@ -20,7 +20,7 @@ vi.mock('@/lib/supabase/server', () => ({
     chain.maybeSingle = async () => state.row;
     return {
       from: (table: string) => (state.calls.push(['from', table]), chain),
-      storage: { from: (bucket: string) => ({ createSignedUrl: async (...args: unknown[]) => (state.signs.push([bucket, ...args]), state.signed) }) },
+      storage: { from: (bucket: string) => ({ info: async () => ({ data: { contentType: 'image/jpeg' }, error: null }), createSignedUrl: async (...args: unknown[]) => (state.signs.push([bucket, ...args]), state.signed) }) },
     };
   }),
 }));

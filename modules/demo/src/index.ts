@@ -144,6 +144,8 @@ const partnerType = defineType({
   fields: {
     title: text({ label: 'Name', required: true }),
     website: link({ label: 'Website' }),
+    // Decision 122.7: the one field here that takes SVG files too. The demo site draws no logo.
+    logo: image({ label: 'Logo', svg: true }),
   },
   preview: { title: 'title' },
   orderBy: 'manual',

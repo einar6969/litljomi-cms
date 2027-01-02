@@ -110,6 +110,18 @@ export function Crop({ view, onError, ratio, empty = 'images', children }: CropP
   );
 }
 
+/**
+ * An SVG where another picture has its focal point: whole, on the ground that shows a light mark and a dark one
+ * (media.css). It is the checked original, in an `<img>`, where an SVG runs no script and loads nothing.
+ */
+export function SvgPreview({ id, url, alt, onError }: { id: string; url: string; alt: string; onError: () => void }) {
+  return (
+    <div className="svg-preview">
+      <img data-testid={`${id}-preview`} src={url} alt={alt} onError={onError} />
+    </div>
+  );
+}
+
 /** `Crop` of a file by its id. `centred`: cut around its middle, where what shows it knows no focal point. */
 export function AssetCrop({ tenantSlug, id, centred = false, ...props }: Omit<CropProps, 'view' | 'onError'> & { tenantSlug: string; id: string | null; centred?: boolean }) {
   const { view, failed } = useAssetView(tenantSlug, id);

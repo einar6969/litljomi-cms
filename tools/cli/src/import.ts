@@ -21,7 +21,7 @@ import type { ModuleManifest } from '@litljomi/cms-schema';
 import { DEFAULT_ENV_FILE, Failure, KEY_RE, REF_RE, URL_RE, UsageError, envValue, redactAll, type FetchFn } from './hosted.ts';
 import { LOCAL_ORIGINS, LOCAL_REF, LOCAL_URL_RE, hostOf } from './local.ts';
 import { LedgerFile, ledgerPath, parseLedger, reportPath, type Ledger, type LedgerStore } from './import/ledger.ts';
-import type { InspectImage } from './import/media.ts';
+import type { InspectImage, InspectSvg } from './import/media.ts';
 import { planMoves } from './import/order.ts';
 import { comparisonText, dryRun, type MediaFs, type Plan } from './import/plan.ts';
 import { buildReport, type Report } from './import/report.ts';
@@ -39,6 +39,8 @@ export interface ImportDeps extends MediaFs, LedgerStore, Omit<RunDeps, 'readByt
   /** The password, from standard input only; null when there is none. Never echoed. */
   readPassword(): Promise<string | null>;
   inspectImage: InspectImage;
+  /** The CMS's reader of SVG files, asked only for a tenant whose module takes them; absent, none is taken. */
+  inspectSvg?: InspectSvg;
   loadModule(slug: string): Promise<ModuleManifest>;
 }
 
@@ -231,7 +233,7 @@ export async function runImport(args: string[], io: ImportIo, deps: ImportDeps):
     } catch {
       throw new Failure(`FAILED: ${a.manifest} could not be read`);
     }
-    const checked = await dryRun(manifestText, module, a.media, deps, deps.inspectImage);
+    const checked = await dryRun(manifestText, module, a.media, deps, deps.inspectImage, deps.inspectSvg);
     if (!checked.ok) {
       error(`the manifest has ${checked.problems.length} problem(s); nothing was ${a.dryRun ? 'checked further' : 'sent'}:`);
       for (const p of checked.problems) error(`  ${p}`);

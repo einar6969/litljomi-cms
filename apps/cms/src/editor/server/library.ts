@@ -1,9 +1,10 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl } from '../upload';
+import { isSvgMime, MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl, toBeSaved } from '../upload';
 import { entryName } from '../entry-name';
 import { entryHref } from '../entry-url';
 import type { AssetFile, AssetUse } from '../media/AssetDetail';
+import { ofKind, type PickKind } from '../media/file-kind';
 import { applyLibraryFilter, LIBRARY_PAGE_SIZE, libraryRange, orderLibrary, type LibraryFilter, type LibraryQuery, type LibraryState } from '../media/library-filter';
 import { formatUploadDate } from '../media/library-format';
 import { readFilePublication } from '../media/publication-reads';
@@ -27,12 +28,13 @@ export async function loadLibrarySummary(client: SupabaseClient, tenantId: strin
   return { files: Number(summary?.files ?? 0), bytes: Number(summary?.bytes ?? 0), unused: Number(summary?.unused ?? 0) };
 }
 
+type KindHead = { eq(column: string, value: string): KindHead; neq(column: string, value: string): KindHead };
 type CountQuery = LibraryQuery<CountQuery> & PromiseLike<{ count: number | null; error: { code: string } | null }>;
 
 /**
  * How many files each filter lists under the search (`null`: every file), as head counts on
  * `api.asset_list` through `applyLibraryFilter`, so a count means exactly what its filter shows.
- * `kind` narrows them to images or PDFs (the picker). A count that could not be read is null: its
+ * `kind` narrows them to what a place takes (the picker). A count that could not be read is null: its
  * tab then shows none. The library's tabs and the picker's use it; so will the dashboard's nudge.
  */
 export async function countLibraryFiles(
@@ -40,12 +42,12 @@ export async function countLibraryFiles(
   tenantId: string,
   q: string,
   filters: readonly (LibraryFilter | null)[],
-  kind?: 'image' | 'document',
+  kind?: PickKind,
 ): Promise<(number | null)[]> {
   return Promise.all(
     filters.map(async (filter) => {
       const head = client.from('asset_list').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId);
-      const base = (kind ? head.eq('kind', kind) : head) as unknown as CountQuery;
+      const base = (kind ? (ofKind(head as unknown as KindHead, kind) as unknown) : (head as unknown)) as CountQuery;
       const { count, error } = await applyLibraryFilter(base, { q, filter });
       return error || typeof count !== 'number' ? null : count;
     }),
@@ -75,6 +77,22 @@ const LIST_COLUMNS = 'id, filename:name, mime, kind, width, height, bytes, creat
 export type PickerListedFile = ListedFile & { caption: string | null };
 
 /**
+ * The files as the editor is shown them: an SVG has no thumbnail, so its `thumb_path` is its original's, which
+ * the reader took as it was registered (§5.6). The rest are as they came, and no SVG among them costs no read.
+ */
+async function withDrawings<F extends ListedFile>(client: SupabaseClient, tenantId: string, files: F[]): Promise<F[]> {
+  const ids = [...new Set(files.filter((f) => isSvgMime(f.mime)).map((f) => f.id))];
+  if (ids.length === 0) return files;
+  const paths = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += USAGE_CHUNK) {
+    const { data, error } = await client.from('asset_list').select('id, original_path').eq('tenant_id', tenantId).in('id', ids.slice(i, i + USAGE_CHUNK));
+    if (error) throw new Error(`asset_list: ${error.code}`);
+    for (const row of (data ?? []) as { id: string; original_path: string }[]) paths.set(row.id, row.original_path);
+  }
+  return files.map((f) => (isSvgMime(f.mime) && paths.has(f.id) ? { ...f, thumb_path: paths.get(f.id)! } : f));
+}
+
+/**
  * The files the state lists, every page up to its own (`libraryRange`), and whether there are more.
  * `thumbUrls` holds a signed URL for each listed thumbnail that could be signed; a file without one
  * asks for it from the browser.
@@ -89,7 +107,7 @@ export async function loadLibraryFiles(
   const { data, error } = await orderLibrary(query, state.sort).range(from, to);
   if (error) throw new Error(`asset_list: ${error.code}`);
   const rows = (data ?? []) as ListedFile[];
-  const files = rows.slice(0, state.page * LIBRARY_PAGE_SIZE);
+  const files = await withDrawings(client, tenantId, rows.slice(0, state.page * LIBRARY_PAGE_SIZE));
   return { files, hasMore: rows.length > files.length, thumbUrls: await signThumbnails(client, files) };
 }
 
@@ -117,7 +135,7 @@ export async function loadLibraryByEntry(
     .range(from, to);
   if (error) throw new Error(`asset_use_list: ${error.code}`);
   const read = (data ?? []) as UseRow[];
-  const rows = read.slice(0, state.page * LIBRARY_PAGE_SIZE);
+  const rows = await withDrawings(client, tenantId, read.slice(0, state.page * LIBRARY_PAGE_SIZE));
   const next = read[rows.length]?.entry_id;
   const byEntry = new Map<string, UseRow[]>();
   for (const row of rows) byEntry.set(row.entry_id, [...(byEntry.get(row.entry_id) ?? []), row]);
@@ -137,15 +155,16 @@ export async function loadPickerFiles(
   tenantId: string,
   q: string,
   page: number,
-  kind: 'image' | 'document' = 'image',
+  kind: PickKind = 'image',
   filter: PickerFilter | null = null,
 ): Promise<{ files: PickerListedFile[]; hasMore: boolean; thumbUrls: Map<string, string> }> {
   const { from, to } = libraryRange(page);
-  const query = applyLibraryFilter(client.from('asset_list').select(`${LIST_COLUMNS}, caption`).eq('tenant_id', tenantId).eq('kind', kind), { q, filter });
+  const all = client.from('asset_list').select(`${LIST_COLUMNS}, caption`).eq('tenant_id', tenantId);
+  const query = applyLibraryFilter(ofKind(all as unknown as KindHead, kind) as unknown as typeof all, { q, filter });
   const { data, error } = await orderLibrary(query, 'newest').range(from, to);
   if (error) throw new Error(`asset_list: ${error.code}`);
   const rows = (data ?? []) as PickerListedFile[];
-  const files = rows.slice(0, page * LIBRARY_PAGE_SIZE);
+  const files = await withDrawings(client, tenantId, rows.slice(0, page * LIBRARY_PAGE_SIZE));
   return { files, hasMore: rows.length > files.length, thumbUrls: await signThumbnails(client, files) };
 }
 
@@ -161,10 +180,19 @@ const signThumbnails = (client: SupabaseClient, files: readonly ListedFile[]): P
 export async function signPaths(client: SupabaseClient, paths: readonly string[]): Promise<Map<string, string>> {
   const urls = new Map<string, string>();
   if (paths.length === 0) return urls;
-  const { data, error } = await client.storage.from(MEDIA_PRIVATE_BUCKET).createSignedUrls([...paths], PREVIEW_SECONDS);
+  const bucket = client.storage.from(MEDIA_PRIVATE_BUCKET);
+  // As `previewUrl` does: what a browser could run is to be saved, and an `<img>` shows it all the same.
+  const saved = await toBeSaved(bucket, paths);
+  const others = paths.filter((path) => !saved.has(path));
+  const answers = await Promise.all([
+    ...(others.length > 0 ? [bucket.createSignedUrls(others, PREVIEW_SECONDS)] : []),
+    ...(saved.size > 0 ? [bucket.createSignedUrls([...saved], PREVIEW_SECONDS, { download: true })] : []),
+  ]);
   // A thumbnail that cannot be signed is asked for again from the browser, which signs or remakes it.
-  if (error || !data) return urls;
-  for (const signed of data) if (signed.path && signed.signedUrl && !signed.error) urls.set(signed.path, signed.signedUrl);
+  for (const { data, error } of answers) {
+    if (error || !data) continue;
+    for (const signed of data) if (signed.path && signed.signedUrl && !signed.error) urls.set(signed.path, signed.signedUrl);
+  }
   return urls;
 }
 
@@ -183,9 +211,10 @@ export async function loadTrashThumbnails(client: SupabaseClient, tenantId: stri
     if (error) throw new Error(`asset_list: ${error.code}`);
     rows.push(...((data ?? []) as ListedFile[]));
   }
-  const signed = await signThumbnails(client, rows);
+  const shown = await withDrawings(client, tenantId, rows);
+  const signed = await signThumbnails(client, shown);
   const urls = new Map<string, string>();
-  for (const row of rows) {
+  for (const row of shown) {
     const url = row.thumb_path === null ? undefined : signed.get(row.thumb_path);
     if (url) urls.set(row.id, url);
   }
@@ -260,7 +289,7 @@ export async function loadLibraryFile(
   if (file.error) throw new Error(`asset_list: ${file.error.code}`);
   if (usage.error) throw new Error(`asset_usage: ${usage.error.code}`);
   if (!file.data) return null;
-  const row = file.data as FileRow;
+  const row = (await withDrawings(client, tenantId, [file.data as FileRow]))[0]!;
   const url = row.thumb_path === null ? null : await previewUrl(client, row.thumb_path);
   return {
     file: {

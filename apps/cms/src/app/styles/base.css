@@ -34,6 +34,8 @@
   --subtle: #f7f7f7;
   --muted: #f1f1f1;
   --hover: #f4f4f4;
+  /* Under an SVG, which may be a white mark or a black one: each stands out from it by more than 3:1. */
+  --mark-ground: #8a8a8a;
   /* Under a control of joined parts, on the backdrop. */
   --track: #e4e4e4;
   /* Lines: hairlines, and the 3:1 a control's edge needs (WCAG 1.4.11). */

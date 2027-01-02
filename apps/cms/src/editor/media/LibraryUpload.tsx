@@ -13,7 +13,7 @@ import type { UploadReason } from './upload-queue';
 import { pasteOf } from '../paste-files';
 import { uploadRefusalOf } from '../friction';
 import { reportUploadRejected } from '../report-friction';
-import { acceptFor, isPdfMime, prepareUpload, uploadWithProgress } from '../upload';
+import { acceptFor, isPdfMime, isSvgMime, isSvgRefusal, prepareUpload, uploadWithProgress } from '../upload';
 import { hashOf, identicalFile, sameNameFile } from './identical';
 import { uploadResult } from './library-format';
 import { ReplaceFile } from './ReplaceFile';
@@ -34,15 +34,24 @@ type Props = {
   showButton: boolean;
   /** The module takes PDFs (LB-32): the chooser offers them and the check before upload takes them. */
   documents?: boolean;
+  /** The module takes SVGs (decision 122.7), as above. */
+  svg?: boolean;
 };
 
 const EMPTY: QueueSnapshot = { items: [], signedOut: false, dropped: 0, progress: { done: 0, total: 0 }, result: null };
 
-/** A failed file's reason, in words; where the module takes PDFs, the type line names them too. */
-export function reasonText(reason: UploadReason, documents: boolean): string {
+/** What a place takes besides pictures of pixels: PDFs, and SVGs, or SVGs alone. */
+export type Taken = { documents?: boolean; svg?: boolean | 'only' };
+
+const typeText = ({ documents = false, svg = false }: Taken): string =>
+  svg === 'only' ? t.upload.typeSvgOnly : svg ? (documents ? t.upload.typeSvgDocuments : t.upload.typeSvg) : documents ? t.upload.typeDocuments : t.editor.image.type;
+
+/** A failed file's reason, in words; the type line names what the place takes. */
+export function reasonText(reason: UploadReason, taken: Taken): string {
+  if (isSvgRefusal(reason)) return t.upload.svg[reason];
   switch (reason) {
     case 'type':
-      return documents ? t.upload.typeDocuments : t.editor.image.type;
+      return typeText(taken);
     case 'size':
       return t.editor.image.size;
     case 'pdfSize':
@@ -56,7 +65,7 @@ export function reasonText(reason: UploadReason, documents: boolean): string {
 
 const isDocumentName = (name: string): boolean => /\.pdf$/i.test(name);
 
-function stateText(item: UploadItem, documents: boolean): string {
+function stateText(item: UploadItem, taken: Taken): string {
   switch (item.state) {
     case 'waiting':
       return t.upload.waiting;
@@ -71,7 +80,7 @@ function stateText(item: UploadItem, documents: boolean): string {
     case 'sameName':
       return isDocumentName(item.name) ? t.upload.sameNameDocument : t.upload.sameName;
     case 'failed':
-      return reasonText(item.reason ?? 'error', documents);
+      return reasonText(item.reason ?? 'error', taken);
   }
 }
 
@@ -87,7 +96,7 @@ function stateText(item: UploadItem, documents: boolean): string {
  * A picture pasted on the page (not into a text field, and not while a dialog is open) is taken as a
  * dropped one is (`paste-files.ts`).
  */
-export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, showButton, documents = false }: Props) {
+export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, showButton, documents = false, svg = false }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [snapshot, setSnapshot] = useState(EMPTY);
@@ -105,7 +114,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
       const client = createBrowserEditorClient();
       queue.current = new UploadQueue({
         prepare: (file) => {
-          const prepared = prepareUpload(file, tenantId, documents);
+          const prepared = prepareUpload(file, tenantId, documents, svg);
           if (!prepared.ok) reportUploadRejected(uploadRefusalOf(file, prepared.reason));
           return prepared;
         },
@@ -113,7 +122,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
         register: (prepared) => registerAssetAction(tenantSlug, prepared.assetId, prepared.path, prepared.filename, prepared.name),
         hash: hashOf,
         identical: (hash) => identicalFile(client, tenantId, hash),
-        sameName: (prepared, file) => sameNameFile(client, tenantId, prepared.name, isPdfMime(file.type) ? 'document' : 'image'),
+        sameName: (prepared, file) => sameNameFile(client, tenantId, prepared.name, isPdfMime(file.type) ? 'document' : isSvgMime(file.type) ? 'svg' : 'image'),
         onReplace: (pair) => setReplacing((all) => [...all, pair]),
         onChange: setSnapshot,
         onBatchEnd: (result) => {
@@ -169,7 +178,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
         ref={input}
         id={UPLOAD_INPUT_ID}
         type="file"
-        accept={acceptFor(documents)}
+        accept={acceptFor(documents, svg)}
         multiple
         hidden
         onChange={(e) => {
@@ -197,7 +206,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
           <UploadQueueView
             snapshot={snapshot}
             queue={getQueue}
-            documents={documents}
+            taken={{ documents, svg }}
             existing={(file) => (
               <Link href={`${newestHref}${newestHref.includes('?') ? '&' : '?'}file=${file.id}`} scroll={false} className={buttonClasses('secondary', 'sm')} aria-label={`${t.upload.see}: ${file.filename}`}>
                 {t.upload.see}
@@ -249,7 +258,7 @@ export function UploadTrigger() {
  * the library adds under the summary (the way to the newest files). `existing`: what can be done with a
  * file the library already has, beside uploading another copy.
  */
-export function UploadQueueView({ snapshot, queue, documents = false, note, existing }: { snapshot: QueueSnapshot; queue: () => UploadQueue; documents?: boolean; note?: ReactNode; existing?: (file: IdenticalFile, key: number) => ReactNode }) {
+export function UploadQueueView({ snapshot, queue, taken = {}, note, existing }: { snapshot: QueueSnapshot; queue: () => UploadQueue; taken?: Taken; note?: ReactNode; existing?: (file: IdenticalFile, key: number) => ReactNode }) {
   const { items, signedOut, dropped, progress, result } = snapshot;
   const running = progress.total > 0 && result === null;
   return (
@@ -291,10 +300,10 @@ export function UploadQueueView({ snapshot, queue, documents = false, note, exis
               <span className="lib-up-name">{item.name}</span>
               {item.state === 'failed' ? (
                 <span role="alert" className="err">
-                  {stateText(item, documents)}
+                  {stateText(item, taken)}
                 </span>
               ) : (
-                <span className="help">{stateText(item, documents)}</span>
+                <span className="help">{stateText(item, taken)}</span>
               )}
               {/* The bar moves by transform, never width (docs/design-system.md, "Motion"); the words say the percentage. */}
               {item.state === 'uploading' ? (

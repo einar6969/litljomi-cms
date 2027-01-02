@@ -65,6 +65,8 @@ export type FieldProps = {
   empty?: string;
   /** The smallest picture that looks right in an image field's place, in pixels (MD-13). */
   minWidth?: number;
+  /** An image field that takes SVGs too. */
+  svg?: boolean;
   minHeight?: number;
   /** The shapes the site cuts an image to, the main one first. */
   frames?: readonly ImageFrame[];

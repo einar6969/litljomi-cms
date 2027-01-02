@@ -5,10 +5,11 @@ import { useRef, useState } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { EditorTenantProvider } from '../form/tenant-context';
+import type { PickKind } from './file-kind';
 import { LibraryPicker } from './LibraryPicker';
 import { ReplaceFile } from './ReplaceFile';
 
-type Props = { tenantId: string; tenantSlug: string; file: { id: string; filename: string; kind: 'image' | 'document' } };
+type Props = { tenantId: string; tenantSlug: string; file: { id: string; filename: string; kind: PickKind } };
 
 /**
  * „Skipta um skrá“ in a file's details (MD-02): the file to put in its place is chosen in the library, or

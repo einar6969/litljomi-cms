@@ -274,7 +274,8 @@ export class Importer {
         }
       }
 
-      if (row.thumb_path === null || row.thumb_path === undefined) state += await this.thumbnailFor(f, id, bytes);
+      // An SVG has no thumbnail: the editor shows the file itself (decision 122.7), and the maker, which decodes, is never given one.
+      if (f.meta.mime !== 'image/svg+xml' && (row.thumb_path === null || row.thumb_path === undefined)) state += await this.thumbnailFor(f, id, bytes);
       this.log(`file ${f.path}: ${id} ${state}`);
     }
   }

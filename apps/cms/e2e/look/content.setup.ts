@@ -13,6 +13,7 @@ import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from '../support/personas';
 import { withComment } from '../support/pictures';
 import { submitSignIn } from '../support/sign-in';
+import { mark, svgFile } from '../support/marks';
 import { expect, test } from '../support/test';
 import { LOOK_ALONE_SESSION, LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, picture, type LookDemoIds, type LookIds } from './look';
 
@@ -230,7 +231,22 @@ test('content on demo', async ({ page }) => {
   await ask(door.hash, 'Þrjár myndir af inngangi hússins, helst í dagsbirtu og án bíla.', { p_shape: 'landscape', p_min_width: 1000, p_min_height: 700 });
   await ask(garden.hash, 'Myndir frá garðveislunni í sumar', { p_last_day: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) });
   const closedRequest = await ask(hall.hash, 'Myndir af salnum eftir breytingar');
+  // Decision 122.7: a light and a dark mark as SVG files, each a partner's logo.
+  await page.locator('input[type=file]').first().setInputFiles([svgFile(`merki-dokkt-${run}.svg`, mark('#171717', run)), svgFile(`merki-ljost-${run}.svg`, mark('#ffffff', run))]);
+  let marks: { id: string; filename: string }[] = [];
+  await expect(async () => {
+    marks = await apiRows(editor, `asset_list?select=id,filename&filename=like.merki-*-${run}.svg&order=filename`);
+    expect(marks).toHaveLength(2);
+  }).toPass({ timeout: 60_000 });
+  const marked = async (title: string, asset: string) => {
+    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'partner', p_slug: null, p_schema_version: 1 })) as string;
+    await rpc('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: { title, logo: { _ref: asset, _kind: 'asset', alt: 'Merki félagsins' } }, p_schema_version: 1, p_title: title, p_sort_at: null, p_preview_detail: null });
+    return id;
+  };
   const ids: LookDemoIds = {
+    lightMark: await marked('Ljósasmiðjan', marks[1]!.id),
+    darkMark: await marked('Myrkrasmiðjan', marks[0]!.id),
+    lightFile: marks[1]!.id,
     askedAt: door.path,
     askedClosedAt: hall.path,
     share: await event('deila', 'Þrettándabrenna', { location: 'Harpa' }),

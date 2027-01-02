@@ -6,7 +6,7 @@ import { isatty } from 'node:tty';
 import { fileURLToPath } from 'node:url';
 import type { CheckSchemaDeps } from './check-schema.ts';
 import type { ImportDeps } from './import.ts';
-import { imageInspector } from './import/media.ts';
+import { imageInspector, svgInspector } from './import/media.ts';
 import { readPassword } from './password.ts';
 import type { BoundaryCheckDeps } from './boundary-check.ts';
 import { runCli } from './cli.ts';
@@ -125,6 +125,8 @@ const importDeps: Omit<ImportDeps, 'loadModule'> = {
     const { readImageHeader } = await import('../../../apps/cms/src/editor/server/image-header.ts');
     return readImageHeader(bytes);
   }),
+  // The CMS's own reader of SVG files (no copy, no library), for a tenant whose module takes them.
+  inspectSvg: svgInspector(async () => (await import('../../../apps/cms/src/lib/svg.ts')).readSvg),
   // L2's thumbnail maker, the very code an editor's upload runs (no copy), loaded with sharp only
   // when `import` makes a thumbnail.
   thumbnail: async (bytes, tenantId, assetId) => {

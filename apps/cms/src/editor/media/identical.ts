@@ -1,7 +1,8 @@
 import type { PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { ofKind, type PickKind } from './file-kind';
 import type { IdenticalFile } from './upload-queue';
-import { previewUrl } from '../upload';
+import { isSvgMime, previewUrl } from '../upload';
 
 // The same file, already in the library (SI-09): found by its hash before anything is uploaded, with the
 // editor's own session (RLS decides whose files can answer). It is advice: when it can't be read the
@@ -27,16 +28,18 @@ export async function identicalFile(client: SupabaseClient, tenantId: string, ha
   try {
     const files = client
       .from('asset_list')
-      .select('id, filename:name, default_alt, caption, width, height, bytes, thumb_path')
+      .select('id, filename:name, mime, default_alt, caption, width, height, bytes, original_path, thumb_path')
       .eq('tenant_id', tenantId)
       .eq('sha256', hash)
       .is('archived_at', null);
     const { data, error } = await (kind ? files.eq('kind', kind) : files).order('created_at', { ascending: false }).limit(1);
     const row = (data ?? [])[0] as unknown as
-      | { id: string; filename: string; default_alt: string | null; caption: string | null; width: number | null; height: number | null; bytes: number; thumb_path: string | null }
+      | { id: string; filename: string; mime: string; default_alt: string | null; caption: string | null; width: number | null; height: number | null; bytes: number; original_path: string; thumb_path: string | null }
       | undefined;
     if (error || row === undefined) return null;
-    const { default_alt: defaultAlt, thumb_path: thumbPath, ...file } = row;
+    const { default_alt: defaultAlt, mime, original_path: original, thumb_path: thumbnail, ...file } = row;
+    // An SVG has no thumbnail, and is shown itself (§5.6).
+    const thumbPath = isSvgMime(mime) ? original : thumbnail;
     return { ...file, defaultAlt, thumbUrl: thumbPath === null ? null : await previewUrl(client, thumbPath).catch(() => null) };
   } catch {
     return null;
@@ -47,14 +50,15 @@ export async function identicalFile(client: SupabaseClient, tenantId: string, ha
 const NAMELESS = /^image\.(?:png|jpe?g|webp)$/i;
 
 /**
- * The tenant's file of this name and kind that an entry's draft uses, the newest if there are several, or null:
+ * The tenant's file of this name and kind (an SVG's place is an SVG's alone) that an entry's draft uses, the newest if there are several, or null:
  * none, or no answer. A file no draft uses has no place to be taken, so its name raises no question. This is
  * a file of the same **name** (MD-02), whatever is in it; `identicalFile` finds the same file, whatever its name.
  */
-export async function sameNameFile(client: SupabaseClient, tenantId: string, name: string | null, kind: 'image' | 'document'): Promise<IdenticalFile | null> {
+export async function sameNameFile(client: SupabaseClient, tenantId: string, name: string | null, kind: PickKind): Promise<IdenticalFile | null> {
   if (name === null || NAMELESS.test(name)) return null;
   try {
-    const files = await client.from('asset_list').select('id, filename:name').eq('tenant_id', tenantId).eq('name', name).eq('kind', kind).is('archived_at', null).order('created_at', { ascending: false }).limit(20);
+    const named = client.from('asset_list').select('id, filename:name').eq('tenant_id', tenantId).eq('name', name);
+    const files = await (ofKind(named as never, kind) as typeof named).is('archived_at', null).order('created_at', { ascending: false }).limit(20);
     const rows = (files.data ?? []) as unknown as IdenticalFile[];
     if (files.error || rows.length === 0) return null;
     const usage = await client.from('asset_usage').select('asset_id').eq('tenant_id', tenantId).eq('in_draft', true).in('asset_id', rows.map((r) => r.id));

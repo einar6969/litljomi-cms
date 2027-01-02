@@ -2,6 +2,9 @@
 // the text the report will compare. Offline: no fetch, no env file, no password.
 import { describe, expect, it } from 'vitest';
 import { runImport, type ImportDeps } from '../import.ts';
+import { extendType } from '@litljomi/cms-schema';
+import { readSvg } from '../../../../apps/cms/src/lib/svg.ts';
+import { svgInspector } from '../import/media.ts';
 import { dryRun, jsonbText } from '../import/plan.ts';
 import { MEDIA, exampleManifest, exampleMedia, fakeImage, fakeInspect, sha, testModule, txt, para, doc, type FakeMedia } from './import-fixture.ts';
 
@@ -62,6 +65,39 @@ describe('dry run', () => {
           m.files[1] = { ...m.files[1], sha256: sha(gif), bytes: gif.byteLength };
         }),
       ).toContain('"news/opening.png": is not a JPEG, PNG or WebP image');
+    });
+    describe('an SVG (decision 122.7)', () => {
+      const good = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><path d="M1 1h2"/></svg>';
+      const inspectSvg = svgInspector(async () => readSvg);
+      /** The example with its news picture an SVG, in a module whose news image takes them or doesn't. */
+      const withSvg = async (taken: boolean, svg = good, change: (m: M) => void = () => {}) => {
+        const m = exampleManifest() as M;
+        const media = exampleMedia();
+        const bytes = new TextEncoder().encode(svg);
+        media.put('news/opening.svg', bytes);
+        m.files[1] = { ...m.files[1], path: 'news/opening.svg', sha256: sha(bytes), bytes: bytes.byteLength };
+        m.entries.news[0].data.image = { $file: 'news/opening.svg' };
+        change(m);
+        const module = { ...testModule, types: testModule.types.map((t) => (taken && t.name === 'news' ? extendType(t, { fieldOverrides: { image: { svg: true } } }) : t)) };
+        const result = await dryRun(JSON.stringify(m), module, MEDIA, media, fakeInspect, inspectSvg);
+        return { plan: result.plan, problems: result.ok ? '' : result.problems.join('\n') };
+      };
+
+      it('is taken where the field takes one, with the size its viewBox gives', async () => {
+        const { plan, problems: found } = await withSvg(true);
+        expect(found).toBe('');
+        expect(plan!.files.get('news/opening.svg')).toMatchObject({ filename: 'opening.svg', meta: { mime: 'image/svg+xml', width: 120, height: 40 } });
+      });
+      it('is refused in a tenant with no such field', async () => {
+        expect((await withSvg(false)).problems).toContain('"news/opening.svg": is not an SVG the CMS accepts here: no field of this tenant takes SVG files');
+      });
+      it('is refused by the CMS’s own reader, with what stood in the way', async () => {
+        expect((await withSvg(true, good.replace('<path', '<use/><path'))).problems).toContain('"news/opening.svg": is not an SVG the CMS accepts here: the element use');
+      });
+      it('is refused in a field that takes none, though another does', async () => {
+        const { problems: found } = await withSvg(true, good, (m) => (m.entries.project[0].data.cover = { $file: 'news/opening.svg' }));
+        expect(found).toContain('uses file "news/opening.svg" where no SVG is taken');
+      });
     });
     it('two paths with the same bytes (decision 8)', async () => {
       expect(

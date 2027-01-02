@@ -401,6 +401,13 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 - Every link the site renders itself from a link field or a video takes its attributes from `linkAttributes(href, SITE_URLS)`, as in `apps/demo-site/src/app/events/event.tsx`. A site that turns some blocks of a text into markup of its own uses it there too; otherwise two paragraphs of one article can behave differently, as the first client's site showed in December 2026. A component that sends everything but a path to a new tab is wrong too: `mailto:` and the site's own full address come from the same field.
 - A link written into the site's own code to another site has `target="_blank" rel="noopener noreferrer"`.
 
+**Site 8f. A mark that may be an SVG** (decision 122.7). Only for a site whose module has an image field with `svg: true`; no other site ever receives one. The value is any image's (`url`, `width`, `height`, `alt`), and its `mime` says `image/svg+xml`.
+
+- **Draw it with a plain `<img>`,** with the `width` and `height` given and the alt text, and its size set by CSS. There a browser runs nothing in an SVG and loads nothing for it. Next.js's image optimiser refuses an SVG by default and **must not be told to allow it** (`dangerouslyAllowSVG`).
+- **Never put its markup into the page** (a fetch and an inline `<svg>`, `dangerouslySetInnerHTML`). The copy is clean, but the page's safety would then rest on that for ever.
+- The field takes a JPEG, PNG or WebP as well, so the page must look right with either. A mark is shown whole (`object-fit: contain`); the focal point (Site 8b) doesn't apply to an SVG.
+- **A site that reads a mark into a canvas can:** the storage host answers public files with `access-control-allow-origin: *` (read 2027-01-02), so an image loaded with `crossorigin="anonymous"` leaves the canvas readable. An SVG need not have a width and a height of its own: draw it at the `width` and `height` the value gives.
+
 **Site 9. Environment.**
 
 | Variable | Value | Read | Set in |

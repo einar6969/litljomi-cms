@@ -18,8 +18,8 @@
 // immutable for editors (media-private has no update or delete policy), and the metadata columns
 // for every writer but the owner, so what is checked here is what the release build copies.
 import { SCHEDULE_LATE } from '@/editor/publish/schedule';
-import { DRAFT_OUTDATED, DRAFT_SCHEMA_AHEAD, ProjectionError, projectEntry, supportsDocuments, type ContentType, type ProjectionContext } from '@litljomi/cms-schema';
-import { inspectImage } from '@/editor/server/image-metadata';
+import { DRAFT_OUTDATED, DRAFT_SCHEMA_AHEAD, ProjectionError, projectEntry, misplacedSvgs, supportsDocuments, supportsSvg, type ContentType, type ProjectionContext } from '@litljomi/cms-schema';
+import { inspectImage, inspectSvg } from '@/editor/server/image-metadata';
 import { getModule, getType } from '@/modules/registry';
 import { supabaseUrl } from '../../lib/supabase/env';
 import type { SupabaseClient } from '../../lib/supabase/types';
@@ -27,8 +27,9 @@ import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import type { RequestAction } from './build-release';
 import { contextFromRead, localStackOrigin, publicMediaUrl, type ReadRef } from './projection-context';
-import { hasPublicCopy, hasPublicPdfCopy } from './public-copy';
+import { hasPublicCopy, hasPublicPdfCopy, hasPublicSvgCopy } from './public-copy';
 import { inspectPdf, looksLikePdf, PDF_MIME } from '../../lib/public-pdf';
+import { SVG_MIME, type SvgReason } from '../../lib/svg';
 import { callRpc, isApiError } from './rpc';
 import { depthGuarded, issuesOf, validate, type Failure } from './validate';
 import { MEDIA_PRIVATE, privateMediaPath } from './storage-paths';
@@ -351,7 +352,9 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
   if (unprojectable) return reject(unprojectable);
   // LB-32: a link's file must be a PDF, and every other use of a file an image. Checked here, on the
   // stored type, because before the commit a new file has no public address to project.
-  const misused = misusedAssets(read.refs);
+  // An SVG stands only in an image field that takes one (decision 122.7), judged by the data's own places.
+  const svgs = new Set(read.refs.flatMap((r) => (r.kind === 'asset' && r.mime === SVG_MIME ? [r.id] : [])));
+  const misused = [...new Set([...misusedAssets(read.refs), ...misplacedSvgs(type, draft.data, (id) => svgs.has(id))])];
   if (misused.length > 0) return reject({ code: 'asset_kind', assetIds: misused });
 
   // Decision 36.4: the originals the release build will copy must exist, or the request fails here.
@@ -364,7 +367,7 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
   }
 
   // M3-07: the stored metadata must be what the originals' bytes say.
-  const mismatched = await mismatchedOriginals(db, tenant.id, pending, originals.read, supportsDocuments(module));
+  const mismatched = await mismatchedOriginals(db, tenant.id, pending, originals.read, { documents: supportsDocuments(module), svg: supportsSvg(module) });
   if (mismatched.length > 0) {
     const assetIds = mismatched.map((m) => m.id);
     const result = await reject({ code: 'asset_mismatch', assetIds });
@@ -378,9 +381,9 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
 
 /** A reference at this path is a rich-text link's target (`…"marks"[n]."attrs"."asset"`), not an image. */
 const FILE_LINK_PATH = /\."marks"\[\d+\]\."attrs"\."asset"$/;
-const IMAGE_MIMES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const IMAGE_MIMES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp', SVG_MIME]);
 
-/** The assets referenced as what they are not: a link to anything but a PDF, an image use of anything but an image. */
+/** The assets referenced as what they are not: a link to anything but a PDF, an image use of anything but an image. Which image uses take an SVG is `misplacedSvgs`'s to say. */
 export function misusedAssets(refs: readonly ReadRef[]): string[] {
   const out = new Set<string>();
   for (const r of refs) {
@@ -440,14 +443,14 @@ type StoredMetadata = { id: string; original_path: string; mime: string; bytes: 
 const METADATA_FIELDS = ['mime', 'bytes', 'width', 'height', 'sha256'] as const;
 
 /** An asset whose stored metadata is not what its original says: the differing fields, or why the original was refused. */
-export type MetadataMismatch = { id: string; fields: string[] } | { id: string; original: 'type' | 'size' | 'locked' | 'public_copy' };
+export type MetadataMismatch = { id: string; fields: string[] } | { id: string; original: 'type' | 'size' | 'locked' | 'public_copy' | SvgReason };
 
 /**
  * The pending assets (every one has an original in media-private, checked just before) whose
  * stored metadata differs from what their original's bytes say (`inspectImage`, the same
  * derivation the upload's server action uses), in reference order. An original that is not an
  * accepted image of at most 20 MB, or a PDF of at most 50 MB both readers open, is a mismatch too,
- * and so is one with no public copy (S35, LB-32). The stored row is read through
+ * and so is one with no public copy (S35, LB-32) and an SVG outside the reader's subset (decision 122.7). The stored row is read through
  * api.worker_asset_metadata; an asset without one, or whose stored path is not the one checked,
  * counts as a mismatch of the path.
  */
@@ -456,7 +459,7 @@ async function mismatchedOriginals(
   tenantId: string,
   assets: PendingOriginal[],
   readOriginal: Originals['read'],
-  documents: boolean,
+  takes: { documents: boolean; svg: boolean },
 ): Promise<MetadataMismatch[]> {
   if (assets.length === 0) return [];
   const rows = (await callRpc<StoredMetadata[] | null>(db, 'worker_asset_metadata', { p_tenant_id: tenantId, p_asset_ids: assets.map((a) => a.id) })) ?? [];
@@ -466,18 +469,21 @@ async function mismatchedOriginals(
     // missingOriginals counted a null path as missing, so every path here is set.
     if (!row || asset.path === null || row.original_path !== asset.path) return { id: asset.id, fields: ['original_path'] };
     const bytes = await readOriginal(asset.path);
+    // An SVG (decision 122.7) is read anew by the CMS's own reader, and by nothing else: what was registered is not trusted.
+    const svg = row.mime === SVG_MIME;
+    if (svg && !takes.svg) return { id: asset.id, original: 'type' };
     // A PDF (LB-32) is parsed only when it was registered as one, in a module that takes documents.
     // PDF bytes registered as anything else, or a PDF where documents aren't taken, are refused
     // without parsing: the parse of a hostile file is bounded, but nobody else gets to start one.
     const pdf = row.mime === PDF_MIME;
-    if (pdf !== looksLikePdf(bytes) || (pdf && !documents)) return { id: asset.id, original: 'type' };
-    const derived = pdf ? await inspectPdf(bytes) : await inspectImage(bytes);
+    if (pdf !== looksLikePdf(bytes) || (pdf && !takes.documents)) return { id: asset.id, original: 'type' };
+    const derived = svg ? inspectSvg(bytes) : pdf ? await inspectPdf(bytes) : await inspectImage(bytes);
     if (!derived.ok) return { id: asset.id, original: derived.reason };
     // bigint columns may arrive as numbers or strings; compare their text (a PDF's sizes are null).
     const fields = METADATA_FIELDS.filter((f) => String(row[f]) !== String(derived[f]));
     if (fields.length > 0) return { id: asset.id, fields };
     // S35: the build publishes the original without its metadata; a file that can't be is refused now.
-    return (await (pdf ? hasPublicPdfCopy(bytes) : hasPublicCopy(bytes))) ? null : { id: asset.id, original: 'public_copy' };
+    return (svg ? hasPublicSvgCopy(bytes) : await (pdf ? hasPublicPdfCopy(bytes) : hasPublicCopy(bytes))) ? null : { id: asset.id, original: 'public_copy' };
   };
   const results: Array<MetadataMismatch | null> = [];
   for (let i = 0; i < assets.length; i += ORIGINAL_READS_AT_A_TIME) {

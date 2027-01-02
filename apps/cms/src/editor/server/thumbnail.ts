@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { authOrError } from './entry-context';
-import { MEDIA_PRIVATE_BUCKET } from '../upload';
+import { isSvgPath, MEDIA_PRIVATE_BUCKET } from '../upload';
 import { makeThumbnail, thumbnailPath } from './thumbnail-maker';
 
 // The editor's thumbnail of a file (docs-1.0:docs/plans/media-library.md section 5, design A; spec §5.6):
@@ -42,6 +42,8 @@ export type EnsuredThumbnail = { ok: true; path: string } | { ok: false; code: '
  */
 export async function ensureThumbnail(client: SupabaseClient, asset: ThumbnailAsset, original?: Uint8Array): Promise<EnsuredThumbnail> {
   if (asset.thumb_path !== null) return { ok: true, path: asset.thumb_path };
+  // An SVG has none (decision 122.7): no library is given one, and the editor shows the file itself.
+  if (isSvgPath(asset.original_path)) return { ok: false, code: 'error' };
   let bytes = original;
   if (bytes === undefined) {
     const object = await client.storage.from(MEDIA_PRIVATE_BUCKET).download(asset.original_path);

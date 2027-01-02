@@ -92,8 +92,9 @@ describe('A4: media-private by tenant prefix and membership', () => {
     expect(await objectExists('media-private', moved)).toBe(false);
   });
 
-  it('A4: media-private refuses types other than JPEG, PNG, WebP and PDF (PDF since LB-32)', async () => {
-    for (const [name, contentType] of [['a.html', 'text/html'], ['a.svg', 'image/svg+xml'], ['a.gif', 'image/gif']] as const) {
+  it('A4: media-private refuses types other than JPEG, PNG, WebP, PDF (since LB-32) and SVG (since decision 122.7)', async () => {
+    // What an SVG holds is the CMS's to read, at registration and before a publication (svg-files.integration.test.ts in apps/cms).
+    for (const [name, contentType] of [['a.html', 'text/html'], ['a.xhtml', 'application/xhtml+xml'], ['a.svg', 'text/xml'], ['a.svg', 'application/xml'], ['a.gif', 'image/gif']] as const) {
       const path = `${TENANT.labak}/${randomUUID()}/${name}`;
       const { error } = await upload(await editorClient('editor_labak'), 'media-private', path, { contentType });
       expect(error, contentType).not.toBeNull();

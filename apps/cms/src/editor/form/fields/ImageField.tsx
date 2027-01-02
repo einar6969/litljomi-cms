@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { registerAssetAction, saveAssetDetailsAction, updateAssetAction, type PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { MAX_ALT_LENGTH, type AssetChange } from '@/editor/media/asset-metadata';
-import { announceFocal, Crop } from '@/editor/media/asset-view';
+import { announceFocal, Crop, SvgPreview } from '@/editor/media/asset-view';
 import { hashOf, identicalFile } from '@/editor/media/identical';
 import { FocalPointPicker } from '@/editor/media/FocalPointPicker';
 import { SavedLine } from '@/editor/media/SavedLine';
@@ -16,7 +16,7 @@ import { uploadRefusalOf } from '@/editor/friction';
 import { reportUploadRejected } from '@/editor/report-friction';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
-import { prepareUpload, uploadOriginal } from '../../upload';
+import { acceptFor, isSvgMime, isSvgRefusal, isSvgUrl, prepareUpload, uploadOriginal, type SvgRefusal } from '../../upload';
 import type { FieldProps } from '../field-registry';
 import { ImageCard } from '../lists/ImageCard';
 import { removedLine, useRemoved } from '../undo';
@@ -34,7 +34,7 @@ import { LabelEnd } from '@/ui/LabelEnd';
 
 type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null; width: number | null; height: number | null };
 
-type Notice = 'uploading' | 'type' | 'size' | 'uploadError' | 'previewError' | 'auth' | 'defaultAltSaved' | 'updateError';
+type Notice = 'uploading' | 'type' | 'size' | 'uploadError' | 'previewError' | 'auth' | 'defaultAltSaved' | 'updateError' | 'typeSvg' | SvgRefusal;
 
 const messages: Record<Notice, string> = {
   uploading: t.editor.image.uploading,
@@ -45,6 +45,8 @@ const messages: Record<Notice, string> = {
   auth: t.editor.signedOut,
   defaultAltSaved: t.editor.image.defaultAltSaved,
   updateError: t.editor.image.updateError,
+  typeSvg: t.upload.typeSvg,
+  ...t.upload.svg,
 };
 
 /** Progress and success are announced politely; everything else is a failure, announced as an alert. */
@@ -60,8 +62,6 @@ const noticeFor = <C extends string>(code: C, fallback: Notice, own: readonly (C
 
 /** A preview that fails to load (an expired signed URL) is signed again at most this many times. */
 const MAX_PREVIEW_RESIGNS = 3;
-
-const ACCEPT = 'image/jpeg,image/png,image/webp';
 
 const imageOf = (value: unknown): ImageValue | null => {
   if (typeof value !== 'object' || value === null) return null;
@@ -88,6 +88,8 @@ const imageOf = (value: unknown): ImageValue | null => {
  * an empty field only: it never replaces an image, which a stray ⌘V could otherwise do unasked.
  * Replacing an image, by upload or from the library, keeps the alt text this use already has.
  *
+ * A field with the `svg` option (decision 122.7) takes SVGs too; why one was refused is said here, with what to change.
+ *
  * An image with a fixed place on the site (`slot`) is a card that opens these controls in a panel.
  *
  * A field that names the smallest picture its place takes (`minWidth`, `minHeight`) says so when the
@@ -107,7 +109,7 @@ type ControlsProps = FieldProps & {
   actions?: ReactNode;
 };
 
-export function ImageControls({ id, label, required, help, notices: given = [], value, onChange, frames, minWidth, minHeight, panel = false, removeLabel, actions }: ControlsProps) {
+export function ImageControls({ id, label, required, help, notices: given = [], value, onChange, frames, minWidth, minHeight, svg = false, panel = false, removeLabel, actions }: ControlsProps) {
   const tenant = useEditorTenant();
   const image = imageOf(value);
   const ref = image?._ref ?? null;
@@ -174,13 +176,15 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     else setNotice('previewError');
   };
 
+  const typeNotice: Notice = svg ? 'typeSvg' : 'type';
+
   /** Uploads the file, unless the library has the same one: then the field asks first (SI-09), and `anyway` is the answer. */
   const upload = async (file: File, anyway = false) => {
     setTwin(null);
-    const prepared = prepareUpload(file, tenant.id);
+    const prepared = prepareUpload(file, tenant.id, false, svg);
     if (!prepared.ok) {
       reportUploadRejected(uploadRefusalOf(file, prepared.reason));
-      setNotice(prepared.reason);
+      setNotice(prepared.reason === 'type' ? typeNotice : isSvgMime(file.type) ? 'svg-size' : 'size');
       return;
     }
     setBusy(true);
@@ -199,7 +203,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
       }
       const result = await registerAssetAction(tenant.slug, prepared.assetId, prepared.path, prepared.filename, prepared.name);
       if (!result.ok) {
-        setNotice(noticeFor(result.code, 'uploadError', ['type', 'size']));
+        setNotice(isSvgRefusal(result.code) ? result.code : result.code === 'type' ? typeNotice : noticeFor(result.code, 'uploadError', ['size']));
         return;
       }
       setNotice(null);
@@ -321,7 +325,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
         id={id}
         name={id}
         type="file"
-        accept={ACCEPT}
+        accept={acceptFor(false, svg)}
         required={required && !image}
         disabled={busy}
         className="sr-only"
@@ -338,8 +342,12 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
   const notices = small ? [...given, small] : given;
   const guide = <FieldNotices id={id} notices={notices} />;
   const detailsHref = (of: ImageValue) => `/t/${encodeURIComponent(tenant.slug)}/assets/${of._ref}`;
+  // An SVG (decision 122.7) is shown whole wherever it stands: no focal point, and no crops to show.
+  const drawing = preview !== null && isSvgUrl(preview.url);
   const focal = (of: ImageValue) =>
-    preview ? (
+    preview && drawing ? (
+      <SvgPreview id={id} url={preview.url} alt={of.alt} onError={previewFailed} />
+    ) : preview ? (
       <FocalPointPicker
         id={id}
         url={preview.url}
@@ -379,7 +387,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     </div>
   );
   const crops =
-    frames && preview ? (
+    frames && preview && !drawing ? (
       <figure className="crops">
         <figcaption className="lab">
           {t.editor.gallery.crops}
@@ -504,6 +512,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
       {picking ? (
         <LibraryPicker
           mode="one"
+          kind={svg ? 'image-svg' : 'image'}
           fieldLabel={label}
           currentAlt={alt.current}
           returnFocus={libraryButton}

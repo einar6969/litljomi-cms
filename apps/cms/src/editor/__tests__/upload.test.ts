@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, cleanName, MAX_NAME_LENGTH, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
+import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, cleanName, isSvgUrl, MAX_NAME_LENGTH, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
 import { MAX_PDF_BYTES as LIB_MAX_PDF_BYTES } from '@/lib/public-pdf';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
@@ -106,7 +106,7 @@ describe('browser storage helpers', () => {
 
   it('signs a 600-second preview URL in media-private', async () => {
     const createSignedUrl = vi.fn(async () => ({ data: { signedUrl: 'http://127.0.0.1:54321/storage/v1/object/sign/media-private/p?token=t' }, error: null }));
-    const from = vi.fn(() => ({ createSignedUrl }));
+    const from = vi.fn(() => ({ info: async () => ({ data: { contentType: 'image/jpeg' }, error: null }), createSignedUrl }));
     const client = { storage: { from } } as unknown as SupabaseClient;
     await expect(previewUrl(client, 'p')).resolves.toContain('/object/sign/media-private/');
     expect(from).toHaveBeenCalledWith('media-private');
@@ -114,7 +114,7 @@ describe('browser storage helpers', () => {
   });
 
   it('is null when signing fails', async () => {
-    const client = { storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: { message: 'x' } }) }) } } as unknown as SupabaseClient;
+    const client = { storage: { from: () => ({ info: async () => ({ data: { contentType: 'image/jpeg' }, error: null }), createSignedUrl: async () => ({ data: null, error: { message: 'x' } }) }) } } as unknown as SupabaseClient;
     await expect(previewUrl(client, 'p')).resolves.toBeNull();
   });
 });
@@ -131,5 +131,37 @@ describe('cleanName: the name the editors see (MD-07)', () => {
   });
   it('comes with a prepared upload, without a folder', () => {
     expect(prepareUpload(new File(['x'], 'C:\\myndir\\Brauð.png', { type: 'image/png' }), '00000000-0000-4000-8000-0000000000f1')).toMatchObject({ ok: true, name: 'Brauð.png' });
+  });
+});
+
+describe('SVG files (decision 122.7)', () => {
+  const tenant = '00000000-0000-4000-8000-0000000000f1';
+  const svg = (size: number) => new File([new Uint8Array(size)], 'Merkið.svg', { type: 'image/svg+xml' });
+
+  it('are taken only where the place takes them, up to 1 MB', () => {
+    expect(prepareUpload(svg(10), tenant)).toEqual({ ok: false, reason: 'type' });
+    expect(prepareUpload(svg(10), tenant, true)).toEqual({ ok: false, reason: 'type' });
+    expect(prepareUpload(svg(1_048_576), tenant, false, true)).toMatchObject({ ok: true, filename: 'merkid.svg', name: 'Merkið.svg' });
+    expect(prepareUpload(svg(1_048_577), tenant, false, true)).toEqual({ ok: false, reason: 'size' });
+    expect(acceptFor(false)).toBe('image/jpeg,image/png,image/webp');
+    expect(acceptFor(true, true)).toBe('image/jpeg,image/png,image/webp,image/svg+xml,application/pdf');
+  });
+
+  it('are signed as files to save, and so is whatever Storage would serve as something a browser could run', async () => {
+    const asked: unknown[][] = [];
+    const types: Record<string, string | undefined> = { 't/a/mynd.png': 'image/png', 't/a/skjal.pdf': 'application/pdf', 't/a/dulbuid.png': 'image/svg+xml', 't/a/dulbuid.pdf': 'image/svg+xml; charset=utf-8', 't/a/ospurt.png': undefined };
+    const info = vi.fn(async (path: string) => (path === 't/a/villa.png' ? Promise.reject(new Error('down')) : { data: path in types ? { contentType: types[path] } : null, error: null }));
+    const client = { storage: { from: () => ({ info, createSignedUrl: async (...args: unknown[]) => (asked.push(args), { data: { signedUrl: 'https://x/a.svg?token=t' }, error: null }) }) } } as never;
+    const thumb = 't/a/thumb/480.webp';
+    for (const path of ['t/a/merki.svg', thumb, 't/a/villa.png', 't/a/horfin.png', ...Object.keys(types)]) await previewUrl(client, path);
+    expect(asked.filter(([, , options]) => options === undefined).map(([path]) => path)).toEqual([thumb, 't/a/mynd.png', 't/a/skjal.pdf']);
+    expect(asked.filter(([, , options]) => JSON.stringify(options) === '{"download":true}').map(([path]) => path)).toEqual(['t/a/merki.svg', 't/a/villa.png', 't/a/horfin.png', 't/a/dulbuid.png', 't/a/dulbuid.pdf', 't/a/ospurt.png']);
+    // What the library signs by the page is never asked about.
+    expect(info.mock.calls.map(([path]) => path)).not.toContain(thumb);
+    expect(info.mock.calls.map(([path]) => path)).not.toContain('t/a/merki.svg');
+  });
+
+  it('are known by the end of their address alone', () => {
+    expect([isSvgUrl('https://x/o/a.svg?token=t'), isSvgUrl('https://x/o/a.png?download=a.svg'), isSvgUrl('https://x/a.svg/thumb/480.webp?token=t')]).toEqual([true, false, false]);
   });
 });
