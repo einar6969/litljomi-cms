@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_ATTRIBUTES, MAX_DEPTH, MAX_ELEMENTS, MAX_PATH_LENGTH, MAX_SIDE, MAX_SVG_BYTES, MAX_VALUE_LENGTH, publicSvg, readSvg, writeSvg, type SvgReason } from '../svg';
+import { clipOfGroup, clipOfPath, clipOfShapes, clipsInGroups, dashes, faded, gradientOfStops, manyClips, scribble, shapes } from '../../../e2e/svg-cost/recipes';
+import { CLIP_CHARACTERS, MAX_ATTRIBUTES, MAX_CLIP_WORK, MAX_DEPTH, MAX_ELEMENTS, MAX_GRADIENT_STEPS, MAX_LAYERS, MAX_PATH_LENGTH, MAX_SIDE, MAX_STOPS, MAX_SVG_BYTES, MAX_VALUE_LENGTH, publicSvg, readSvg, writeSvg, type SvgReason } from '../svg';
 
 // The rule these hold is at the top of ../svg.ts. Every drawing here is made for the tests.
 
@@ -67,7 +68,7 @@ const EXPORTS: Record<string, string> = {
     <title>Icon/Merki &amp; fleira</title>
     <desc>Created with a tool.</desc>
     <g id="Page-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-        <polyline id="Line" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2,1" points="1 1 5 9 9 1"></polyline>
+        <polyline id="Line" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" points="1 1 5 9 9 1"></polyline>
         <line x1="1" y1="20" x2="23" y2="20" stroke="rgb(10, 20, 30)"></line>
     </g>
 </svg>`,
@@ -96,7 +97,85 @@ describe('files it takes', () => {
   });
 });
 
+/** The lists of docs/plans/svg-files.md, each attribute with a value that must reach the public copy. */
+const DRAWN = {
+  transform: 'rotate(4)', 'clip-path': 'url(#c)', 'clip-rule': 'evenodd', color: 'red', display: 'inline', visibility: 'visible', opacity: '.5', fill: 'url(#l)', 'fill-opacity': '50%', 'fill-rule': 'evenodd',
+  stroke: '#123', 'stroke-width': '2px', 'stroke-opacity': '.25', 'stroke-linecap': 'round', 'stroke-linejoin': 'bevel', 'stroke-miterlimit': '3', 'paint-order': 'stroke fill', 'vector-effect': 'non-scaling-stroke', 'shape-rendering': 'crispEdges',
+};
+const own = (...names: string[]) => Object.fromEntries(names.map((name) => [name, '1.5']));
+const GRADIENT = { gradientUnits: 'userSpaceOnUse', gradientTransform: 'scale(2)', spreadMethod: 'reflect', href: '#l' };
+const LISTED: Record<string, Record<string, string>> = {
+  svg: { viewBox: '0 0 24 24', preserveAspectRatio: 'xMinYMax slice', ...own('x', 'y', 'width', 'height'), ...DRAWN },
+  g: DRAWN,
+  defs: DRAWN,
+  // A clip has no clip of its own.
+  clipPath: { clipPathUnits: 'objectBoundingBox', ...DRAWN, 'clip-path': 'none' },
+  linearGradient: { ...own('x1', 'y1', 'x2', 'y2'), ...GRADIENT },
+  radialGradient: { ...own('cx', 'cy', 'r', 'fx', 'fy', 'fr'), ...GRADIENT },
+  stop: { offset: '50%', 'stop-color': 'blue', 'stop-opacity': '.5' },
+  path: { d: 'M1 1h2', ...DRAWN },
+  rect: { ...own('x', 'y', 'width', 'height', 'rx', 'ry'), ...DRAWN },
+  circle: { ...own('cx', 'cy', 'r'), ...DRAWN },
+  ellipse: { ...own('cx', 'cy', 'rx', 'ry'), ...DRAWN },
+  line: { ...own('x1', 'y1', 'x2', 'y2'), ...DRAWN },
+  polyline: { points: '1,2 3,4', ...DRAWN },
+  polygon: { points: '1,2 3,4', ...DRAWN },
+};
+/** Every attribute of SVG 1.1 and 2 that is on no list for at least one element, and some of HTML's. */
+const OTHERS = (
+  'mask filter style marker marker-start marker-mid marker-end stroke-dasharray stroke-dashoffset clip overflow cursor pointer-events mix-blend-mode isolation image-rendering color-interpolation color-rendering color-profile ' +
+  'flood-color flood-opacity lighting-color enable-src font font-family font-size text-anchor letter-spacing direction unicode-bidi writing-mode xlink:href xlink:type xlink:show xlink:title xml:base xml:lang lang tabindex target ' +
+  'rel download ping src srcset srcdoc content externalResourcesRequired requiredFeatures requiredExtensions systemLanguage attributeName begin dur values from to by in result type media nonce crossorigin part slot is rotate refX refY ' +
+  'markerUnits maskUnits patternUnits patternTransform filterUnits primitiveUnits contentScriptType contentStyleType zoomAndPan onload onclick transform-origin transform-box will-change'
+).split(' ');
+
+describe('the lists', () => {
+  /** A picture with one of the element, with these attributes, and the targets they refer to. */
+  const withOne = (name: string, attributes: Record<string, string>) => {
+    const given = Object.entries(attributes).map(([key, value]) => ` ${key}="${value}"`).join('');
+    const targets = '<clipPath id="c"/><linearGradient id="l"/>';
+    if (name === 'svg') return `<svg xmlns="${NS}"${'viewBox' in attributes ? '' : ' viewBox="0 0 1 1"'}${given}>${targets}</svg>`;
+    return around(`${targets}${name === 'stop' ? `<linearGradient><stop${given}/></linearGradient>` : `<${name}${given}/>`}`);
+  };
+
+  it.each(Object.entries(LISTED))('%s: every attribute of its list reaches the copy, and no other is taken', (name, attributes) => {
+    for (const [key, value] of Object.entries(attributes)) {
+      const copy = text(publicSvg(bytes(withOne(name, { [key]: value }))));
+      const tags = [...copy.matchAll(new RegExp(`<${name}[ />][^>]*`, 'g'))].map((m) => m[0]);
+      expect(tags.some((tag) => tag.includes(` ${key}="${value}"`)), `${key} on ${name}: ${copy}`).toBe(true);
+    }
+    const every = new Set([...Object.values(LISTED).flatMap((listed) => Object.keys(listed)), ...OTHERS]);
+    for (const key of every) if (!(key in attributes)) expect(reasonOf(withOne(name, { [key]: Object.values(LISTED).find((listed) => key in listed)?.[key] ?? 'none' })), `${key} on ${name}`).not.toBe('taken');
+  });
+
+  it('the attributes left out of the copy are these, and no others', () => {
+    const left = ['version', 'baseProfile', 'class', 'enable-background', 'role', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'pathLength', 'data-a', 'id'];
+    for (const key of left) expect(text(publicSvg(bytes(around(`<path d="M1 1" ${key}="a"/>`))))).toBe(text(publicSvg(bytes(around('<path d="M1 1"/>')))));
+    expect(text(publicSvg(bytes(around(DOT, ' xml:space="preserve"'))))).toBe(text(publicSvg(bytes(around(DOT)))));
+  });
+});
+
 describe('the public copy', () => {
+  it('can be made of whatever is accepted: every character, in every attribute', () => {
+    const characters = [...Array.from({ length: 0x250 }, (_, i) => i + 1), 0x17f, 0x131, 0x1e9e, 0x2028, 0x212a, 0x212b, 0x3000, 0xfeff, 0xff11, 0xff41, 0x1d400];
+    // Each attribute on one element that has it: an attribute has one grammar, wherever it stands.
+    const each = new Map(Object.entries(LISTED).flatMap(([name, listed]) => (name === 'svg' || name === 'stop' ? [] : Object.entries(listed).map(([key, value]) => [key, [name, value]] as const))));
+    for (const [key, [name, value]] of each)
+      for (const code of characters) {
+        // At the start, at the end, and in the place of the first letter it could be folded to.
+        const c = `&#${code};`;
+        for (const odd of [`${c}${value}`, `${value}${c}`, value.replace(/[a-z]/i, c)]) {
+          const file = bytes(`<svg xmlns="${NS}" viewBox="0 0 1 1"><clipPath id="c"/><linearGradient id="l"/><${name} ${key}="${odd}"/></svg>`);
+          if (readSvg(file).ok) expect(() => publicSvg(file), `${key}="${odd}"`).not.toThrow();
+        }
+      }
+  });
+
+  it('keeps what is hidden and what is only defined, as they are', () => {
+    const hidden = '<defs><path d="M1 1h1"/></defs><g display="none"><path d="M2 2h2"/></g>';
+    expect(text(publicSvg(bytes(around(hidden))))).toBe(around(hidden));
+  });
+
   it('holds what is drawn, in one form, and nothing else', () => {
     expect(text(publicSvg(bytes(EXPORTS.inkscape!)))).toBe(
       `<svg xmlns="${NS}" viewBox="0 0 48 24" width="48mm" height="24mm"><defs>` +
@@ -192,7 +271,15 @@ const HOSTILE: Record<string, (string | Uint8Array)[]> = {
     around('<g transform="translate(1) url(#a)"/>'),
     around('<g transform="translate()"/>'),
     around('<g transform="perspective(1)"/>'),
-    around('<g stroke-dasharray="1 2 a"/>'),
+    around('<g stroke-dasharray="1 2"/>'),
+    around('<g stroke-dasharray="none"/>'),
+    around('<g stroke-dashoffset="0"/>'),
+    around('<g fill="blac\u212a"/>'),
+    around('<g fill="blac&#x212A;"/>'),
+    around('<g fill="\u017filver"/>'),
+    around('<g fill="p\u0131nk"/>'),
+    around('<g fill="\uff52\uff45\uff44"/>'),
+    around('<g opacity="\u0661"/>'),
     around('<g opacity="NaN"/>'),
     around('<g display="a"/>'),
     around('<g fill="constructor"/>'),
@@ -210,6 +297,15 @@ const HOSTILE: Record<string, (string | Uint8Array)[]> = {
     `<svg viewBox="0 0 1 1"/>`,
     `<svg xmlns="http://www.w3.org/1999/xhtml" viewBox="0 0 1 1"/>`,
     `<svg xmlns="" viewBox="0 0 1 1"/>`,
+    // A browser compares these as they are written.
+    `<svg xmlns=" ${NS}" viewBox="0 0 1 1"/>`,
+    `<svg xmlns="${NS}\n" viewBox="0 0 1 1"/>`,
+    around(DOT, ' xmlns:xlink="http://www.w3.org/1999/xlink "'),
+    around('<linearGradient id=" a "/><path d="M1 1" fill="url(#a)"/>'),
+    around('<linearGradient id="a"/><linearGradient href=" #a"/>'),
+    around('<linearGradient gradientUnits="userSpaceOnUse "/>'),
+    around('<linearGradient spreadMethod=" pad"/>'),
+    around('<clipPath clipPathUnits=" userSpaceOnUse"/>'),
     `<svg:svg xmlns:svg="${NS}" viewBox="0 0 1 1"/>`,
     `<g xmlns="${NS}" viewBox="0 0 1 1"/>`,
   ],
@@ -290,7 +386,7 @@ const HOSTILE: Record<string, (string | Uint8Array)[]> = {
     around('<path d="M1 1" fill="url(#a)"/><clipPath id="a"/>'),
     around('<linearGradient id="a" href="#a"/>'),
     around('<linearGradient href="#b" id="a"/><linearGradient id="b" href="#a"/>'),
-    around(Array.from({ length: 11 }, (_, i) => `<linearGradient id="a${i}"${i === 10 ? '' : ` href="#a${i + 1}"`}/>`).join('')),
+    gradientOfStops(2, 1, MAX_GRADIENT_STEPS + 1),
     around('<linearGradient id="a"/><linearGradient href="#a" xlink:href="#a"/>', ' xmlns:xlink="http://www.w3.org/1999/xlink"'),
     around('<clipPath id="a"><rect clip-path="url(#b)"/></clipPath><clipPath id="b"/>'),
     around('<clipPath id="a" clip-path="url(#b)"/><clipPath id="b"/>'),
@@ -318,6 +414,10 @@ describe('files it refuses', () => {
       [(n: number) => around(`<title>${'a'.repeat(n)}</title>`), MAX_VALUE_LENGTH, 'limits'],
       [line, MAX_PATH_LENGTH, 'limits'],
       [pad, MAX_SVG_BYTES, 'size'],
+      [(n: number) => gradientOfStops(n, 1), MAX_STOPS, 'limits'],
+      [(n: number) => gradientOfStops(2, 1, n), MAX_GRADIENT_STEPS, 'limits'],
+      [(n: number) => clipOfShapes(1, n), MAX_LAYERS, 'limits'],
+      [(n: number) => faded(n, 1), MAX_LAYERS, 'limits'],
     ] as const) {
       expect(reasonOf(make(bound))).toBe('taken');
       expect(reasonOf(make(bound + 1))).toBe(reason);
@@ -328,18 +428,40 @@ describe('files it refuses', () => {
     expect(reasonOf(around('<style>.a{fill:red}</style>'))).toBe('style');
     expect(reasonOf(around('<g style="fill:red"/>'))).toBe('style');
     expect(reasonOf(around('<text>a</text>'))).toBe('text');
+    expect(reasonOf(around('<g font-family="Geist"><text>a</text></g>'))).toBe('text');
     expect(reasonOf(around('<image href="a.png"/>'))).toBe('picture');
+    expect(reasonOf(around('<defs><pattern id="a"><image href="a.png"/></pattern></defs>'))).toBe('picture');
+    expect(reasonOf(around('<defs><pattern id="a"><path d="M1 1"/></pattern></defs>'))).toBe('content');
+    expect(reasonOf(around('<metadata/>'))).toBe('program');
+    expect(reasonOf(around('<sodipodi:namedview/>'))).toBe('program');
+    expect(reasonOf(around('<path d="Layer_1"/>'))).toBe('malformed');
+    expect(reasonOf(around('<path d="M1 1" stroke-dasharray="2"/>'))).toBe('content');
     expect(reasonOf(around('<use href="#a"/>'))).toBe('content');
     expect(reasonOf('<!DOCTYPE svg>')).toBe('malformed');
     expect(reasonOf('ekki mynd')).toBe('malformed');
+  });
+
+  it('bounds what multiplies the work of drawing, and not a clip around a whole picture', () => {
+    // A clip's shapes and the characters of its paths, times the shapes it is drawn over, summed over the file.
+    for (const costly of [
+      clipOfShapes(500, 500), clipOfShapes(2_400, 2_400), clipOfShapes(2, MAX_LAYERS + 1), clipOfShapes(MAX_CLIP_WORK / 50 + 1, 50),
+      clipOfPath(scribble(20_000), 20), clipOfPath(scribble(CLIP_CHARACTERS * 200), 50),
+      manyClips(20, 20, 20), manyClips(MAX_LAYERS, 80, 1), clipOfGroup(100, 2_400), clipsInGroups(30, 20, 2_000), clipsInGroups(30, 5, 50),
+      faded(MAX_LAYERS * 2, 1), faded(300, 30), gradientOfStops(2_400, 2_400),
+    ])
+      expect(reasonOf(costly)).toBe('limits');
+    for (const costly of [dashes(1), around('<g stroke-dasharray=".001" stroke="red"><path d="M0 0h9"/></g>')]) expect(reasonOf(costly)).toBe('content');
+    for (const ordinary of [clipOfGroup(1, 4_900), clipOfShapes(MAX_CLIP_WORK / 50, 50), clipOfPath(scribble(9_000), 10), shapes(4_900, ' opacity=".5"')]) expect(reasonOf(ordinary)).toBe('taken');
+    // What is only defined is not drawn, and a clip nobody uses costs nothing.
+    expect(reasonOf(around(`<defs>${'<g clip-path="url(#a)"/>'.repeat(MAX_LAYERS + 1)}<clipPath id="a"><rect/></clipPath></defs>`))).toBe('taken');
   });
 
   it('takes time in proportion to the file, whatever it holds', () => {
     const fill = (unit: string, before = '', after = '') => bytes(around(before + unit.repeat(Math.floor((MAX_SVG_BYTES - 200) / unit.length)) + after));
     const files = [
       fill('<'), fill(' '), fill('&'), fill('<!--a-->'), fill('<!--'), fill('-', '<!--'), fill('<g>'), fill('<g/>'), fill('a', '<'), fill(' ', '<g'), fill(' a="', '<g'), fill('&amp;', '<title>'), fill('"', '<g a='),
-      fill('1', '<g stroke-dasharray="', '"/>'), fill('1 ', '<path d="M', '"/>'), fill(' ', '<path d="', '"/>'),
-      bytes(around(`<g stroke-dasharray="${'1'.repeat(4000)}a" />`)), bytes(around(`<g transform="${'scale(1)'.repeat(500)}a"/>`)), bytes(`<?xml${' '.repeat(1_000_000)}`), bytes(`<?xml version="1.0"${' '.repeat(1_000_000)}`),
+      fill('1', '<g stroke-width="', '"/>'), fill('1 ', '<path d="M', '"/>'), fill(' ', '<path d="', '"/>'),
+      bytes(around(`<g stroke-width="${'1'.repeat(4000)}a" />`)), bytes(around(`<g transform="${'scale(1)'.repeat(500)}a"/>`)), bytes(`<?xml${' '.repeat(1_000_000)}`), bytes(`<?xml version="1.0"${' '.repeat(1_000_000)}`),
     ];
     for (const file of files) {
       const began = performance.now();
@@ -371,7 +493,7 @@ function assertHarmless(file: string): void {
       expect(name, file).not.toMatch(/^on|^style$|^src$|^xml:base$/i);
       if (/href$/i.test(name) && !name.startsWith('data-')) expect(value, file).toMatch(/^\s*#[\w.:-]+\s*$/);
       // What nothing draws from may say anything.
-      if (/^(?:id|class|data-.*|aria-.*|role|xmlns.*|(?:inkscape|sodipodi):.*|version|focusable)$/.test(name)) continue;
+      if (/^(?:id|class|data-.*|aria-.*|role|xmlns.*|(?:inkscape|sodipodi):.*|version|baseProfile|enable-background|focusable|pathLength)$/.test(name)) continue;
       expect(value.replace(/url\(#[\w.:-]+\)/g, ''), file).not.toMatch(/url|[:;<>"'\\]|\/\//i);
     }
     for (const child of [...node.childNodes]) {
@@ -407,9 +529,9 @@ describe('whatever it accepts', () => {
     const next = random(122);
     const pick = <T,>(of: readonly T[]): T => of[Math.floor(next() * of.length)]!;
     const scraps = [
-      ...['<', '>', '/', '"', "'", '&', ';', '=', ' ', '\n', '\t', ':', '#', '--', '<!--', '-->', '<g>', '</g>', '<g/>', '/>', '&#x41;', '&lt;', '&#10;', '\u0000', '\ufeff', '\u00a0', 'á', '1e9', '-', '.', ','],
-      ...['<script/>', '<style>', '<use href="#a"/>', '<a>', ' onload="a"', ' style="a"', ' href="#a"', ' id="a"', ' fill="url(#a)"', ' clip-path="url(#a)"', ' fill="javascript:a"', ' data-a="<"', ' class="a"', ' xmlns="a"', ` xmlns:xlink="${NS}"`, '<![CDATA[', ']]>', '<?a?>', '<!DOCTYPE a>'],
-      ...['<title>a</title>', '<linearGradient id="a"/>', '<clipPath id="a"/>', '<path d="M1 1"/>', 'red', 'none', 'url(#a)', 'url(//a)'],
+      ...['<', '>', '/', '"', "'", '&', ';', '=', ' ', '\n', '\t', ':', '#', '--', '<!--', '-->', '<g>', '</g>', '<g/>', '/>', '&#x41;', '&lt;', '&#10;', '\u0000', '\ufeff', '\u00a0', 'á', '1e9', '-', '.', ',', '\u212a', '\u017f', '\u0131', '\uff52', '&#x212A;'],
+      ...['<script/>', '<style>', '<use href="#a"/>', '<a>', ' onload="a"', ' style="a"', ' href="#a"', ' id="a"', ' fill="url(#a)"', ' clip-path="url(#a)"', ' stroke-dasharray=".001"', ' opacity=".5"', ' pathLength="1"', ' fill="blac\u212a"', ' fill="javascript:a"', ' data-a="<"', ' class="a"', ' xmlns="a"', ` xmlns:xlink="${NS}"`, '<![CDATA[', ']]>', '<?a?>', '<!DOCTYPE a>'],
+      ...['<title>a</title>', '<linearGradient id="a"/>', '<clipPath id="a"/>', '<path d="M1 1"/>', '<g clip-path="url(#a)">', '<stop/>', 'red', 'none', 'url(#a)', 'url(//a)'],
     ];
     let accepted = 0;
     for (let round = 0; round < 60_000; round++) {

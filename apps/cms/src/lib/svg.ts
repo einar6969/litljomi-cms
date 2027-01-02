@@ -23,19 +23,35 @@ export const MAX_DEPTH = 32;
 export const MAX_ATTRIBUTES = 64;
 /** Characters in an attribute, a title or a description. */
 export const MAX_VALUE_LENGTH = 4_096;
-/** Characters in a path's `d` or a polygon's `points`. */
-export const MAX_PATH_LENGTH = 524_288;
+/** Characters in a path's `d` or a polygon's `points`. Provisional until it is measured (docs/plans/svg-files.md). */
+export const MAX_PATH_LENGTH = 262_144;
+/**
+ * What multiplies the work of drawing is bounded; the rest of a file's cost follows its size. Each element with a
+ * clip, and each group faded by its own `opacity`, is drawn on a layer of its own, as large as the picture: about 5 ms
+ * each in WebKit on a dense screen. Provisional, as above.
+ */
+export const MAX_LAYERS = 64;
+/**
+ * For each use of a clip, what is in the clip times the shapes drawn under that use; the sum over the file. A shape in
+ * a clip counts 1, and 1 more for every CLIP_CHARACTERS of its path, which cost about what a plain shape does. One plain
+ * shape around a whole picture, as drawing programs write it, can never reach this. Provisional, as above.
+ */
+export const MAX_CLIP_WORK = 5_000;
+export const CLIP_CHARACTERS = 32;
+/** In one gradient: every shape filled with it may cost as many. Provisional, as above. */
+export const MAX_STOPS = 64;
 /** Either side of the `viewBox`. */
 export const MAX_SIDE = 100_000;
 /** How many times a gradient may refer on to another, so that a circle of them is refused. */
-const MAX_GRADIENT_STEPS = 8;
+export const MAX_GRADIENT_STEPS = 8;
 
 /**
  * Why a file is refused, as an editor can be told: `size` its bytes, `limits` another bound, `style` a style
- * sheet or a `style` attribute, `text` letters that are still text, `picture` a picture inside it, `viewbox`
- * no usable `viewBox`, `malformed` not the plain XML this reads, `content` anything else outside the lists.
+ * sheet or a `style` attribute, `text` letters that are still text, `picture` a picture inside it, `program` a
+ * drawing program's own working format, `viewbox` no usable `viewBox`, `malformed` not the plain XML this reads, or a
+ * value that isn't what its attribute takes, `content` anything else outside the lists.
  */
-export type SvgReason = 'size' | 'limits' | 'style' | 'text' | 'picture' | 'viewbox' | 'malformed' | 'content';
+export type SvgReason = 'size' | 'limits' | 'style' | 'text' | 'picture' | 'program' | 'viewbox' | 'malformed' | 'content';
 
 /** An element as it is drawn: its own attributes, in the order of the lists, and its children. */
 export type SvgNode = { readonly name: string; readonly attributes: readonly (readonly [name: string, value: string])[]; readonly children: readonly SvgNode[] };
@@ -78,7 +94,6 @@ const ID = '[A-Za-z_][A-Za-z0-9_.:-]*';
 const number = matching(new RegExp(`^${NUMBER}$`));
 const length = matching(new RegExp(`^${LENGTH}$`));
 const share = matching(new RegExp(`^${NUMBER}%?$`));
-const dashes = matching(new RegExp(`^(?:none|${LENGTH}(?:${SEPARATOR}${LENGTH})*)$`));
 const VIEW_BOX = new RegExp(`^(${NUMBER})${SEPARATOR}(${NUMBER})${SEPARATOR}(${NUMBER})${SEPARATOR}(${NUMBER})$`);
 const viewBox = matching(VIEW_BOX);
 
@@ -99,7 +114,9 @@ const COLOUR_NAMES = new Set(
 );
 const HEX = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const RGB = new RegExp(`^rgba?\\( ?${NUMBER}%?(?: ?, ?${NUMBER}%?){2,3} ?\\)$`);
-const colour: Grammar = (value) => COLOUR_NAMES.has(value.toLowerCase()) || HEX.test(value) || RGB.test(value);
+/** ASCII first: other letters have a lower case among these too, as the Kelvin sign has `k`. */
+const NAME_OF_COLOUR = /^[A-Za-z]+$/;
+const colour: Grammar = (value) => (NAME_OF_COLOUR.test(value) && COLOUR_NAMES.has(value.toLowerCase())) || HEX.test(value) || RGB.test(value);
 const LOCAL_URL = new RegExp(`^url\\(#(${ID})\\)$`);
 const LOCAL_HREF = new RegExp(`^#(${ID})$`);
 const paint: Grammar = (value) => value === 'none' || colour(value) || LOCAL_URL.test(value);
@@ -138,8 +155,6 @@ const DRAWN_WITH: Record<string, Grammar> = {
   'stroke-linecap': oneOf('butt', 'round', 'square', 'inherit'),
   'stroke-linejoin': oneOf('miter', 'round', 'bevel', 'inherit'),
   'stroke-miterlimit': number,
-  'stroke-dasharray': dashes,
-  'stroke-dashoffset': length,
   'paint-order': matching(/^(?:normal|(?:fill|stroke|markers)(?: (?:fill|stroke|markers)){0,2})$/),
   'vector-effect': oneOf('none', 'non-scaling-stroke'),
   'shape-rendering': oneOf('auto', 'optimizeSpeed', 'crispEdges', 'geometricPrecision'),
@@ -156,13 +171,13 @@ const ATTRIBUTES: Record<string, Record<string, Grammar>> = {
   linearGradient: { ...lengths('x1', 'y1', 'x2', 'y2'), ...GRADIENT },
   radialGradient: { ...lengths('cx', 'cy', 'r', 'fx', 'fy', 'fr'), ...GRADIENT },
   stop: { offset: share, 'stop-color': colour, 'stop-opacity': share },
-  path: { d: path, pathLength: number, ...DRAWN_WITH },
-  rect: { ...lengths('x', 'y', 'width', 'height', 'rx', 'ry'), pathLength: number, ...DRAWN_WITH },
-  circle: { ...lengths('cx', 'cy', 'r'), pathLength: number, ...DRAWN_WITH },
-  ellipse: { ...lengths('cx', 'cy', 'rx', 'ry'), pathLength: number, ...DRAWN_WITH },
-  line: { ...lengths('x1', 'y1', 'x2', 'y2'), pathLength: number, ...DRAWN_WITH },
-  polyline: { points, pathLength: number, ...DRAWN_WITH },
-  polygon: { points, pathLength: number, ...DRAWN_WITH },
+  path: { d: path, ...DRAWN_WITH },
+  rect: { ...lengths('x', 'y', 'width', 'height', 'rx', 'ry'), ...DRAWN_WITH },
+  circle: { ...lengths('cx', 'cy', 'r'), ...DRAWN_WITH },
+  ellipse: { ...lengths('cx', 'cy', 'rx', 'ry'), ...DRAWN_WITH },
+  line: { ...lengths('x1', 'y1', 'x2', 'y2'), ...DRAWN_WITH },
+  polyline: { points, ...DRAWN_WITH },
+  polygon: { points, ...DRAWN_WITH },
 };
 /** A title and a description: text alone, in any element but each other, and in no public copy. */
 const WORDS = new Set(['title', 'desc']);
@@ -198,8 +213,16 @@ const PREFIXES = new Map([
 ]);
 /** Of those, the drawing programs' own: an attribute with one of them carries nothing that is drawn. */
 const PROGRAMS = new Set(['inkscape', 'sodipodi', 'sketch', 'serif', 'figma', 'bx', 'vectornator', 'i', 'x', 'graph']);
-/** Attributes without a prefix that carry nothing that is drawn. With `data-*`, they are left out of the copy. */
-const LEFT_OUT = new Set(['version', 'baseProfile', 'class', 'enable-background', 'role', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable']);
+/** Attributes without a prefix that carry nothing that is drawn (`pathLength` measures dashes, which aren't taken). With `data-*`, they are left out of the copy. */
+const LEFT_OUT = new Set(['version', 'baseProfile', 'class', 'enable-background', 'role', 'aria-label', 'aria-labelledby', 'aria-hidden', 'focusable', 'pathLength']);
+/**
+ * Attributes a browser compares as they are written, where others may have whitespace around their value: a
+ * namespace with a space at its end is another one, and `id=" a "` is no target of `#a`.
+ */
+const AS_WRITTEN = new Set(['id', 'href', 'xlink:href', 'gradientUnits', 'clipPathUnits', 'spreadMethod']);
+const isAsWritten = (attribute: string): boolean => AS_WRITTEN.has(attribute) || attribute === 'xmlns' || attribute.startsWith('xmlns:');
+/** What letters are set with, which an editor knows as text. */
+const OF_TEXT = /^(?:font(?:-.*)?|text-.*|letter-spacing|word-spacing|writing-mode|dominant-baseline|alignment-baseline|baseline-shift|kerning)$/;
 
 // ---------------------------------------------------------------------------------------------
 // The reader.
@@ -252,12 +275,17 @@ type Gathered = {
   gradients: Map<string, string>;
 };
 
+/** What an editor is best told of an element outside the lists. `rest` is what follows it: a pattern is often only a picture's wrapping. */
+function reasonOf(name: string, rest: () => string): SvgReason {
+  if (name === 'style') return 'style';
+  if (['text', 'tspan', 'textPath'].includes(name)) return 'text';
+  if (name === 'image' || (name === 'pattern' && /<image[ \t\r\n/>]/.test(rest()))) return 'picture';
+  return name === 'metadata' || name.includes(':') ? 'program' : 'content';
+}
+
 /** The element, if it is on the list and may stand where it does. */
-function assertPlace(name: string, parent: Open | undefined): void {
-  if (!Object.hasOwn(ATTRIBUTES, name) && !WORDS.has(name)) {
-    const reason = name === 'style' ? 'style' : ['text', 'tspan', 'textPath'].includes(name) ? 'text' : name === 'image' ? 'picture' : 'content';
-    refuse(reason, `the element ${named(name)}`);
-  }
+function assertPlace(name: string, parent: Open | undefined, rest: () => string): void {
+  if (!Object.hasOwn(ATTRIBUTES, name) && !WORDS.has(name)) refuse(reasonOf(name, rest), `the element ${named(name)}`);
   if (parent === undefined) {
     if (name !== 'svg') refuse('malformed', `the root is ${named(name)}`);
   } else if (WORDS.has(parent.name) || !(WORDS.has(name) || CHILDREN.get(parent.name)!.has(name))) refuse('content', `the element ${name} in ${parent.name}`);
@@ -294,14 +322,14 @@ function drawnAttributes(name: string, given: ReadonlyMap<string, string>, clipp
     if (local !== undefined && local !== '' && more === undefined && PROGRAMS.has(prefix!) && gathered.prefixes.has(prefix!)) continue;
     // The older spelling of a gradient's reference. It is read, and written, as the newer one.
     const own = attribute === 'xlink:href' && gathered.prefixes.has('xlink') ? 'href' : attribute;
-    if (!Object.hasOwn(grammars, own)) refuse('content', `the attribute ${named(attribute)} on ${name}`);
+    if (!Object.hasOwn(grammars, own)) refuse(OF_TEXT.test(own) ? 'text' : 'content', `the attribute ${named(attribute)} on ${name}`);
     if (drawn.has(own)) refuse('content', `${own} twice on ${name}`);
-    if (!grammars[own]!(value)) refuse(own === 'viewBox' ? 'viewbox' : 'content', `the value of ${own} on ${name}`);
+    if (!grammars[own]!(value)) refuse(own === 'viewBox' ? 'viewbox' : 'malformed', `the value of ${own} on ${name}`);
     drawn.set(own, value);
     const target = (own === 'href' ? LOCAL_HREF : LOCAL_URL).exec(value)?.[1];
     if (target === undefined) continue;
-    // Clips within clips multiply the work of drawing: each level draws every level under it again.
-    if (own === 'clip-path' && clipped) refuse('content', 'a clip inside a clipPath');
+    // Each level of clips within clips would draw every level under it again.
+    if (own === 'clip-path' && clipped) refuse('limits', 'a clip inside a clipPath');
     gathered.references.push({ id: target, to: own === 'clip-path' ? 'clipPath' : 'gradient' });
     if (own === 'href' && id === null) id = given.get('id') ?? null;
     if (own === 'href' && id !== null) gathered.gradients.set(id, target);
@@ -331,9 +359,39 @@ function readTag(text: string, position: number): { name: string; given: Map<str
     if (raw.includes('<')) refuse('malformed', `the tag ${named(name)}`);
     if (given.has(key)) refuse('malformed', `${named(key)} twice on ${named(name)}`);
     if (given.size === MAX_ATTRIBUTES) refuse('limits', `more than ${MAX_ATTRIBUTES} attributes on ${named(name)}`);
-    given.set(key, resolved(raw).replace(/[ \t\r\n]+/g, ' ').replace(/^ | $/g, ''));
+    const value = resolved(raw);
+    given.set(key, isAsWritten(key) ? value : value.replace(/[ \t\r\n]+/g, ' ').replace(/^ | $/g, ''));
     here = to + 1;
   }
+}
+
+/** Shapes, and the characters of their paths, as the work of drawing a clip once. */
+const workOf = (clipPath: SvgNode): number =>
+  clipPath.children.reduce((sum, shape) => sum + 1 + Math.floor((shape.attributes.find(([name]) => name === 'd' || name === 'points')?.[1].length ?? 0) / CLIP_CHARACTERS), 0);
+
+/**
+ * Holds what multiplies to its bounds: the layers, and each clip's work times the shapes it is drawn over. One walk
+ * of the tree. What is only defined draws nothing by itself. What is hidden counts as if it were shown.
+ */
+function boundDrawing(root: SvgNode, clips: ReadonlyMap<string, SvgNode>): void {
+  const works = new Map([...clips].map(([id, clipPath]) => [id, workOf(clipPath)]));
+  let layers = 0;
+  let total = 0;
+  /** The shapes drawn by a node. */
+  const drawnBy = (node: SvgNode): number => {
+    if (node.name === 'defs' || node.name === 'clipPath' || node.name.endsWith('Gradient')) return 0;
+    const isShape = CHILDREN.get(node.name) === NOTHING;
+    const drawn = isShape ? 1 : node.children.reduce((sum, child) => sum + drawnBy(child), 0);
+    for (const [name, value] of node.attributes) {
+      const used = name === 'clip-path' ? LOCAL_URL.exec(value)?.[1] : undefined;
+      if (used !== undefined) total += works.get(used)! * Math.max(1, drawn);
+      if (used !== undefined || (name === 'opacity' && !isShape)) layers++;
+    }
+    return drawn;
+  };
+  drawnBy(root);
+  if (layers > MAX_LAYERS) refuse('limits', `more than ${MAX_LAYERS} clips used and groups faded`);
+  if (total > MAX_CLIP_WORK) refuse('limits', `clips that take more than ${MAX_CLIP_WORK} to draw`);
 }
 
 /** Every reference leads to one element of its kind, and no gradient refers on for ever. */
@@ -341,12 +399,12 @@ function settleReferences({ ids, references, gradients }: Gathered): void {
   for (const { id, to } of references) {
     const target = ids.get(id);
     const right = to === 'clipPath' ? target === 'clipPath' : target === 'linearGradient' || target === 'radialGradient';
-    if (!right) refuse('content', `a reference to a ${to} that is not there once`);
+    if (!right) refuse('malformed', `a reference to a ${to} that is not there once`);
   }
   for (const start of gradients.keys()) {
     let here: string | undefined = start;
     for (let steps = 0; here !== undefined; steps++) {
-      if (steps > MAX_GRADIENT_STEPS) refuse('content', 'gradients that refer on too far');
+      if (steps > MAX_GRADIENT_STEPS) refuse('limits', 'gradients that refer on too far');
       here = gradients.get(here);
     }
   }
@@ -364,7 +422,7 @@ function read(bytes: Uint8Array): SvgPicture {
 
   const gathered: Gathered = { prefixes: new Set(), ids: new Map(), references: [], gradients: new Map() };
   const open: Open[] = [];
-  const identified: { node: { attributes: (readonly [string, string])[] }; id: string }[] = [];
+  const identified: { node: Open; id: string }[] = [];
   let root: Open | null = null;
   let elements = 0;
   let clips = 0;
@@ -406,10 +464,11 @@ function read(bytes: Uint8Array): SvgPicture {
       const tag = readTag(text, next + 1);
       const parent = open.at(-1);
       if (parent === undefined && root !== null) refuse('malformed', 'more than one root');
-      assertPlace(tag.name, parent);
+      assertPlace(tag.name, parent, () => text.slice(tag.end));
       if (++elements > MAX_ELEMENTS) refuse('limits', `more than ${MAX_ELEMENTS} elements`);
       if (open.length === MAX_DEPTH) refuse('limits', `elements more than ${MAX_DEPTH} deep`);
       if (tag.name === 'clipPath') clips++;
+      if (tag.name === 'stop' && parent!.children.length === MAX_STOPS) refuse('limits', `more than ${MAX_STOPS} stops in a gradient`);
       const element: Open = { name: tag.name, children: [], ...drawnAttributes(tag.name, tag.given, clips > 0, gathered) };
       root ??= element;
       open.push(element);
@@ -422,6 +481,7 @@ function read(bytes: Uint8Array): SvgPicture {
   settleReferences(gathered);
   const wanted = new Set(gathered.references.map((reference) => reference.id));
   for (const { node, id } of identified) if (wanted.has(id)) node.attributes.unshift(['id', id]);
+  boundDrawing(root, new Map(identified.filter(({ node }) => node.name === 'clipPath').map(({ node, id }) => [id, node])));
 
   const box = VIEW_BOX.exec(root.attributes.find(([name]) => name === 'viewBox')?.[1] ?? '');
   const sides = box === null ? [] : [Number(box[3]), Number(box[4])];
