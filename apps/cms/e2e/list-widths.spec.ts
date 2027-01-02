@@ -11,7 +11,7 @@ import { test } from './support/test';
 test.use({ storageState: sessionState('editor_demo') });
 
 /** Around each change of layout: 768 and 1024 px (the sidebar), and the list's own 970 px (1010 and 1342 px). */
-const WIDTHS = [375, 767, 768, 800, 900, 980, 989, 1009, 1010, 1023, 1024, 1100, 1200, 1280, 1341, 1342, 1440];
+const WIDTHS = [360, 375, 430, 767, 768, 800, 900, 980, 989, 1009, 1010, 1023, 1024, 1100, 1200, 1280, 1341, 1342, 1440];
 const TITLES = ['Sigurbjörg Aðalheiður Þorvaldsdóttir', 'Kristín Ragnheiður Guðmundsdóttir', 'Ari Þór'];
 /** The longest label on one line, the one a site-less tenant shows on every row, and a refusal, which wraps. */
 const STATUSES = [
@@ -90,8 +90,16 @@ const measure = (page: Page) =>
     const card = document.querySelector('.tbl-w')!;
     const edge = card.getBoundingClientRect().right;
     const cut = [...card.querySelectorAll('.order-tools, .pill, time')].filter((el) => el.getBoundingClientRect().right > edge).length;
+    // A status whose words run into the time beside them.
+    const met = [...card.querySelectorAll('tbody tr')].filter((row) => {
+      const words = row.querySelector('.c-status .pill')!.lastElementChild!.getBoundingClientRect();
+      return [...row.querySelectorAll('.c-status time, .c-time time')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left < words.right && r.right > words.left && r.top < words.bottom && r.bottom > words.top;
+      });
+    }).length;
     const root = document.documentElement;
-    return { broken, cut, listOver: card.scrollWidth - card.clientWidth, pageOver: root.scrollWidth - root.clientWidth };
+    return { broken, cut, met, listOver: card.scrollWidth - card.clientWidth, pageOver: root.scrollWidth - root.clientWidth };
   });
 
 for (const type of ['partner', 'event']) {
@@ -105,7 +113,7 @@ for (const type of ['partner', 'event']) {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
         // Polled: the layout settles after the resize. Soft: one run names every width that fails.
-        await expect.soft.poll(() => measure(page), { message: `${status[0]} at ${width} px`, timeout: 2000 }).toEqual({ broken: [], cut: 0, listOver: 0, pageOver: 0 });
+        await expect.soft.poll(() => measure(page), { message: `${status[0]} at ${width} px`, timeout: 2000 }).toEqual({ broken: [], cut: 0, met: 0, listOver: 0, pageOver: 0 });
       }
     }
   });
