@@ -1,4 +1,4 @@
-import { entryViews, manuallyOrderedLists, structureItems, supportsDocuments, workspaceOf, type ModuleManifest } from '@litljomi/cms-schema';
+import { choosesAddress, entryViews, manuallyOrderedLists, structureItems, supportsDocuments, workspaceOf, type ModuleManifest } from '@litljomi/cms-schema';
 import { is } from '@/i18n/is';
 import type { HelpWhen } from '@/i18n/help';
 
@@ -33,6 +33,7 @@ export function helpFacts(m: HelpModule, { autoReleases, schedules = false, publ
     linkCheck,
     sharesPreview,
     asksForPhotos,
+    choosesAddress: items.some((item) => choosesAddress(m, item.type)),
   };
 }
 
