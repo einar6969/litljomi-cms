@@ -49,15 +49,15 @@ const memberType = defineType({
     location: text({ label: 'Staður', required: true, max: 200 }),
     manager: text({ label: 'Stjórnandi', max: 120 }),
     managerTitle: select({ label: 'Starfsheiti stjórnanda', options: MANAGER_TITLES }),
-    phone: text({ label: 'Sími', max: 40, format: 'phone' }),
+    phone: text({ label: 'Sími', max: 40, format: 'phone', confirmOnCopy: true }),
     fax: text({ label: 'Fax', max: 40, format: 'phone' }),
-    email: text({ label: 'Netfang', max: 200, format: 'email' }),
+    email: text({ label: 'Netfang', max: 200, format: 'email', confirmOnCopy: true }),
     website: link({ label: 'Vefsíða' }),
     facebook: link({ label: 'Facebook' }),
     instagram: link({ label: 'Instagram' }),
     logo: image({ label: 'Merki', required: true }),
   },
-  preview: { title: 'name' },
+  preview: { title: 'name', media: 'logo' },
   sections: [
     { label: 'Grunnupplýsingar', fields: ['location', 'address', 'logo'] },
     { label: 'Stjórnandi', fields: ['manager', 'managerTitle'] },
@@ -120,7 +120,7 @@ const cakeType = defineType({
     news: reference({ label: 'Tengd frétt', to: ['news'], words: NEWS_WORDS }),
   },
   // `year` is a text field, so the list's title can be text. Newest first, set by hand (A10).
-  preview: { title: 'year' },
+  preview: { title: 'year', media: 'image' },
   orderBy: 'manual',
 });
 
@@ -277,13 +277,13 @@ export default defineModule({
       group: 'Efni',
       items: [
         { type: 'news', label: 'Fréttir', create: 'Ný frétt', empty: 'Engar fréttir ennþá.', icon: 'newspaper' },
-        { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', empty: 'Engin kaka ársins ennþá.', icon: 'cake' },
+        { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', empty: 'Engin kaka ársins ennþá.', icon: 'cake', views: ['grid'] },
       ],
     },
     {
       group: 'Sambandið',
       items: [
-        { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users' },
+        { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users', views: ['cards'], picture: 'whole' },
         { type: 'board', label: 'Stjórn', singleton: true },
         { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
       ],
@@ -347,6 +347,8 @@ export default defineModule({
       },
     },
   },
+  // „Allt er rétt“: how many months each may stand before the editors are asked (Einar, 2027-01-02).
+  review: { member: 12, board: 12, contact: 12 },
   // The help page's notes on this site (SV-02): what the constants above and the README's reasons
   // make of the model that an editor can't see in the form. Approved by Einar, 2026-12-29. A
   // name in „ “ is a label of this module's, as the editor shows it. The numbers are HOME_CAKE_COUNT,

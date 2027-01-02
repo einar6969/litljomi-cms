@@ -1419,6 +1419,8 @@ export const is = {
   shareCard: {
     title: 'Svona birtist færslan',
     sub: 'Lesið úr forskoðun vefsins, með uppkastinu eins og það er vistað.',
+    // Einar's words (2027-01-02), for an entry the site shows only on a page it shares.
+    sharedPage: 'Færslan hefur ekki eigin síðu. Hér sést hvernig síðan sem hún birtist á kemur út.',
     loading: 'Les síðuna á vefnum…',
     sharedHeading: 'Þegar tengli er deilt',
     searchHeading: 'Í leitarniðurstöðum',

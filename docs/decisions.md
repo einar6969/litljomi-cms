@@ -1442,6 +1442,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     19. **At most 200 due notes are listed,** and the start page says so when more are waiting.
 
     *Addendum, 2027-01-02 (Einar, in chat), on TORT.* Point 14 is lifted for TORT: `lawyer` and `staff` 6 months, `contact` and `privacy` 12, the others never. Verbatim: "I'm comfortable with the proposed content review intervals and email confirmation when duplicating staff entries." DLD and LABAK still get none until he says so.
+    *Addendum, 2027-01-02 (Einar, in chat), on LABAK.* Point 14 is lifted for LABAK: `member`, `board` and `contact` 12 months, the others never. Verbatim: "I approve the LABAK rollout plan, including the seven proposed features, SDK upgrade, compatibility fixes, copy-confirmation fields and twelve-month content review intervals." DLD still gets none until he says so.
 
 ### 116
 

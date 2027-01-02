@@ -35,11 +35,12 @@ function refusal({ status, body }: Answer, labels: Readonly<Record<string, strin
 
 type State = { step: 'reading' } | { step: 'failed'; message: string } | { step: 'read'; card: ShareCard };
 
-function Card({ card }: { card: ShareCard }) {
+function Card({ card, ownPage }: { card: ShareCard; ownPage: boolean }) {
   const { picture, search } = card;
   const small = picture.state === 'ok' && (picture.width < LARGE_CARD.width || picture.height < LARGE_CARD.height);
   return (
     <>
+      {ownPage ? null : <Notice>{s.sharedPage}</Notice>}
       <section className="share-part" aria-labelledby="share-shared">
         <h3 id="share-shared">{s.sharedHeading}</h3>
         <div className="share-card">
@@ -78,10 +79,12 @@ function Card({ card }: { card: ShareCard }) {
  * as a search result, read by the server from the site's own preview of the draft. What is on the screen is saved
  * first, and it never claims to be exact.
  */
-export function ShareCardDialog({ entryId, save, fieldLabels = {}, onClosed, returnFocus, request = requestShareCard }: {
+export function ShareCardDialog({ entryId, save, ownPage, fieldLabels = {}, onClosed, returnFocus, request = requestShareCard }: {
   entryId: string;
   /** Saves what is on the screen; false when it could not. */
   save: () => Promise<boolean>;
+  /** False for an entry the site shows only on a page it shares: the card is then that page's, and says so. */
+  ownPage: boolean;
   fieldLabels?: Readonly<Record<string, string>>;
   onClosed: () => void;
   returnFocus?: RefObject<HTMLElement | null>;
@@ -126,7 +129,7 @@ export function ShareCardDialog({ entryId, save, fieldLabels = {}, onClosed, ret
               </Button>
             </>
           ) : (
-            <Card card={state.card} />
+            <Card card={state.card} ownPage={ownPage} />
           )}
         </div>
       )}

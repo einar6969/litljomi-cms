@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_MARK_MAX_BYTES, defineModule, defineType, ENTRY_ICONS, entryViews, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
+import { BRAND_MARK_MAX_BYTES, defineModule, defineType, ENTRY_ICONS, entryViews, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
 
 describe('newsType', () => {
   it('has the library shape', () => {
@@ -212,8 +212,16 @@ describe('how a list is shown and added to (views, create, icon)', () => {
     for (const icon of ENTRY_ICONS) expect(() => defineModule(m({ icon }))).not.toThrow();
   });
 
+  it('takes whole pictures only where cards show pictures', () => {
+    const pictured = defineType({ name: 'work', version: 1, label: 'W', fields: { title: text({ label: 'T' }), logo: image({ label: 'L' }) }, preview: { title: 'title', media: 'logo' }, orderBy: 'manual' });
+    const whole = (item: Record<string, unknown>, of: ModuleManifest['types'][number] = pictured) => () => defineModule({ ...m({ picture: 'whole', ...item }), types: [of] });
+    expect(whole({ views: ['cards'] })).not.toThrow();
+    expect(whole({ views: ['table', 'grid'] })).not.toThrow();
+    for (const refused of [whole({}), whole({ views: ['table'] }), whole({ views: ['cards'] }, type), whole({ views: ['cards'], picture: 'cut' })]) expect(refused).toThrow(/picture may only be "whole"/);
+  });
+
   it('refuses them on a single page, which is never listed or made', () => {
-    for (const extra of [{ views: ['table'] }, { create: 'Nýtt' }, { icon: 'file' }]) expect(() => defineModule(m({ singleton: true, ...extra }))).toThrow(/is a single page/);
+    for (const extra of [{ views: ['table'] }, { picture: 'whole' }, { create: 'Nýtt' }, { icon: 'file' }]) expect(() => defineModule(m({ singleton: true, ...extra }))).toThrow(/is a single page/);
   });
 });
 

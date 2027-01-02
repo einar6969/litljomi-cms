@@ -26,10 +26,10 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
-async function open({ status = 200, body = { card: CARD } as unknown, save = async () => true, request = vi.fn(async () => ({ status, body })) } = {}) {
+async function open({ status = 200, body = { card: CARD } as unknown, save = async () => true, ownPage = true, request = vi.fn(async () => ({ status, body })) } = {}) {
   const host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
-  await act(async () => root.render(<ShareCardDialog entryId="e1" save={save} fieldLabels={{ startDate: 'Dagsetning' }} onClosed={() => {}} request={request} />));
+  await act(async () => root.render(<ShareCardDialog entryId="e1" save={save} ownPage={ownPage} fieldLabels={{ startDate: 'Dagsetning' }} onClosed={() => {}} request={request} />));
   await act(async () => {});
   return { request, dialog: document.querySelector('dialog')! };
 }
@@ -55,6 +55,16 @@ describe('ShareCardDialog', () => {
     expect(said()).not.toContain(s.noPicture);
     expect(said()).not.toContain(s.noDescription);
     expect(said()).not.toContain('1200');
+  });
+
+  it('says whose page it is where the entry has none of its own, and only there', async () => {
+    await open({ ownPage: false });
+    expect(said()).toContain(s.sharedPage);
+    expect(said()).toContain('Vorfundur');
+    await act(async () => root.unmount());
+    document.body.innerHTML = '';
+    await open();
+    expect(said()).not.toContain(s.sharedPage);
   });
 
   it('says plainly that there is no picture', async () => {
