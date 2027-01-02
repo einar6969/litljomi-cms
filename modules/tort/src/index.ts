@@ -19,7 +19,8 @@ import {
 const personFields = () => ({
   name: text({ label: 'Nafn', required: true, max: 120 }),
   jobTitle: text({ label: 'Starfsheiti', required: true, max: 120 }),
-  email: text({ label: 'Netfang', max: 200, format: 'email' }),
+  // A copy made for somebody new would otherwise publish the first one's address unseen.
+  email: text({ label: 'Netfang', max: 200, format: 'email', confirmOnCopy: true }),
   portrait: image({ label: 'Andlitsmynd', required: true }),
 });
 
@@ -214,8 +215,8 @@ export default defineModule({
         {
           workspace: 'Starfsfólk',
           items: [
-            { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', empty: 'Engir lögmenn ennþá.', icon: 'scale' },
-            { type: 'staff', label: 'Aðrir starfsmenn', create: 'Nýr starfsmaður', empty: 'Engir aðrir starfsmenn ennþá.', icon: 'user' },
+            { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', empty: 'Engir lögmenn ennþá.', icon: 'scale', views: ['cards'] },
+            { type: 'staff', label: 'Aðrir starfsmenn', create: 'Nýr starfsmaður', empty: 'Engir aðrir starfsmenn ennþá.', icon: 'user', views: ['cards'] },
           ],
         },
         { type: 'practice-area', label: 'Starfssvið', create: 'Nýtt starfssvið', empty: 'Engin starfssvið ennþá.', icon: 'briefcase', intro: { type: 'practice-page', label: 'Inngangur að starfssviðum', publish: 'Birta inngang' } },
@@ -272,6 +273,8 @@ export default defineModule({
     contact: { checks: shownOn(...FIXED_PAGES) },
     privacy: { checks: shownOn('/personuvernd') },
   },
+  // „Allt er rétt“: how many months each may stand before the editors are asked (Einar, 2027-01-02).
+  review: { lawyer: 6, staff: 6, contact: 12, privacy: 12 },
   // The help page's notes on this site (SV-02): what the README's reasons make of the model that an
   // editor can't see in the form. Approved by Einar, 2026-12-29. A name in „ “ is a label of
   // this module's, as the editor shows it; a page of the site is named without quotes.
