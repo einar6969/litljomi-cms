@@ -124,14 +124,14 @@ vi.mock('@/lib/supabase/server', () => ({
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as 'active' | 'suspended' };
 const tenancy = vi.hoisted(() => ({ tenant: null as unknown }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => tenancy.tenant) }));
-const structure = vi.hoisted(() => ({ views: undefined as string[] | undefined, singleton: false, orderBy: 'date', known: true, dated: false, media: false, detail: false }));
+const structure = vi.hoisted(() => ({ views: undefined as string[] | undefined, whole: false, singleton: false, orderBy: 'date', known: true, dated: false, media: false, detail: false }));
 vi.mock('@/modules/registry', () => ({
   getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title', ...(structure.media ? { media: 'image' } : {}), ...(structure.detail ? { detail: 'job' } : {}) }, fields: { title: { label: 'Titill' }, image: { label: 'Mynd', kind: 'image' }, job: { label: 'Starfsheiti', kind: 'text' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
-  getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton, ...(structure.views ? { views: structure.views } : {}) }], site: {} }),
+  getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton, ...(structure.views ? { views: structure.views } : {}), ...(structure.whole ? { picture: 'whole' } : {}) }], site: {} }),
 }));
 
 // The row picture loads in the browser; here it shows which file it was given.
-vi.mock('@/editor/EntryThumb', () => ({ useEntryPictures: () => ({}), EntryPicture: ({ assetId }: { assetId: string | null }) => <i data-thumb={assetId ?? ''} /> }));
+vi.mock('@/editor/EntryThumb', () => ({ useEntryPictures: () => ({ of: () => null }), EntryPicture: ({ assetId, whole }: { assetId: string | null; whole?: boolean }) => <i data-thumb={assetId ?? ''} data-whole={whole ? '' : undefined} /> }));
 
 const { default: EntryListPage, generateMetadata } = await import('../page');
 
@@ -678,6 +678,14 @@ describe('the views of a list', () => {
   afterEach(() => {
     cookie.view = undefined;
     structure.views = undefined;
+    structure.whole = false;
+  });
+
+  it('shows the cards’ pictures whole where the module says so, and only there', async () => {
+    structure.views = ['cards'];
+    expect(await render()).not.toContain('data-whole');
+    structure.whole = true;
+    expect(await render()).toContain('data-whole');
   });
 
   it('is a table without a switch for a module that names none, whatever the cookie says', async () => {
