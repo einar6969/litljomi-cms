@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { answering, badRequest, readAnswer, readRouteAccess } from '@/editor/server/read-route';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { listReferenceOptions, MAX_REFERENCE_IDS, MAX_REFERENCE_PAGE, type ReferenceQuery } from '@/editor/server/reference-options';
-import { getType } from '@/modules/registry';
+import { singleName } from '@/editor/structure';
+import { getModule, getType } from '@/modules/registry';
 
 // The reference picker's list (spec §5.2): `?types=` holds 1 to 20 content type names, separated by
 // commas, and the answer is the entries of those types in the tenant of the address that a
@@ -51,7 +52,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
       const type = typeOf(name);
       return type ? previewMediaPath(type) : null;
     }, ask);
-    return readAnswer({ options, truncated, facets: [...new Set(types.data.flatMap((name) => facetsOf(typeOf(name))))] });
+    // A text may link to entries of several types, a page there is one of among them: that one goes by its label.
+    const structure = getModule(access.tenant.slug)?.structure ?? [];
+    const named = options.map((option) => ({ ...option, title: singleName(structure, option.type) ?? option.title }));
+    return readAnswer({ options: named, truncated, facets: [...new Set(types.data.flatMap((name) => facetsOf(typeOf(name))))] });
   });
 }
 

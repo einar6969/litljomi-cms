@@ -1,8 +1,8 @@
 import 'server-only';
-import { isSingleton, previewMediaPath, type ContentType, type StructureNode } from '@litljomi/cms-schema';
+import { previewMediaPath, type ContentType, type StructureNode } from '@litljomi/cms-schema';
 import { titlePattern } from '@/editor/entry-list-filter';
-import { editingHref, structureLabel } from '@/editor/structure';
-import { FILE_LIMIT, RECENT_LIMIT, SEARCH_LIMIT, type FileHit, type SearchHit } from '@/editor/search';
+import { editingHref, singleName, structureLabel } from '@/editor/structure';
+import { aroundMatch, FILE_LIMIT, RECENT_LIMIT, SEARCH_LIMIT, type FileHit, type SearchHit } from '@/editor/search';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
 // What the palette reads (the `search` route), all with the editor's own session, so RLS decides the
@@ -15,6 +15,27 @@ type MediaRef = { entry_id: string; asset_id: string; type: string; path: string
 
 /** The tenant asked about, and its module: `types` by name, in their order. */
 export type SearchScope = { tenantId: string; tenantSlug: string; structure: StructureNode[]; types: ReadonlyMap<string, ContentType>; signal: AbortSignal };
+
+/**
+ * What was found in a title that isn't shown, cut as `api.search_entries` cuts a line of the text: at a space
+ * where there is one, at most 60 characters before the match and 160 in all, with the marks of what is cut.
+ */
+function foundIn(title: string, q: string): string {
+  const [before, match, after] = aroundMatch(title, q) ?? ['', '', title];
+  const near = before.slice(-61);
+  const head = before.length <= 60 ? before : near.includes(' ') ? near.slice(near.indexOf(' ') + 1) : near.slice(1);
+  const tail = match + after;
+  const room = 158 - head.length;
+  const space = tail.lastIndexOf(' ', room);
+  const end = tail.length <= room ? tail.length : space >= match.length ? space : room;
+  return `${head.length < before.length ? '…' : ''}${head}${tail.slice(0, end)}${end < tail.length ? '…' : ''}`;
+}
+
+/** A single page goes by its label: what was found in its title is shown under it, as what is found in the text is, unless the label holds it too. */
+function shown(structure: StructureNode[], row: FoundRow, q: string): FoundRow {
+  const name = singleName(structure, row.type);
+  return name === undefined || row.snippet !== null || row.title === null || aroundMatch(name, q) ? row : { ...row, snippet: foundIn(row.title, q) };
+}
 
 /** The rows as the palette lists them, with one read of their pictures when their types have one. */
 async function hitsOf(client: SupabaseClient, { tenantId, tenantSlug, structure, types, signal }: SearchScope, rows: readonly (Row & { snippet?: string | null })[]): Promise<SearchHit[]> {
@@ -34,7 +55,7 @@ async function hitsOf(client: SupabaseClient, { tenantId, tenantSlug, structure,
     id: row.id,
     type: row.type,
     typeLabel: structureLabel(structure, row.type) ?? null,
-    title: row.title?.trim() || ((isSingleton({ structure }, row.type) && structureLabel(structure, row.type)) || null),
+    title: singleName(structure, row.type) ?? (row.title?.trim() || null),
     status: row.status,
     href: editingHref(structure, tenantSlug, row.type, row),
     thumb: thumbs.get(row.id) ?? null,
@@ -54,7 +75,7 @@ export async function searchEntries(client: SupabaseClient, scope: SearchScope, 
     .abortSignal(scope.signal);
   if (error) throw new Error(`search_entries: ${error.code}`);
   const rows = (data ?? []) as FoundRow[];
-  return { hits: await hitsOf(client, scope, rows.slice(0, SEARCH_LIMIT)), more: rows.length > SEARCH_LIMIT };
+  return { hits: await hitsOf(client, scope, rows.slice(0, SEARCH_LIMIT).map((row) => shown(scope.structure, row, q))), more: rows.length > SEARCH_LIMIT };
 }
 
 /** The files the library's own search finds (file name, alt text, caption and credit), newest first, and whether there are more than FILE_LIMIT. */

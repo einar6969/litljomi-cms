@@ -198,6 +198,12 @@ describe('purgeEntryAction', () => {
     await expect(purgeEntryAction(SLUG, ENTRY)).resolves.toEqual({ ok: true, result: 'deleted', uses: [] });
   });
 
+  it('names a single page that uses it by its label', async () => {
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: singletonModule.tenant, name: 'T', status: 'active' } };
+    state.purge.mockResolvedValueOnce({ ok: true, outcomes: [{ id: ENTRY, result: 'in_use', uses: [{ entry_id: OTHER, type: SINGLETON.name, title: 'a@b.example', where: 'draft' }] }] });
+    await expect(purgeEntryAction(singletonModule.tenant, ENTRY)).resolves.toMatchObject({ uses: [{ title: SINGLETON.label, typeLabel: null }] });
+  });
+
   it('refuses bad arguments, no session, an unknown or suspended tenant, without the privileged code', async () => {
     await expect(purgeEntryAction(SLUG, 'x')).resolves.toEqual({ ok: false, code: 'invalid' });
     await expect(purgeEntryAction(null as unknown as string, ENTRY)).resolves.toEqual({ ok: false, code: 'invalid' });

@@ -1,7 +1,7 @@
 import 'server-only';
+import { nameInText } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
 import { t } from '@/i18n/is';
-import { entryName } from '@/lib/page-title';
 import type { ClaimedMail, EditorMail } from './editor-mail';
 import { AUTOMATIC, mailHtml, mailText, type MailContent } from './shell';
 
@@ -17,12 +17,12 @@ const WHY = 'Þú færð þennan póst vegna þess að þú valdir hvenær færs
 /**
  * The mail to the editor who set the time, when the entry did not leave the site as they had asked (decision
  * 113.1). Nobody is looking when a set time comes, so this is said where they are. One mail, whatever comes
- * after; what the state is by then is on the entry. It names the entry by the title that was published, and
- * claims nothing the proof does not show (§7.4).
+ * after; what the state is by then is on the entry. It names the entry by the title that was published (a
+ * single page by its label), and claims nothing the proof does not show (§7.4).
  */
 export function withdrawalMail(outcome: WithdrawalOutcome, claim: Pick<ClaimedMail, 'tenantSlug' | 'tenantName' | 'entry'>, origin: URL): EditorMail {
   if (claim.entry === null) throw new Error('a withdrawal mail needs its entry');
-  const title = entryName(claim.entry.title);
+  const title = nameInText(claim.tenantSlug, claim.entry);
   const common = {
     eyebrow: t.publish.unpublish,
     action: { label: 'Opna færsluna', href: new URL(entryHref(claim.tenantSlug, claim.entry.type, { id: claim.entry.id }), origin).href },

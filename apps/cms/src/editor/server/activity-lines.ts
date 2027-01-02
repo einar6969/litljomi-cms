@@ -8,7 +8,7 @@ import type { ActivityRow, ActivityRowKind } from '../history';
 import type { People } from '../home/People';
 import { initialsOf } from '../initials';
 import { isSingular } from '../overview';
-import { editingHref, structureLabel } from '../structure';
+import { editingHref, singleName, structureLabel } from '../structure';
 import type { ActivityFacts } from './activity';
 
 // „Virkni“ in words (decision 111.5, 111.6; the copy: Einar, 2026-12-28), on the server, so that the
@@ -91,7 +91,9 @@ function lineOf(group: ActivityGroup, facts: ActivityFacts, words: Words): Activ
   const subjects = subjectsOf(group).map((events) => {
     const row = events[0]!;
     const type = row.entry_type;
-    const label = type === null ? undefined : typeLabel(type);
+    // A single page's name is its type's label, which is not said twice.
+    const single = type === null ? undefined : singleName(structure, type);
+    const label = type === null || single !== undefined ? undefined : typeLabel(type);
     const image = row.mime?.startsWith('image/') === true;
     const inLibrary = row.asset_id !== null && facts.files.has(row.asset_id);
     const base = `/t/${encodeURIComponent(tenantSlug)}`;
@@ -101,7 +103,7 @@ function lineOf(group: ActivityGroup, facts: ActivityFacts, words: Words): Activ
         : kind === 'moved'
           ? { title: label ?? h.orderOf, href: type === null ? null : editingHref(structure, tenantSlug, type, null), picture: undefined }
           : {
-              title: row.title || (type === null ? undefined : structureLabel(structure, type)) || t.entries.untitled,
+              title: single ?? (row.title || (type === null ? undefined : structureLabel(structure, type)) || t.entries.untitled),
               href: type === null || row.entry_id === null ? null : editingHref(structure, tenantSlug, type, { ...row, id: row.entry_id }),
               picture: row.archived_at === null && row.entry_id !== null ? facts.thumbs.get(row.entry_id) : undefined,
             };

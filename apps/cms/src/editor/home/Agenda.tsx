@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { shownOf, SHOWN } from '@/editor/people';
 import { aheadLine } from '@/editor/publish/schedule';
 import type { Agenda as AgendaRead } from '@/editor/server/schedule';
-import { editingHref } from '@/editor/structure';
+import { editingHref, listedName } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
@@ -42,7 +42,7 @@ export function Agenda({ agenda, tenantSlug, structure, showAll, now }: Props) {
                 </span>
                 <span className="home-work-main">
                   <span className="home-changed-title" id={`${id}-t`}>
-                    {entry.title || t.entries.untitled}
+                    {listedName(structure, entry)}
                     <LinkPending />
                   </span>
                   <span className="home-work-meta" id={`${id}-m`}>

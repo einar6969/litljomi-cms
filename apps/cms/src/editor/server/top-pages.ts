@@ -1,6 +1,7 @@
 import 'server-only';
 import type { ModuleManifest } from '@litljomi/cms-schema';
 import { entryHref } from '@/editor/entry-url';
+import { singleName } from '@/editor/structure';
 import type { AnalyticsResult, PageRow, Ranked } from '@/lib/analytics/range';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
@@ -9,7 +10,8 @@ import type { SupabaseClient } from '@/lib/supabase/types';
  * the published entry whose address on the site it is, by the module's own `site.<type>.path`. A
  * match is made against what is published, never a draft: the slug (locked once published, decision
  * 81), and the revision's own `sort_at` and title (`api.revision_list`, the published revision). An
- * address that matches no entry is shown as it is; `/` is the site's front page.
+ * address that matches no entry is shown as it is; `/` is the site's front page. A single page goes by its
+ * label (`singleName`).
  *
  * An entry without a slug (a single page, whose module gives it a `path` of its own) is matched by
  * the address its module writes for it.
@@ -125,7 +127,7 @@ export async function resolveTopPages(
     entry: row
       ? {
           id: row.entry_id,
-          title: row.title,
+          title: singleName(module.structure, row.type) ?? row.title,
           // Published (is_published) and not in the trash: the address by its locked slug. Any
           // non-empty first_published_at says "published" to entryKey.
           href: entryHref(tenantSlug, row.type, { id: row.entry_id, slug: row.slug, first_published_at: 'published', archived_at: null }),
@@ -149,7 +151,8 @@ export async function titlePages(client: SupabaseClient, { tenantId, module }: {
   const rows = pages.map(({ name, visitors }) => ({ name, visitors }));
   const byPath = await publishedAt(client, { tenantId, module }, [...new Set(rows.map((row) => normalizePath(row.name)))]);
   return rows.map((row) => {
-    const title = byPath.get(normalizePath(row.name))?.title?.trim();
+    const entry = byPath.get(normalizePath(row.name));
+    const title = entry && (singleName(module.structure, entry.type) ?? entry.title?.trim());
     return title ? { ...row, title } : row;
   });
 }

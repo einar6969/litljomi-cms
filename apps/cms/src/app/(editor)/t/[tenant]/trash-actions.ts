@@ -3,6 +3,7 @@
 import { isSingleton } from '@litljomi/cms-schema';
 import { after } from 'next/server';
 import { z } from 'zod';
+import { entryName } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
 import { assetIdShape } from '@/editor/media/asset-metadata';
 import { authOrError, hasSession, loadEntryContext, type ApiError } from '@/editor/server/entry-context';
@@ -31,7 +32,7 @@ const assetIds = z.array(assetIdShape).min(1).max(MAX_IDS);
 type Failure = 'auth' | 'invalid' | 'error';
 
 /** An entry that uses an item, as the editor shows it: a link to it, its title and type. */
-export type TrashUse = { entryId: string; href: string; title: string | null; typeLabel: string; where: 'draft' | 'published' };
+export type TrashUse = { entryId: string; href: string; title: string | null; typeLabel: string | null; where: 'draft' | 'published' };
 
 export type TrashEntryResult = { ok: true; listPath: string } | { ok: false; code: Failure };
 export type RestoreEntryResult = { ok: true; href: string } | { ok: false; code: Failure | 'slug_taken' | 'singleton_taken' };
@@ -54,8 +55,7 @@ const usesOf = (tenant: MyTenant, rows: readonly TrashUseRow[]): TrashUse[] =>
   rows.map((row) => ({
     entryId: row.entry_id,
     href: entryHref(tenant.slug, row.type, { id: row.entry_id }),
-    title: row.title,
-    typeLabel: getType(tenant.slug, row.type)?.label ?? row.type,
+    ...entryName(tenant.slug, row.type, row.title),
     where: row.where,
   }));
 

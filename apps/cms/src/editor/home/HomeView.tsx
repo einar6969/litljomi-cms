@@ -8,7 +8,7 @@ import { waitingLine } from '@/editor/media/alt-round';
 import { dayDistance, DUE_LISTED, LISTED, shownOf, SHOWN, type Note, type People } from '@/editor/people';
 import type { HomePeople } from '@/editor/server/home-people';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
-import { editingHref, type NewEntryType } from '@/editor/structure';
+import { editingHref, listedName, singleName, type NewEntryType } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { formatDayHeading, reykjavikParts } from '@/lib/icelandic-date';
 import { HelpDialog } from '@/ui/HelpDialog';
@@ -100,7 +100,8 @@ function NoteBy({ peoplePromise, userId, note, when }: { peoplePromise: Promise<
 function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, overview, now, draft, note, peoplePromise, userId }: { userId: string; note: Note | undefined; peoplePromise: Promise<People>; row: OverviewEntry; tenantSlug: string; tenantId: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; thumbs: ReadonlyMap<string, string | null>; overview: TenantOverviewData; now: Date; draft: boolean }) {
   const href = editingHref(structure, tenantSlug, row.type, row);
   const thumb = thumbs.get(row.id);
-  const label = typeLabel(row.type);
+  // A single page's name is its type's label, which is not said twice.
+  const label = singleName(structure, row.type) === undefined ? typeLabel(row.type) : undefined;
   const pill = entryPill(row, overview.status);
   const tag = draft ? t.entries.statuses.draft : compactPillLabel(pill.label);
   // A request gone wrong or on its way says so in its own words; a plain change can be published here.
@@ -110,7 +111,7 @@ function WorkRow({ row, tenantSlug, tenantId, structure, typeLabel, thumbs, over
       {thumb !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={thumb} /> : <span className="row-thumb home-thumb-none" aria-hidden="true" />}
       <span className="home-work-main">
         <Link href={href} prefetch={false} className="home-work-title">
-          {row.title || t.entries.untitled}
+          {listedName(structure, row)}
           <LinkPending />
         </Link>
         <span className="home-work-meta">
@@ -239,7 +240,7 @@ export function HomeView({ tenantSlug, tenantId, userId, tenantName, givenName, 
             {notesUnread ? <UnreadLine id="home-notes-unread" message={p.notes.notRead} href={again} /> : null}
             {due.shown.map(({ item, entry }) => (
               <WaitingLine key={item.id} id={`home-due-${item.id}`} icon="calendar" href={editingHref(structure, tenantSlug, entry.type, entry)} action={t.home.open}>
-                <span className="home-line-title">{entry.title || t.entries.untitled}</span>
+                <span className="home-line-title">{listedName(structure, entry)}</span>
                 <span className="home-line-note">
                   <span className="home-note-text">{item.text}</span>
                   <NoteBy peoplePromise={peoplePromise} userId={userId} note={item} when={formatDayHeading(`${item.written_on}T00:00:00Z`, now)} />

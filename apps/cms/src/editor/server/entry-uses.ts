@@ -1,12 +1,11 @@
 import 'server-only';
-import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { getModule, getType } from '@/modules/registry';
+import { entryName } from '../entry-name';
 import { entryHref } from '../entry-url';
 
 /** An entry that refers to this one, as the editor shows it: which of its two versions does, and a way there. */
-export type EntryUse = { entryId: string; href: string; title: string | null; typeLabel: string; published: boolean; draft: boolean };
+export type EntryUse = { entryId: string; href: string; title: string | null; typeLabel: string | null; published: boolean; draft: boolean };
 
 const rows = z.array(z.object({ entry_id: z.string(), type: z.string(), title: z.string().nullable(), where: z.enum(['draft', 'published']) }));
 
@@ -25,16 +24,12 @@ export async function readEntryUses(client: SupabaseClient, tenantSlug: string, 
       return null;
     }
     const uses = new Map<string, EntryUse>();
-    const manifest = getModule(tenantSlug);
-    const single = (type: string) => manifest !== undefined && isSingleton(manifest, type);
     for (const row of parsed.data) {
       if (row.entry_id === entryId) continue;
       const use = uses.get(row.entry_id) ?? {
         entryId: row.entry_id,
         href: entryHref(tenantSlug, row.type, { id: row.entry_id }),
-        // A single page has no title: it goes by its name.
-        title: row.title?.trim() || (single(row.type) ? (getType(tenantSlug, row.type)?.label ?? null) : null),
-        typeLabel: getType(tenantSlug, row.type)?.label ?? row.type,
+        ...entryName(tenantSlug, row.type, row.title?.trim() || null),
         published: false,
         draft: false,
       };

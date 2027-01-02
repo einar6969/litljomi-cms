@@ -1,6 +1,7 @@
-import { introducedBy, withIntro, type EntryIcon, type StructureItem, type StructureNode } from '@litljomi/cms-schema';
+import { introducedBy, isSingleton, withIntro, type EntryIcon, type StructureItem, type StructureNode } from '@litljomi/cms-schema';
 import type { IconName } from '@/ui/Icon';
 import { t } from '@/i18n/is';
+import { entryName } from '@/lib/page-title';
 import { entryHref, type EntryAddress } from './entry-url';
 
 /** `types`: every type the item leads to, for a workspace, which is one item in the sidebar. */
@@ -92,3 +93,12 @@ export function structureLabel(structure: StructureNode[], type: string): string
   }
   return undefined;
 }
+
+/**
+ * The name of a page there is one of: its label in the menu. Its title is only the first text in it, an
+ * address or a whole introduction, and says nothing of which page it is. Undefined for a type with a list.
+ */
+export const singleName = (structure: StructureNode[], type: string): string | undefined => (isSingleton({ structure }, type) ? structureLabel(structure, type) : undefined);
+
+/** An entry's name where entries of all types are listed together: a single page's own, else its title, or „Án titils“. */
+export const listedName = (structure: StructureNode[], { type, title }: { type: string; title: string | null }): string => singleName(structure, type) ?? entryName(title);

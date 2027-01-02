@@ -16,7 +16,7 @@ const listed = (address: string, state: LinkState, entries = [entry('a')]): List
   entries,
 });
 const render = (links: ListedLink[]) => {
-  document.body.innerHTML = renderToStaticMarkup(<LinkList links={links} tenantSlug="acme" structure={[{ type: 'news', label: 'Fréttir' }]} now={NOW} />);
+  document.body.innerHTML = renderToStaticMarkup(<LinkList links={links} tenantSlug="acme" structure={[{ type: 'news', label: 'Fréttir' }, { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true }]} now={NOW} />);
   return [...document.querySelectorAll('section')];
 };
 
@@ -38,6 +38,12 @@ describe('LinkList', () => {
     expect([address!.getAttribute('href'), address!.target, address!.rel, address!.textContent]).toEqual(['https://b.example/x', '_blank', 'noopener noreferrer', 'b.example/x']);
     expect(entries.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([['/t/acme/news/a', 'Færsla a'], ['/t/acme/news/b', t.entries.untitled]]);
     expect(card!.textContent).toContain(t.links.inMany);
+  });
+
+  it('names a single page by its label, not by the first text in it', () => {
+    const [card] = render([listed('https://b.example/x', 'broken', [{ ...entry('c', 'a@b.example'), type: 'contact' }])]);
+    expect(card!.textContent).toContain('Tengiliðaupplýsingar');
+    expect(card!.textContent).not.toContain('a@b.example');
   });
 });
 

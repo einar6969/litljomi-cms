@@ -22,7 +22,7 @@ export function UsesList({ uses }: { uses: readonly TrashUse[] }) {
             {use.title ?? t.entries.untitled}
           </Link>
           <span className="help">
-            {[use.typeLabel, ...(where.has('published') ? [t.library.usage.live] : []), ...(where.has('draft') ? [t.library.usage.draft] : [])].join(' · ')}
+            {[...(use.typeLabel ? [use.typeLabel] : []), ...(where.has('published') ? [t.library.usage.live] : []), ...(where.has('draft') ? [t.library.usage.draft] : [])].join(' · ')}
           </span>
         </li>
       ))}

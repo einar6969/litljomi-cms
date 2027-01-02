@@ -81,7 +81,8 @@ const TYPE = defineType({
     },
   },
 });
-vi.mock('@/modules/registry', () => ({ getType: () => TYPE, getModule: () => undefined }));
+const HOME = defineType({ name: 'home', version: 1, label: 'Forsíða', fields: { heading: text({ label: 'Heading' }) }, preview: { title: 'heading' }, orderBy: 'heading' });
+vi.mock('@/modules/registry', () => ({ getType: (_slug: string, type: string) => (type === 'home' ? HOME : TYPE), getModule: () => ({ structure: [{ type: 'work', label: 'Work' }, { type: 'home', label: 'Forsíða', singleton: true }] }) }));
 
 const { compareRevisionAction, restoreRevisionAction } = await import('../actions');
 
@@ -191,8 +192,14 @@ describe('what a version refers to', () => {
     state.tables.trash_list = [{ id: id(2), tenant_id: TENANT, purge_after: '2027-01-14T10:00:00Z' }];
   });
 
+  it('names a single page that is referred to by its label, whatever text it holds', async () => {
+    state.revisions[OLD] = revision({ title: 'Old', related: entry(50) });
+    state.tables.entry_list!.push({ id: id(50), tenant_id: TENANT, type: 'home', title: 'a@b.example', archived_at: null });
+    expect((await compare()).entries).toEqual({ [id(50)]: { state: 'live', title: 'Forsíða' } });
+  });
+
   it('tells a file that is there from one in the trash and one that is gone, and the same of entries', async () => {
-    state.tables.entry_list!.push({ id: id(51), tenant_id: TENANT, title: 'Binned', archived_at: '2026-12-15T10:00:00Z' });
+    state.tables.entry_list!.push({ id: id(51), tenant_id: TENANT, type: 'work', title: 'Binned', archived_at: '2026-12-15T10:00:00Z' });
     state.tables.trash_list!.push({ id: id(51), tenant_id: TENANT, purge_after: '2027-01-15T10:00:00Z' });
     state.draft = { ...state.draft, data: { related: entry(51) } };
     const { files, entries } = await compare();
