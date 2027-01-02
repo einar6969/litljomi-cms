@@ -41,9 +41,9 @@ describe('dld module', () => {
     for (const t of ['project', 'news', 'person']) expect(isSingleton(dld, t)).toBe(false);
   });
 
-  it('asks about a copied person’s email, and after a year whether the staff and the contact details are still right', () => {
+  it('asks about a copied project’s facts as one and a copied person’s email, and after a year whether the staff and the contact details are still right', () => {
     const asked = dld.types.flatMap((t) => Object.entries(t.fields).flatMap(([k, f]) => ((f as AnyFieldKind).confirmOnCopy ? [`${t.name}.${k}`] : [])));
-    expect(asked).toEqual(['person.email']);
+    expect(asked).toEqual(['project.facts', 'person.email']);
     expect(dld.review).toEqual({ person: 12, contact: 12 });
   });
 

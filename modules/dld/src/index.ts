@@ -56,8 +56,10 @@ const projectType = defineType({
     heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     images: list(image({ label: 'Mynd' }), { label: 'Myndir (sú fyrsta er aðalmynd)', required: true, min: 1, max: 40 }),
     body: richText({ label: 'Texti', documents: true }),
+    // One question for the whole group in a copied project: each fact is the other project's (Einar, 2027-01-02).
     facts: group({
       label: 'Staðreyndir',
+      confirmOnCopy: true,
       fields: {
         client: text({ label: 'Verkkaupi', max: 300 }),
         year: text({ label: 'Framkvæmt (ár)', max: 300 }),
