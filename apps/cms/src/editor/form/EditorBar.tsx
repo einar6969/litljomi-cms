@@ -239,7 +239,7 @@ type BarProps = {
   /** The address is known to be the one the site serves now (not a slug from before a first publish). */
   addressSure?: boolean;
   /** „Svona birtist færslan“ (ST-01), where the switch is on and the site shows the type: what is on the screen is saved first. */
-  shareCard?: { save: () => Promise<boolean> } | null;
+  shareCard?: { save: () => Promise<boolean>; ownPage: boolean } | null;
   /** The time set for the entry to leave the site, and what sets and cancels it. */
   scheduling: Scheduling;
   /** The time set for the draft to be published, and the question „Birta síðar…“ asks, given its close. */
@@ -716,7 +716,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         </div>
         {scope?.others}
         {open === 'card' && shareCard && preview.entryId !== null ? (
-          <ShareCardDialog entryId={preview.entryId} save={shareCard.save} fieldLabels={preview.fieldLabels} onClosed={() => setOpen(null)} returnFocus={menuTrigger} />
+          <ShareCardDialog entryId={preview.entryId} save={shareCard.save} ownPage={shareCard.ownPage} fieldLabels={preview.fieldLabels} onClosed={() => setOpen(null)} returnFocus={menuTrigger} />
         ) : null}
         {open === 'publication' ? (
           <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">

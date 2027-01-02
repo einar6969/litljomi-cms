@@ -170,6 +170,11 @@ export interface StructureItem {
   singleton?: boolean;
   /** On a list: the views the editor offers, the first being the default. Without them, the table alone. */
   views?: readonly EntryView[];
+  /**
+   * On a list shown as cards: `'whole'` shows each picture whole, on white, for pictures that lose
+   * their meaning when cut, as logos do. Without it a picture fills its box and is cut by its focal point.
+   */
+  picture?: 'whole';
   /** On a list: the button that makes an entry, whole („Nýtt verk“), so that the core declines no name. */
   create?: string;
   /** On a list: what the editor says while it holds no entry, whole („Engin verk ennþá.“). Without it, „Engar færslur ennþá.“ */
@@ -377,12 +382,14 @@ function checkStructure(m: ModuleManifest): void {
     if (seen.has(item.type)) throw new Error(`structure: type "${item.type}" is listed twice`);
     seen.add(item.type);
     if (blank(item.label)) throw new Error(`structure: type "${item.type}" has no label`);
-    if (item.singleton && (item.views ?? item.create ?? item.icon ?? item.createOnHome ?? item.empty) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, create, icon, createOnHome or empty`);
+    if (item.singleton && (item.views ?? item.picture ?? item.create ?? item.icon ?? item.createOnHome ?? item.empty) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, picture, create, icon, createOnHome or empty`);
     if (item.create !== undefined && blank(item.create)) throw new Error(`structure: type "${item.type}" has an empty create`);
     if (item.empty !== undefined && blank(item.empty)) throw new Error(`structure: type "${item.type}" has a blank empty`);
     if (item.icon !== undefined && !ENTRY_ICONS.includes(item.icon)) throw new Error(`structure: type "${item.type}" has an unknown icon "${item.icon}"`);
     if (item.views !== undefined && (item.views.length === 0 || new Set(item.views).size !== item.views.length || item.views.some((view) => !ENTRY_VIEWS.includes(view))))
       throw new Error(`structure: type "${item.type}"'s views must be one or more of ${ENTRY_VIEWS.join(', ')}, each once`);
+    if (item.picture !== undefined && (item.picture !== 'whole' || !item.views?.some((view) => view !== 'table') || m.types.find((t) => t.name === item.type)?.preview.media === undefined))
+      throw new Error(`structure: type "${item.type}"'s picture may only be "whole", on a list shown as cards whose type has a list picture`);
   }
 }
 

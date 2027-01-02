@@ -750,6 +750,17 @@
     object-fit: cover;
   }
 
+  /* A picture shown whole, as a logo is: on white, whatever the theme, since that is what it was drawn for. */
+  .tile-whole {
+    padding: 5px;
+    background: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  }
+
+  .tile-whole img {
+    object-fit: contain;
+  }
+
   .tile-ini {
     font: 500 22px/1 var(--brand);
     letter-spacing: -0.02em;

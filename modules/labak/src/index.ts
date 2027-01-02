@@ -283,7 +283,7 @@ export default defineModule({
     {
       group: 'Sambandið',
       items: [
-        { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users', views: ['cards'] },
+        { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users', views: ['cards'], picture: 'whole' },
         { type: 'board', label: 'Stjórn', singleton: true },
         { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
       ],

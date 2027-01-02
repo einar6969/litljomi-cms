@@ -354,6 +354,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             ownOrderHref={byHand && !manual ? entryListHref(base, state, { sort: null }) : null}
             total={filtered ? null : shownTotal}
             icon={item?.icon ?? 'file'}
+            whole={item?.picture === 'whole'}
             toolbar={
               <>
                 <StatusTabs label={t.entries.filter.status} tabs={statusTabs} />

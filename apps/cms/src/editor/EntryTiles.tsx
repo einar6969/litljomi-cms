@@ -22,6 +22,8 @@ type Props = {
   view: 'grid' | 'cards';
   rows: ListRow[];
   pictures: Pictures;
+  /** Each picture whole, on white (`picture: 'whole'`), not cut to its box. */
+  whole?: boolean;
   /** Stands where an image card has no picture. */
   icon: EntryIcon;
   /** For a type ordered by hand: the handle and the two buttons on each card. */
@@ -36,24 +38,24 @@ type Props = {
  * does is `useEntryMoves`'s, as in the table. Where the list is whole (`jumps`), a menu after the
  * buttons moves the entry to the front or to a numbered place (`OrderJump.tsx`).
  */
-export function EntryTiles({ view, rows, pictures, icon, moves, jumps = false }: Props) {
-  const shown = { view, rows, pictures, icon };
+export function EntryTiles({ view, rows, pictures, whole = false, icon, moves, jumps = false }: Props) {
+  const shown = { view, rows, pictures, whole, icon };
   return moves ? <Ordered {...shown} moves={moves} jumps={jumps} /> : <Plain {...shown} />;
 }
 
-function Plain({ view, rows, pictures, icon }: Omit<Props, 'moves' | 'jumps'>) {
+function Plain({ view, rows, pictures, whole, icon }: Omit<Props, 'moves' | 'jumps'>) {
   return (
     <ul className={`tiles tiles-${view}`}>
       {rows.map((row) => (
         <li key={row.id} id={entryRowId(row.id)} data-entry-row={row.id}>
-          <Tile view={view} row={row} pictures={pictures} icon={icon} />
+          <Tile view={view} row={row} pictures={pictures} whole={whole} icon={icon} />
         </li>
       ))}
     </ul>
   );
 }
 
-function Ordered({ view, rows, pictures, icon, moves, jumps = false }: Props & { moves: EntryMoves }) {
+function Ordered({ view, rows, pictures, whole, icon, moves, jumps = false }: Props & { moves: EntryMoves }) {
   const root = moves.root as RefObject<HTMLOListElement | null>;
   const jump = useOrderJump(moves, rows, jumps, true);
   const drag = useDragOrder({ root, axis: 'auto', onMove: moves.shift });
@@ -68,7 +70,7 @@ function Ordered({ view, rows, pictures, icon, moves, jumps = false }: Props & {
           const way = (s: string) => s.replace('{title}', name);
           return (
             <li key={row.id} id={entryRowId(row.id)} data-entry-row={row.id} data-item-key={row.id} data-dragging={drag.dragging === row.id ? '' : undefined} onPointerDown={(e) => guarded.start(e, index)}>
-              <Tile view={view} row={row} pictures={pictures} icon={icon} justDragged={drag.justDragged} />
+              <Tile view={view} row={row} pictures={pictures} whole={whole} icon={icon} justDragged={drag.justDragged} />
               {/* A press on the tools is not a drag of the card. */}
               <span className="tile-tools" onPointerDown={(e) => e.stopPropagation()}>
                 <span className="tile-n num" aria-hidden="true">
@@ -93,7 +95,7 @@ function Ordered({ view, rows, pictures, icon, moves, jumps = false }: Props & {
   );
 }
 
-function Tile({ view, row, pictures, icon, justDragged }: { view: 'grid' | 'cards'; row: ListRow; pictures: Pictures; icon: EntryIcon; justDragged?: () => boolean }) {
+function Tile({ view, row, pictures, whole = false, icon, justDragged }: { view: 'grid' | 'cards'; row: ListRow; pictures: Pictures; whole?: boolean; icon: EntryIcon; justDragged?: () => boolean }) {
   // An image card says its status only when there is something to say; a compact card always has room.
   const plain = view === 'grid' && row.tone === 'ok';
   const status = <StatusBadge tone={row.tone}>{row.statusLabel}</StatusBadge>;
@@ -116,7 +118,7 @@ function Tile({ view, row, pictures, icon, justDragged }: { view: 'grid' | 'card
       }}
     >
       <span className="tile-p" data-drag-picture="">
-        <EntryPicture pictures={pictures} assetId={row.media ?? null} className="tile-pic">
+        <EntryPicture pictures={pictures} assetId={row.media ?? null} whole={whole} className={whole && pictures.of(row.media) ? 'tile-pic tile-whole' : 'tile-pic'}>
           {view === 'cards' ? <span className="tile-ini">{initialsOf(row.title)}</span> : <Icon name={icon} size={20} />}
         </EntryPicture>
         {view === 'grid' && !plain ? status : null}

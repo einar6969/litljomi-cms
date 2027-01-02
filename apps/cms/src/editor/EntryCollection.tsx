@@ -38,6 +38,8 @@ type Props = {
   filtered: boolean;
   fieldLabels: Readonly<Record<string, string>>;
   detailLabel: string | null;
+  /** The cards show each picture whole (`picture: 'whole'`); the table's small ones are cut as ever. */
+  whole?: boolean;
   dateLabel: string | null;
   icon: EntryIcon;
   /** The list's tabs and search, which every view shares. */
@@ -53,7 +55,7 @@ type Props = {
  * order in each, so changing the view asks for nothing. The choice is a cookie on the list's address
  * (entry-view.ts).
  */
-export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, manual, filtered, fieldLabels, detailLabel, dateLabel, icon, toolbar, empty, follow = null, ownOrderHref = null, headings, total = null }: Props) {
+export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, manual, filtered, fieldLabels, detailLabel, dateLabel, icon, toolbar, empty, follow = null, ownOrderHref = null, headings, total = null, whole = false }: Props) {
   const [view, setView] = useState(drawn);
   // A page brought back by the browser's Back, or read ahead, may have been drawn in an earlier choice.
   // Where the browser keeps no cookie, the choice lasts as long as the page.
@@ -100,7 +102,7 @@ export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, ma
           {view === 'table' ? (
             <EntryTable rows={shown} fieldLabels={fieldLabels} pictures={pictures} detailLabel={detailLabel} dateLabel={dateLabel} moves={moves} jumps={!filtered} headings={headings} />
           ) : (
-            <EntryTiles view={view} rows={shown} pictures={pictures} icon={icon} moves={moves} jumps={!filtered} />
+            <EntryTiles view={view} rows={shown} pictures={pictures} whole={whole} icon={icon} moves={moves} jumps={!filtered} />
           )}
           {moves ? <OrderStatus status={moves.status} /> : null}
         </>

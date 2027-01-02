@@ -78,11 +78,11 @@ afterEach(async () => {
 });
 
 const TABLE: readonly EntryView[] = ['table'];
-type Shown = { views?: readonly EntryView[]; view?: EntryView; manual?: boolean; path?: string; follow?: { tenantId: string; type: string } | null };
-const render = async (rows = ROWS, filtered = false, { views = TABLE, view = views[0]!, manual = true, path = '/', follow = null }: Shown = {}) =>
+type Shown = { views?: readonly EntryView[]; view?: EntryView; manual?: boolean; path?: string; follow?: { tenantId: string; type: string } | null; whole?: boolean };
+const render = async (rows = ROWS, filtered = false, { views = TABLE, view = views[0]!, manual = true, path = '/', follow = null, whole = false }: Shown = {}) =>
   act(async () =>
     root.render(
-      <EntryCollection rows={rows} views={views} view={view} path={path} tenantSlug="acme" manual={manual} filtered={filtered} fieldLabels={{}} detailLabel={null} dateLabel={null} icon="layers" toolbar={<i data-toolbar="" />} empty={<p>Tómt</p>} follow={follow} />,
+      <EntryCollection rows={rows} views={views} view={view} path={path} tenantSlug="acme" manual={manual} filtered={filtered} fieldLabels={{}} detailLabel={null} dateLabel={null} icon="layers" toolbar={<i data-toolbar="" />} empty={<p>Tómt</p>} follow={follow} whole={whole} />,
     ),
   );
 const titles = () => [...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('a')!.textContent);
@@ -238,6 +238,17 @@ describe('the views of a list', () => {
     expect(container.querySelectorAll('.tile-pic > svg')).toHaveLength(1);
     // What both views share stays.
     expect(container.querySelector('[data-toolbar]')).not.toBeNull();
+  });
+
+  it('shows each picture whole where the module says so, and cut by its focal point elsewhere', async () => {
+    loadAssetPreview.mockImplementation(async (_tenant: string, asset: string) => ({ ok: true, url: `https://x/${asset}.webp`, thumbnail: true, defaultAlt: null, focalX: 0.2, focalY: 0.8 }));
+    const pictured = [row(1, 'Alfa', { media: 'a1' }), row(2, 'Beta', { media: null })];
+    const boxes = () => [...container.querySelectorAll('.tile-pic')].map((box) => [box.classList.contains('tile-whole'), box.querySelector('img')?.style.objectPosition]);
+    await render(pictured, false, { views: ['cards'], whole: true });
+    // A card without a picture keeps its initials on the quiet ground.
+    expect(boxes()).toEqual([[true, ''], [false, undefined]]);
+    await render(pictured, false, { views: ['cards'] });
+    expect(boxes()).toEqual([[false, '20% 80%'], [false, undefined]]);
   });
 
   it('shows the remembered view on a page that was drawn before the choice', async () => {

@@ -50,4 +50,17 @@ test('shows how a shared link and a search result will look, from the draft on t
   await expect(card).toContainText(changed);
   await expect(card).not.toContainText(s.noPicture);
   await expect(card).toContainText('1200 × 630');
+  // An event has a page of its own.
+  await expect(card).not.toContainText(s.sharedPage);
+});
+
+test('says so where the site shows the entry only on a page it shares', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await ensureDemoSite(page);
+  await page.goto('/t/demo/events-page');
+  await chooseFromMenu(page, s.title);
+  const card = page.getByTestId('share-card');
+  await expect(card.getByText(s.sharedPage)).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByRole('heading', { name: s.sharedHeading })).toBeVisible();
+  await expect(card).toContainText('/events');
 });

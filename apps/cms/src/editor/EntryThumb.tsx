@@ -62,12 +62,13 @@ export function useEntryPictures(tenantSlug: string, assetIds: readonly (string 
 /**
  * The picture in its box, which keeps its size whether a picture comes or not, so nothing moves.
  * `children` stand in the box while there is none. Decorative: the title beside it names the entry.
+ * A picture shown `whole` is not cut, so its focal point has nothing to say.
  */
-export function EntryPicture({ pictures, assetId, className = 'row-thumb', children }: { pictures: Pictures; assetId: string | null; className?: string; children?: ReactNode }) {
+export function EntryPicture({ pictures, assetId, className = 'row-thumb', whole = false, children }: { pictures: Pictures; assetId: string | null; className?: string; whole?: boolean; children?: ReactNode }) {
   const picture = pictures.of(assetId);
   return (
     <span className={className} aria-hidden="true">
-      {picture ? <img src={picture.url} alt="" loading="lazy" decoding="async" draggable={false} style={{ objectPosition: picture.position }} onError={() => pictures.failed(assetId!)} /> : children}
+      {picture ? <img src={picture.url} alt="" loading="lazy" decoding="async" draggable={false} style={whole ? undefined : { objectPosition: picture.position }} onError={() => pictures.failed(assetId!)} /> : children}
     </span>
   );
 }

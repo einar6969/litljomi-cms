@@ -125,9 +125,15 @@ export const namesOf = (read: Promise<People>): Promise<Names> =>
     },
   );
 
-/** Whether „Svona birtist færslan“ is offered (ST-01): the site shows entries of the type, and the switch `share_card` is on. */
-const cardOffered = async (client: EditorProps['client'], tenant: EditorProps['tenant'], type: EditorProps['type']): Promise<boolean> =>
-  Object.hasOwn(getModule(tenant.slug)!.site, type.name) && (await featureEnabled(client, 'share_card', tenant.id));
+/**
+ * „Svona birtist færslan“ (ST-01), offered where the site shows entries of the type and the switch `share_card` is
+ * on; null otherwise. `ownPage`: the module gives an entry of the type a page of its own (`path`, architecture §3.2).
+ */
+const cardOffered = async (client: EditorProps['client'], tenant: EditorProps['tenant'], type: EditorProps['type']): Promise<{ ownPage: boolean } | null> => {
+  const { site } = getModule(tenant.slug)!;
+  if (!Object.hasOwn(site, type.name) || !(await featureEnabled(client, 'share_card', tenant.id))) return null;
+  return { ownPage: site[type.name]!.path !== undefined };
+};
 
 /**
  * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
