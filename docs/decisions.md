@@ -1441,6 +1441,8 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     18. **A suspended site's editor is closed** to notes, confirmations and visits as to everything else: its pages and every address they write through refuse. The database itself doesn't refuse them, as it doesn't refuse a draft (§4.6).
     19. **At most 200 due notes are listed,** and the start page says so when more are waiting.
 
+    *Addendum, 2027-01-02 (Einar, in chat), on TORT.* Point 14 is lifted for TORT: `lawyer` and `staff` 6 months, `contact` and `privacy` 12, the others never. Verbatim: "I'm comfortable with the proposed content review intervals and email confirmation when duplicating staff entries." DLD and LABAK still get none until he says so.
+
 ### 116
 
 *Active. Both releases are live since 2026-12-30 ([history.md](history.md)).*
