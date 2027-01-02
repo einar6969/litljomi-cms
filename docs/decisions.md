@@ -1364,9 +1364,8 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     What this settles ([working.md](working.md), "Planning"):
     1. **No fixed number of builders.** The session decides how many parts are built at once, by whether the parts are independent, what there is to build them with, and how much their meeting will cost to integrate.
-    2. **What still limits it is real:** a local stack slot has one holder at a time and there are two (`CLAUDE.md`); parts that meet land through one integration branch, with its review of how they meet, its one rehearsal and its one full browser run; and each part still gets its own review, a security review where it is at the boundary, at once when it is committed.
+    2. **What still limits it is real:** a local stack slot has one holder at a time and there are two (`CLAUDE.md`); parts that meet, or can't be shown not to, land through one integration branch (`CLAUDE.md`), with its review of how they meet, its one rehearsal and its one full browser run; and each part still gets its own review, a security review where it is at the boundary, at once when it is committed.
     3. **Nothing else of 115 changes,** and nothing of what a change must pass before it merges or is deployed. The rest of 115.6 stands: builders are for independent parts, a single-area change needs none, and the builder's agent runs on Sonnet unless the session names another model.
-    4. **115.8 watches this too:** if faults found after integration or in production trace to parts built side by side, that is counted, and put to Einar.
 
 ### 122
 
