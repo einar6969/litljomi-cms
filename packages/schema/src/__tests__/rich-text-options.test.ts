@@ -1,6 +1,7 @@
 import { projectRichText, richTextDocSchema } from '@litljomi/rich-text';
 import { describe, expect, it } from 'vitest';
-import { generateDoc, random } from '../../../rich-text/src/__tests__/generate.ts';
+import before from '../../../rich-text/src/__tests__/fixtures/delivered-0.2.8.json' with { type: 'json' };
+import { ASSET, ENTRY, generateDoc, random } from '../../../rich-text/src/__tests__/generate.ts';
 import { compareSchema, defineModule, defineType, extendType, generateDeliveryTypes, group, list, moduleSnapshot, richText, text, type AnyFieldKind, type ProjectionContext, type RichTextComponentOption, type RichTextOptions } from '../index.ts';
 
 // The rich-text field's `code`, `tables` and `components` (decision 122.4): declared, enforced on
@@ -77,6 +78,36 @@ describe('publishing', () => {
 });
 
 const ctx: ProjectionContext = { asset: () => null, entry: () => null };
+
+// Stored documents of the format of before, and what the code of then (`@litljomi/rich-text` 0.2.8) delivered
+// of each, byte for byte: written once by that code, never from this one.
+it('(a) what was delivered before these options is delivered the same', () => {
+  const known: ProjectionContext = {
+    asset: (id) => (id === ASSET ? { id, url: 'https://m.is/a.jpg', width: 3, height: 2, mime: 'image/jpeg', alt: '', focal: null, caption: null, credit: null } : null),
+    entry: (id) => (id === ENTRY ? { id, type: 'a', slug: 'a', title: 'A', path: '/verk/a' } : null),
+  };
+  const pinned = before as unknown as { stored: never; delivered: string }[];
+  expect(pinned.length).toBeGreaterThan(5);
+  for (const { stored, delivered } of pinned) {
+    const text = field({ documents: true });
+    expect(issues(text, stored)).toEqual([]);
+    // The one id is an image here, so a link to it as a file leads nowhere, and is taken off.
+    expect(JSON.stringify(projectRichText(stored, { asset: () => ({ url: 'https://m.is/a.jpg', width: 3, height: 2 }), entryPath: () => '/verk/a', file: () => ({ url: 'https://m.is/a.pdf', bytes: 1024, pages: 2 }) }))).toBe(delivered);
+    const byField = JSON.stringify(text.project(stored, known));
+    expect(byField).toBe(withoutFileLinks(delivered));
+  }
+});
+
+/** A delivered text as it is where its links to files lead nowhere. */
+function withoutFileLinks(delivered: string): string {
+  return JSON.stringify(JSON.parse(delivered), (_key, value: unknown) => {
+    const node = value as { type?: string; marks?: { attrs?: { file?: unknown } }[] } | null;
+    if (node === null || typeof node !== 'object' || node.type !== 'text' || !node.marks) return value;
+    const { marks, ...rest } = node;
+    const kept = marks.filter((m) => m.attrs?.file === undefined);
+    return kept.length > 0 ? { ...rest, marks: kept } : rest;
+  });
+}
 
 describe('over documents made at random', () => {
   const N = 500;

@@ -1,0 +1,1114 @@
+[
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "level": 2
+     },
+     "content": []
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "brauð",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "XX"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": []
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "opið til 18"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "attrs": {
+      "level": 2
+     },
+     "content": [
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"brauð\",\"marks\":[{\"type\":\"italic\"}]}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"XX\"}]}]}]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"opið til 18\"}]}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"type\":\"text\",\"text\":\"a\"}]}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "hardBreak"
+          },
+          {
+           "type": "text",
+           "text": "opið til 18"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "blockquote",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "brauð",
+         "marks": [
+          {
+           "type": "italic"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "text": "example.is",
+         "marks": [
+          {
+           "type": "bold"
+          },
+          {
+           "type": "italic"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "text": "XX",
+         "marks": [
+          {
+           "type": "bold"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "MX 10"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": []
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "MX 10",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "opið til 18",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"hardBreak\"},{\"type\":\"text\",\"text\":\"opið til 18\"}]}]}]},{\"type\":\"blockquote\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"brauð\",\"marks\":[{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"example.is\",\"marks\":[{\"type\":\"bold\"},{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"XX\",\"marks\":[{\"type\":\"bold\"}]}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"MX 10\"}]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"MX 10\",\"marks\":[{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"italic\"}]}]}]}]}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "blockquote",
+     "content": [
+      {
+       "type": "bulletList",
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "a",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "heading",
+           "attrs": {
+            "level": 2
+           },
+           "content": [
+            {
+             "type": "text",
+             "text": "example.is",
+             "marks": [
+              {
+               "type": "link",
+               "attrs": {
+                "href": "https://example.is/a"
+               }
+              },
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "XX",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "þjóð “x” <b>",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "heading",
+           "attrs": {
+            "level": 3
+           },
+           "content": [
+            {
+             "type": "text",
+             "text": "XX"
+            },
+            {
+             "type": "hardBreak"
+            },
+            {
+             "type": "text",
+             "text": "brauð"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "a",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "MX 10",
+             "marks": [
+              {
+               "type": "link",
+               "attrs": {
+                "entry": {
+                 "_ref": "11111111-1111-4111-8111-111111111111",
+                 "_kind": "entry"
+                }
+               }
+              },
+              {
+               "type": "bold"
+              },
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "þjóð “x” <b>",
+             "marks": [
+              {
+               "type": "link",
+               "attrs": {
+                "href": "https://example.is/a"
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "heading",
+           "attrs": {
+            "level": 2
+           },
+           "content": [
+            {
+             "type": "text",
+             "text": "MX 10",
+             "marks": [
+              {
+               "type": "link",
+               "attrs": {
+                "asset": {
+                 "_ref": "22222222-2222-4222-8222-222222222222",
+                 "_kind": "asset"
+                }
+               }
+              },
+              {
+               "type": "italic"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"blockquote\",\"content\":[{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\",\"marks\":[{\"type\":\"italic\"}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"type\":\"text\",\"text\":\"example.is\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.is/a\"}},{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"XX\",\"marks\":[{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"þjóð “x” <b>\",\"marks\":[{\"type\":\"italic\"}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":3},\"content\":[{\"type\":\"text\",\"text\":\"XX\"},{\"type\":\"hardBreak\"},{\"type\":\"text\",\"text\":\"brauð\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\",\"marks\":[{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"MX 10\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"/verk/a\"}},{\"type\":\"bold\"},{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"þjóð “x” <b>\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.is/a\"}}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"type\":\"text\",\"text\":\"MX 10\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://m.is/a.pdf\",\"file\":{\"bytes\":1024,\"pages\":2}}},{\"type\":\"italic\"}]}]}]}]}]}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "level": 3
+     },
+     "content": [
+      {
+       "type": "text",
+       "text": " ",
+       "marks": [
+        {
+         "type": "link",
+         "attrs": {
+          "asset": {
+           "_ref": "22222222-2222-4222-8222-222222222222",
+           "_kind": "asset"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "type": "hardBreak"
+      },
+      {
+       "type": "text",
+       "text": " "
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": []
+        },
+        {
+         "type": "paragraph",
+         "content": []
+        },
+        {
+         "type": "heading",
+         "attrs": {
+          "level": 2
+         },
+         "content": []
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "a",
+           "marks": [
+            {
+             "type": "bold"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "opið til 18",
+           "marks": [
+            {
+             "type": "link",
+             "attrs": {
+              "href": "https://example.is/a"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "heading",
+         "attrs": {
+          "level": 3
+         },
+         "content": [
+          {
+           "type": "hardBreak"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "example.is",
+           "marks": [
+            {
+             "type": "bold"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "heading",
+         "attrs": {
+          "level": 3
+         },
+         "content": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":3},\"content\":[{\"type\":\"text\",\"text\":\" \",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://m.is/a.pdf\",\"file\":{\"bytes\":1024,\"pages\":2}}}]},{\"type\":\"hardBreak\"},{\"type\":\"text\",\"text\":\" \"}]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[]},{\"type\":\"paragraph\",\"content\":[]},{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\",\"marks\":[{\"type\":\"bold\"}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.is/a\"}}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":3},\"content\":[{\"type\":\"hardBreak\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"example.is\",\"marks\":[{\"type\":\"bold\"}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":3},\"content\":[]}]}]}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "image",
+     "attrs": {
+      "asset": {
+       "_ref": "22222222-2222-4222-8222-222222222222",
+       "_kind": "asset"
+      },
+      "alt": "example.is"
+     }
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"image\",\"attrs\":{\"src\":\"https://m.is/a.jpg\",\"width\":3,\"height\":2,\"alt\":\"example.is\"}}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "example.is"
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "attrs": {
+      "asset": {
+       "_ref": "22222222-2222-4222-8222-222222222222",
+       "_kind": "asset"
+      },
+      "alt": "XX"
+     }
+    },
+    {
+     "type": "paragraph"
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"example.is\"}]},{\"type\":\"image\",\"attrs\":{\"src\":\"https://m.is/a.jpg\",\"width\":3,\"height\":2,\"alt\":\"XX\"}},{\"type\":\"paragraph\"}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": []
+        },
+        {
+         "type": "image",
+         "attrs": {
+          "asset": {
+           "_ref": "22222222-2222-4222-8222-222222222222",
+           "_kind": "asset"
+          },
+          "alt": "a"
+         }
+        },
+        {
+         "type": "orderedList",
+         "attrs": {
+          "start": 3,
+          "type": null
+         },
+         "content": [
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a"
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "a",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": " "
+          },
+          {
+           "type": "text",
+           "text": "opið til 18"
+          },
+          {
+           "type": "text",
+           "text": "MX 10",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "orderedList",
+     "attrs": {
+      "start": 1,
+      "type": null
+     },
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "brauð",
+           "marks": [
+            {
+             "type": "bold"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "þjóð “x” <b>",
+           "marks": [
+            {
+             "type": "bold"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "þjóð “x” <b>"
+          }
+         ]
+        },
+        {
+         "type": "bulletList",
+         "content": [
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "hardBreak"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "þjóð “x” <b>"
+              },
+              {
+               "type": "text",
+               "text": "example.is",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "brauð"
+              }
+             ]
+            },
+            {
+             "type": "image",
+             "attrs": {
+              "asset": {
+               "_ref": "22222222-2222-4222-8222-222222222222",
+               "_kind": "asset"
+              },
+              "alt": "þjóð “x” <b>"
+             }
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "opið til 18"
+              },
+              {
+               "type": "text",
+               "text": "opið til 18",
+               "marks": [
+                {
+                 "type": "italic"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "opið til 18",
+               "marks": [
+                {
+                 "type": "link",
+                 "attrs": {
+                  "href": "https://example.is/a"
+                 }
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "paragraph",
+             "content": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": " "
+          },
+          {
+           "type": "text",
+           "text": "MX 10",
+           "marks": [
+            {
+             "type": "bold"
+            },
+            {
+             "type": "italic"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "example.is",
+           "marks": [
+            {
+             "type": "bold"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "þjóð “x” <b>",
+           "marks": [
+            {
+             "type": "link",
+             "attrs": {
+              "entry": {
+               "_ref": "11111111-1111-4111-8111-111111111111",
+               "_kind": "entry"
+              }
+             }
+            },
+            {
+             "type": "bold"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "opið til 18",
+           "marks": [
+            {
+             "type": "link",
+             "attrs": {
+              "asset": {
+               "_ref": "22222222-2222-4222-8222-222222222222",
+               "_kind": "asset"
+              }
+             }
+            }
+           ]
+          },
+          {
+           "type": "hardBreak"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "orderedList",
+     "attrs": {
+      "start": 1,
+      "type": null
+     },
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "a",
+           "marks": [
+            {
+             "type": "link",
+             "attrs": {
+              "entry": {
+               "_ref": "11111111-1111-4111-8111-111111111111",
+               "_kind": "entry"
+              }
+             }
+            },
+            {
+             "type": "italic"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "MX 10",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "blockquote",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[]},{\"type\":\"image\",\"attrs\":{\"src\":\"https://m.is/a.jpg\",\"width\":3,\"height\":2,\"alt\":\"a\"}},{\"type\":\"orderedList\",\"attrs\":{\"start\":3},\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"hardBreak\"},{\"type\":\"text\",\"text\":\"a\",\"marks\":[{\"type\":\"bold\"}]}]}]}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\" \"},{\"type\":\"text\",\"text\":\"opið til 18\"},{\"type\":\"text\",\"text\":\"MX 10\",\"marks\":[{\"type\":\"italic\"}]}]}]}]},{\"type\":\"orderedList\",\"attrs\":{\"start\":1},\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"brauð\",\"marks\":[{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"þjóð “x” <b>\",\"marks\":[{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"þjóð “x” <b>\"}]},{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"hardBreak\"},{\"type\":\"hardBreak\"},{\"type\":\"hardBreak\"}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"þjóð “x” <b>\"},{\"type\":\"text\",\"text\":\"example.is\",\"marks\":[{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"brauð\"}]},{\"type\":\"image\",\"attrs\":{\"src\":\"https://m.is/a.jpg\",\"width\":3,\"height\":2,\"alt\":\"þjóð “x” <b>\"}}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"opið til 18\"},{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://example.is/a\"}}]}]},{\"type\":\"paragraph\",\"content\":[]}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\" \"},{\"type\":\"text\",\"text\":\"MX 10\",\"marks\":[{\"type\":\"bold\"},{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"example.is\",\"marks\":[{\"type\":\"bold\"}]}]}]},{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"þjóð “x” <b>\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"/verk/a\"}},{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://m.is/a.pdf\",\"file\":{\"bytes\":1024,\"pages\":2}}}]},{\"type\":\"hardBreak\"}]}]}]},{\"type\":\"orderedList\",\"attrs\":{\"start\":1},\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"/verk/a\"}},{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"MX 10\",\"marks\":[{\"type\":\"italic\"}]}]},{\"type\":\"blockquote\",\"content\":[{\"type\":\"paragraph\",\"content\":[]}]}]}]}]}"
+ },
+ {
+  "stored": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "brauð",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "opið til 18",
+           "marks": [
+            {
+             "type": "link",
+             "attrs": {
+              "entry": {
+               "_ref": "11111111-1111-4111-8111-111111111111",
+               "_kind": "entry"
+              }
+             }
+            },
+            {
+             "type": "bold"
+            },
+            {
+             "type": "italic"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "example.is"
+      },
+      {
+       "type": "text",
+       "text": "example.is",
+       "marks": [
+        {
+         "type": "bold"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "þjóð “x” <b>",
+       "marks": [
+        {
+         "type": "italic"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "blockquote",
+     "content": [
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1,
+        "type": null
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "opið til 18",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "brauð",
+             "marks": [
+              {
+               "type": "link",
+               "attrs": {
+                "entry": {
+                 "_ref": "11111111-1111-4111-8111-111111111111",
+                 "_kind": "entry"
+                }
+               }
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "brauð",
+             "marks": [
+              {
+               "type": "bold"
+              },
+              {
+               "type": "italic"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "opið til 18",
+       "marks": [
+        {
+         "type": "bold"
+        },
+        {
+         "type": "italic"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "example.is"
+      },
+      {
+       "type": "hardBreak"
+      }
+     ]
+    }
+   ]
+  },
+  "delivered": "{\"type\":\"doc\",\"content\":[{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"brauð\",\"marks\":[{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"/verk/a\"}},{\"type\":\"bold\"},{\"type\":\"italic\"}]}]}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"example.is\"},{\"type\":\"text\",\"text\":\"example.is\",\"marks\":[{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"þjóð “x” <b>\",\"marks\":[{\"type\":\"italic\"}]}]},{\"type\":\"blockquote\",\"content\":[{\"type\":\"orderedList\",\"attrs\":{\"start\":1},\"content\":[{\"type\":\"listItem\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"bold\"}]},{\"type\":\"text\",\"text\":\"brauð\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"/verk/a\"}}]},{\"type\":\"text\",\"text\":\"brauð\",\"marks\":[{\"type\":\"bold\"},{\"type\":\"italic\"}]}]}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\"}]}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"opið til 18\",\"marks\":[{\"type\":\"bold\"},{\"type\":\"italic\"}]},{\"type\":\"text\",\"text\":\"example.is\"},{\"type\":\"hardBreak\"}]}]}"
+ }
+]

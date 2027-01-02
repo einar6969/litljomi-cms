@@ -45,11 +45,13 @@ describe('a table', () => {
   it('has a caption of one line, which may be empty in the format', () => {
     expect(ok(doc(table(one, { caption: '' })))).toBe(true);
     expect(ok(doc(table(one, { caption: 'x'.repeat(RICH_TEXT_TABLE_MAX_CAPTION) })))).toBe(true);
-    for (const caption of ['x'.repeat(RICH_TEXT_TABLE_MAX_CAPTION + 1), 'a\nb', undefined, null]) expect(ok(doc(table(one, { caption })))).toBe(false);
+    for (const caption of ['x'.repeat(RICH_TEXT_TABLE_MAX_CAPTION + 1), 'a\nb', 'a\rb', 'a\u2028b', 'a\u2029b', undefined, null]) expect(ok(doc(table(one, { caption })))).toBe(false);
   });
   it.each([
     ['a line break', cell({ type: 'hardBreak' })],
     ['a line break in its text', cell(text('a\nb'))],
+    ['a line separator in its text', cell(text('a\u2028b'))],
+    ['a paragraph separator in its text', cell(text('a\u2029b'))],
     ['a block', cell(para(text('a')))],
     ['an image', cell({ type: 'image', attrs: { asset: { _ref: ASSET, _kind: 'asset' }, alt: '' } })],
     ['a table', cell(table(one))],
@@ -83,6 +85,19 @@ it.each([
   expect(ok(doc({ type: 'blockquote', content: [block] }))).toBe(false);
   expect(ok(doc({ type: 'bulletList', content: [{ type: 'listItem', content: [para(), block] }] }))).toBe(false);
   expect(ok(doc(para(block)))).toBe(false);
+});
+
+describe('a refused document names the place', () => {
+  const issues = (value: unknown) => richTextDocSchema.safeParse(value).error!.issues.map((i) => [i.code, i.path.join('.'), i.message]);
+  it('the block, when it is no block of the format', () => {
+    for (const bad of [{ type: 'carousel' }, { type: 'constructor' }, null, 'x', { type: 'blockquote', content: [table([row(cell())])] }]) expect(issues(doc(para(), bad))).toEqual([['invalid_union', 'content.1', 'Invalid input']]);
+  });
+  it('the very spot, when only a rule of its own is not met', () => {
+    expect(issues(doc(table([row(cell(), cell()), row(cell())])))).toEqual([['custom', 'content.0', 'every row of a table has the same number of cells']]);
+    expect(issues(doc({ type: 'blockquote', content: [para(text('x', CODE, { type: 'bold' }))] }))).toEqual([['custom', 'content.0.content.0.content.0.marks', 'code is combined with a link only']]);
+    expect(issues(doc(para(), { type: 'paragraph', extra: 1 }))).toEqual([['unrecognized_keys', 'content.1', expect.any(String)]]);
+    expect(issues(doc(para(text(''))))).toEqual([['too_small', 'content.0.content.0.text', expect.any(String)]]);
+  });
 });
 
 const mixed = doc(

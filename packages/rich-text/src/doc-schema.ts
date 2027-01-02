@@ -123,45 +123,63 @@ const marksSchema = z
   .array(markSchema)
   .refine((marks) => !marks.some((m) => m.type === 'code') || marks.every((m) => m.type === 'code' || m.type === 'link'), 'code is combined with a link only');
 
-const inlineSchema = z.union([
-  z.strictObject({ type: z.literal('text'), text: z.string().min(1), marks: marksSchema.optional() }),
-  z.strictObject({ type: z.literal('hardBreak') }),
-]);
+/**
+ * One of several kinds of node, chosen by its `type` before it is looked into: a union tries every kind
+ * in turn, which reads a large table once for each. It accepts, gives back and refuses exactly as
+ * `z.union` of the same kinds does, with its codes and places, which a refused publish is told by: what
+ * only the right kind's own rules refuse is reported where it is, and anything else at the node itself.
+ */
+function nodeOf<T>(kinds: Record<string, z.ZodType>): z.ZodType<T> {
+  const byType = new Map(Object.entries(kinds));
+  return z.unknown().transform((node, ctx) => {
+    const type: unknown = typeof node === 'object' && node !== null ? (node as { type?: unknown }).type : undefined;
+    const kind = typeof type === 'string' ? byType.get(type) : undefined;
+    const read = kind?._zod.run({ value: node, issues: [] }, { async: false }) as z.core.ParsePayload | undefined;
+    if (read?.issues.length === 0) return read.value;
+    // `continue`: Zod's own sign that the shape was right and a rule on it was not met.
+    if (read?.issues.every((issue) => issue.continue === true)) ctx.issues.push(...read.issues);
+    else ctx.issues.push({ code: 'invalid_union', errors: [], input: node, inst: INVALID_NODE });
+    return z.NEVER;
+  }) as unknown as z.ZodType<T>;
+}
+const INVALID_NODE = z.union([z.never()]);
 
-const blockSchema: z.ZodType<RichTextBlock> = z.lazy(() =>
-  z.union([
-    z.strictObject({ type: z.literal('paragraph'), content: z.array(inlineSchema).optional() }),
-    z.strictObject({
-      type: z.literal('heading'),
-      attrs: z.strictObject({ level: z.union([z.literal(2), z.literal(3)]) }),
-      content: z.array(inlineSchema).optional(),
-    }),
-    z.strictObject({ type: z.literal('bulletList'), content: z.array(listItemSchema).min(1) }),
-    // Tiptap's orderedList always emits `attrs: { start, type }`; `type` is always null here.
-    z.strictObject({
-      type: z.literal('orderedList'),
-      attrs: z
-        .strictObject({ start: z.number().int().positive().optional(), type: z.null().optional() })
-        .optional(),
-      content: z.array(listItemSchema).min(1),
-    }),
-    z.strictObject({ type: z.literal('blockquote'), content: z.array(blockSchema).min(1) }),
-    z.strictObject({
-      type: z.literal('image'),
-      attrs: z.strictObject({
-        asset: ref('asset'),
-        alt: z.string(),
-        caption: z.string().optional(),
-        // This use is decoration: its empty alt text is an answer (decision 116.3). Never projected.
-        decorative: z.literal(true).optional(),
-      }),
-    }),
-  ]),
-) as z.ZodType<RichTextBlock>;
+const inlineSchema = nodeOf<RichTextInline>({
+  text: z.strictObject({ type: z.literal('text'), text: z.string().min(1), marks: marksSchema.optional() }),
+  hardBreak: z.strictObject({ type: z.literal('hardBreak') }),
+});
 
-const listItemSchema: z.ZodType<RichTextListItem> = z.lazy(() =>
-  z.strictObject({ type: z.literal('listItem'), content: z.array(blockSchema).min(1) }),
-) as z.ZodType<RichTextListItem>;
+const blockKinds: Record<string, z.ZodType> = {
+  paragraph: z.strictObject({ type: z.literal('paragraph'), content: z.array(inlineSchema).optional() }),
+  heading: z.strictObject({
+    type: z.literal('heading'),
+    attrs: z.strictObject({ level: z.union([z.literal(2), z.literal(3)]) }),
+    content: z.array(inlineSchema).optional(),
+  }),
+  bulletList: z.strictObject({ type: z.literal('bulletList'), content: z.array(z.lazy(() => listItemSchema)).min(1) }),
+  // Tiptap's orderedList always emits `attrs: { start, type }`; `type` is always null here.
+  orderedList: z.strictObject({
+    type: z.literal('orderedList'),
+    attrs: z
+      .strictObject({ start: z.number().int().positive().optional(), type: z.null().optional() })
+      .optional(),
+    content: z.array(z.lazy(() => listItemSchema)).min(1),
+  }),
+  blockquote: z.strictObject({ type: z.literal('blockquote'), content: z.array(z.lazy(() => blockSchema)).min(1) }),
+  image: z.strictObject({
+    type: z.literal('image'),
+    attrs: z.strictObject({
+      asset: ref('asset'),
+      alt: z.string(),
+      caption: z.string().optional(),
+      // This use is decoration: its empty alt text is an answer (decision 116.3). Never projected.
+      decorative: z.literal(true).optional(),
+    }),
+  }),
+};
+const blockSchema = nodeOf<RichTextBlock>(blockKinds);
+
+const listItemSchema: z.ZodType<RichTextListItem> = z.strictObject({ type: z.literal('listItem'), content: z.array(blockSchema).min(1) });
 
 /**
  * Maximum nesting depth of a document: the `doc` node is level 1, each `content` level adds one.
@@ -183,7 +201,7 @@ function exceedsMaxDepth(root: unknown): boolean {
   return false;
 }
 
-const ONE_LINE = /^[^\r\n]*$/;
+const ONE_LINE = /^[^\r\n\u2028\u2029]*$/;
 
 const tableSchema = z
   .strictObject({
@@ -221,7 +239,7 @@ const componentSchema = z.strictObject({
 const docShape = z.strictObject({
   type: z.literal('doc'),
   // Only here: `blockSchema`, which lists and quotes hold, knows neither.
-  content: z.array(z.union([blockSchema, tableSchema, componentSchema])).min(1),
+  content: z.array(nodeOf<RichTextTopBlock>({ ...blockKinds, table: tableSchema, component: componentSchema })).min(1),
 });
 
 export const richTextDocSchema: z.ZodType<RichTextDoc> = z
