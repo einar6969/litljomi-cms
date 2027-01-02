@@ -1,0 +1,547 @@
+{
+  "tenant": "litljomi",
+  "types": {
+    "article": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "title": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "category": {
+          "kind": "select",
+          "required": true,
+          "values": [
+            "leidarvisar",
+            "taekni",
+            "verkefni"
+          ]
+        },
+        "excerpt": {
+          "kind": "text",
+          "required": true,
+          "max": 300,
+          "multiline": true
+        },
+        "seoDescription": {
+          "kind": "text",
+          "required": true,
+          "max": 250,
+          "multiline": true
+        },
+        "date": {
+          "kind": "date",
+          "required": true
+        },
+        "updated": {
+          "kind": "date",
+          "required": false
+        },
+        "cover": {
+          "kind": "image",
+          "required": false
+        },
+        "shareImage": {
+          "kind": "image",
+          "required": false
+        },
+        "body": {
+          "kind": "richText",
+          "required": true,
+          "code": true,
+          "tables": true,
+          "components": {
+            "chart": [
+              "security-headers",
+              "performance-scores",
+              "loading-times",
+              "nextjs-in-iceland",
+              "nextjs-abroad"
+            ],
+            "vefskodun": []
+          }
+        }
+      },
+      "retired": {}
+    },
+    "details": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "email": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": false
+        },
+        "location": {
+          "kind": "text",
+          "required": true,
+          "max": 80,
+          "multiline": false
+        },
+        "profiles": {
+          "kind": "list",
+          "required": false,
+          "max": 8,
+          "of": {
+            "kind": "link",
+            "required": false,
+            "entryTypes": null
+          }
+        },
+        "scores": {
+          "kind": "group",
+          "required": false,
+          "fields": {
+            "performance": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "seo": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "accessibility": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "bestPractices": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "lcpMs": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "integer": true
+            },
+            "measuredOn": {
+              "kind": "date",
+              "required": false
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "faq-cms": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "groups": {
+          "kind": "list",
+          "required": true,
+          "max": 8,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "heading": {
+                "kind": "text",
+                "required": false,
+                "max": 60,
+                "multiline": false
+              },
+              "questions": {
+                "kind": "list",
+                "required": true,
+                "max": 12,
+                "of": {
+                  "kind": "group",
+                  "required": false,
+                  "fields": {
+                    "question": {
+                      "kind": "text",
+                      "required": true,
+                      "max": 160,
+                      "multiline": false
+                    },
+                    "answer": {
+                      "kind": "richText",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "faq-email": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "groups": {
+          "kind": "list",
+          "required": true,
+          "max": 8,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "heading": {
+                "kind": "text",
+                "required": false,
+                "max": 60,
+                "multiline": false
+              },
+              "questions": {
+                "kind": "list",
+                "required": true,
+                "max": 12,
+                "of": {
+                  "kind": "group",
+                  "required": false,
+                  "fields": {
+                    "question": {
+                      "kind": "text",
+                      "required": true,
+                      "max": 160,
+                      "multiline": false
+                    },
+                    "answer": {
+                      "kind": "richText",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "faq-web-design": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "groups": {
+          "kind": "list",
+          "required": true,
+          "max": 8,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "heading": {
+                "kind": "text",
+                "required": false,
+                "max": 60,
+                "multiline": false
+              },
+              "questions": {
+                "kind": "list",
+                "required": true,
+                "max": 12,
+                "of": {
+                  "kind": "group",
+                  "required": false,
+                  "fields": {
+                    "question": {
+                      "kind": "text",
+                      "required": true,
+                      "max": 160,
+                      "multiline": false
+                    },
+                    "answer": {
+                      "kind": "richText",
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "front": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "works": {
+          "kind": "list",
+          "required": true,
+          "max": 6,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "work": {
+                "kind": "reference",
+                "required": true,
+                "to": [
+                  "work"
+                ]
+              },
+              "line": {
+                "kind": "text",
+                "required": true,
+                "max": 160,
+                "multiline": false
+              }
+            }
+          }
+        },
+        "featuredArticle": {
+          "kind": "reference",
+          "required": false,
+          "to": [
+            "article"
+          ]
+        }
+      },
+      "retired": {}
+    },
+    "work": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "name": {
+          "kind": "text",
+          "required": true,
+          "max": 60,
+          "multiline": false
+        },
+        "nameAccusative": {
+          "kind": "text",
+          "required": false,
+          "max": 60,
+          "multiline": false
+        },
+        "about": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "year": {
+          "kind": "text",
+          "required": true,
+          "max": 4,
+          "multiline": false
+        },
+        "liveUrl": {
+          "kind": "link",
+          "required": true,
+          "entryTypes": null
+        },
+        "service": {
+          "kind": "select",
+          "required": true,
+          "values": [
+            "Hönnun & vefþróun",
+            "Hönnun & þróun",
+            "Hönnun & full-stack þróun"
+          ]
+        },
+        "mainImage": {
+          "kind": "image",
+          "required": true
+        },
+        "images": {
+          "kind": "list",
+          "required": true,
+          "max": 12,
+          "of": {
+            "kind": "image",
+            "required": false
+          }
+        },
+        "menuImage": {
+          "kind": "image",
+          "required": false
+        },
+        "mark": {
+          "kind": "image",
+          "required": false,
+          "svg": true
+        },
+        "statement": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": false
+        },
+        "points": {
+          "kind": "list",
+          "required": true,
+          "max": 12,
+          "of": {
+            "kind": "text",
+            "required": false,
+            "max": 200,
+            "multiline": false
+          }
+        },
+        "narrative": {
+          "kind": "richText",
+          "required": true
+        },
+        "outcomes": {
+          "kind": "list",
+          "required": false,
+          "max": 4,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "value": {
+                "kind": "text",
+                "required": true,
+                "max": 12,
+                "multiline": false
+              },
+              "label": {
+                "kind": "text",
+                "required": true,
+                "max": 24,
+                "multiline": false
+              },
+              "body": {
+                "kind": "text",
+                "required": false,
+                "max": 160,
+                "multiline": false
+              }
+            }
+          }
+        },
+        "challenges": {
+          "kind": "list",
+          "required": false,
+          "max": 6,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "challenge": {
+                "kind": "text",
+                "required": true,
+                "max": 200,
+                "multiline": true
+              },
+              "solution": {
+                "kind": "text",
+                "required": true,
+                "max": 200,
+                "multiline": true
+              }
+            }
+          }
+        },
+        "technologies": {
+          "kind": "list",
+          "required": true,
+          "max": 10,
+          "of": {
+            "kind": "select",
+            "required": false,
+            "values": [
+              "nextjs",
+              "react",
+              "typescript",
+              "tailwind",
+              "motion",
+              "gsap",
+              "supabase",
+              "sanity",
+              "wordpress",
+              "vite"
+            ]
+          }
+        },
+        "seoDescription": {
+          "kind": "text",
+          "required": true,
+          "max": 250,
+          "multiline": true
+        },
+        "proofCard": {
+          "kind": "boolean",
+          "required": false
+        },
+        "inAverage": {
+          "kind": "boolean",
+          "required": false
+        },
+        "matchWords": {
+          "kind": "list",
+          "required": false,
+          "max": 12,
+          "of": {
+            "kind": "text",
+            "required": false,
+            "max": 30,
+            "multiline": false
+          }
+        },
+        "scores": {
+          "kind": "group",
+          "required": false,
+          "fields": {
+            "performance": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "seo": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "accessibility": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "bestPractices": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "max": 100,
+              "integer": true
+            },
+            "lcpMs": {
+              "kind": "number",
+              "required": false,
+              "min": 0,
+              "integer": true
+            },
+            "measuredOn": {
+              "kind": "date",
+              "required": false
+            }
+          }
+        }
+      },
+      "retired": {}
+    }
+  }
+}

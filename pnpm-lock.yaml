@@ -47,6 +47,9 @@ importers:
       '@litljomi/module-labak':
         specifier: workspace:*
         version: link:../../modules/labak
+      '@litljomi/module-litljomi':
+        specifier: workspace:*
+        version: link:../../modules/litljomi
       '@litljomi/module-tort':
         specifier: workspace:*
         version: link:../../modules/tort
@@ -159,6 +162,12 @@ importers:
         version: link:../../packages/schema
 
   modules/labak:
+    dependencies:
+      '@litljomi/cms-schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
+
+  modules/litljomi:
     dependencies:
       '@litljomi/cms-schema':
         specifier: workspace:*
@@ -284,6 +293,9 @@ importers:
       '@litljomi/module-labak':
         specifier: workspace:*
         version: link:../../modules/labak
+      '@litljomi/module-litljomi':
+        specifier: workspace:*
+        version: link:../../modules/litljomi
       '@litljomi/module-tort':
         specifier: workspace:*
         version: link:../../modules/tort

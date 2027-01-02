@@ -10,8 +10,8 @@ const richTextFields = (tenant: string): FieldDescriptor[] => {
 };
 
 describe('module registry', () => {
-  it('registers labak, demo, dld and tort, once each', () => {
-    expect(modules.map((m) => m.tenant).sort()).toEqual(['demo', 'dld', 'labak', 'tort']);
+  it('registers the module of every tenant, once each', () => {
+    expect(modules.map((m) => m.tenant).sort()).toEqual(['demo', 'dld', 'labak', 'litljomi', 'tort']);
   });
   it('finds a module by its tenant slug', () => {
     expect(getModule('labak')?.tenant).toBe('labak');
@@ -22,9 +22,9 @@ describe('module registry', () => {
     for (const m of modules) expect(getMark(m.tenant)).toBe(m.branding.mark?.svg);
     expect(getMark('nope')).toBeUndefined();
   });
-  // Decision 100: DLD is the analytics pilot, and the only tenant with the page.
-  it('gives the Umami website id of dld alone', () => {
-    expect(modules.filter((m) => m.analytics).map((m) => m.tenant)).toEqual(['dld']);
+  // Decisions 100 and 122.16: the tenants with „Tölfræði“.
+  it('gives the Umami website id of the tenants whose modules name one, and of no other', () => {
+    expect(modules.filter((m) => m.analytics).map((m) => m.tenant).sort()).toEqual(['dld', 'litljomi']);
     expect(getAnalyticsWebsiteId('dld')).toBe('4ab8d9d1-4991-455d-bfa2-41afcc5a6219');
     expect(getAnalyticsWebsiteId('demo')).toBeUndefined();
     expect(getAnalyticsWebsiteId('nope')).toBeUndefined();

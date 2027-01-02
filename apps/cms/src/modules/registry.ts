@@ -3,9 +3,10 @@ import type { AnalyticsEvent, ContentType, ModuleManifest } from '@litljomi/cms-
 import demo from '@litljomi/module-demo';
 import dld from '@litljomi/module-dld';
 import labak from '@litljomi/module-labak';
+import litljomi from '@litljomi/module-litljomi';
 import tort from '@litljomi/module-tort';
 
-export const modules: ModuleManifest[] = [labak, demo, dld, tort];
+export const modules: ModuleManifest[] = [labak, demo, dld, tort, litljomi];
 
 /** The module of a tenant, by its slug. */
 export function getModule(slug: string): ModuleManifest | undefined {

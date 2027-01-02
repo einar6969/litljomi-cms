@@ -1,0 +1,134 @@
+{
+  "name": "Bókastofan Dæmi",
+  "nameAccusative": "Bókastofuna Dæmi",
+  "about": "Dæmi um bókabúð",
+  "year": "2026",
+  "liveUrl": {
+    "href": "https://example.com/"
+  },
+  "service": "Hönnun & vefþróun",
+  "mainImage": {
+    "_ref": "00000000-0000-4000-8000-000000000001",
+    "_kind": "asset",
+    "alt": "Dæmi um aðalmynd"
+  },
+  "images": [
+    {
+      "_key": "i1",
+      "value": {
+        "_ref": "00000000-0000-4000-8000-000000000002",
+        "_kind": "asset",
+        "alt": "Dæmi um mynd"
+      }
+    },
+    {
+      "_key": "i2",
+      "value": {
+        "_ref": "00000000-0000-4000-8000-000000000003",
+        "_kind": "asset",
+        "alt": "Dæmi um aðra mynd"
+      }
+    }
+  ],
+  "menuImage": {
+    "_ref": "00000000-0000-4000-8000-000000000004",
+    "_kind": "asset",
+    "alt": "Dæmi um mynd í valmynd"
+  },
+  "mark": {
+    "_ref": "00000000-0000-4000-8000-000000000005",
+    "_kind": "asset",
+    "alt": "Dæmi um merki"
+  },
+  "statement": "Dæmi um vef fyrir bókabúð",
+  "points": [
+    {
+      "_key": "p1",
+      "value": "Dæmi um atriði"
+    },
+    {
+      "_key": "p2",
+      "value": "Annað dæmi"
+    }
+  ],
+  "narrative": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Dæmi um texta."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Önnur málsgrein."
+          }
+        ]
+      }
+    ]
+  },
+  "outcomes": [
+    {
+      "_key": "o1",
+      "value": {
+        "value": "12",
+        "label": "síður",
+        "body": "Dæmi um skýringu."
+      }
+    },
+    {
+      "_key": "o2",
+      "value": {
+        "value": "300 KB",
+        "label": "forsíðan"
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "_key": "c1",
+      "value": {
+        "challenge": "Dæmi um áskorun.",
+        "solution": "Dæmi um lausn."
+      }
+    }
+  ],
+  "technologies": [
+    {
+      "_key": "t1",
+      "value": "nextjs"
+    },
+    {
+      "_key": "t2",
+      "value": "typescript"
+    }
+  ],
+  "seoDescription": "Dæmi um lýsingu fyrir leitarvélar.",
+  "proofCard": true,
+  "inAverage": true,
+  "matchWords": [
+    {
+      "_key": "m1",
+      "value": "bokabud"
+    },
+    {
+      "_key": "m2",
+      "value": "bokastofa"
+    }
+  ],
+  "scores": {
+    "performance": 98,
+    "seo": 100,
+    "accessibility": 96,
+    "bestPractices": 100,
+    "lcpMs": 640,
+    "measuredOn": "2026-12-01"
+  }
+}

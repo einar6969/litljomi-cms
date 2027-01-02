@@ -5,7 +5,7 @@ import { SHARED_PREVIEW_PATH } from './src/lib/shared-preview';
 
 const nextConfig: NextConfig = {
   // Workspace packages are TypeScript source; Next.js compiles them with the app.
-  transpilePackages: ['@litljomi/cms-schema', '@litljomi/cms-sdk', '@litljomi/rich-text', '@litljomi/module-labak', '@litljomi/module-demo', '@litljomi/module-dld', '@litljomi/module-tort'],
+  transpilePackages: ['@litljomi/cms-schema', '@litljomi/cms-sdk', '@litljomi/rich-text', '@litljomi/module-labak', '@litljomi/module-demo', '@litljomi/module-dld', '@litljomi/module-litljomi', '@litljomi/module-tort'],
   // pdfjs (LB-32) loads its worker module from its own folder at run time, which a bundled copy
   // can't; pdf-lib is loaded by the bounded first reading's worker thread (lib/public-pdf.ts). The
   // server requires both from node_modules, so both are in the function's files.

@@ -1,4 +1,4 @@
-import { defineModule, defineType, HELP_TOPICS, image, list, richText, structureItems, text, type ContentType, type HelpTopic, type ModuleManifest } from '@litljomi/cms-schema';
+import { defineModule, defineType, HELP_TOPICS, image, list, richText, structureItems, text, textOptions, type ContentType, type HelpTopic, type ModuleManifest } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { helpText, type HelpWhen } from '@/i18n/help';
 import { is, PASSWORD_MIN_LENGTH } from '@/i18n/is';
@@ -116,15 +116,18 @@ describe('which lines of a task are said', () => {
     expect(ids(withText({}))).not.toContain('text-more');
   });
 
-  it('a client whose texts take none of them reads nothing of them', () => {
-    const clients = modules.filter((m) => m.tenant !== 'demo');
-    expect(clients).toHaveLength(3);
-    for (const m of clients) {
+  it('a tenant whose texts take none of them reads nothing of them, and one whose texts do has the task', () => {
+    const takesSome = (m: ModuleManifest) => Object.values(textOptions(m)).includes(true);
+    const without = modules.filter((m) => !takesSome(m));
+    const withSome = modules.filter(takesSome);
+    expect(without).not.toHaveLength(0);
+    expect(withSome).not.toHaveLength(0);
+    for (const m of without) {
       const built = buildHelp(m, { ...ON, asksForPhotos: true });
       expect(ids(built), m.tenant).not.toContain('text-more');
       for (const name of ['code', 'table', 'component'] as const) expect(words(built).join(' '), m.tenant).not.toContain(`„${is.editor.richText[name]}“`);
     }
-    expect(ids(buildHelp(modules.find((m) => m.tenant === 'demo'), ON))).toContain('text-more');
+    for (const m of withSome) expect(ids(buildHelp(m, ON)), m.tenant).toContain('text-more');
   });
 
   it('tells of choosing an address only where the module allows it for one of its lists, and every other tenant’s page is as it was', () => {

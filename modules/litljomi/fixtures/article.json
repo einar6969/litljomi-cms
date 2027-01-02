@@ -1,0 +1,151 @@
+{
+  "title": "Dæmi um grein",
+  "category": "taekni",
+  "excerpt": "Dæmi um inngang.",
+  "seoDescription": "Dæmi um lýsingu fyrir leitarvélar.",
+  "date": "2026-12-01",
+  "updated": "2026-12-10",
+  "cover": {
+    "_ref": "00000000-0000-4000-8000-000000000006",
+    "_kind": "asset",
+    "alt": "Dæmi um aðalmynd"
+  },
+  "shareImage": {
+    "_ref": "00000000-0000-4000-8000-000000000007",
+    "_kind": "asset",
+    "alt": ""
+  },
+  "body": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Dæmi um millifyrirsögn"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Lénið "
+          },
+          {
+            "type": "text",
+            "text": "example.is",
+            "marks": [
+              {
+                "type": "code"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " er dæmi."
+          }
+        ]
+      },
+      {
+        "type": "blockquote",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Dæmi um lykilsetningu."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "attrs": {
+          "caption": "Dæmi um töflu",
+          "headingRow": true,
+          "headingColumn": true
+        },
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Heiti"
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Fjöldi"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Dæmi"
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "3"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "asset": {
+            "_ref": "00000000-0000-4000-8000-000000000008",
+            "_kind": "asset"
+          },
+          "alt": "Dæmi um mynd í texta",
+          "caption": "Dæmi um myndatexta"
+        }
+      },
+      {
+        "type": "component",
+        "attrs": {
+          "name": "chart",
+          "choice": "loading-times"
+        }
+      },
+      {
+        "type": "component",
+        "attrs": {
+          "name": "vefskodun"
+        }
+      }
+    ]
+  }
+}

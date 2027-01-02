@@ -126,7 +126,7 @@ A platform feature that a module opts into (§3.3): a tenant's editors see their
 
 **Where the figures come from.** The sites report page views and custom events to Umami (§2.2): the three contact events every site of Litljómi's sends, and whatever else a site's own code sends. The CMS reads them through Umami's API as the Umami user `vefstjorn`, which is view-only and a View-only member of Umami's team „Vefstjórn“. **The CMS can read a website only if the website is in that team.** Umami itself, its database, its upgrades and its own onboarding of sites belong to the Litljómi Analytics workspace. That workspace's dashboard at `analytics.litljomi.is` is a separate, internal application and no part of this feature.
 
-**Who has it.** A tenant whose module names its website (`analytics.umamiWebsiteId`, §3.2). Today that is DLD alone (decision 100.5). The sidebar links „Tölfræði“ only for such a tenant, and only while it is active. The page and its route answer 404 to any other tenant, and to a suspended tenant, a tenant the editor isn't a member of and a tenant that doesn't exist, before Umami is asked anything.
+**Who has it.** A tenant whose module names its website (`analytics.umamiWebsiteId`, §3.2). Today that is DLD (decision 100.5) and Litljómi's own module, whose tenant is still to be created (decision 122.16). The sidebar links „Tölfræði“ only for such a tenant, and only while it is active. The page and its route answer 404 to any other tenant, and to a suspended tenant, a tenant the editor isn't a member of and a tenant that doesn't exist, before Umami is asked anything.
 
 **The parts**, under `apps/cms/src/`:
 

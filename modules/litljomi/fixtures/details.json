@@ -1,0 +1,20 @@
+{
+  "email": "daemi@example.com",
+  "location": "Dæmabær, Ísland",
+  "profiles": [
+    {
+      "_key": "s1",
+      "value": {
+        "href": "https://example.com/daemi"
+      }
+    }
+  ],
+  "scores": {
+    "performance": 98,
+    "seo": 100,
+    "accessibility": 96,
+    "bestPractices": 100,
+    "lcpMs": 640,
+    "measuredOn": "2026-12-01"
+  }
+}

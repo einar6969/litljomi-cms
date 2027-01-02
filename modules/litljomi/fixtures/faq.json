@@ -1,0 +1,32 @@
+{
+  "groups": [
+    {
+      "_key": "g1",
+      "value": {
+        "heading": "Dæmi um flokk",
+        "questions": [
+          {
+            "_key": "q1",
+            "value": {
+              "question": "Er þetta dæmi?",
+              "answer": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Já, þetta er dæmi."
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
