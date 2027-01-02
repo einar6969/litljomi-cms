@@ -1,4 +1,4 @@
-import { newsType, type ProjectionContext, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
+import { newsType, type AnyFieldKind, type ProjectionContext, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/news.json';
 import labak, {
@@ -32,6 +32,18 @@ describe('labak module', () => {
     expect(labak.tenant).toBe('labak');
     expect(labak.locale).toBe('is');
     expect(labak.types.map((t) => t.name)).toEqual(['news', 'member', 'cake', 'board', 'contact']);
+  });
+  it('has a list picture for the news, the members and the cakes', () => {
+    expect(labak.types.flatMap((t) => (t.preview.media ? [[t.name, t.preview.media]] : []))).toEqual([
+      ['news', 'image'],
+      ['member', 'logo'],
+      ['cake', 'image'],
+    ]);
+  });
+  it('asks about a copied member’s phone and email, and after a year whether what stands is still right', () => {
+    const asked = labak.types.flatMap((t) => Object.entries(t.fields).flatMap(([k, f]) => ((f as AnyFieldKind).confirmOnCopy ? [`${t.name}.${k}`] : [])));
+    expect(asked).toEqual(['member.phone', 'member.email']);
+    expect(labak.review).toEqual({ member: 12, board: 12, contact: 12 });
   });
   it('validates its fixture with the publish validator', () => {
     expect(news.publishValidator().safeParse(fixture).success).toBe(true);
@@ -132,13 +144,13 @@ describe('labak menu and types', () => {
         group: 'Efni',
         items: [
           { type: 'news', label: 'Fréttir', create: 'Ný frétt', empty: 'Engar fréttir ennþá.', icon: 'newspaper' },
-          { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', empty: 'Engin kaka ársins ennþá.', icon: 'cake' },
+          { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', empty: 'Engin kaka ársins ennþá.', icon: 'cake', views: ['grid'] },
         ],
       },
       {
         group: 'Sambandið',
         items: [
-          { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users' },
+          { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users', views: ['cards'] },
           { type: 'board', label: 'Stjórn', singleton: true },
           { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
         ],
