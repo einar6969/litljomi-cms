@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetPreviewAction, renameAssetAction, restoreAssetDetailsAction, saveAssetDetailsAction } from '@/app/(editor)/t/[tenant]/asset-actions';
-import { MAX_NAME_LENGTH } from '@/editor/upload';
+import { isSvgMime, MAX_NAME_LENGTH } from '@/editor/upload';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { AltMissing } from '@/ui/AltMissing';
@@ -16,6 +16,7 @@ import { Notice as NoticeBox } from '@/ui/Notice';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH, MAX_CREDIT_LENGTH, type AssetDetails, type AssetDetailsChange } from './asset-metadata';
 import type { FocalPoint } from './focal-point';
+import { SvgPreview } from './asset-view';
 import { FocalPointPicker } from './FocalPointPicker';
 import type { StatusSummary } from '../overview';
 import { readEntriesProof, readFilePublication } from './publication-reads';
@@ -157,6 +158,7 @@ const inTextField = (target: EventTarget | null) =>
 export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash, sheet = false, autoReleases, tenantId, publication, undo = false }: Props) {
   const [url, setUrl] = useState(initialUrl);
   const isDocument = file.mime === 'application/pdf';
+  const isSvg = isSvgMime(file.mime);
   const [resigns, setResigns] = useState(0);
   const [chain, setChain] = useState<UndoChain>(() => startChain(publication?.version ?? null, detailsOf(file)));
   // The chain as the latest save, undo or read left it, for handlers that finish after a render.
@@ -473,6 +475,9 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
             <Icon name="file" size={20} />
             <span>{t.library.pdf}</span>
           </div>
+        ) : url !== null && isSvg ? (
+          // No focal point: an SVG is shown whole, whatever its place.
+          <SvgPreview id={ID} url={url} alt={saved.alt ?? ''} onError={() => void previewFailed()} />
         ) : url !== null ? (
           <div className="lib-preview">
             <FocalPointPicker
@@ -582,7 +587,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           </ul>
         )}
         {trash && tenantId !== undefined && usage.some((use) => use.draft) ? (
-          <ReplaceButton tenantId={tenantId} tenantSlug={trash.tenantSlug} file={{ id: file.id, filename: name.saved, kind: isDocument ? 'document' : 'image' }} />
+          <ReplaceButton tenantId={tenantId} tenantSlug={trash.tenantSlug} file={{ id: file.id, filename: name.saved, kind: isDocument ? 'document' : isSvg ? 'svg' : 'image' }} />
         ) : null}
       </section>
       {facts}

@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import type { AssetPreview } from '../media/preview-batch';
+import { isSvgPath } from '../upload';
 import { signPaths } from './library';
 import { ensureThumbnail } from './thumbnail';
 
@@ -40,7 +41,8 @@ async function eachBounded<T>(items: readonly T[], limit: number, work: (item: T
  * carries the file's own caption beside its default alt text, and its size in pixels, from the same
  * row: more columns of the view, under the same checks. A file
  * without a thumbnail gets one first (`ensureThumbnail`), a few at a time. A file whose thumbnail
- * cannot be made or signed is shown by its original (`thumbnail: false`), signed in one more call.
+ * cannot be made or signed is shown by its original (`thumbnail: false`), signed in one more call. An SVG
+ * always is, and its size is left out: no number of pixels is too few for it.
  * A file the editor cannot see, or that cannot be signed at all, is absent. A database error is
  * thrown with its code only.
  */
@@ -81,7 +83,7 @@ export async function signAssetPreviews(client: SupabaseClient, rows: readonly A
         focalX: row.focal_x,
         focalY: row.focal_y,
         ...(row.caption === undefined ? {} : { caption: row.caption }),
-        ...(row.width === undefined || row.height === undefined ? {} : { width: row.width, height: row.height }),
+        ...(row.width === undefined || row.height === undefined || isSvgPath(row.original_path) ? {} : { width: row.width, height: row.height }),
       };
   }
   return previews;

@@ -30,6 +30,7 @@ const fake = {
     const chain = {
       select: (columns: string) => ((query.columns = columns), chain),
       eq: (column: string, value: unknown) => (query.filters.push([column, value]), chain),
+      neq: (column: string, value: unknown) => (query.filters.push([`neq:${column}`, value]), chain),
       is: (column: string, value: unknown) => (query.filters.push([`is:${column}`, value]), chain),
       ilike: (column: string, value: unknown) => (query.filters.push([`ilike:${column}`, value]), chain),
       order: (column: string, options: unknown) => (query.filters.push([`order:${column}`, options]), chain),
@@ -612,6 +613,7 @@ describe('pickerFilesAction', () => {
       [[], [['is:in_use', false]], [['is:missing_alt', true]]].map((tab) => [
         ['tenant_id', TENANT_ID],
         ['kind', 'image'],
+        ['neq:mime', 'image/svg+xml'],
         ['is:archived_at', null],
         ['ilike:search_text', '%50\\%\\_brauð%'],
         ...tab,
@@ -620,6 +622,7 @@ describe('pickerFilesAction', () => {
     expect(listing()!.filters).toEqual([
       ['tenant_id', TENANT_ID],
       ['kind', 'image'],
+      ['neq:mime', 'image/svg+xml'],
       ['is:archived_at', null],
       ['ilike:search_text', '%50\\%\\_brauð%'],
       ['order:created_at', { ascending: false }],
@@ -636,6 +639,17 @@ describe('pickerFilesAction', () => {
     await pickerFilesAction(SLUG, '', 1, 'image', 'missing-alt');
     expect(listing()!.filters).toContainEqual(['is:missing_alt', true]);
     await expect(pickerFilesAction(SLUG, '', 1, 'image', 'documents' as never)).resolves.toEqual({ ok: false, code: 'invalid' });
+  });
+
+  it('lists SVGs only where a field of the module takes them, and only for a place that does (decision 122.7)', async () => {
+    for (const kind of ['image-svg', 'svg'] as const) await expect(pickerFilesAction(SLUG, '', 1, kind)).resolves.toEqual({ ok: false, code: 'invalid' });
+    expect(listing()).toBeUndefined();
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: 'demo', name: 'T', status: 'active' } };
+    await pickerFilesAction('demo', '', 1, 'image-svg');
+    expect(listing()!.filters.slice(0, 3)).toEqual([['tenant_id', TENANT_ID], ['kind', 'image'], ['is:archived_at', null]]);
+    state.queries.length = 0;
+    await pickerFilesAction('demo', '', 1, 'svg');
+    expect(listing()!.filters.slice(0, 3)).toEqual([['tenant_id', TENANT_ID], ['mime', 'image/svg+xml'], ['is:archived_at', null]]);
   });
 
   it('reads every page up to the one asked for, one row more to know whether there are more', async () => {

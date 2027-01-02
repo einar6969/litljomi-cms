@@ -29,6 +29,8 @@ export interface FieldSnapshot {
   entryTypes?: string[] | null;
   /** video: whether the still image is required on publish (absent reads as optional). */
   still?: 'required' | 'optional';
+  /** image: the field takes SVG files too; absent when it doesn't. */
+  svg?: true;
   /** list: the item field. */
   of?: FieldSnapshot;
   /** group: the nested fields. */
@@ -86,6 +88,9 @@ function fieldSnapshot(field: AnyFieldKind): FieldSnapshot {
       break;
     case 'video':
       s.still = f.still === 'required' ? 'required' : 'optional';
+      break;
+    case 'image':
+      if (f.svg === true) s.svg = true;
       break;
     case 'list':
       num('min');
@@ -219,6 +224,11 @@ function compareField(path: string, a: FieldSnapshot, b: FieldSnapshot, breaking
       if (before === 'required' && after === 'optional') allowed.push(`${path}: still now optional`);
       break;
     }
+    case 'image':
+      // A published SVG would be left out of the next release, and its entry refused at the next publish.
+      if (a.svg === true && b.svg !== true) breaking.push(`${path}: no longer takes SVG files`);
+      if (a.svg !== true && b.svg === true) allowed.push(`${path}: now takes SVG files`);
+      break;
     case 'list':
       raised('min');
       lowered('max');

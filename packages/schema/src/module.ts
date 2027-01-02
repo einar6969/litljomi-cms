@@ -290,7 +290,7 @@ export function isSingleton(m: Pick<ModuleManifest, 'structure'>, type: string):
   return structureItems(m).some((item) => item.type === type && item.singleton === true);
 }
 
-type FieldLike = { kind?: string; images?: unknown; documents?: unknown; of?: unknown; fields?: Record<string, unknown> };
+type FieldLike = { kind?: string; images?: unknown; documents?: unknown; svg?: unknown; of?: unknown; fields?: Record<string, unknown> };
 
 /** Whether a field, or a field inside it (a list's items, a group's fields), is one `is` accepts. */
 function someField(field: unknown, is: (f: FieldLike) => boolean): boolean {
@@ -315,6 +315,51 @@ const hasDocuments = (field: unknown): boolean => someField(field, (f) => f.kind
  */
 export function supportsDocuments(m: Pick<ModuleManifest, 'types'>): boolean {
   return m.types.some((t) => Object.values(t.fields).some(hasDocuments));
+}
+
+/** Whether a field is an image field with the `svg` option on. */
+const takesSvg = (f: FieldLike): boolean => f.kind === 'image' && f.svg === true;
+
+/**
+ * True when the module takes SVG files (decision 122.7): some image field of one of its types, at any
+ * depth, has the `svg` option. Otherwise the CMS server refuses an SVG upload, the worker an SVG, and the
+ * import one in its folder. Derived from the types, never declared on its own.
+ */
+export const supportsSvg = (m: Pick<ModuleManifest, 'types'>): boolean => hasField(m, takesSvg);
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * The SVG files that stand in an entry's data where none may, each id once: anywhere but as the value of an
+ * image field with the `svg` option. The data is walked by the type's fields, and what no field accounts
+ * for (a text, a link, a key the type doesn't know) may hold none, so a place this doesn't know refuses.
+ */
+export function misplacedSvgs(type: Pick<ContentType, 'fields'>, data: unknown, isSvg: (assetId: string) => boolean): string[] {
+  const found = new Set<string>();
+  const none = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(none);
+    else if (isRecord(value)) {
+      if (value._kind === 'asset' && typeof value._ref === 'string' && isSvg(value._ref)) found.add(value._ref);
+      Object.values(value).forEach(none);
+    }
+  };
+  const inField = (field: unknown, value: unknown): void => {
+    const f = field as FieldLike | undefined;
+    if (f !== undefined && takesSvg(f) && isRecord(value)) none({ ...value, _ref: null });
+    else if (f?.kind === 'group' && isRecord(value)) inFields(f.fields ?? {}, value);
+    else if (f?.kind === 'list' && Array.isArray(value)) {
+      for (const item of value) {
+        if (isRecord(item)) for (const [key, inner] of Object.entries(item)) inField(key === 'value' ? f.of : undefined, inner);
+        else none(item);
+      }
+    } else none(value);
+  };
+  const inFields = (fields: Record<string, unknown>, value: Record<string, unknown>): void => {
+    for (const [key, inner] of Object.entries(value)) inField(Object.hasOwn(fields, key) ? fields[key] : undefined, inner);
+  };
+  if (isRecord(data)) inFields(type.fields, data);
+  else none(data);
+  return [...found];
 }
 
 /** The lists of the module's navigation whose entries the editors order by hand (§5.1), in navigation order. */

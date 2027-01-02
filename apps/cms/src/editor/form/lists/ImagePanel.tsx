@@ -5,7 +5,7 @@ import { Dialog } from '@/ui/Dialog';
 import type { FieldProps } from '../field-registry';
 import { ImageControls } from '../fields/ImageField';
 
-type Props = Pick<FieldProps, 'id' | 'label' | 'value' | 'onChange' | 'frames' | 'minWidth' | 'minHeight'> & {
+type Props = Pick<FieldProps, 'id' | 'label' | 'value' | 'onChange' | 'frames' | 'minWidth' | 'minHeight' | 'svg'> & {
   /** Where the image is: the panel's second line. */
   sub: string;
   returnFocus: RefObject<HTMLElement | null>;
@@ -20,7 +20,7 @@ type Props = Pick<FieldProps, 'id' | 'label' | 'value' | 'onChange' | 'frames' |
  * One image's controls in the side panel the history opens in (a sheet below 768 px): the image
  * field's own, with how the site cuts the image. Removing the image closes the panel first.
  */
-export function ImagePanel({ id, label, sub, value, onChange, frames, minWidth, minHeight, returnFocus, onClosed, removeLabel, tools, actions }: Props) {
+export function ImagePanel({ id, label, sub, value, onChange, frames, minWidth, minHeight, svg, returnFocus, onClosed, removeLabel, tools, actions }: Props) {
   return (
     <Dialog title={label} sub={sub} shape="panel" className="dlg-image" tools={tools} returnFocus={returnFocus} onClosed={onClosed} testId="image-panel">
       {(close) => (
@@ -34,6 +34,7 @@ export function ImagePanel({ id, label, sub, value, onChange, frames, minWidth, 
             frames={frames}
             minWidth={minWidth}
             minHeight={minHeight}
+            svg={svg}
             panel
             removeLabel={removeLabel}
             actions={actions}

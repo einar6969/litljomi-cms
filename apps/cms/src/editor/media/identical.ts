@@ -1,5 +1,6 @@
 import type { PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { ofKind, type PickKind } from './file-kind';
 import type { IdenticalFile } from './upload-queue';
 import { previewUrl } from '../upload';
 
@@ -47,14 +48,15 @@ export async function identicalFile(client: SupabaseClient, tenantId: string, ha
 const NAMELESS = /^image\.(?:png|jpe?g|webp)$/i;
 
 /**
- * The tenant's file of this name and kind that an entry's draft uses, the newest if there are several, or null:
+ * The tenant's file of this name and kind (an SVG's place is an SVG's alone) that an entry's draft uses, the newest if there are several, or null:
  * none, or no answer. A file no draft uses has no place to be taken, so its name raises no question. This is
  * a file of the same **name** (MD-02), whatever is in it; `identicalFile` finds the same file, whatever its name.
  */
-export async function sameNameFile(client: SupabaseClient, tenantId: string, name: string | null, kind: 'image' | 'document'): Promise<IdenticalFile | null> {
+export async function sameNameFile(client: SupabaseClient, tenantId: string, name: string | null, kind: PickKind): Promise<IdenticalFile | null> {
   if (name === null || NAMELESS.test(name)) return null;
   try {
-    const files = await client.from('asset_list').select('id, filename:name').eq('tenant_id', tenantId).eq('name', name).eq('kind', kind).is('archived_at', null).order('created_at', { ascending: false }).limit(20);
+    const named = client.from('asset_list').select('id, filename:name').eq('tenant_id', tenantId).eq('name', name);
+    const files = await (ofKind(named as never, kind) as typeof named).is('archived_at', null).order('created_at', { ascending: false }).limit(20);
     const rows = (files.data ?? []) as unknown as IdenticalFile[];
     if (files.error || rows.length === 0) return null;
     const usage = await client.from('asset_usage').select('asset_id').eq('tenant_id', tenantId).eq('in_draft', true).in('asset_id', rows.map((r) => r.id));

@@ -33,7 +33,7 @@ const imageOf = (value: unknown): ImageValue | null => (typeof value === 'object
  * image's controls in a panel, or, while it is empty, the library. A picture smaller than its place
  * is said to be so here, at the slot (MD-13), and again in its panel.
  */
-export function ImageCard({ id, label, help, notices: given = [], value, onChange, frames, minWidth, minHeight, slot }: FieldProps & { slot: ImageSlot }) {
+export function ImageCard({ id, label, help, notices: given = [], value, onChange, frames, minWidth, minHeight, svg = false, slot }: FieldProps & { slot: ImageSlot }) {
   const tenant = useEditorTenant();
   const image = imageOf(value);
   const [open, setOpen] = useState(false);
@@ -90,6 +90,7 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
           frames={frames}
           minWidth={minWidth}
           minHeight={minHeight}
+          svg={svg}
           returnFocus={card}
           removeLabel={slot.remove}
           onClosed={() => setOpen(false)}
@@ -102,7 +103,7 @@ export function ImageCard({ id, label, help, notices: given = [], value, onChang
       ) : null}
       <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => card.current?.focus()} />
       {picking ? (
-        <LibraryPicker mode="one" fieldLabel={`${slot.page}, ${label}`} returnFocus={card} onClose={() => setPicking(false)} onPick={([file]) => file && onChange(imageValueOf(file))} />
+        <LibraryPicker mode="one" kind={svg ? 'image-svg' : 'image'} fieldLabel={`${slot.page}, ${label}`} returnFocus={card} onClose={() => setPicking(false)} onPick={([file]) => file && onChange(imageValueOf(file))} />
       ) : null}
     </div>
   );

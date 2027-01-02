@@ -16,6 +16,7 @@ export const EXTENSION_BY_MIME = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'image/svg+xml': 'svg',
 } as const;
 
 export type AcceptedMime = keyof typeof EXTENSION_BY_MIME;
@@ -31,6 +32,22 @@ export interface ImageHeader {
   height?: number;
   autoOrient?: { width?: number; height?: number };
 }
+
+/** What the CMS's own reader of SVG files answers (apps/cms/src/lib/svg.ts `readSvg`, wired in main.ts): no copy of it is here. */
+export type ReadSvg = (bytes: Uint8Array) => { ok: true; picture: { width: number; height: number } } | { ok: false; reason: string; detail: string };
+export type InspectSvg = (bytes: Uint8Array) => Promise<ImageMetadata | { ok: false; detail: string }>;
+
+/** `inspectSvg` (apps/cms/src/editor/server/image-metadata.ts) over that reader, with what it found in the way. */
+export function svgInspector(load: () => Promise<ReadSvg>): InspectSvg {
+  return async (bytes) => {
+    const read = (await load())(bytes);
+    if (!read.ok) return { ok: false, detail: read.detail };
+    return { ok: true, mime: 'image/svg+xml', bytes: bytes.byteLength, width: read.picture.width, height: read.picture.height, sha256: sha256Hex(bytes) };
+  };
+}
+
+/** A file the import reads as an SVG, by its name, as the CMS does. */
+export const isSvgName = (path: string): boolean => /\.svg$/i.test(path);
 
 const MIME_BY_FORMAT: Record<string, AcceptedMime> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const isPositiveInt = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;

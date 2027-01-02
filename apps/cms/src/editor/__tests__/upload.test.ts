@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, cleanName, MAX_NAME_LENGTH, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
+import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, cleanName, isSvgUrl, MAX_NAME_LENGTH, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
 import { MAX_PDF_BYTES as LIB_MAX_PDF_BYTES } from '@/lib/public-pdf';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
@@ -131,5 +131,31 @@ describe('cleanName: the name the editors see (MD-07)', () => {
   });
   it('comes with a prepared upload, without a folder', () => {
     expect(prepareUpload(new File(['x'], 'C:\\myndir\\Brauð.png', { type: 'image/png' }), '00000000-0000-4000-8000-0000000000f1')).toMatchObject({ ok: true, name: 'Brauð.png' });
+  });
+});
+
+describe('SVG files (decision 122.7)', () => {
+  const tenant = '00000000-0000-4000-8000-0000000000f1';
+  const svg = (size: number) => new File([new Uint8Array(size)], 'Merkið.svg', { type: 'image/svg+xml' });
+
+  it('are taken only where the place takes them, up to 1 MB', () => {
+    expect(prepareUpload(svg(10), tenant)).toEqual({ ok: false, reason: 'type' });
+    expect(prepareUpload(svg(10), tenant, true)).toEqual({ ok: false, reason: 'type' });
+    expect(prepareUpload(svg(1_048_576), tenant, false, true)).toMatchObject({ ok: true, filename: 'merkid.svg', name: 'Merkið.svg' });
+    expect(prepareUpload(svg(1_048_577), tenant, false, true)).toEqual({ ok: false, reason: 'size' });
+    expect(acceptFor(false)).toBe('image/jpeg,image/png,image/webp');
+    expect(acceptFor(true, true)).toBe('image/jpeg,image/png,image/webp,image/svg+xml,application/pdf');
+  });
+
+  it('are signed as files to save, which no other file is', async () => {
+    const asked: unknown[][] = [];
+    const client = { storage: { from: () => ({ createSignedUrl: async (...args: unknown[]) => (asked.push(args), { data: { signedUrl: 'https://x/a.svg?token=t' }, error: null }) }) } } as never;
+    await previewUrl(client, 't/a/merki.svg');
+    await previewUrl(client, 't/a/mynd.png');
+    expect(asked).toEqual([['t/a/merki.svg', 600, { download: true }], ['t/a/mynd.png', 600]]);
+  });
+
+  it('are known by the end of their address alone', () => {
+    expect([isSvgUrl('https://x/o/a.svg?token=t'), isSvgUrl('https://x/o/a.png?download=a.svg'), isSvgUrl('https://x/a.svg/thumb/480.webp?token=t')]).toEqual([true, false, false]);
   });
 });

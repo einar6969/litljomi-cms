@@ -18,7 +18,8 @@ import { uploadRefusalOf } from '../friction';
 import { reportUploadRejected } from '../report-friction';
 import { StatusTabs } from '../StatusTabs';
 import { MAX_ALT_LENGTH } from './asset-metadata';
-import { isPdfMime, prepareUpload, uploadWithProgress } from '../upload';
+import { isPdfMime, isSvgMime, prepareUpload, uploadWithProgress } from '../upload';
+import { takesSvg, type PickKind } from './file-kind';
 import { FileThumb } from './LibraryFiles';
 import { MAX_LIBRARY_PAGE } from './library-filter';
 import { hashOf, identicalFile } from './identical';
@@ -27,7 +28,7 @@ import { UploadQueueView } from './LibraryUpload';
 import { confirmLabel, selectedLine, selectUploaded, startingAlt, toggleSelection, type PickedFile, type PickMode } from './picker-selection';
 import { UploadQueue, type QueueSnapshot } from './upload-queue';
 
-const ACCEPT = { image: 'image/jpeg,image/png,image/webp', document: 'application/pdf' } as const;
+const ACCEPT: Record<PickKind, string> = { image: 'image/jpeg,image/png,image/webp', 'image-svg': 'image/jpeg,image/png,image/webp,image/svg+xml', svg: 'image/svg+xml', document: 'application/pdf' };
 const EMPTY: QueueSnapshot = { items: [], signedOut: false, dropped: 0, progress: { done: 0, total: 0 }, result: null };
 
 type Props = {
@@ -40,10 +41,11 @@ type Props = {
   /** Called once the dialog has closed and its exit has run, whether or not anything was chosen. */
   onClose: () => void;
   /**
-   * What is listed and taken: images (the default), or PDFs, for a link in a rich-text field with
-   * `documents` (LB-32; the server refuses `document` for a module without documents).
+   * What is listed and taken: images (the default), images and SVGs for an image field with `svg`, SVGs alone
+   * in an SVG's place, or PDFs, for a link in a rich-text field with `documents` (LB-32). The server refuses
+   * the last three for a module whose fields don't take them.
    */
-  kind?: 'image' | 'document';
+  kind?: PickKind;
   /** The alt text this use already has (replacing an image): the pane starts from it, else from the file's default. */
   currentAlt?: string;
   /** The file is chosen to stand in another's place, which this one is: it isn't listed, and no alt text is asked for (each use keeps its own). */
@@ -182,8 +184,9 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
       const client = createBrowserEditorClient();
       queue.current = new UploadQueue({
         prepare: (file) => {
-          // A document picker takes PDFs only; an image picker, images only.
-          const prepared = documents && !isPdfMime(file.type) ? ({ ok: false, reason: 'type' } as const) : prepareUpload(file, tenant.id, documents);
+          // A document picker takes PDFs only, an SVG's place SVGs only; an image picker, images only.
+          const stray = (documents && !isPdfMime(file.type)) || (kind === 'svg' && !isSvgMime(file.type));
+          const prepared = stray ? ({ ok: false, reason: 'type' } as const) : prepareUpload(file, tenant.id, documents, takesSvg(kind));
           if (prepared.ok) fileOfPath.current.set(prepared.path, file);
           else reportUploadRejected(uploadRefusalOf(file, prepared.reason));
           return prepared;
@@ -443,7 +446,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                   </>
                 ) : (
                   <>
-                    <FileThumb file={{ id: f.id, kind, thumbUrl: f.thumbUrl }}>{mark}</FileThumb>
+                    <FileThumb file={{ id: f.id, kind: 'image', thumbUrl: f.thumbUrl }}>{mark}</FileThumb>
                     <span className="lib-name">{f.filename}</span>
                     <span className="lib-meta mono">{fileMeta(f)}</span>
                   </>
@@ -496,7 +499,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
             </button>
           </div>
         ) : null}
-        <FileThumb key={paneFile.id} file={{ id: paneFile.id, kind, thumbUrl: paneFile.thumbUrl }} />
+        <FileThumb key={paneFile.id} file={{ id: paneFile.id, kind: 'image', thumbUrl: paneFile.thumbUrl }} />
         <div className="picker-pane-file">
           <span className="picker-pane-name" data-testid="picker-pane-name">
             {paneFile.filename}
@@ -614,7 +617,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                 <UploadQueueView
                   snapshot={snapshot}
                   queue={getQueue}
-                  documents={documents}
+                  taken={{ documents, svg: kind === 'svg' ? 'only' : takesSvg(kind) }}
                   // The file there is, taken as an uploaded one would have been.
                   // The very file whose place is taken can't take it.
                   existing={(file, key) => file.id === inPlaceOf ? null : (

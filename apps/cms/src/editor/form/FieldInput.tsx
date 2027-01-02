@@ -63,6 +63,7 @@ export function FieldInput({ field, id, label = field.label, value, onChange, si
         words={field.words}
         empty={field.empty}
         minWidth={field.minWidth}
+        svg={field.svg}
         minHeight={field.minHeight}
         frames={field.frames}
         slot={field.slot}

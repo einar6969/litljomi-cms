@@ -1946,6 +1946,21 @@ export const is = {
     failed: 'Ekki tókst að hlaða skránni upp.',
     // LB-32, approved by Einar 2026-12-12: in a module that takes PDF documents.
     typeDocuments: 'Aðeins er hægt að hlaða upp JPEG-, PNG- eða WebP-myndum og PDF-skjölum.',
+    // SVG files (decision 122.7), DRAFT for Einar: in a module with an image field that takes them. `typeSvg` also at that field;
+    // `typeSvgOnly` where the file is to take an SVG's place. `svg`: why the file was refused, and what to change.
+    typeSvg: 'Aðeins er hægt að nota JPEG-, PNG-, WebP- eða SVG-myndir.',
+    typeSvgDocuments: 'Aðeins er hægt að hlaða upp JPEG-, PNG-, WebP- eða SVG-myndum og PDF-skjölum.',
+    typeSvgOnly: 'Hér er aðeins hægt að nota SVG-mynd.',
+    svg: {
+      'svg-size': 'SVG-mynd má ekki vera stærri en 1 MB. Einfaldaðu teikninguna og flyttu hana aftur út.',
+      'svg-limits': 'Teikningin er of flókin. Einfaldaðu hana og flyttu hana aftur út sem SVG.',
+      'svg-style': 'Litir og línur í skránni eru í stílsniði (CSS). Flyttu myndina aftur út sem SVG og veldu „Presentation attributes“ í stað CSS.',
+      'svg-text': 'Í skránni er texti sem þarf leturgerð. Breyttu textanum í útlínur („Create outlines“) og flyttu myndina aftur út sem SVG.',
+      'svg-picture': 'Inni í skránni er ljósmynd eða önnur mynd. Taktu hana út eða hladdu myndinni upp sem PNG.',
+      'svg-viewbox': 'Í skrána vantar stærð teikningarinnar (viewBox). Flyttu myndina aftur út sem SVG og hafðu viewBox með.',
+      'svg-malformed': 'Ekki er hægt að lesa þessa SVG-skrá. Hún getur verið skemmd eða vistuð á eldra sniði. Flyttu myndina aftur út sem SVG.',
+      'svg-content': 'Í skránni er fleira en einföld teikning, til dæmis gríma, sía, hreyfing eða tengill. Einfaldaðu hana og flyttu hana aftur út sem SVG.',
+    },
     pdfSize: 'PDF-skjal má ekki vera stærra en 50 MB.',
     pdfUnreadable: 'Ekki er hægt að opna þetta PDF-skjal. Það getur verið læst með lykilorði eða skemmt. Vistaðu það aftur sem PDF og reyndu á ný.',
     remove: 'Fjarlægja af lista',

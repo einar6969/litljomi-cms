@@ -1,4 +1,4 @@
-import { supportsDocuments } from '@litljomi/cms-schema';
+import { supportsDocuments, supportsSvg } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -156,6 +156,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
                 tenantId={tenant.id}
                 tenantSlug={tenant.slug}
                 documents={documents}
+                svg={supportsSvg(getModule(tenant.slug) ?? { types: [] })}
                 newestHref={newestHref(base, state)}
                 narrowed={mayHideNewest(state)}
                 showButton={!empty}

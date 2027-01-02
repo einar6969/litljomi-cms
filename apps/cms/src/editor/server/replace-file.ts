@@ -6,7 +6,7 @@ import { entryHref } from '../entry-url';
 import { withFile } from '../media/image-uses';
 import type { Replaced, ReplaceFailure, ReplaceFileCard, ReplacePlan, ReplaceUse } from '../media/replace';
 import { usageState } from '../media/usage-state';
-import { previewUrl } from '../upload';
+import { isSvgMime, previewUrl } from '../upload';
 import { eachOf, editDraft, severalEntry, standingOf } from './draft-edits';
 import { loadPublishProof } from './tenant-overview';
 
@@ -14,7 +14,7 @@ import { loadPublishProof } from './tenant-overview';
 // draft is changed and saved on its own, with the editor's session; no file is changed or taken away, and
 // nothing is published.
 
-type FileRow = Omit<ReplaceFileCard, 'thumbUrl'> & { thumb_path: string | null };
+type FileRow = Omit<ReplaceFileCard, 'thumbUrl'> & { mime: string; original_path: string; thumb_path: string | null };
 
 /** The entries whose drafts use the file, by title: what a replacement would change. */
 async function loadReplaceUses(client: SupabaseClient, tenant: MyTenant, assetId: string): Promise<ReplaceUse[]> {
@@ -33,15 +33,16 @@ async function loadReplaceUses(client: SupabaseClient, tenant: MyTenant, assetId
 
 /**
  * The two files when one may stand in the other's place, else null: both the tenant's and in its library, and
- * of one kind. An image's place takes no PDF, and a link to a PDF no image.
+ * of one kind. An image's place takes no PDF, and a link to a PDF no image; an SVG stands in an SVG's place
+ * alone, and takes no other's, since a place may take the one and not the other.
  */
 async function pairOf(client: SupabaseClient, tenantId: string, from: string, to: string): Promise<{ from: FileRow; to: FileRow } | null> {
   if (from === to) return null;
-  const { data, error } = await client.from('asset_list').select('id, kind, filename:name, width, height, bytes, thumb_path').eq('tenant_id', tenantId).is('archived_at', null).in('id', [from, to]);
+  const { data, error } = await client.from('asset_list').select('id, kind, mime, filename:name, width, height, bytes, original_path, thumb_path').eq('tenant_id', tenantId).is('archived_at', null).in('id', [from, to]);
   if (error) throw new Error(`asset_list: ${error.code}`);
   const rows = (data ?? []) as unknown as FileRow[];
   const [a, b] = [rows.find((r) => r.id === from), rows.find((r) => r.id === to)];
-  return a && b && a.kind === b.kind ? { from: a, to: b } : null;
+  return a && b && a.kind === b.kind && isSvgMime(a.mime) === isSvgMime(b.mime) ? { from: a, to: b } : null;
 }
 
 export const mayReplace = async (client: SupabaseClient, tenantId: string, from: string, to: string): Promise<boolean> => (await pairOf(client, tenantId, from, to)) !== null;
@@ -50,7 +51,10 @@ export const mayReplace = async (client: SupabaseClient, tenantId: string, from:
 export async function loadReplacePlan(client: SupabaseClient, tenant: MyTenant, from: string, to: string): Promise<ReplacePlan | null> {
   const pair = await pairOf(client, tenant.id, from, to);
   if (pair === null) return null;
-  const card = async ({ thumb_path, ...file }: FileRow): Promise<ReplaceFileCard> => ({ ...file, thumbUrl: thumb_path === null ? null : await previewUrl(client, thumb_path).catch(() => null) });
+  const card = async ({ mime, original_path, thumb_path, ...file }: FileRow): Promise<ReplaceFileCard> => {
+    const shown = isSvgMime(mime) ? original_path : thumb_path;
+    return { ...file, thumbUrl: shown === null ? null : await previewUrl(client, shown).catch(() => null) };
+  };
   const [a, b, uses] = await Promise.all([card(pair.from), card(pair.to), loadReplaceUses(client, tenant, from)]);
   return { from: a, to: b, uses };
 }

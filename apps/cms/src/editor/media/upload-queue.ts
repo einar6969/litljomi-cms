@@ -19,7 +19,7 @@
 // Another file of the same name, not the same file, is a question of its own (MD-02), asked only once the
 // file is known not to be there already: whether this one takes that one's place in the entries that use it.
 // Either answer uploads it; `replace` then says so to the page (`onReplace`), which asks before any entry is changed.
-import type { PreparedUpload } from '../upload';
+import { isSvgMime, isSvgRefusal, type PreparedUpload, type SvgRefusal } from '../upload';
 
 export const MAX_BATCH = 50;
 export const PARALLEL_UPLOADS = 3;
@@ -28,9 +28,9 @@ export type UploadState = 'waiting' | 'uploading' | 'processing' | 'done' | 'fai
 /**
  * Why a file failed: its type or size (from the check before upload, or the server's own), or
  * anything else; for a PDF (LB-32), its size, or the server could not open it (`pdf`: damaged or
- * password protected).
+ * password protected); for an SVG (decision 122.7), what its reader refused it for.
  */
-export type UploadReason = 'type' | 'size' | 'pdfSize' | 'pdf' | 'error';
+export type UploadReason = 'type' | 'size' | 'pdfSize' | 'pdf' | 'error' | SvgRefusal;
 
 /** The file in the library that is the same as one chosen, as the editor knows it. */
 export type IdenticalFile = { readonly id: string; readonly filename: string };
@@ -108,7 +108,7 @@ const isPdfFile = (file: File) => file.type === 'application/pdf';
 /** The server's refusal of a file the check before upload took (so a PDF only where the module takes them). */
 const reasonOf = (code: string, file: File): UploadReason => {
   if (isPdfFile(file)) return code === 'size' ? 'pdfSize' : code === 'type' || code === 'locked' ? 'pdf' : 'error';
-  return code === 'type' || code === 'size' ? code : 'error';
+  return code === 'type' || code === 'size' || isSvgRefusal(code) ? code : 'error';
 };
 
 /** The call's answer, or `fallback` when it throws or rejects. */
@@ -225,7 +225,7 @@ export class UploadQueue {
     if (prepared.ok) entry.prepared = prepared;
     else {
       entry.state = 'failed';
-      entry.reason = prepared.reason === 'size' && isPdfFile(entry.file) ? 'pdfSize' : prepared.reason;
+      entry.reason = prepared.reason === 'size' && isPdfFile(entry.file) ? 'pdfSize' : prepared.reason === 'size' && isSvgMime(entry.file.type) ? 'svg-size' : prepared.reason;
     }
   }
 
