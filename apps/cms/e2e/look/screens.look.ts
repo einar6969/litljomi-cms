@@ -640,7 +640,29 @@ const askForPhotos = async (page: Page) => {
   return page.getByTestId('photo-request-dialog');
 };
 
+/** Decision 122.4: a new event whose „More about the event“ holds inline code, a table and a component. */
+const withOptions = async (page: Page, rows = '<tr><th>Dagur</th><th>Tími</th></tr><tr><td>Laugardagur</td><td>12–18</td></tr><tr><td>Sunnudagur</td><td>13–17</td></tr>') => {
+  await untilHydrated(page);
+  const body = page.getByRole('textbox', { name: 'More about the event' });
+  await body.click();
+  await body.evaluate((element, html) => {
+    const data = new DataTransfer();
+    data.setData('text/html', html);
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, `<p>Skráðu þig á <code>jol@example.is</code> fyrir 1. desember.</p><table><caption>Opnunartímar</caption>${rows}</table>`);
+  await page.getByRole('button', { name: t.editor.richText.component, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Attendance, chart' }).click();
+  await expect(body.locator('.rt-comp')).toBeVisible();
+  return body;
+};
+
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
+  // Decision 122.4: the caret in the table, with its controls; a component selected; the menu; and a table wider than the text.
+  'text-table': { path: '/event/_new', serial: true, open: async (page) => (await (await withOptions(page)).locator('td').nth(2).click(), toTop(page.locator('[data-field="details"]'))) },
+  'text-component': { path: '/event/_new', serial: true, open: async (page) => (await withOptions(page), toTop(page.locator('[data-field="details"]'))) },
+  'text-component-menu': { path: '/event/_new', serial: true, open: async (page) => (await withOptions(page), await toTop(page.locator('[data-field="details"]')), page.getByRole('button', { name: t.editor.richText.component, exact: true }).click()) },
+  'text-table-wide': { path: '/event/_new', serial: true, open: async (page) => (await (await withOptions(page, `<tr>${'<td>Langt orð</td>'.repeat(9)}</tr>`)).locator('td').first().click(), toTop(page.locator('[data-field="details"]'))) },
+  'text-help': { path: '/help#text-more', open: (page) => expect(page.locator('#text-more')).toBeInViewport() },
   // MD-10: the library with the way to what was sent, the requests with their trays, the dialog, what it refuses, the link
   // shown once (a request is made, which the next content clears), and the two questions.
   'photo-library': { path: '/assets' },

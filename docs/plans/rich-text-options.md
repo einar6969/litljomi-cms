@@ -1,6 +1,6 @@
 # Three options on a rich text: inline code, a table and „Innskot“
 
-**Status:** built on `claude/122-rich-text`, not merged or deployed; the browser specs, the pictures and the database suite are still to be run. It carries out decision [122](../decisions.md#122), points 2, 4 and 5. When it is released, what it says is in [architecture.md](../architecture.md) §5.4 and [operations.md](../operations.md) section 2, and this file is deleted.
+**Status:** built on `claude/122-rich-text`, not merged or deployed. CI runs its unit, database and integration suites; the browser specs and the pictures are still to be run. It carries out decision [122](../decisions.md#122), points 2, 4 and 5. When it is released, what it says is in [architecture.md](../architecture.md) §5.4 and [operations.md](../operations.md) section 2, and this file is deleted.
 
 ## The fact that shapes it
 
