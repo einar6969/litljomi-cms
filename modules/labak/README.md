@@ -14,6 +14,7 @@ The tenant `labak`, Landssamband bakarameistara, the association of Icelandic ma
 
 - **The site's `main` deploys `labak.litljomi.is`,** which the client can see. Work on a branch; the merge needs Einar's authorization. No site deployment for documentation alone.
 - **The email, the invitation and the walkthrough are on hold by Einar's word.** No LABAK editor is invited. What is prepared, and how to resume, is in the workspace.
+- **At the launch on `labak.is`, move the DNS first and deploy the site after it.** An article's share picture is addressed by the project's production domain as it was when the site was built (`VERCEL_PROJECT_PRODUCTION_URL`), so a build that knows `labak.is` while the name still leads to the old site shares pictures that don't open.
 - **Copy is verbatim.** Nothing in an article, a member, the board, a cake or the contact details is corrected or added to. A difference worth keeping is listed for Einar.
 - **The full backup of the old site is off-limits.** It holds credentials, and must never be read, restored or served. The Joomla extract in the workspace is the source of the 64 articles: read it, never change it.
 - In the site's repository, the branch `hub-integration` is history: don't merge, rebase, reuse or delete it.
