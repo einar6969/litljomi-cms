@@ -1549,6 +1549,10 @@
     min-width: 0;
   }
 
+  .pub-address:focus {
+    outline: none;
+  }
+
   .pub-url {
     color: var(--ink);
     overflow-wrap: anywhere;

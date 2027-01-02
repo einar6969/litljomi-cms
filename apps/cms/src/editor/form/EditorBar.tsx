@@ -244,6 +244,8 @@ type BarProps = {
   addressSure?: boolean;
   /** The address the entry will have, until it is first published, where an editor may choose it (decision 122.6); null elsewhere. */
   addressing?: Addressing | null;
+  /** The title as it stands in the form, which says why an entry has no address yet. */
+  titleField?: unknown;
   /** „Svona birtist færslan“ (ST-01), where the switch is on and the site shows the type: what is on the screen is saved first. */
   shareCard?: { save: () => Promise<boolean>; ownPage: boolean } | null;
   /** The time set for the entry to leave the site, and what sets and cancels it. */
@@ -304,7 +306,7 @@ type Open = 'history' | 'unpublish' | 'later' | 'address' | 'share' | 'card' | '
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, addressing = null, shareCard = null, scheduling, appearing, publishLaterQuestion, sharing = null, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, addressing = null, titleField, shareCard = null, scheduling, appearing, publishLaterQuestion, sharing = null, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false, here, lastSaved = null, memos = null, note: writing }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -423,7 +425,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   const leaves = leavesAt(false);
   // Locked while a publication is set or on its way, as the database holds it (api.choose_slug).
   const addressLocked = blocked || publication.publishing || !!appearing.waiting || appearing.fired;
-  const address = addressing ? <AddressLine addressing={addressing} blocked={addressLocked} onChange={changeTime('address')} /> : null;
+  const address = addressing ? <AddressLine addressing={addressing} title={titleField} blocked={addressLocked} onChange={changeTime('address')} /> : null;
   // Published meanwhile: its question goes with it, and nothing of the bar's is open.
   const addressGone = addressing === null;
   useEffect(() => {
@@ -790,7 +792,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         ) : null}
         {open === 'address' && addressing ? (
           <Dialog title={about(t.address.title)} icon={{ name: 'globe' }} onClosed={() => setOpen(null)} returnFocus={timeReturn} testId="address-dialog">
-            {(close, lock) => <AddressQuestion addressing={addressing} blocked={addressLocked} close={close} lock={lock} />}
+            {(close, lock) => <AddressQuestion addressing={addressing} title={titleField} blocked={addressLocked} close={close} lock={lock} />}
           </Dialog>
         ) : null}
         {open === 'share' && sharing ? (

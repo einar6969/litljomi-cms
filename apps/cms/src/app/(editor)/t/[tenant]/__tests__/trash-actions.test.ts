@@ -153,6 +153,18 @@ describe('trashEntryAction', () => {
 });
 
 describe('restoreEntryAction', () => {
+  it('gives an entry that lost its address the one of its title, only where the type lets one be chosen (decision 122.6)', async () => {
+    const { choosesAddress } = await import('@litljomi/cms-schema');
+    const all = registry.modules.flatMap((m) => m.types.filter((type) => m.site[type.name]?.path).map((type) => ({ m, type })));
+    for (const chooses of [true, false]) {
+      const { m, type } = all.find(({ m, type }) => choosesAddress(m, type.name) === chooses)!;
+      state.calls = [];
+      state.tables = { entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: type.name, slug: null, title: 'Höfnin' } }, my_tenants: { data: { id: TENANT_ID, slug: m.tenant, status: 'active' } } };
+      expect(await restoreEntryAction(ENTRY)).toMatchObject({ ok: true });
+      expect(state.calls.slice(1)).toEqual(chooses ? [{ name: 'set_slug', args: { p_entry_id: ENTRY, p_slug: 'hofnin' } }] : []);
+    }
+  });
+
   it('restores through api.restore_entry and answers with the entry\'s page', async () => {
     await expect(restoreEntryAction(ENTRY)).resolves.toEqual({ ok: true, href: entryPath(ENTRY) });
     expect(state.calls).toEqual([{ name: 'restore_entry', args: { p_entry_id: ENTRY } }]);

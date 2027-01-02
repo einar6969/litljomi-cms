@@ -46,8 +46,8 @@ export interface SiteIntegration {
   /**
    * An editor may choose the address of an entry of the type until its first publication (decision 122.6), in place of the
    * one made from its title. Only for a type with a `path`, among others of its kind (`defineModule` refuses any
-   * other). How the editor behaves, and no part of the schema: it is turned on or off with no new version, and an
-   * address that was chosen stays chosen.
+   * other). How the editor behaves, and no part of the schema: it is turned on or off with no new version. Turned
+   * off, an address that was chosen stays until its editor gives it up, which the page then still offers, and no other can be chosen.
    */
   chooseAddress?: true;
   /**

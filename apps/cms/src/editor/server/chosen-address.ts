@@ -1,6 +1,6 @@
 import 'server-only';
 import { choosesAddress } from '@litljomi/cms-schema';
-import type { Address, AddressRefusal, AddressResult } from '@/editor/address';
+import { isAddress, type Address, type AddressRead, type AddressRefusal, type AddressResult, type ShownAddress } from '@/editor/address';
 import { slugBase } from '@/editor/slug';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { getModule } from '@/modules/registry';
@@ -35,46 +35,61 @@ export function addressAround(siteBase: string | null, tenantSlug: string, type:
   return { before: siteBase === null ? parts[0]!.slice(nowhere.length) : parts[0]!, after: parts[1]! };
 }
 
-/** The address of an entry as it was read, where it can be chosen; null for any other, published ones included. */
-export function addressOf(siteBase: string | null, tenantSlug: string, entryId: string, entry: Pick<EntryDetail, 'type' | 'slug' | 'slug_chosen' | 'first_published_at' | 'status'>): Address | null {
-  if (!mayChooseAddress(tenantSlug, entry.type) || entry.first_published_at !== null || entry.status === 'archived') return null;
+/**
+ * The address of an entry as it was read. Where the module allows a choice, until the first publication; and where it allows none (any more),
+ * only one that was chosen, which can then be given up: without the option the address follows the title (decision 81).
+ */
+export function addressOf(siteBase: string | null, tenantSlug: string, entryId: string, entry: Pick<EntryDetail, 'type' | 'slug' | 'slug_chosen' | 'first_published_at' | 'status'>): AddressRead {
+  const offered = mayChooseAddress(tenantSlug, entry.type);
+  const chosen = entry.slug_chosen === true;
+  if (!offered && !chosen) return null;
+  if (entry.first_published_at !== null) return 'published';
+  if (entry.status === 'archived') return 'trashed';
   const around = addressAround(siteBase, tenantSlug, entry.type, entryId);
-  return around && { ...around, slug: entry.slug, chosen: entry.slug_chosen === true };
+  return around && { ...around, slug: entry.slug, chosen, offered };
 }
 
-/** An entry of the caller's whose type allows it; null for any other. A database error is thrown. */
-async function contextOf(client: SupabaseClient, entryId: string): Promise<EntryContext | null> {
+/** The entry's address as it is now, or why there is none to change. Null for an entry the caller can't see too. Throws when it can't be read. */
+export async function readAddress(client: SupabaseClient, entryId: string): Promise<AddressRead> {
   const context = await loadEntryContext(client, entryId);
-  return context && mayChooseAddress(context.tenantSlug, context.type.name) ? context : null;
+  return context && readAddressIn(client, context);
 }
 
-/** The entry's address as it is now. Null where it can't be chosen any more, or never could. Throws when it can't be read. */
-export async function readAddress(client: SupabaseClient, entryId: string): Promise<Address | null> {
-  const context = await contextOf(client, entryId);
-  if (!context) return null;
+async function readAddressIn(client: SupabaseClient, context: EntryContext): Promise<AddressRead> {
   const [base, { data, error }] = await Promise.all([readSiteBase(client, context.tenantId), readEntryDetail(client, context.entryId, context.tenantId)]);
   if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
   return data && addressOf(base, context.tenantSlug, context.entryId, data);
 }
 
-const REFUSALS: Record<string, AddressRefusal> = { slug_taken: 'taken', slug_locked: 'published', draft_locked: 'scheduled', in_flight: 'publishing' };
+/**
+ * Whether the address is another than the page showed as its editor asked for a publication. A choice doesn't raise the draft's version, so
+ * the version alone doesn't tell, and what is published is locked for good. False for an entry that has been published: its address is
+ * locked already. Throws when it can't be read.
+ */
+export async function addressMoved(client: SupabaseClient, context: EntryContext, shown: ShownAddress): Promise<boolean> {
+  const { data, error } = await readEntryDetail(client, context.entryId, context.tenantId);
+  if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
+  return data !== null && data.first_published_at === null && (data.slug !== shown.slug || (data.slug_chosen === true) !== shown.chosen);
+}
+
+const REFUSALS: Record<string, AddressRefusal> = { slug_taken: 'taken', slug_locked: 'published', trashed: 'trashed', draft_locked: 'scheduled', in_flight: 'publishing' };
 const refused = (error: ApiError, status?: number): { ok: false; code: AddressRefusal } => {
   const own = error.code === 'P0001' ? REFUSALS[error.message ?? ''] : undefined;
   return { ok: false, code: own ?? (failureOf({ error, status }) === 'auth' ? 'auth' : 'error') };
 };
 
 /** The change is made: a read that fails after it is no failure of the change. */
-const changed = async (client: SupabaseClient, entryId: string): Promise<AddressResult> => ({ ok: true, address: await readAddress(client, entryId).catch(() => undefined) });
+const changed = async (client: SupabaseClient, context: EntryContext): Promise<AddressResult> => ({ ok: true, address: await readAddressIn(client, context).catch(() => undefined) });
 
 /** What was typed, as a slug, becomes the entry's address and stays. A taken one is refused, never numbered: it is the editor's to choose another. */
 export async function chooseAddress(client: SupabaseClient, entryId: string, typed: string): Promise<AddressResult> {
   const slug = slugBase(typed);
   if (slug === '') return { ok: false, code: 'empty' };
-  const context = await contextOf(client, entryId);
-  if (!context) return { ok: false, code: 'error' };
+  const context = await loadEntryContext(client, entryId);
+  if (!context || !mayChooseAddress(context.tenantSlug, context.type.name)) return { ok: false, code: 'error' };
   const { error, status } = await client.rpc('choose_slug', { p_entry_id: context.entryId, p_slug: slug, p_chosen: true });
   if (error) return refused(error, status);
-  return changed(client, context.entryId);
+  return changed(client, context);
 }
 
 /** The saved draft's title, as the lists have it. */
@@ -87,13 +102,13 @@ async function savedTitle(client: SupabaseClient, entryId: string): Promise<{ sl
 /**
  * The address follows the title again, at once: from the title as it is saved, with a number if it is taken, and none where the title
  * gives none. The title is read again after it: a save that landed in between was refused the address, since it was still a
- * chosen one.
+ * chosen one. Also where the module no longer lets one be chosen: that is the way back to the title's.
  */
 export async function giveUpAddress(client: SupabaseClient, entryId: string): Promise<AddressResult> {
-  const context = await contextOf(client, entryId);
+  const context = await loadEntryContext(client, entryId);
   if (!context) return { ok: false, code: 'error' };
-  const now = await readAddress(client, context.entryId);
-  if (now === null) return { ok: false, code: 'published' };
+  const now = await readAddressIn(client, context);
+  if (!isAddress(now)) return { ok: false, code: now ?? 'error' };
   if (now.chosen) {
     const { title } = await savedTitle(client, context.entryId);
     const base = slugBase(title);
@@ -104,5 +119,16 @@ export async function giveUpAddress(client: SupabaseClient, entryId: string): Pr
     const after = await savedTitle(client, context.entryId).catch(() => null);
     if (after && after.title !== title) await syncSlug(client, context.entryId, after.slug, after.title);
   }
-  return changed(client, context.entryId);
+  return changed(client, context);
+}
+
+/**
+ * After an entry was taken out of the trash: one never published whose address another entry had taken meanwhile has none
+ * (`api.restore_entry`), and gets the one its title makes here, where the page shows it. For any other type it waits for the next save, as
+ * it always has. The restore is done, so this never fails it.
+ */
+export async function addressAfterRestore(client: SupabaseClient, context: EntryContext): Promise<void> {
+  if (!mayChooseAddress(context.tenantSlug, context.type.name)) return;
+  const now = await savedTitle(client, context.entryId).catch(() => null);
+  if (now && now.slug === null) await syncSlug(client, context.entryId, null, now.title);
 }

@@ -81,14 +81,18 @@ describe('syncSlug', () => {
     expect(tried).toEqual(['annad']);
   });
 
-  it('leaves a chosen slug alone, and one that stands still while a publication is set, without a word (decision 122.6)', async () => {
-    for (const message of ['slug_chosen', 'draft_locked']) {
-      tried = [];
-      answer = () => ({ error: { code: 'P0001', message }, status: 400 });
-      await syncSlug(client, ENTRY, 'valin', 'Annað');
-      expect(tried).toEqual(['annad']);
-    }
+  it('leaves a chosen slug alone, without a word (decision 122.6)', async () => {
+    answer = () => ({ error: { code: 'P0001', message: 'slug_chosen' }, status: 400 });
+    await syncSlug(client, ENTRY, 'valin', 'Annað');
+    expect(tried).toEqual(['annad']);
     expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('logs the slug left behind by a publication set since the save, by the entry’s id and nothing of its content', async () => {
+    answer = () => ({ error: { code: 'P0001', message: 'draft_locked' }, status: 400 });
+    await syncSlug(client, ENTRY, 'braud', 'Leyndur titill');
+    expect(tried).toEqual(['leyndur-titill']);
+    expect(vi.mocked(console.error).mock.calls).toEqual([[`auto slug left behind: draft_locked, entry ${ENTRY}`]]);
   });
 
   it('never fails the save', async () => {

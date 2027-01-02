@@ -27,8 +27,8 @@ export async function setFreeSlug(base: string, set: (slug: string) => PromiseLi
   return last;
 }
 
-/** The address is not the title's to change: it is locked by the first publish, was chosen, or stands still while a publication is set. */
-const LEFT_ALONE: readonly ApiFailure[] = ['slug_locked', 'slug_chosen', 'draft_locked'];
+/** The address is not the title's to change: it is locked by the first publish, or was chosen. */
+const LEFT_ALONE: readonly ApiFailure[] = ['slug_locked', 'slug_chosen'];
 
 /**
  * Keeps an entry's slug in step with its title (decision 81).
@@ -38,6 +38,9 @@ const LEFT_ALONE: readonly ApiFailure[] = ['slug_locked', 'slug_chosen', 'draft_
  *
  * **A slug an editor chose stays too** (decision 122.6): the database answers `slug_chosen`. It is asked each time and
  * not looked up here, for the choice may have been made, or given up, after this save read the entry.
+ *
+ * **`draft_locked` here is a narrow order, and is logged:** another page set a time for the version this save made, between the save and
+ * this. The address then stands still at what the older title gave (docs/architecture.md §6.1).
  *
  * The save has already succeeded, so this never fails it: the next save tries again, and a publish
  * without a slug names the problem itself.
@@ -50,6 +53,10 @@ export async function syncSlug(client: SupabaseClient, entryId: string, current:
     if (!refused) return;
     const failure = failureOf(refused);
     if (LEFT_ALONE.includes(failure)) return;
+    if (failure === 'draft_locked') {
+      console.error(`auto slug left behind: draft_locked, entry ${entryId}`);
+      return;
+    }
     console.error(failure === 'slug_taken' ? 'auto slug failed: no free number' : `auto slug failed: ${refused.error.code ?? failure}`);
   } catch {
     console.error('auto slug failed: threw');

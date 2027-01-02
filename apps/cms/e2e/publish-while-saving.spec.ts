@@ -57,8 +57,9 @@ test('Publish right after typing saves the typing first and publishes it, one re
   await expect(page.getByRole('status')).toHaveText(t.editor.saved);
   // One save, one publish request, and what the publication may have moved, each read once: the pages
   // „Forskoða“ can open (architecture §7.5) and the entry's address on the site, its slug locked by its first
-  // publish (stage 6). A double click asks for nothing more.
-  expect(actions()).toBe(4);
+  // publish (stage 6); and, since an event's address can be chosen, the one the typed title gives it, shown before the request
+  // (decision 122.6). A double click asks for nothing more.
+  expect(actions()).toBe(5);
   const d = await detail(editor, entryId);
   expect(d).toEqual({ status: 'published', draft_version: d.published_draft_version, published_draft_version: d.draft_version });
   expect(await latestRequest(editor, entryId)).toEqual([{ status: 'committed' }]);

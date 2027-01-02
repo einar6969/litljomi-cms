@@ -698,6 +698,19 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
       await expect(dialog.getByRole('alert')).toHaveText(t.address.taken);
     },
   },
+  // „Birta“ on a page that showed an older address (the server's answer is made up here: a real one would publish the next time).
+  'address-changed': {
+    path: ({ address }) => `/event/${address}`,
+    open: async (page) => {
+      await page.route('**/event/**', async (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST' || !request.postData()?.includes('"slug":"sumartonleikar-vid-hofnina"')) return route.continue();
+        await route.fulfill({ headers: { 'content-type': 'text/x-component' }, body: '0:{"a":"$@1","f":"","b":"development"}\n1:{"error":"address_changed"}\n' });
+      });
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).filter({ visible: true }).click();
+      await expect(page.getByText(t.address.changedPublish).filter({ visible: true }).first()).toBeVisible();
+    },
+  },
   // PP-01: „Deila forskoðun“ before a link, once it is made (each width makes one, in place of the last), and with answers; the entry's card.
   'share-none': { path: ({ gallery }) => `/event/${gallery}`, open: openShare },
   'share-made': {

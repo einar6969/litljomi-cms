@@ -39,6 +39,7 @@ import { readSchedules } from './schedule';
 import { readShared, sharesPreview } from './shared-preview';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
+import { isAddress } from '@/editor/address';
 import { addressOf, mayChooseAddress } from './chosen-address';
 import { entrySiteLink, linkableTypes, readSiteBase } from './site-link';
 import { pagesBeside, placedBy } from './preview-pages';
@@ -211,8 +212,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken,
     // it while the entry is published and „Opna á vef“ when nothing waits; the form reads it again
     // after its first publish, which locks the slug.
     siteUrl: entrySiteLink(siteBase, tenant.slug, type.name, { id: entryId, slug: entry.slug ?? null }),
-    // What it will be, where the module lets an editor choose it until the first publication (decision 122.6).
-    address: addressOf(siteBase, tenant.slug, entryId, entry) ?? undefined,
+    // What it will be, where the module lets an editor choose it until the first publication, or where one was chosen while it did (decision 122.6).
+    address: [addressOf(siteBase, tenant.slug, entryId, entry)].find(isAddress),
   };
 }
 

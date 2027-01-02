@@ -1419,11 +1419,14 @@ export const is = {
   address: {
     // Before the whole address, in both places.
     will: 'Slóðin verður',
-    none: 'Slóðin verður til þegar titillinn er kominn.',
+    // In place of the address while there is none: no title; a title such as „???“; and one that waits for the next save.
+    untitled: 'Slóðin verður til þegar titillinn er kominn.',
+    unusable: 'Ekki er hægt að búa til slóð úr þessum titli. Veldu slóð eða breyttu titlinum.',
+    unsaved: 'Slóðin verður til þegar færslan vistast næst.',
     notRead: 'Ekki tókst að sækja slóðina.',
     change: 'Breyta slóð',
     title: 'Slóð færslunnar',
-    follows: 'Slóðin er búin til úr titlinum og breytist með honum.',
+    follows: 'Slóðin breytist með titlinum þangað til þú velur aðra.',
     chosen: 'Þessi slóð var valin og breytist ekki með titlinum.',
     automatic: 'Nota sjálfvirka slóð',
     part: 'Síðasti hluti slóðarinnar',
@@ -1432,9 +1435,14 @@ export const is = {
     empty: 'Skrifaðu að minnsta kosti einn bókstaf eða tölustaf.',
     taken: 'Önnur færsla er með þessa slóð. Veldu aðra.',
     published: 'Færslan hefur verið birt og slóðinni verður ekki breytt.',
+    trashed: 'Færslan er í ruslakörfunni og þar er ekki hægt að breyta slóðinni.',
     scheduled: 'Búið er að velja birtingartíma og þá er ekki hægt að breyta slóðinni. Hættu fyrst við birtinguna.',
     publishing: 'Verið er að birta færsluna og þá er ekki hægt að breyta slóðinni.',
     failed: 'Ekki tókst að vista slóðina. Reyndu aftur.',
+    // A publish and a time for one, asked for from a page that showed another address than the entry has by then: a colleague changed
+    // it, or the same editor in another tab. Nothing was published or set.
+    changedPublish: 'Slóð færslunnar breyttist á meðan þú varst með hana opna og því var hún ekki birt. Skoðaðu slóðina og birtu svo aftur.',
+    changedSchedule: 'Slóð færslunnar breyttist á meðan þú varst með hana opna og því var tíminn ekki vistaður. Skoðaðu slóðina og veldu svo tímann aftur.',
     // For a screen reader, once the dialog has closed.
     chosenSaid: 'Slóðin er vistuð.',
     automaticSaid: 'Slóðin fylgir titlinum aftur.',

@@ -25,6 +25,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 
 const { automaticAddressAction, chooseAddressAction, readAddressAction } = await import('../address-actions');
+const { isAddress } = await import('@/editor/address');
 const { addressAround } = await import('@/editor/server/chosen-address');
 const { modules } = await import('@/modules/registry');
 const { choosesAddress } = await import('@litljomi/cms-schema');
@@ -57,11 +58,11 @@ describe('chooseAddressAction', () => {
     const answer = await chooseAddressAction(ENTRY, '  Þjóðhátíð í Höfn! ');
     expect(state.calls).toEqual([{ name: 'choose_slug', args: { p_entry_id: ENTRY, p_slug: 'thjodhatid-i-hofn', p_chosen: true } }]);
     expect(answer).toMatchObject({ ok: true, address: { slug: 'valin', chosen: true } });
-    expect(answer.ok && answer.address?.before.startsWith('https://vefur.is/')).toBe(true);
+    expect(answer.ok && isAddress(answer.address) && answer.address.before.startsWith('https://vefur.is/')).toBe(true);
   });
 
-  it('asks the database nothing for a type whose module does not allow it, and neither do the others', async () => {
-    given(other);
+  it('asks the database nothing for a type whose module does not allow it, and neither do the others, where none was chosen', async () => {
+    given(other, { slug_chosen: false });
     expect(await chooseAddressAction(ENTRY, 'valin')).toEqual({ ok: false, code: 'error' });
     expect(await automaticAddressAction(ENTRY)).toEqual({ ok: false, code: 'error' });
     expect(await readAddressAction(ENTRY)).toBeNull();
@@ -86,7 +87,7 @@ describe('chooseAddressAction', () => {
   });
 
   it('says why it was refused', async () => {
-    for (const [message, code] of [['slug_taken', 'taken'], ['slug_locked', 'published'], ['draft_locked', 'scheduled'], ['in_flight', 'publishing'], ['trashed', 'error'], ['not_found', 'error']] as const) {
+    for (const [message, code] of [['slug_taken', 'taken'], ['slug_locked', 'published'], ['draft_locked', 'scheduled'], ['in_flight', 'publishing'], ['trashed', 'trashed'], ['not_found', 'error']] as const) {
       state.rpc.choose_slug = refused(message);
       expect(await chooseAddressAction(ENTRY, 'valin')).toEqual({ ok: false, code });
     }
@@ -115,12 +116,24 @@ describe('automaticAddressAction', () => {
   });
 });
 
+describe('a module that no longer allows it', () => {
+  it('still shows an address that was chosen, which can be given up and not changed', async () => {
+    given(other);
+    expect(await readAddressAction(ENTRY)).toMatchObject({ slug: 'valin', chosen: true, offered: false });
+    expect(await chooseAddressAction(ENTRY, 'annad')).toEqual({ ok: false, code: 'error' });
+    expect(state.calls).toEqual([]);
+    expect(await automaticAddressAction(ENTRY)).toMatchObject({ ok: true });
+    expect(state.calls.map(({ name, args }) => [name, args.p_slug, args.p_chosen])).toEqual([['choose_slug', 'nytt-verk', false]]);
+  });
+});
+
 describe('the address as it is shown', () => {
-  it('is null once the entry has been published or is in the trash, and not known when it can’t be read', async () => {
+  it('says that the entry has been published or is in the trash, and is not known when it can’t be read', async () => {
     given(allowing, { first_published_at: '2027-01-01T00:00:00Z' });
-    expect(await readAddressAction(ENTRY)).toBeNull();
+    expect(await readAddressAction(ENTRY)).toBe('published');
     given(allowing, { status: 'archived' });
-    expect(await readAddressAction(ENTRY)).toBeNull();
+    expect(await readAddressAction(ENTRY)).toBe('trashed');
+    expect(await automaticAddressAction(ENTRY)).toEqual({ ok: false, code: 'trashed' });
     state.rpc.entry_detail_by_id = () => ({ error: { code: 'XX000' }, status: 500 });
     expect(await readAddressAction(ENTRY)).toBeUndefined();
   });

@@ -16,24 +16,29 @@ type Address = import('../address').Address;
 
 const a = t.address;
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
-const address = (slug: string | null, chosen = false): Address => ({ before: 'https://vefur.is/verk/', after: '', slug, chosen });
+const address = (slug: string | null, chosen = false, offered = true): Address => ({ before: 'https://vefur.is/verk/', after: '', slug, chosen, offered });
 
 let container: HTMLDivElement;
 let root: Root;
 let options: Options;
 let closed: number;
+/** What the form last saved as its title, before React has drawn it. */
+let saved: string | null;
 const load = vi.fn<NonNullable<Options['load']>>();
 const choose = vi.fn<NonNullable<Options['choose']>>();
 const automatic = vi.fn<NonNullable<Options['automatic']>>();
 const settle = vi.fn(async () => true);
 
+let shown: ReturnType<typeof useAddress>['shown'];
+let title: unknown;
 function Page({ asks = false, ...props }: Options & { asks?: boolean }) {
-  const addressing = useAddress(props);
+  const { addressing, ...rest } = useAddress(props);
+  shown = rest.shown;
   if (!addressing) return <p>engin</p>;
   return (
     <>
-      <AddressLine addressing={addressing} blocked={false} onChange={() => undefined} />
-      {asks ? <AddressQuestion addressing={addressing} blocked={false} close={() => void (closed += 1)} lock={() => undefined} /> : null}
+      <AddressLine addressing={addressing} title={title} blocked={false} onChange={() => undefined} />
+      {asks ? <AddressQuestion addressing={addressing} title={title} blocked={false} close={() => void (closed += 1)} lock={() => undefined} /> : null}
     </>
   );
 }
@@ -50,8 +55,10 @@ const press = (words: string) => act(async () => [...container.querySelectorAll(
 beforeEach(() => {
   vi.clearAllMocks();
   closed = 0;
+  title = 'Verk';
+  saved = null;
   load.mockResolvedValue(address('verk'));
-  options = { entryId: ENTRY, offered: true, initial: address('verk'), published: false, publishing: false, savedTitle: null, settle, load, choose, automatic };
+  options = { entryId: ENTRY, offered: true, initial: address('verk'), published: false, publishing: false, savedTitle: null, titleNow: () => saved, settle, load, choose, automatic };
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -95,10 +102,13 @@ describe('the line', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('says that there is none yet, or that it could not be read', async () => {
+  it('says why there is none yet, and that it could not be read', async () => {
     options.initial = address(null);
-    await draw();
-    expect(line()!.textContent).toContain(a.none);
+    for (const [typed, words] of [[undefined, a.untitled], ['  ', a.untitled], ['???', a.unusable], ['Verk', a.unsaved]] as const) {
+      title = typed;
+      await draw();
+      expect(line()!.textContent).toContain(words);
+    }
     load.mockResolvedValueOnce(undefined);
     await draw({ savedTitle: 'Nýtt' });
     expect(line()!.textContent).toContain(a.notRead);
@@ -120,7 +130,7 @@ describe('the question', () => {
 
   it('says why it was not saved, and stays open', async () => {
     await draw({ asks: true });
-    for (const [code, words] of [['taken', a.taken], ['scheduled', a.scheduled], ['published', a.published]] as const) {
+    for (const [code, words] of [['taken', a.taken], ['scheduled', a.scheduled], ['published', a.published], ['trashed', a.trashed]] as const) {
       choose.mockResolvedValueOnce({ ok: false, code });
       await press(a.save);
       expect(container.querySelector('[role="alert"]')!.textContent).toBe(words);
@@ -143,5 +153,123 @@ describe('the question', () => {
     await press(a.automatic);
     expect(order).toEqual(['settle', 'automatic']);
     expect(closed).toBe(1);
+  });
+
+  it('a refusal, and an answer that never came, leave the line at what the entry has now', async () => {
+    await draw({ asks: true });
+    for (const answer of [() => choose.mockResolvedValueOnce({ ok: false, code: 'taken' }), () => choose.mockResolvedValueOnce({ ok: false, code: 'error' }), () => choose.mockRejectedValueOnce(new Error('offline'))]) {
+      load.mockResolvedValue(address(`annars-${load.mock.calls.length}`, true));
+      answer();
+      await press(a.save);
+      expect(line()!.textContent).toContain(`/verk/${(await load.mock.results.at(-1)!.value as Address).slug}`);
+    }
+  });
+
+  it('says that the entry is in the trash, or published, and never one for the other', async () => {
+    load.mockResolvedValue('trashed');
+    await draw({ asks: true });
+    expect(container.textContent).toContain(a.trashed);
+    expect(container.textContent).not.toContain(a.published);
+    load.mockResolvedValue('published');
+    await draw();
+    await draw({ asks: true });
+    expect(container.textContent).toContain(a.published);
+  });
+});
+
+describe('a module that no longer lets one be chosen', () => {
+  it('the one that was chosen can be given up at the line, and nothing else; then the line is gone', async () => {
+    options.initial = address('valin', true, false);
+    await draw();
+    expect(line()!.textContent).toBe(`${a.will} https://vefur.is/verk/valin${a.automatic}`);
+    automatic.mockResolvedValueOnce({ ok: false, code: 'scheduled' });
+    await press(a.automatic);
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(a.scheduled);
+    await act(async () => undefined);
+    load.mockResolvedValue(address('valin', true, false));
+    automatic.mockResolvedValueOnce({ ok: true, address: null });
+    await draw({ savedTitle: 'x' });
+    await press(a.automatic);
+    expect(line()).toBeNull();
+  });
+});
+
+// „Birta“ and a time for it, from a page whose address is an older one.
+describe('what a publication carries', () => {
+  const request = vi.fn(async (_shown: unknown) => ({ requestId: 'r' }) as { requestId: string } | { error: 'address_changed' });
+  const publish = (first = true) => act(async () => void (await shown.ask(ENTRY, first, request)));
+  const pressed = async () => {
+    shown.press();
+    await publish();
+  };
+  beforeEach(() => void request.mockClear());
+
+  it('two pages: the address this page shows, though another has been chosen since; and after the refusal it shows that one', async () => {
+    await draw();
+    request.mockResolvedValueOnce({ error: 'address_changed' });
+    load.mockResolvedValue(address('annars', true));
+    await pressed();
+    expect(request).toHaveBeenCalledWith({ slug: 'verk', chosen: false });
+    expect(line()!.textContent).toContain('/verk/annars');
+  });
+
+  it('a title saved on the way: the new address is on the page before the request goes, and is the one it carries', async () => {
+    await draw();
+    load.mockResolvedValue(address('nyr-titill'));
+    saved = 'Nýr titill';
+    let then: string | undefined;
+    request.mockImplementationOnce(async () => ((then = line()!.textContent!), { requestId: 'r' }));
+    await pressed();
+    expect(then).toContain('/verk/nyr-titill');
+    expect(request).toHaveBeenCalledWith({ slug: 'nyr-titill', chosen: false });
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('a title saved on the way, and another address chosen meanwhile: what the page showed, so that the server refuses', async () => {
+    await draw();
+    load.mockResolvedValue(address('annars', true));
+    saved = 'Nýr titill';
+    await pressed();
+    expect(request).toHaveBeenCalledWith({ slug: 'verk', chosen: false });
+  });
+
+  it('after a refused choice: what the line shows by then', async () => {
+    await draw({ asks: true });
+    load.mockResolvedValue(address('annars', true));
+    choose.mockResolvedValueOnce({ ok: false, code: 'taken' });
+    await press(a.save);
+    expect(line()!.textContent).toContain('/verk/annars');
+    await pressed();
+    expect(request).toHaveBeenCalledWith({ slug: 'annars', chosen: true });
+  });
+
+  it('a new entry, made by the press: its address is read first; one that somebody chose is not taken as shown', async () => {
+    options = { ...options, entryId: null, initial: null };
+    await draw();
+    await pressed();
+    expect(request).toHaveBeenLastCalledWith({ slug: 'verk', chosen: false });
+    load.mockResolvedValue(address('annars', true));
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await draw();
+    await pressed();
+    expect(request).toHaveBeenLastCalledWith({ slug: null, chosen: false });
+  });
+
+  it('an address that can’t be read stops it; the answer to what was asked first carries the first press’s; a lost answer reads it again', async () => {
+    options.initial = undefined;
+    load.mockResolvedValue(undefined);
+    await draw();
+    await pressed();
+    expect(request).not.toHaveBeenCalled();
+    load.mockResolvedValue(address('verk'));
+    await pressed();
+    load.mockResolvedValue(address('annars', true));
+    shown.press();
+    await publish(false);
+    expect(request).toHaveBeenLastCalledWith({ slug: 'verk', chosen: false });
+    request.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => void (await shown.ask(ENTRY, false, request).catch(() => undefined)));
+    expect(line()!.textContent).toContain('/verk/annars');
   });
 });

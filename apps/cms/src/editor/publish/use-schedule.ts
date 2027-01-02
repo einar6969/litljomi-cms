@@ -26,6 +26,7 @@ const WORDS: Record<ScheduleError, string> = {
   gaps: p.gaps,
   reference: p.reference,
   outdated: p.outdated,
+  address_changed: t.address.changedSchedule,
   error: s.failed,
 };
 

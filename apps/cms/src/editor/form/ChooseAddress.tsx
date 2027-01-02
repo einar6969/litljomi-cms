@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { describedByOf, Field } from '@/ui/Field';
-import { addressWith } from '../address';
+import { Notice } from '@/ui/Notice';
+import { addressWith, isAddress, whyNone } from '../address';
 import { slugBase } from '../slug';
 import type { Addressing } from './use-address';
 
@@ -12,29 +13,57 @@ const a = t.address;
 
 /**
  * The address the entry will have, at the site's line of the publishing controls until the first publication (decision 122.6), where
- * „Afrita slóð“ stands after it. `onChange` opens the question, from the button pressed.
+ * „Afrita slóð“ stands after it. `onChange` opens the question, from the button pressed. Where the module no longer lets one be chosen, the
+ * one that was can only be given up, here: the line then goes, and leaves the focus a place to be. `title`: as it stands in the form.
  */
-export function AddressLine({ addressing, blocked, onChange }: { addressing: Addressing; blocked: boolean; onChange: (from: HTMLElement) => void }) {
+export function AddressLine({ addressing, title, blocked, onChange }: { addressing: Addressing; title: unknown; blocked: boolean; onChange: (from: HTMLElement) => void }) {
   const { address, busy } = addressing;
-  if (address === null) return null;
+  const [problem, setProblem] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const line = useRef<HTMLDivElement>(null);
+  const giveUp = async () => {
+    if (busy) return;
+    setProblem(null);
+    const refused = await addressing.giveUp();
+    setProblem(refused);
+    if (refused !== null) return;
+    setGone(true);
+    // Only when the button is gone from under the focus.
+    requestAnimationFrame(() => {
+      if (document.activeElement === null || document.activeElement === document.body) line.current?.focus();
+    });
+  };
+  if (address !== undefined && !isAddress(address)) return gone ? <div ref={line} tabIndex={-1} className="pub-address" /> : null;
+  const shown = address?.slug == null ? null : addressWith(address, address.slug);
   return (
-    <div className="pub-address" data-testid="address-line">
+    <div ref={line} tabIndex={-1} className="pub-address" data-testid="address-line">
       <p className="pub-x">
         {address === undefined ? (
           a.notRead
-        ) : address.slug === null ? (
-          a.none
+        ) : shown === null ? (
+          a[whyNone(title)]
         ) : (
           <>
-            {a.will} <span className="pub-url">{addressWith(address, address.slug)}</span>
+            {a.will} <span className="pub-url">{shown}</span>
           </>
         )}
       </p>
       <span className="pub-share">
-        <Button variant="quiet" size="sm" aria-haspopup="dialog" disabled={blocked || busy} onClick={(e) => onChange(e.currentTarget)}>
-          {a.change}
-        </Button>
+        {address?.offered === false ? (
+          <Button variant="quiet" size="sm" disabled={blocked} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => void giveUp()}>
+            {a.automatic}
+          </Button>
+        ) : (
+          <Button variant="quiet" size="sm" aria-haspopup="dialog" disabled={blocked || busy} onClick={(e) => onChange(e.currentTarget)}>
+            {a.change}
+          </Button>
+        )}
       </span>
+      {problem ? (
+        <Notice tone="error" role="alert">
+          {problem}
+        </Notice>
+      ) : null}
     </div>
   );
 }
@@ -43,9 +72,10 @@ export function AddressLine({ addressing, blocked, onChange }: { addressing: Add
  * The question, in its dialog: the last part of the address, with the whole of it as it will be under the field; and the way back to the
  * one that follows the title, where one was chosen. It is read again as it opens, for a colleague may have changed it.
  */
-export function AddressQuestion({ addressing, blocked, close, lock }: { addressing: Addressing; blocked: boolean; close: () => void; lock: (locked: boolean) => void }) {
+export function AddressQuestion({ addressing, title, blocked, close, lock }: { addressing: Addressing; title: unknown; blocked: boolean; close: () => void; lock: (locked: boolean) => void }) {
   const id = useId();
-  const { address, busy, read } = addressing;
+  const { address: found, busy, read } = addressing;
+  const address = isAddress(found) ? found : null;
   // Null until something is typed: the field then follows what is read.
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +108,7 @@ export function AddressQuestion({ addressing, blocked, close, lock }: { addressi
     <form className="dlg-ask" onSubmit={submit} noValidate>
       {address ? (
         <p>
-          {address.chosen ? a.chosen : a.follows}
+          {address.chosen ? a.chosen : address.slug === null ? a[whyNone(title)] : a.follows}
           {address.chosen ? (
             <>
               {' '}
@@ -89,8 +119,8 @@ export function AddressQuestion({ addressing, blocked, close, lock }: { addressi
           ) : null}
         </p>
       ) : (
-        // Published since the page was read, or not read.
-        <p>{address === null ? a.published : a.notRead}</p>
+        // Published or put in the trash since the page was read, or not read.
+        <p>{found === 'trashed' ? a.trashed : found === undefined ? a.notRead : a.published}</p>
       )}
       <Field label={a.part} htmlFor={id} required help={help} error={error}>
         <input

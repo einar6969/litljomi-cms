@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import type { Address, AddressResult } from '@/editor/address';
+import type { AddressRead, AddressResult } from '@/editor/address';
 import { chooseAddress, giveUpAddress, readAddress } from '@/editor/server/chosen-address';
 import { hasSession } from '@/editor/server/entry-context';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -40,8 +40,8 @@ export async function automaticAddressAction(entryId: string): Promise<AddressRe
   return changing(entryId, giveUpAddress);
 }
 
-/** The address as it is now: null where it can't be chosen (any more), undefined when it could not be read. */
-export async function readAddressAction(entryId: string): Promise<Address | null | undefined> {
+/** The address as it is now, or why there is none to change; undefined when it could not be read. */
+export async function readAddressAction(entryId: string): Promise<AddressRead | undefined> {
   const args = id.safeParse(entryId);
   if (!args.success) return undefined;
   try {
