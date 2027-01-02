@@ -140,6 +140,19 @@ describe('the keys in a table', () => {
     expect(press(editor, 'Delete')).toBe(true);
     expect(cells(saved(editor)[0])).toEqual([['a', 'b'], ['c', 'd']]);
   });
+  it('Shift and the arrows take the next cell, and at the edge keep those that are selected', () => {
+    const editor = three();
+    const at: number[] = [];
+    editor.state.doc.descendants((node, pos) => void (node.type.name === 'tableCell' && at.push(pos)));
+    editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, at[2]!, at[2]!)));
+    const count = () => (editor.state.selection as CellSelection).ranges.length;
+    expect(press(editor, 'ArrowRight', { shiftKey: true })).toBe(true);
+    expect(count()).toBe(2);
+    for (const key of ['ArrowRight', 'ArrowDown']) expect(press(editor, key, { shiftKey: true })).toBe(true);
+    expect(count()).toBe(2);
+    expect(press(editor, 'ArrowUp', { shiftKey: true })).toBe(true);
+    expect(count()).toBe(4);
+  });
   it('words selected from one cell into another are whole cells, and deleting them empties those alone', () => {
     const editor = three();
     caretIn(editor, 0);

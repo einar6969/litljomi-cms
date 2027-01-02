@@ -159,7 +159,11 @@
     line-height: 22px;
   }
 
-  .rt-content .tiptap .rt-table caption {
+  /* Drawn from the attribute, which is the table's name to a screen reader: said once. */
+  .rt-content .tiptap .rt-table table[data-caption]::before {
+    content: attr(data-caption);
+    content: attr(data-caption) / '';
+    display: table-caption;
     padding-bottom: 6px;
     text-align: left;
     color: var(--ink-muted);

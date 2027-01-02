@@ -5,7 +5,7 @@ import { OrderedList } from '@tiptap/extension-list';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import { Fragment, Slice, type MarkType, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { addRowAfter, cellAround, CellSelection, goToNextCell, isInTable, selectedRect, tableEditing, TableMap } from '@tiptap/pm/tables';
+import { addRowAfter, cellAround, CellSelection, goToNextCell, isInTable, nextCell, selectedRect, tableEditing, TableMap } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { find } from 'linkifyjs';
@@ -736,6 +736,9 @@ const HubTableRow = Node.create({
   },
 });
 
+type TableAttributes = { caption: string; headingRow: boolean; headingColumn: boolean };
+const headingMarks = (table: ProseMirrorNode): Record<string, string> => ({ 'data-heading-row': String(table.attrs.headingRow), 'data-heading-column': String(table.attrs.headingColumn) });
+
 const captionOf = (table: HTMLElement): string => (table.querySelector(':scope > caption')?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, RICH_TEXT_TABLE_MAX_CAPTION);
 
 const HubTable = Node.create({
@@ -755,11 +758,40 @@ const HubTable = Node.create({
   parseHTML() {
     return [{ tag: 'table' }, { tag: 'caption', ignore: true }];
   },
+  // What a copy carries: the caption as HTML has it.
   renderHTML({ node }) {
-    const { caption, headingRow, headingColumn } = node.attrs as { caption: string; headingRow: boolean; headingColumn: boolean };
-    const attrs = { 'data-heading-row': String(headingRow), 'data-heading-column': String(headingColumn) };
-    // The frame is what scrolls when the table is wider than the text.
-    return ['div', { class: 'rt-table' }, ['table', attrs, ...(caption === '' ? [] : [['caption', { contenteditable: 'false' }, caption]]), ['tbody', 0]]];
+    const { caption } = node.attrs as TableAttributes;
+    return ['table', headingMarks(node), ...(caption === '' ? [] : [['caption', caption]]), ['tbody', 0]];
+  },
+  // In the text, the caption is the table's name and is drawn by the style sheet, never an element that
+  // can't be edited in the middle of one that can: with one, Chromium could take the selection from the
+  // block after the table into its last cell. And the table stays the same one as its caption is
+  // written, so it stays where it was scrolled to.
+  addNodeView() {
+    return ({ node }) => {
+      // The frame is what scrolls when the table is wider than the text.
+      const dom = document.createElement('div');
+      dom.className = 'rt-table';
+      const table = dom.appendChild(document.createElement('table'));
+      const contentDOM = table.appendChild(document.createElement('tbody'));
+      const show = (shown: ProseMirrorNode) => {
+        const { caption } = shown.attrs as TableAttributes;
+        for (const [name, value] of Object.entries({ ...headingMarks(shown), 'data-caption': caption, 'aria-label': caption })) {
+          if (value === '') table.removeAttribute(name);
+          else table.setAttribute(name, value);
+        }
+      };
+      show(node);
+      return {
+        dom,
+        contentDOM,
+        update: (next) => {
+          if (next.type !== node.type) return false;
+          show(next);
+          return true;
+        },
+      };
+    };
   },
   addKeyboardShortcuts() {
     const run = (command: (state: EditorState, dispatch: (tr: Transaction) => void) => boolean) => () => command(this.editor.state, this.editor.view.dispatch.bind(this.editor.view));
@@ -770,7 +802,16 @@ const HubTable = Node.create({
       if (!selection.empty || cellAround(selection.$from) === null) return false;
       return selection.$from.parentOffset === (end ? selection.$from.parent.content.size : 0);
     };
+    /** Shift and an arrow at the table's edge, with cells selected: they stay selected. The browser would take the caret out of the table. */
+    const noFurther = (axis: 'horiz' | 'vert', dir: 1 | -1) => () => {
+      const { selection } = this.editor.state;
+      return selection instanceof CellSelection && nextCell(selection.$headCell, axis, dir) === null;
+    };
     return {
+      'Shift-ArrowLeft': noFurther('horiz', -1),
+      'Shift-ArrowRight': noFurther('horiz', 1),
+      'Shift-ArrowUp': noFurther('vert', -1),
+      'Shift-ArrowDown': noFurther('vert', 1),
       Tab: () => {
         const { state } = this.editor;
         if (!isInTable(state)) return false;
