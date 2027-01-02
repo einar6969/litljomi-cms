@@ -2141,7 +2141,7 @@ The sweep runs each minute. **First evidence, Vercel:** the CMS project's reques
 vercel logs requests --scope einsi69420-1159s-projects --project vefstjorn --since 10m --query 'requestPath:"/api/cron/sweep"'
 ```
 
-Expect about one record a minute, newest first, each with status 200 (`httpStatus`). Those from before the deployment went live name the old one's address (`requestHostname`), and every later one must name the address the wait above printed after `LIVE`. `--json` shows every field; without a terminal the output is JSON anyway. Its `edgeNetworkRegion` is `iad1` because Vercel's cron calls enter in Washington; the sweep itself runs in Dublin (`functionRegion`, in `vercel logs function-invocations` with the same filter).
+Expect about one record a minute, newest first, each with status 200 (`httpStatus`). A single missing minute is no fault. `requestHostname` names the deployment that answered: the old one before the new one went live, and often for one more record just after. From the next minute on, every record must name the address the wait above printed after `LIVE`. **Wait until there are such records:** without them this shows nothing about the new deployment. `--json` shows every field; without a terminal the output is JSON anyway. Its `edgeNetworkRegion` is `iad1` because Vercel's cron calls enter in Washington; the sweep itself runs in Dublin (`functionRegion`, in `vercel logs function-invocations` with the same filter).
 
 **Don't leave out `requests`.** `vercel logs` alone reads another source, which holds only the lines our code prints, so empty is normal there. It is still the place to look for `[cms-alert]` errors.
 
