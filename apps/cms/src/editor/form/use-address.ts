@@ -168,7 +168,9 @@ export function useAddress({
         const before = carried.current.shown;
         // The title's own is the one carried. One that somebody chose, or gave up, is not: then what was shown, which may be none at all.
         const moved = fresh !== undefined && !fresh.chosen && before?.chosen !== true;
-        carried.current = { shown: fresh === undefined || moved ? fresh : (before ?? { slug: null, chosen: false }), title };
+        // Given up elsewhere where the module no longer lets one be chosen: there is then none to show (null), but this page showed one.
+        const none = fresh === undefined && !(now === null && before?.chosen === true);
+        carried.current = { shown: none || moved ? fresh : (before ?? { slug: null, chosen: false }), title };
       }
       let refused = true;
       try {

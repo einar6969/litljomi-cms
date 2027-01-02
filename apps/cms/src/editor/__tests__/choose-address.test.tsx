@@ -282,6 +282,36 @@ describe('what a publication carries', () => {
     expect(request).toHaveBeenLastCalledWith({ slug: 'valin', chosen: true });
   });
 
+  it('with the option turned off, a choice given up elsewhere and a title saved here: what was shown, so that the server refuses, and then none', async () => {
+    options.initial = address('valin', true, false);
+    await draw();
+    shown.press();
+    load.mockResolvedValue(null);
+    saved = 'Nýr titill';
+    request.mockResolvedValueOnce({ error: 'address_changed' });
+    await publish();
+    expect(request).toHaveBeenLastCalledWith({ slug: 'valin', chosen: true });
+    expect(line()).toBeNull();
+    // Told once: pressed again, the page shows no address and sends none.
+    await pressed();
+    expect(request).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('sends none where there is none to choose, though a title was saved: a new entry of such a type, and an automatic one as the option goes', async () => {
+    load.mockResolvedValue(null);
+    for (const initial of [null, address('verk')]) {
+      options.initial = initial;
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      saved = null;
+      await draw();
+      shown.press();
+      saved = 'Nýr titill';
+      await publish();
+      expect(request).toHaveBeenLastCalledWith(undefined);
+    }
+  });
+
   it('a title saved on the way, and another address chosen meanwhile: what the page showed, so that the server refuses', async () => {
     await draw();
     load.mockResolvedValue(address('annars', true));
