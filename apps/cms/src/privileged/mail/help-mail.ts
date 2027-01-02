@@ -43,7 +43,7 @@ export function helpRequestMail(text: string, context: HelpContext, from: MailAc
     `Sent: ${formatDateTime(context.at)} (íslenskur tími)`,
     '',
   ];
-  return { to: 'litljomi', subject: `Beiðni um aðstoð: ${context.tenantName}`, text: lines.join('\n') };
+  return { to: 'operator', subject: `Beiðni um aðstoð: ${context.tenantName}`, text: lines.join('\n') };
 }
 
 /** The receipt (approved by Einar, 2026-12-29): that the request arrived. It quotes nothing of it. */
