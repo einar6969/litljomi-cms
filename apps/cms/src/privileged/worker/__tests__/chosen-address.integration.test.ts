@@ -233,6 +233,9 @@ async function round(seed: number, steps: number): Promise<Set<string>> {
     if (event === 'trash' && e.chosen && expected.address.slug === null) met.add('restore that loses its address');
     if (e.chosen && !e.first) met.add(`${event} of a chosen one`);
   }
+  // Nothing is left to wait: the sweep takes ten requests a run, of any tenant, and the files after this one sweep.
+  await ownerQuery('delete from cms.entry_schedules where tenant_id = $1', [tenant.id]);
+  for (const { id } of await pending(tenant.id)) await processRequestById(id);
   return met;
 }
 

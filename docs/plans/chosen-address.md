@@ -1,6 +1,6 @@
 # An address chosen before the first publication
 
-**Status (2027-01-02): built on `claude/122-address`, not reviewed.** Decision 122, point 6. When the release closes, this page is deleted: what holds is in the architecture (§3.2, §4.3, §4.6, §5.2, §6.1).
+**Status (2027-01-02): built on `claude/122-address`; the security review passed `72c04ba5`, the spec review failed it, and the fixes for both wait for their second look.** Decision 122, point 6. When the release closes, this page is deleted: what holds is in the architecture (§3.2, §4.3, §4.6, §5.2, §6.1).
 
 ## What must always hold
 
