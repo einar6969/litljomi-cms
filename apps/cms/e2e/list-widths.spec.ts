@@ -10,8 +10,8 @@ import { test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
 
-/** Around each change of layout: 768 and 1024 px (the sidebar), and the list's own 940 px (989 and 1262 px). */
-const WIDTHS = [375, 767, 768, 800, 900, 989, 990, 1023, 1024, 1100, 1200, 1261, 1262, 1280, 1440];
+/** Around each change of layout: 768 and 1024 px (the sidebar), and the list's own 970 px (1010 and 1342 px). */
+const WIDTHS = [375, 767, 768, 800, 900, 980, 989, 1009, 1010, 1023, 1024, 1100, 1200, 1280, 1341, 1342, 1440];
 const TITLES = ['Sigurbjörg Aðalheiður Þorvaldsdóttir', 'Kristín Ragnheiður Guðmundsdóttir', 'Ari Þór'];
 /** The longest label on one line, the one a site-less tenant shows on every row, and a refusal, which wraps. */
 const STATUSES = [
@@ -32,7 +32,8 @@ async function ensureRow(page: Page, type: string): Promise<void> {
   await expect(page.locator('.entry-table tbody tr').first()).toBeVisible();
 }
 
-/** Gives the rows the widest content a list can have: picture, contextual fact, both quiet actions, title and status. */
+/** Gives the rows the widest content a list can have: picture, contextual fact, both quiet actions, title, status and,
+    in a hand-ordered list, the menu after its buttons, which the page itself shows only from a few rows up. */
 async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Promise<void> {
   await page.evaluate(
     ({ titles, label, pill }) => {
@@ -41,7 +42,10 @@ async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Prom
       const body = table.querySelector('tbody')!;
       while (body.rows.length < titles.length) body.append(body.rows[0]!.cloneNode(true));
       if (!table.querySelector('.w-detail')) table.querySelector('.w-status')!.before(make('th', 'w-detail', 'Starfsheiti'));
+      if (table.classList.contains('ordered')) table.classList.add('jumps');
       [...body.rows].forEach((row, i) => {
+        const tools = row.querySelector('.order-tools');
+        if (tools && !tools.querySelector('.order-more')) tools.append(make('button', 'icbtn order-more'));
         const link = row.querySelector('a.t')!;
         link.replaceChildren(make('span', 'row-thumb'), make('span', '', titles[i % titles.length]));
         row.querySelectorAll('.c-detail, .row-detail').forEach((el) => el.remove());

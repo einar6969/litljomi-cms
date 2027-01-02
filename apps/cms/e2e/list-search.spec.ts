@@ -138,7 +138,7 @@ test('a heading puts the list in its order, which the search and the status keep
   });
 
   await test.step('at 375 px the menu does it, and no heading takes the focus', async () => {
-    // From 940 px of list the headings are all there.
+    // From 970 px of list the headings are all there.
     await page.setViewportSize({ width: 1440, height: 800 });
     await expect(page.getByLabel(s.label)).toBeHidden();
     await page.setViewportSize({ width: 375, height: 800 });
