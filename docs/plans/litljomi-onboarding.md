@@ -6,14 +6,19 @@ One session owns the whole initiative, the work in the site's repository include
 
 ## What needs Einar
 
+His review comes in pieces as each is settled, not as one look at the end (Einar, 2027-01-02): what he has approved is shown again only where it changed.
+
 | When | What |
 |---|---|
-| Step 0 | Any consequential finding of the probes, the SEO ones first |
-| Step 1 | One look: the editor's new screens, the platform's new strings, and the wording of each amended Guarantee |
-| Step 1 | His word for the Hub's production deploy of the platform release (other commits already wait between `production` and `main`) |
-| Step 3 | One look: the site's new styles, the module's labels and help notes |
+| As each is settled | The editor's new screens, the platform's new strings, and each amended Guarantee wording with its old and new text. The first piece (the address's and SVG's screens, the copy and the wordings of all four parts) is being assembled; rich text's screens follow its browser run |
+| At once, if so | That the proxy would cost money on Vercel (measured on the preview of the site's `cms/read-layer`, whose push he authorized) |
+| Before a third repair | That a part failed its re-review again, and whether it could move to a later release without holding up the launch |
+| Step 3 | The site's new styles, the module's labels and help notes |
 | Step 4 | The production session: the commands that are his, the secrets, the site's merge |
-| Any time | The brand mark as SVG (onboarding.md, step 2), and the Umami website moved into the team „Vefstjórn“ |
+
+**The Hub's production deploy of the platform release is authorized** (Einar, 2027-01-02), with the commits already waiting between `production` and `main`, once all of these hold: he has approved the look, the copy and the Guarantee wordings; every part has passed its security and spec reviews; CI, the upgrade rehearsal and the full browser run are green on the commit to be deployed. It follows operations.md, section 8, and is verified afterwards. If one of them doesn't hold, he is asked.
+
+Done by him: the Umami website is in the team „Vefstjórn“, and the brand mark is supplied (its `viewBox` is tightened in the module's copy).
 
 ## The steps
 
@@ -22,7 +27,7 @@ One session owns the whole initiative, the work in the site's repository include
 | 0 | Decision 122 recorded; core's literal `litljomi` renamed to `operator` (122.9) | Merged: #313, #314 |
 | 0 | Three probes in the site: the 404 rule against publishing without a deploy, the read path, the band of marks from another origin | Done 2027-01-02 (below). The site's branch `probe/cms-read-path`, never pushed, holds the probe code at `3d7dbfa`; it is evidence, not the integration |
 | 1 | The platform release, four parts through the integration branch `claude/platform-122` | Three parts being built (below); the fourth, the events, is reviewed and merged into the branch (#315) |
-| 2 | `modules/litljomi`; the export converter and the site's integration, in the site's repository | The site's first part is being built on its branch `cms/read-layer` (never pushed until the session decides): one read layer over today's content files, and the proxy, the 404 page and the sitemap on request, with no CMS connected. The module, the export and the site's second part wait for the platform parts' names and shapes |
+| 2 | `modules/litljomi`; the export converter and the site's integration, in the site's repository | The module is being built on `claude/122-module`; the export converter on the site's branch `cms/export` (never pushed), taking its names from the module; the site's first part is on `cms/read-layer` (pushed for a preview on 2027-01-02, to measure the proxy there), its comparison being finished. The site's second part waits for the platform release |
 | 3 | Local rehearsal in production's order; every page compared; `seo:check`; performance on a preview | Not started |
 | 4 | Production: tenant, import, switches, the site connected and merged | Not started |
 | 5 | Close: documents, clean-up | Not started |
