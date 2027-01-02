@@ -2085,6 +2085,8 @@ export const is = {
       outlook: 'Outlook',
     },
     contacts: 'Haft samband',
+    // Decision 122.8 (DRAFT): the heading over the events a tenant's module names, where it gives none of its own.
+    actions: 'Aðgerðir á vefnum',
     contactEvents: {
       'form-submit': 'Fyrirspurn send',
       'tel-click': 'Smellt á símanúmer',

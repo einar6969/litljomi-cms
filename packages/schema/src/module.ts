@@ -104,9 +104,32 @@ export interface ModuleManifest {
   review?: Readonly<Record<string, number>>;
 }
 
-/** A module's analytics (§3.2): its website's id in Umami, a canonical lowercase UUID. */
+/** One event „Tölfræði“ counts (decision 122.8): the custom event's name as the site sends it to Umami, and what the page calls it. */
+export interface AnalyticsEvent {
+  event: string;
+  /** In the content's own words, a whole phrase: „Tilboðsferli hafið“. */
+  label: string;
+}
+
+/** The most events a module names: the page's card is a short list, and Umami is asked for 100 event rows in all. */
+export const ANALYTICS_EVENTS_MAX = 12;
+const ANALYTICS_EVENT_NAME = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+const ANALYTICS_EVENT_NAME_MAX = 50;
+const ANALYTICS_LABEL_MAX = 60;
+
+/**
+ * A module's analytics (§3.2): its website's id in Umami, a canonical lowercase UUID.
+ *
+ * `events` (decision 122.8): the events the page counts for this site, in the order shown, each
+ * with its label. The page then shows these and no others, under `eventsHeading` or the editor's
+ * own heading for named events. A module that names none has the three contact actions, as before:
+ * naming events is how a site without telephone links leaves the telephone's row out.
+ */
 export interface ModuleAnalytics {
   umamiWebsiteId: string;
+  events?: readonly AnalyticsEvent[];
+  /** The heading over the named events, a whole phrase; only with `events`. */
+  eventsHeading?: string;
 }
 
 /**
@@ -488,6 +511,24 @@ function checkMark(mark: BrandMark | undefined): void {
 function checkAnalytics(analytics: ModuleAnalytics | undefined): void {
   if (analytics === undefined) return;
   if (!canonicalUuid.safeParse(analytics?.umamiWebsiteId).success) throw new Error('analytics: umamiWebsiteId is not a canonical lowercase UUID');
+  const unknown = Object.keys(analytics).filter((key) => !['umamiWebsiteId', 'events', 'eventsHeading'].includes(key));
+  if (unknown.length > 0) throw new Error(`analytics: unknown option "${unknown[0]}"`);
+  const { events, eventsHeading } = analytics;
+  if (eventsHeading !== undefined) {
+    if (events === undefined) throw new Error('analytics: eventsHeading stands over named events, and the module names none');
+    if (typeof eventsHeading !== 'string' || blank(eventsHeading) || eventsHeading.length > ANALYTICS_LABEL_MAX) throw new Error(`analytics: eventsHeading is empty or longer than ${ANALYTICS_LABEL_MAX} characters`);
+  }
+  if (events === undefined) return;
+  if (!Array.isArray(events) || events.length === 0) throw new Error('analytics: events is empty; leave it out for the three contact actions');
+  if (events.length > ANALYTICS_EVENTS_MAX) throw new Error(`analytics: more than ${ANALYTICS_EVENTS_MAX} events`);
+  const seen = new Set<string>();
+  for (const named of events as readonly AnalyticsEvent[]) {
+    const name = typeof named?.event === 'string' ? named.event : '';
+    if (name.length > ANALYTICS_EVENT_NAME_MAX || !ANALYTICS_EVENT_NAME.test(name)) throw new Error(`analytics: event "${name}" is not a name of lowercase letters, digits, hyphens and underscores`);
+    if (seen.has(name)) throw new Error(`analytics: event "${name}" is named twice`);
+    seen.add(name);
+    if (typeof named.label !== 'string' || blank(named.label) || named.label.length > ANALYTICS_LABEL_MAX) throw new Error(`analytics: event "${name}" has no label, or one longer than ${ANALYTICS_LABEL_MAX} characters`);
+  }
 }
 
 /** What a note must not hold, each by what it looks like: this repository is public (CLAUDE.md). */

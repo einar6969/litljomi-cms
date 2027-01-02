@@ -1,5 +1,5 @@
 // The only file in the CMS app that imports tenant modules (spec §3.1; enforced by ESLint).
-import type { ContentType, ModuleManifest } from '@litljomi/cms-schema';
+import type { AnalyticsEvent, ContentType, ModuleManifest } from '@litljomi/cms-schema';
 import demo from '@litljomi/module-demo';
 import dld from '@litljomi/module-dld';
 import labak from '@litljomi/module-labak';
@@ -28,4 +28,14 @@ export function getMark(slug: string): string | undefined {
  */
 export function getAnalyticsWebsiteId(slug: string): string | undefined {
   return getModule(slug)?.analytics?.umamiWebsiteId;
+}
+
+/**
+ * The events the tenant's module names for „Tölfræði“ (decision 122.8), with the heading it gives
+ * them, or undefined where it names none and the page counts the three contact actions.
+ */
+export function getAnalyticsEvents(slug: string): { events: readonly AnalyticsEvent[]; heading?: string } | undefined {
+  const analytics = getModule(slug)?.analytics;
+  if (analytics?.events === undefined) return undefined;
+  return { events: analytics.events, ...(analytics.eventsHeading !== undefined ? { heading: analytics.eventsHeading } : {}) };
 }

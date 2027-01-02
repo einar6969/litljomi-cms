@@ -1,6 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@/i18n/is';
 
 // Decision 100: who may see the „Tölfræði“ page, and what reaches Umami. The tenant comes from
 // api.my_tenants (mocked here as `currentTenant`), the website id from its module (the registry);
@@ -34,8 +35,10 @@ const SITE = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const OTHER = '00000000-0000-4000-8000-00000000beef';
 const MODULE = vi.hoisted(() => ({ site: {} }));
 vi.mock('@/modules/registry', () => ({
-  getAnalyticsWebsiteId: (slug: string) => (slug === 'acme' || slug === 'paused' || slug === 'outsider' ? SITE : undefined),
+  getAnalyticsWebsiteId: (slug: string) => (slug === 'acme' || slug === 'named' || slug === 'paused' || slug === 'outsider' ? SITE : undefined),
   getModule: (slug: string) => (slug === 'acme' ? MODULE : undefined),
+  // Decision 122.8: `named` has a module that names its events; the others have none.
+  getAnalyticsEvents: (slug: string) => (slug === 'named' ? { events: [{ event: 'quote-started', label: 'Tilboðsferli hafið' }], heading: 'Aðgerðir gesta' } : undefined),
 }));
 // The editor's client, and the match of a period's pages to published entries (ST-05), which the
 // route makes too: here it is seen to be asked, with what; what it does is in top-pages.test.ts.
@@ -75,6 +78,7 @@ beforeEach(() => {
   tenants.bySlug = new Map([
     ['acme', tenant('acme')],
     ['plain', tenant('plain')],
+    ['named', tenant('named')],
     ['paused', tenant('paused', 'suspended')],
   ]);
   titles.calls = [];
@@ -130,6 +134,19 @@ describe('the analytics page', () => {
     expect(titles.calls[0]![2]).toMatchObject({ status: 'ok', data: { range: 7, pages: [], referrers: [] } });
     // The match asks Umami nothing: five requests a period, as before.
     expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  // Decision 122.8: the events counted are the module's, like the website's id.
+  it('gives the view the three contact actions where the module names no events, and the figures count those', async () => {
+    const view = find(await page('acme'), AnalyticsView)[0]!;
+    expect(view.props.counted).toEqual({ heading: t.analytics.contacts, events: [{ event: 'form-submit', label: t.analytics.contactEvents['form-submit'] }, { event: 'tel-click', label: t.analytics.contactEvents['tel-click'] }, { event: 'mailto-click', label: t.analytics.contactEvents['mailto-click'] }] });
+    expect(await (view.props.result as Promise<unknown>)).toMatchObject({ data: { contacts: [{ event: 'form-submit' }, { event: 'tel-click' }, { event: 'mailto-click' }] } });
+  });
+
+  it("gives the view the module's own events and heading where it names them, and the figures count those alone", async () => {
+    const view = find(await page('named'), AnalyticsView)[0]!;
+    expect(view.props.counted).toEqual({ heading: 'Aðgerðir gesta', events: [{ event: 'quote-started', label: 'Tilboðsferli hafið' }] });
+    expect(await (view.props.result as Promise<unknown>)).toMatchObject({ data: { contacts: [{ event: 'quote-started', count: 0 }] } });
   });
 
   it('keys the view by the tenant, so another tenant starts with nothing held', async () => {
