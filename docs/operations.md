@@ -778,7 +778,7 @@ vercel redeploy '<deployment-url>' --cwd ~/vercel-link/vefstjorn
 
 While the deployment changes, a sweep or a worker trigger may get `401`. That's harmless: the sweep is idempotent and runs again the next minute.
 
-**Verify:** a new Ready deployment. The project's logs show `/api/cron/sweep` answering `200` each minute (when they show nothing, Supabase's logs: section 8). A publish reaches the check in section 1. These use deliberately wrong values, and all four print `401`:
+**Verify:** a new Ready deployment. The project's request log shows `/api/cron/sweep` answering `200` each minute, from the new deployment (the command, and what to read when it returns nothing: section 8). A publish reaches the check in section 1. These use deliberately wrong values, and all four print `401`:
 
 ```sh
 H='https://vefstjorn.is'
@@ -803,7 +803,7 @@ curl -s -o /dev/null -w 'worker, wrong header: %{http_code}\n' -X POST -H 'Conte
 
 **When the email comes,** no sweep has succeeded for about ten minutes, so publishing may stand still. Sites go on serving what they have. Look in this order:
 
-1. The CMS project's logs for `/api/cron/sweep`. No lines: the cron isn't running, or the project is paused. `500`: the lines `[cms-alert] worker.step_failed` name the step and the code.
+1. The CMS project's request log for `/api/cron/sweep` (the command in section 8). No records: the cron isn't running, or the project is paused; Supabase's logs (section 8) tell whether it is only the log that is missing. `500`: the lines `[cms-alert] worker.step_failed` name the step and the code. Those lines, and `heartbeat not sent` below, are in what `vercel logs` shows without `requests` and its filter.
 2. `http_5xx`, `cloudflare_…` or `network` on every step: Supabase can't be reached. Its dashboard and status page say more. `57014`: a statement's time limit.
 3. Only `heartbeat not sent`, while the sweeps answer `200`: the fault is between Vercel and Healthchecks.io, and the CMS is well.
 4. The sweeps answer `200` and nothing says `heartbeat not sent`: someone else may have reported a failure. The check's log shows each call and where it came from. A call that isn't the sweep's means the address has leaked: replace it.
@@ -2135,9 +2135,17 @@ notify pgrst, 'reload config';
 
 If the deploy brought a migration, read the project's security advisor ([environment.md](environment.md), section 5). Only the accepted notices listed there are expected; report any other.
 
-The sweep runs each minute. **First evidence, Vercel:** the CMS project's logs show `/api/cron/sweep` answering `200` each minute, from the new deployment. That shows the cron reached the deployment you pushed and it answered. Name the team and project: `vercel logs --scope einsi69420-1159s-projects --project vefstjorn --since 10m`. Do the other checks first: the first minutes after the push reach the logs meanwhile.
+The sweep runs each minute. **First evidence, Vercel:** the CMS project's request log shows `/api/cron/sweep` answering `200` each minute, from the new deployment. That shows the cron reached the deployment you pushed and it answered. Do the other checks first: the first minutes after the push reach the log meanwhile.
 
-**When Vercel's logs return nothing** (on 2026-12-15 they held no records at all for an hour, before the deploy and after it), **Supabase's API logs are the other evidence.** Read them with the Supabase connector's log query, from shortly before the push:
+```sh
+vercel logs requests --scope einsi69420-1159s-projects --project vefstjorn --since 10m --query 'requestPath:"/api/cron/sweep"'
+```
+
+Expect about one record a minute, newest first, each with status 200 (`httpStatus`). A single missing minute is no fault. `requestHostname` names the deployment that answered: the old one before the new one went live, and often for one more record just after. From the next minute on, every record must name the address the wait above printed after `LIVE`. **Wait until there are such records:** without them this shows nothing about the new deployment. They normally start within a minute and a half of its going live. If there are none after three minutes, read Supabase's logs as below, and report. `--json` shows every field; without a terminal the output is JSON anyway. Its `edgeNetworkRegion` is `iad1` because Vercel's cron calls enter in Washington; the sweep itself runs in Dublin (`functionRegion`, in `vercel logs function-invocations` with the same filter).
+
+**Don't leave out `requests`.** `vercel logs` alone reads another source, which holds only the lines our code prints, so empty is normal there. It is still the place to look for `[cms-alert]` errors.
+
+**When the `requests` source itself returns nothing** (on 2026-12-15 Vercel's logs held no records at all for an hour, before the deploy and after it; which source that was isn't recorded), **Supabase's API logs are the other evidence.** Read them with the Supabase connector's log query, from shortly before the push:
 
 ```sql
 select toStartOfMinute(timestamp) as minute,
