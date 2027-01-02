@@ -45,7 +45,9 @@ Only while on: `code: true`, `tables: true`, and `components`, each name with it
 - **(d)** A component never carries content.
 - **(e)** The editor never drops silently what was typed or pasted: it keeps it, or says what it left out.
 
-(e) is tested by `paste-keeps-words.test.tsx` in `apps/cms`: random pastes, drops and moves, from outside and from another text, into a caret, a selection, a cell and selected cells, with each set of options. Every word that went in or stood outside the selection is there once afterwards, or a notice stands. **A field without tables leaves a table's caption out,** and says so for a paste but not for a drop: so it has been since before this, for every field, and the test doesn't ask it of them.
+A field without tables keeps a pasted table's words as paragraphs, its caption first. Until now the caption was lost, in every field.
+
+(e) is tested by `paste-keeps-words.test.tsx` in `apps/cms`: random pastes, drops and moves, from outside and from another text, into a caret, a selection, a cell and selected cells, with each set of options. Every word that went in or stood outside the selection is there once afterwards, or a notice stands.
 
 (a) to (d) are tested over documents made at random: `options-format.test.ts` and `tiptap-options.test.ts` in `packages/rich-text`, `rich-text-options.test.ts` in `packages/schema`. The second works on them in a real editor: typing, deleting, pasting, rows and columns.
 

@@ -120,10 +120,10 @@ function listify(container: Element): void {
   }
 }
 
-/** Replaces a table with its cells, each its own block, in reading order. */
+/** Replaces a table with its caption and its cells, each its own block, in reading order. */
 function flattenTable(table: Element): void {
   const doc = table.ownerDocument;
-  const cells = [...table.querySelectorAll('td, th')].filter((cell) => cell.closest('table') === table);
+  const cells = [...table.querySelectorAll(':scope > caption'), ...[...table.querySelectorAll('td, th')].filter((cell) => cell.closest('table') === table)];
   const blocks: Element[] = [];
   for (const cell of cells) {
     if ((cell.textContent ?? '').trim() === '') continue;
@@ -228,7 +228,7 @@ function standardTable(table: Element, fromEditor: boolean): boolean {
     table.remove();
     return false;
   }
-  const caption = oneLine(table.querySelector(':scope > caption')?.textContent);
+  const caption = oneLine([...table.querySelectorAll(':scope > caption')].map((each) => each.textContent).join(' '));
   // One cell copied from a spreadsheet is words, not a table.
   if (!fromEditor && grid.length === 1 && grid[0]!.length === 1 && caption === '') {
     const words = doc.createElement('div');
@@ -268,26 +268,37 @@ function standardTable(table: Element, fromEditor: boolean): boolean {
 /** The blocks a copy of words alone can have been inside of (`serializeForClipboard`): those that hold blocks. */
 const AROUND_WORDS = new Set(['blockquote', 'bulletList', 'orderedList', 'listItem']);
 
+/** Names and attributes in turn, as ProseMirror writes them: the names `AROUND_WORDS` has, and of their attributes only the number a list starts at. Nothing at all when it is anything else. */
+function cleanSurroundings(around: unknown): unknown[] {
+  if (!Array.isArray(around) || around.length % 2 !== 0) return [];
+  const clean: unknown[] = [];
+  for (let i = 0; i < around.length; i += 2) {
+    const name: unknown = around[i];
+    if (typeof name !== 'string' || !AROUND_WORDS.has(name)) return [];
+    const start: unknown = (around[i + 1] as { start?: unknown } | null)?.start;
+    clean.push(name, name === 'orderedList' && Number.isSafeInteger(start) && (start as number) >= 1 ? { start } : null);
+  }
+  return clean;
+}
+
 /**
  * `data-pm-slice` is how ProseMirror tells itself what stood around a copy: names of nodes, and their
  * attributes, which it makes without asking the parser. Any page can write it, so it is held to the
- * lists and quotes a copy of words comes from; one that names anything else (a component, a table, an
+ * lists and quotes a copy of words comes from, and to attributes the format takes (`cleanSurroundings`); one that names anything else (a component, a table, an
  * image) keeps its words and loses that. The editor's own copies lose nothing: what stands around
  * theirs is a list or a quote, or a table's cell, whose words are the same without it.
  */
 function plainSurroundings(body: HTMLElement): void {
   for (const el of body.querySelectorAll('[data-pm-slice]')) {
     const [, open, context] = /^(\d+ \d+(?: -\d+)?) (.*)$/s.exec(el.getAttribute('data-pm-slice') ?? '') ?? [];
-    let names: unknown[] = [null];
+    let around: unknown = null;
     try {
-      const around: unknown = JSON.parse(context ?? '');
-      if (Array.isArray(around)) names = around.filter((_, i) => i % 2 === 0);
+      around = JSON.parse(context ?? '');
     } catch {
       // No context that can be read: taken off below.
     }
-    if (names.every((name) => typeof name === 'string' && AROUND_WORDS.has(name))) continue;
     if (open === undefined) el.removeAttribute('data-pm-slice');
-    else el.setAttribute('data-pm-slice', `${open} []`);
+    else el.setAttribute('data-pm-slice', `${open} ${JSON.stringify(cleanSurroundings(around))}`);
   }
 }
 

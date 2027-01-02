@@ -86,6 +86,13 @@ describe('normalizePastedHtml: images and tables', () => {
     expect(blocks('<p>Texti</p><p><img src="file:///C:/mynd.png"></p>')).toEqual(['Texti']);
   });
 
+  // The one change decision 122's work makes to a field without tables: the caption used to be lost.
+  it('keeps a table\'s caption too, as a paragraph before its cells', () => {
+    const html = '<p>á undan</p><table><caption>Opnunar<b>tímar</b></caption><tbody><tr><td>a</td><td><table><caption>Innri</caption><tr><td>b</td></tr></table></td></tr></tbody></table>';
+    expect(blocks(html)).toEqual(['á undan', 'Opnunartímar', 'a', 'Innri', 'b']);
+    expect(normalizePastedHtml(html).dropped).toEqual({ images: false, tables: true });
+    expect(blocks('<table><caption> </caption><tr><td>a</td></tr></table>')).toEqual(['a']);
+  });
   it('reports a pasted table and keeps each cell\'s text as its own paragraph, not run together (§14, 9)', () => {
     const html = '<table><tr><td>CellA1</td><td>CellB1</td></tr><tr><td>CellA2</td><td><p>CellB2</p></td></tr></table>';
     expect(normalizePastedHtml(html).dropped).toEqual({ images: false, tables: true });

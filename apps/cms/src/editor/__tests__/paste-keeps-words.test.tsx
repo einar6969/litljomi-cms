@@ -82,8 +82,7 @@ const maker = () => {
   let n = 0x4e00;
   return () => String.fromCodePoint((n += 1));
 };
-/** `captions`: a field without tables leaves a table's caption out, and says so for a paste alone: so since before these options. */
-function outsideHtml(r: Random, word: () => string, captions: boolean): string {
+function outsideHtml(r: Random, word: () => string): string {
   const inline = (): string => r.pick([() => word(), () => `<b>${word()}</b> ${word()}`, () => `${word()}<br>${word()}`, () => `<code>${word()}</code>`, () => `<a href="https://x.is/">${word()}</a>`, () => `<i>${word()}<br>${word()}</i>`])();
   const cell = (): string => {
     const span = `${r.chance(0.15) ? ' colspan="2"' : ''}${r.chance(0.15) ? ' rowspan="2"' : ''}`;
@@ -93,7 +92,7 @@ function outsideHtml(r: Random, word: () => string, captions: boolean): string {
   const row = (columns: number): string => (r.chance(0.1) ? '<tr></tr>' : `<tr${r.chance(0.1) ? ' style="display:none"' : ''}>${Array.from({ length: columns }, cell).join('')}</tr>`);
   const table = (): string => {
     const columns = r.chance(0.06) ? 13 : 1 + r.int(4);
-    return `<table>${captions && r.chance(0.3) ? `<caption>${word()}</caption>` : ''}${Array.from({ length: 1 + r.int(4) }, () => row(columns)).join('')}</table>`;
+    return `<table>${r.chance(0.3) ? `<caption>${word()}</caption>` : ''}${Array.from({ length: 1 + r.int(4) }, () => row(columns)).join('')}</table>`;
   };
   const block = (): string =>
     r.pick([
@@ -153,7 +152,7 @@ describe.each(Object.keys(OPTIONS))('a field with %s', (name) => {
       const r = random(seed * 7919);
       const word = maker();
       // What goes in: HTML from outside, or a copy made in a text of the same kind.
-      let html = outsideHtml(r, word, options.tables === true);
+      let html = outsideHtml(r, word);
       if (r.chance(0.4)) {
         const other = await open(options, textFor(r, word, options));
         await act(async () => select(other, r));
