@@ -12,7 +12,7 @@ import { env } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs } from '../../../../../../tests/integration/src/sql.ts';
 import { slugFits, syncSlug } from '@/editor/server/auto-slug';
-import { chooseAddress, giveUpAddress, readAddress } from '@/editor/server/chosen-address';
+import { addressAfterRestore, chooseAddress, giveUpAddress, readAddress } from '@/editor/server/chosen-address';
 import { copyEntry } from '@/editor/server/copy-entry';
 import { loadEntryContext } from '@/editor/server/entry-context';
 import { takeBackDraft } from '@/editor/server/replaced-drafts';
@@ -174,20 +174,21 @@ async function round(seed: number, steps: number): Promise<Set<string>> {
       const chose = await chooseAddress(editor, e.id, typed);
       answer = chose.ok ? 'ok' : chose.code;
       if (e.first) expected.answer = 'published';
-      else if (e.trashed) expected.answer = 'error';
-      else if (e.asked) expected.answer = 'publishing';
+      else if (e.trashed) expected.answer = 'trashed';
+      else if (e.asked || e.scheduled) expected.answer = 'publishing';
+      else if (e.waits) expected.answer = 'scheduled';
       else if (e.chosen && e.slug === slug) expected.answer = 'ok';
       else if (!free(slug)) expected.answer = 'taken';
-      else if (locked) expected.answer = 'scheduled';
       else expected = { address: { slug, chosen: true }, answer: 'ok' };
-      if (chose.ok) expect(chose.address).toEqual({ before: '/verk/', after: '/', slug, chosen: true });
+      if (chose.ok) expect(chose.address).toEqual({ before: '/verk/', after: '/', slug, chosen: true, offered: true });
     } else if (event === 'giveUp') {
       const gave = await giveUpAddress(editor, e.id);
       answer = gave.ok ? 'ok' : gave.code;
-      if (e.first || e.trashed) expected.answer = 'published';
+      if (e.first) expected.answer = 'published';
+      else if (e.trashed) expected.answer = 'trashed';
       else if (!e.chosen) expected.answer = 'ok';
-      else if (e.asked) expected.answer = 'publishing';
-      else if (locked) expected.answer = 'scheduled';
+      else if (e.asked || e.scheduled) expected.answer = 'publishing';
+      else if (e.waits) expected.answer = 'scheduled';
       else expected = { address: { slug: numbered(slugBase(e.title)), chosen: false }, answer: 'ok' };
     } else if (event === 'schedule') {
       answer = (await call('schedule_publish', { p_entry_id: e.id, p_expected_version: e.version, p_due_at: new Date(Date.now() + 30 * 60_000).toISOString() })).refused ?? 'ok';
@@ -229,6 +230,7 @@ async function round(seed: number, steps: number): Promise<Set<string>> {
     const held = after.filter((a) => !a.trashed && a.slug !== null).map((a) => a.slug);
     expect(new Set(held).size, where).toBe(held.length);
     met.add(`${event} ${answer}`.trim());
+    if (event === 'trash' && e.chosen && expected.address.slug === null) met.add('restore that loses its address');
     if (e.chosen && !e.first) met.add(`${event} of a chosen one`);
   }
   return met;
@@ -238,9 +240,9 @@ describe('the rule (docs/plans/chosen-address.md)', () => {
   it('holds after every one of random orders of events', { timeout: 240_000 }, async () => {
     const met = new Set<string>();
     // Where the rule says something: the rounds go on until the orders have been there.
-    const wanted = ['choose ok', 'choose taken', 'choose published', 'choose scheduled', 'giveUp ok', 'giveUp scheduled', 'save of a chosen one', 'stale ok ok', 'trash of a chosen one', 'takeBack of a chosen one', 'transform of a chosen one'];
+    const wanted = ['choose ok', 'choose taken', 'choose published', 'choose scheduled', 'giveUp ok', 'giveUp scheduled', 'save of a chosen one', 'stale ok ok', 'trash of a chosen one', 'takeBack of a chosen one', 'transform of a chosen one', 'choose publishing', 'choose trashed', 'giveUp publishing', 'giveUp trashed', 'copy of a chosen one', 'restore that loses its address'];
     const first = Number(process.env.ADDRESS_SEED ?? Math.floor(Math.random() * 1e9));
-    for (let i = 0; i < 6 || (i < 30 && !wanted.every((what) => met.has(what))); i += 1) for (const what of await round(first + i, 70)) met.add(what);
+    for (let i = 0; i < 6 || (i < 40 && !wanted.every((what) => met.has(what))); i += 1) for (const what of await round(first + i, 70)) met.add(what);
     expect(wanted.filter((what) => !met.has(what))).toEqual([]);
   });
 });
@@ -299,6 +301,20 @@ describe('two at once', () => {
   });
 });
 
+describe('the trash', () => {
+  it('an entry restored without its address gets the one its title makes, with a number if that is taken', async () => {
+    const tenant = await start();
+    const [id, other] = [await create(tenant.id, 'Höfnin'), await create(tenant.id, 'Brúin')];
+    await chooseAddress(editor, id, 'valin');
+    await call('trash_entry', { p_entry_id: id });
+    await chooseAddress(editor, other, 'valin');
+    await create(tenant.id, 'Höfnin');
+    await call('restore_entry', { p_entry_id: id });
+    await addressAfterRestore(editor, (await loadEntryContext(editor, id))!);
+    expect((await rowsOf(tenant.id)).map(({ slug, chosen }) => [slug, chosen])).toEqual([['hofnin-2', false], ['valin', true], ['hofnin', false]]);
+  });
+});
+
 describe('a module that does not allow it', () => {
   it('offers no address, changes none, and its entries follow their titles', async () => {
     const tenant = await start(false);
@@ -307,6 +323,18 @@ describe('a module that does not allow it', () => {
     expect(await chooseAddress(editor, id, 'valin')).toEqual({ ok: false, code: 'error' });
     expect(await giveUpAddress(editor, id)).toEqual({ ok: false, code: 'error' });
     await save(id, 'Brúin', 1);
+    expect(await rowsOf(tenant.id)).toMatchObject([{ slug: 'bruin', chosen: false }]);
+  });
+
+  it('once it did: an address that was chosen stays and can be given up, which ends it', async () => {
+    const tenant = await start();
+    const id = await create(tenant.id, 'Höfnin');
+    await chooseAddress(editor, id, 'valin');
+    delete modules.find((m) => m.tenant === tenant.slug)!.site.work!.chooseAddress;
+    expect(await readAddress(editor, id)).toMatchObject({ slug: 'valin', chosen: true, offered: false });
+    expect(await chooseAddress(editor, id, 'onnur')).toEqual({ ok: false, code: 'error' });
+    await save(id, 'Brúin', 1);
+    expect(await giveUpAddress(editor, id)).toEqual({ ok: true, address: null });
     expect(await rowsOf(tenant.id)).toMatchObject([{ slug: 'bruin', chosen: false }]);
   });
 
