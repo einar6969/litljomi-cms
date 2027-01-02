@@ -1,6 +1,6 @@
 import 'server-only';
+import { nameInText } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
-import { entryName } from '@/lib/page-title';
 import type { ClaimedMail, EditorMail } from './editor-mail';
 import { AUTOMATIC, mailHtml, mailText, type MailContent } from './shell';
 
@@ -17,7 +17,7 @@ export function publicationMail(claim: Pick<ClaimedMail, 'tenantSlug' | 'tenantN
     eyebrow: 'Birting',
     subject: 'Færslan birtist ekki',
     paragraphs: [
-      `„${entryName(claim.entry.title)}“ átti að birtast á vefnum ${claim.tenantName} á þeim tíma sem þú valdir, en það tókst ekki. Ekkert breyttist á vefnum.`,
+      `„${nameInText(claim.tenantSlug, claim.entry)}“ átti að birtast á vefnum ${claim.tenantName} á þeim tíma sem þú valdir, en það tókst ekki. Ekkert breyttist á vefnum.`,
       'Opnaðu færsluna í vefstjórninni til að sjá hvað kom í veg fyrir birtinguna og birta hana.',
     ],
     action: { label: 'Opna færsluna', href: new URL(entryHref(claim.tenantSlug, claim.entry.type, { id: claim.entry.id }), origin).href },

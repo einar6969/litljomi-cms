@@ -1,6 +1,7 @@
 /**
- * One entry universal search finds (the `search` route): its title (a single page without one goes by its
- * name in the navigation), its type's name, its status and its editor address. `snippet`: the line of its text that holds what was asked for, where the title doesn't.
+ * One entry universal search finds (the `search` route): its title (a single page goes by its name in the
+ * navigation), its type's name, its status and its editor address. `snippet`: the line of its text that holds
+ * what was asked for, where the title shown doesn't.
  */
 export type SearchHit = { id: string; type: string; typeLabel: string | null; title: string | null; status: string; href: string; thumb: string | null; pictured: boolean; snippet: string | null };
 

@@ -33,6 +33,7 @@ const fake = {
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 
 const { GET } = await import('../reference-options/route');
+const { getType } = await import('@/modules/registry');
 const { MAX_REFERENCE_OPTIONS } = await import('@/editor/server/reference-options');
 
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
@@ -76,6 +77,13 @@ describe('the reference-options route', () => {
         ['limit', MAX_REFERENCE_OPTIONS + 1],
       ],
     });
+  });
+
+  it('names a single page by its label, whatever text it holds', async () => {
+    state.tenant = { data: { id: TENANT_ID, slug: 'demo', name: 'Demo', status: 'active' } };
+    state.list = { data: [{ ...row(1), type: 'site-info', title: 'a@b.example' }, row(2)] };
+    const body = (await (await get('event,site-info', 'demo')).json()) as { options: { title: string }[] };
+    expect(body.options.map((o) => o.title)).toEqual([getType('demo', 'site-info')!.label, 'Viðburður 2']);
   });
 
   it("gives each entry its type's picture and fact, read in the same tenant, and the labels the fact is made of", async () => {

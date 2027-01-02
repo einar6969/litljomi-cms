@@ -1,6 +1,6 @@
 import 'server-only';
+import { nameInText } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
-import { entryName } from '@/lib/page-title';
 import type { ClaimedMail, EditorMail } from './editor-mail';
 import { AUTOMATIC, mailHtml, mailText, type MailContent } from './shell';
 
@@ -17,7 +17,7 @@ export function answerMail(claim: Pick<ClaimedMail, 'tenantSlug' | 'tenantName' 
     eyebrow: 'Forskoðun',
     subject: 'Svar við forskoðun',
     paragraphs: [
-      `Þér barst svar við forskoðun á „${entryName(claim.entry.title)}“ sem þú deildir af vefnum ${claim.tenantName}.`,
+      `Þér barst svar við forskoðun á „${nameInText(claim.tenantSlug, claim.entry)}“ sem þú deildir af vefnum ${claim.tenantName}.`,
       'Opnaðu færsluna í vefstjórninni til að lesa svarið.',
     ],
     action: { label: 'Opna færsluna', href: new URL(entryHref(claim.tenantSlug, claim.entry.type, { id: claim.entry.id }), origin).href },

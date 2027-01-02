@@ -62,6 +62,9 @@ test('content', async ({ page }) => {
   }
   const home = (await rpc('create_singleton_entry', { p_tenant_id: tenant!.id, p_type: 'home', p_schema_version: 1 })) as string;
   await save(home, { slides: items([0, 1, 2, 3].map(image)), featured: items(projects.slice(0, 3).map((_ref) => ({ _ref, _kind: 'entry' }))), slogans: items(['Frá skipulagi niður í minnstu úrlausn']) }, null);
+  // A single page whose first text says nothing of which page it is: it is named by its label wherever entries are listed.
+  const contact = (await rpc('create_singleton_entry', { p_tenant_id: tenant!.id, p_type: 'contact', p_schema_version: 1 })) as string;
+  await save(contact, { email: 'stofa@example.is' }, 'stofa@example.is');
 
   // Increment 7: a file with a name of its own in the CMS, and a scanned document (a picture on every page).
   await rpc('rename_asset', { p_asset_id: assets[0]!.id, p_name: 'Torgið við höfnina, horft til norðurs' });
@@ -134,7 +137,7 @@ test('content', async ({ page }) => {
   // ST-03: what the weekly link check would have found, one of each kind and an address in several projects.
   await setSwitch('dld', 'link_check', true);
   await arrangeLinks('dld', [
-    { address: 'https://www.example.is/verkefni/2019/skipulagstillaga-vid-hofnina.pdf', state: 'broken', entries: [projects[0]!, projects[1]!, others[0]!], days: 9 },
+    { address: 'https://www.example.is/verkefni/2019/skipulagstillaga-vid-hofnina.pdf', state: 'broken', entries: [projects[0]!, projects[1]!, others[0]!, contact], days: 9 },
     { address: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', state: 'broken', entries: [others[1]!], days: 3 },
     { address: 'https://is.example.org/wiki/G%C3%B6ngust%C3%ADgar', state: 'repaired', entries: [projects[1]!], days: 2 },
     { address: 'https://www.example.com/keppnir/urslit', state: 'uncertain', entries: [others[2]!, others[3]!], days: 1 },

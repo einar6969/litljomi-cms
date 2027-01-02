@@ -1,8 +1,8 @@
 import 'server-only';
+import { nameInText } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
 import { displayState, type PublicationStatusRow } from '@/editor/publish/status';
 import { t } from '@/i18n/is';
-import { entryName } from '@/lib/page-title';
 import type { ClaimedMail, EditorMail } from './editor-mail';
 import { AUTOMATIC, mailHtml, mailText, type MailContent } from './shell';
 
@@ -65,13 +65,13 @@ const WHY = 'Þú færð þennan póst vegna þess að þú baðst um birtinguna
 /**
  * The mail's words (approved by Einar, 2026-12-29). The first speaks of a publish that was asked for, never of one
  * that has happened: whether it has is what the site has not confirmed. It names the entry by the title that was
- * published and the site by the tenant's name, says what the site has or has not confirmed and what the
- * system does, and links to the entry in the CMS. Nothing of browsers, CDNs or search engines, and no
- * address, token or draft text.
+ * published (a single page by its label) and the site by the tenant's name, says what the site has or has not
+ * confirmed and what the system does, and links to the entry in the CMS. Nothing of browsers, CDNs or search
+ * engines, and no address, token or draft text.
  */
 export function publishMail(kind: PublishMailKind, state: PublishMailState, claim: Pick<ClaimedMail, 'tenantSlug' | 'tenantName' | 'entry'>, origin: URL): EditorMail {
   if (claim.entry === null) throw new Error('a publish mail needs its entry');
-  const title = entryName(claim.entry.title);
+  const title = nameInText(claim.tenantSlug, claim.entry);
   const action = { label: 'Opna færsluna', href: new URL(entryHref(claim.tenantSlug, claim.entry.type, { id: claim.entry.id }), origin).href };
   const content: MailContent =
     kind === 'publish_resolved'

@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { entryName } from '../entry-name';
 import { sameValue } from '../form/conflict';
 import { differs, isEmpty, refsOf, type Compared, type Data, type EntryState, type FileState } from '../form/version-refs';
 import { signAssetPreviews, type AssetRow } from './asset-previews';
@@ -65,14 +66,14 @@ export async function compareRevision(client: SupabaseClient, entryId: string, r
  * What became of the files and entries that something earlier and the documents beside it name. Only a
  * field in which it differs from one of them is shown, so only such a field's pictures are signed.
  */
-export async function readNamed(client: SupabaseClient, { tenantId, type }: EntryContext, version: Data, beside: readonly Data[]): Promise<Pick<Compared, 'files' | 'entries'>> {
+export async function readNamed(client: SupabaseClient, { tenantId, tenantSlug, type }: EntryContext, version: Data, beside: readonly Data[]): Promise<Pick<Compared, 'files' | 'entries'>> {
   const sides = [version, ...beside];
   const refs = refsOf(sides);
   const shown = Object.keys(type.fields).filter((key) => beside.some((other) => differs(version[key], other[key])));
   const pictures = new Set(refsOf(sides.map((side) => shown.map((key) => side[key]))).images.map((i) => i.id));
   const [files, entries] = await Promise.all([
     readFiles(client, tenantId, unique([...refs.images.map((i) => i.id), ...refs.documents]), pictures),
-    readEntries(client, tenantId, unique(refs.entries)),
+    readEntries(client, tenantId, tenantSlug, unique(refs.entries)),
   ]);
   return { files, entries };
 }
@@ -152,14 +153,15 @@ async function readFiles(client: SupabaseClient, tenantId: string, ids: readonly
   );
 }
 
-async function readEntries(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Record<string, EntryState>> {
-  const rows = await readRows<{ id: string; title: string | null; archived_at: string | null }>(client, 'entry_list', 'id, title, archived_at', tenantId, ids);
+async function readEntries(client: SupabaseClient, tenantId: string, tenantSlug: string, ids: readonly string[]): Promise<Record<string, EntryState>> {
+  const rows = await readRows<{ id: string; type: string; title: string | null; archived_at: string | null }>(client, 'entry_list', 'id, type, title, archived_at', tenantId, ids);
   const purges = await readPurges(client, tenantId, [...rows.values()]);
   return Object.fromEntries(
     ids.map((id): [string, EntryState] => {
       const row = rows.get(id);
       if (!row) return [id, { state: 'gone' }];
-      return [id, row.archived_at === null ? { state: 'live', title: row.title } : { state: 'trashed', title: row.title, purgeAfter: purges(id) }];
+      const { title } = entryName(tenantSlug, row.type, row.title);
+      return [id, row.archived_at === null ? { state: 'live', title } : { state: 'trashed', title, purgeAfter: purges(id) }];
     }),
   );
 }

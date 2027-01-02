@@ -25,6 +25,7 @@ const PEOPLE: People = {
 const STRUCTURE: StructureNode[] = [
   { type: 'news', label: 'Fréttir' },
   { type: 'work', label: 'Verk' },
+  { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
 ];
 
 const row = (kind: ActivityRowKind, time: string, subject: string, actor: string | null, extra: Partial<ActivityRow> = {}): ActivityRow => {
@@ -57,7 +58,7 @@ const lines = (rows: ActivityRow[], { people = PEOPLE, states = {}, thumbs = {},
     thumbs: new Map(Object.entries(thumbs)),
     files: new Set(files ?? rows.flatMap((r) => r.asset_id ?? [])),
   };
-  return activityLines(facts, { people, tenantSlug: 'acme', structure: STRUCTURE, typeLabel: (type) => (type === 'news' ? 'Fréttir' : type === 'work' ? 'Verk' : undefined), now: new Date('2026-12-18T12:00:00Z') });
+  return activityLines(facts, { people, tenantSlug: 'acme', structure: STRUCTURE, typeLabel: (type) => (type === 'news' ? 'Fréttir' : type === 'work' ? 'Verk' : type === 'contact' ? 'Tengiliðaupplýsingar' : undefined), now: new Date('2026-12-18T12:00:00Z') });
 };
 /** The line as it is read. */
 const read = (line: ActivityLine) => {
@@ -65,6 +66,23 @@ const read = (line: ActivityLine) => {
   return `${[line.lead, line.what, line.tail].filter(Boolean).join(' ')} | ${sub}`;
 };
 const said = (rows: ActivityRow[], options?: Parameters<typeof lines>[1]) => lines(rows, options).map(read);
+
+describe('a single page', () => {
+  const contact = (time: string, title: string | null, actor: string | null = 'me') => row('saved', time, 'c', actor, { entry_type: 'contact', title });
+
+  it.each(['a@b.example', null])('goes by its label, whatever text it holds (%s), and the label is not said twice', (title) => {
+    const [line] = said([contact('10:00', title)]);
+    expect(line).toMatch(/^Þú vistaðir Tengiliðaupplýsingar \| /);
+    expect(line!.match(/Tengiliðaupplýsingar/g)).toHaveLength(1);
+  });
+
+  it('goes by it without a person, and among several', () => {
+    expect(said([contact('10:00', 'a@b.example', null)])[0]).toContain('Tengiliðaupplýsingar');
+    const several = JSON.stringify(lines([contact('10:10', 'a@b.example'), row('saved', '10:00', 'a', 'me')]));
+    expect(several).toContain('Tengiliðaupplýsingar');
+    expect(several).not.toContain('a@b.example');
+  });
+});
 
 describe('who a line names', () => {
   it.each([

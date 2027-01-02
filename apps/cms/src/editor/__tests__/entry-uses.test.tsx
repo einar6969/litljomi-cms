@@ -61,9 +61,9 @@ describe('readEntryUses', () => {
     expect(rows![0]!.href).toBe(`/t/acme/news/${id(3)}`);
   });
 
-  it('names a single page without a title by its own name', async () => {
-    const rows = await read([{ entry_id: id(5), type: 'home', title: null, where: 'draft' }]);
-    expect(rows?.map((r) => [r.title, r.typeLabel])).toEqual([['Forsíða', 'Forsíða']]);
+  it.each([null, 'Velkomin til okkar'])('names a single page by its own name, whatever text it holds (%s)', async (title) => {
+    const rows = await read([{ entry_id: id(5), type: 'home', title, where: 'draft' }]);
+    expect(rows?.map((r) => [r.title, r.typeLabel])).toEqual([['Forsíða', null]]);
     await show(<EntryUses uses={rows} />);
     expect(container.querySelector('li')!.textContent).toBe(`Forsíða${u.draft}`);
   });

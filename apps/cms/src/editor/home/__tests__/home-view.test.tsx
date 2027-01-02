@@ -53,8 +53,8 @@ async function render({ overview: o, together, notes = { ok: true, value: new Ma
       linksSeen={linksSeen}
       tenantName="Acme"
       givenName={null}
-      structure={[]}
-      typeLabel={(type) => ({ news: 'Fréttir', staff: 'Starfsfólk' })[type]}
+      structure={[{ type: 'news', label: 'Fréttir' }, { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true }]}
+      typeLabel={(type) => ({ news: 'Fréttir', staff: 'Starfsfólk', contact: 'Tengiliðaupplýsingar' })[type]}
       newTypes={[]}
       overview={overview(o)}
       missingAlt={missingAlt}
@@ -79,6 +79,22 @@ async function render({ overview: o, together, notes = { ok: true, value: new Ma
 const text = (page: Document) => page.body.textContent ?? '';
 const lines = (page: Document) => [...page.querySelectorAll('.home-line')];
 const link = (page: Document, name: string) => [...page.querySelectorAll('a')].find((a) => a.textContent === name);
+
+describe('a single page', () => {
+  it('goes by its label wherever the page lists it, said once in a row, and never by the first text in it', async () => {
+    const single = (id: string) => ({ ...entry(id), type: 'contact', title: 'a@b.example' });
+    const page = await render({
+      overview: { waiting: { ok: true, value: [single('w')] }, waitingTotal: 1, drafts: { ok: true, value: [{ ...single('d'), status: 'draft' }] } },
+      together: {
+        due: { ok: true, value: [{ ...due('n'), entry: single('e-n') }] },
+        changes: { ok: true, value: [{ ...changed('c'), entry: single('c') }] },
+        agenda: { ok: true, value: [{ item: { entry_id: 's', action: 'unpublish', due_at: '2027-01-05T12:00:00Z' }, entry: single('s') }] as never },
+      },
+    });
+    expect(text(page)).not.toContain('a@b.example');
+    expect(text(page).match(/Tengiliðaupplýsingar/g)).toHaveLength(5);
+  });
+});
 
 describe('„Bíður þín“', () => {
   it('is not there when nothing waits', async () => {

@@ -37,6 +37,7 @@ const TENANT = '00000000-0000-4000-8000-0000000000f1';
 // News at /frettir/<slug>, projects at /verk/<year>/<slug> (by the published sort_at), the front
 // page at /, and a staff list with no page of its own.
 const MODULE = {
+  structure: [{ type: 'news', label: 'Fréttir' }, { type: 'project', label: 'Verk' }, { type: 'home', label: 'Forsíða', singleton: true }],
   site: {
     news: { path: (e: { slug: string | null }) => `/frettir/${e.slug}` },
     project: { path: (e: { slug: string | null; sortAt: string | null }) => `/verk/${e.sortAt?.slice(0, 4)}/${e.slug}` },
@@ -95,13 +96,13 @@ describe('resolveTopPages', () => {
     expect(calls[0]!.or).toEqual(['slug.is.null']);
   });
 
-  it("matches by the address the module writes from the published slug and sort_at, with the revision's title", async () => {
+  it("matches by the address the module writes from the published slug and sort_at, with the revision's title, or a single page's label", async () => {
     const published = [
       row('n1', 'news', 'a', 'Birti titillinn'),
       // The same slug in another year is another project.
       row('p1', 'project', 'b', 'Verkefni 2023', '2023-05-01T00:00:00Z'),
       row('p2', 'project', 'b', 'Verkefni 2024', '2024-05-01T00:00:00Z'),
-      row('h1', 'home', null, 'Forsíða'),
+      row('h1', 'home', null, 'Velkomin til okkar'),
     ];
     const { client } = fakeClient((c) => (c.table === 'revision_list' ? { data: published } : { data: [] }));
     const top = await resolve(client, [
@@ -129,7 +130,7 @@ describe('resolveTopPages', () => {
   it("reads the matched entries' pictures in one read, the first at the type's path", async () => {
     const { client, calls } = fakeClient((c) =>
       c.table === 'revision_list'
-        ? { data: [row('n1', 'news', 'a', 'A'), row('h1', 'home', null, 'Forsíða')] }
+        ? { data: [row('n1', 'news', 'a', 'A'), row('h1', 'home', null, 'Velkomin til okkar')] }
         : { data: [{ entry_id: 'n1', asset_id: 'body', type: 'news', path: 'body' }, { entry_id: 'n1', asset_id: 'cover', type: 'news', path: 'cover' }] },
     );
     const top = await resolve(client, [{ name: '/frettir/a', visitors: 9 }, { name: '/', visitors: 5 }]);
@@ -154,7 +155,7 @@ describe('resolveTopPages', () => {
   });
 
   it('matches nothing for a module that cannot write an entry’s address', async () => {
-    const broken = { site: { news: { path: () => { throw new Error('no slug'); } } } } as unknown as ModuleManifest;
+    const broken = { structure: [], site: { news: { path: () => { throw new Error('no slug'); } } } } as unknown as ModuleManifest;
     const { client } = fakeClient(() => ({ data: [row('n1', 'news', 'a', 'A')] }));
     expect((await resolve(client, [{ name: '/frettir/a', visitors: 1 }], broken))[0]!.entry).toBeNull();
   });
@@ -163,9 +164,9 @@ describe('resolveTopPages', () => {
 // ST-05: „Tölfræði“'s pages by the title of the published entry at each address.
 describe('titlePages', () => {
   const titled = (client: SupabaseClient, pages: { name: string; visitors: number }[], module: ModuleManifest = MODULE) => titlePages(client, { tenantId: TENANT, module }, pages);
-  const published = [row('n1', 'news', 'a', 'Birti titillinn'), row('p2', 'project', 'b', 'Verkefni 2024', '2024-05-01T00:00:00Z'), row('h1', 'home', null, 'Forsíða'), row('n2', 'news', 'c', '  ')];
+  const published = [row('n1', 'news', 'a', 'Birti titillinn'), row('p2', 'project', 'b', 'Verkefni 2024', '2024-05-01T00:00:00Z'), row('h1', 'home', null, 'Velkomin til okkar'), row('n2', 'news', 'c', '  ')];
 
-  it("gives each address its published entry's title, and leaves an address that is no entry's as it is", async () => {
+  it("gives each address its published entry's title, a single page's its label, and leaves an address that is no entry's as it is", async () => {
     const { client } = fakeClient(() => ({ data: published }));
     expect(
       await titled(client, [

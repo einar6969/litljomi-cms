@@ -5,7 +5,7 @@ import { EntryThumb } from '@/editor/EntryThumb';
 import { compactPillLabel, entryPill, formatOverviewTime, type Read, type StatusSummary } from '@/editor/overview';
 import { shownOf, SHOWN, type People } from '@/editor/people';
 import type { ChangedEntry } from '@/editor/server/people';
-import { editingHref } from '@/editor/structure';
+import { editingHref, listedName, singleName } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { LinkPending } from '@/ui/LinkPending';
 import { UnreadLine } from './WaitingLine';
@@ -39,6 +39,7 @@ export function Changes({ changes, thumbs, status, peoplePromise, tenantSlug, st
           const thumb = thumbs.get(entry.id);
           const state = compactPillLabel(entryPill(entry, status).label).toLocaleLowerCase('is');
           const id = `home-changed-${entry.id}`;
+          const label = singleName(structure, entry.type) === undefined ? typeLabel(entry.type) : undefined;
           return (
             <li key={entry.id}>
               {/* The whole row opens the entry, so it is the link; its name is the title alone. */}
@@ -46,11 +47,11 @@ export function Changes({ changes, thumbs, status, peoplePromise, tenantSlug, st
                 {thumb !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={thumb} /> : <span className="row-thumb home-thumb-none" aria-hidden="true" />}
                 <span className="home-work-main">
                   <span className="home-changed-title" id={`${id}-t`}>
-                    {entry.title || t.entries.untitled}
+                    {listedName(structure, entry)}
                     <LinkPending />
                   </span>
                   <span className="home-work-meta" id={`${id}-m`}>
-                    {typeLabel(entry.type) ? `${typeLabel(entry.type)} · ` : ''}
+                    {label ? `${label} · ` : ''}
                     {state} · <time dateTime={item.saved_at}>{formatOverviewTime(item.saved_at, now)}</time>
                   </span>
                 </span>

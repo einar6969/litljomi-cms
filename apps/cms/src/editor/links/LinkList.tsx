@@ -6,7 +6,7 @@ import { Icon } from '@/ui/Icon';
 import { siteLabel } from '../overview';
 import { dayDistance } from '../people';
 import type { LinkState, ListedLink } from '../server/links';
-import { editingHref } from '../structure';
+import { editingHref, listedName } from '../structure';
 
 /** As a person would write it: „is.wikipedia.org/wiki/Ísland“, not its escapes. An address with characters that don't show stays as it is. */
 export function readable(address: string): string {
@@ -54,7 +54,7 @@ export function LinkList({ links, tenantSlug, structure, now }: { links: readonl
                 {item.entries.length === 1 ? t.links.inOne : t.links.inMany}
                 {item.entries.map((entry) => (
                   <Link key={entry.id} href={editingHref(structure, tenantSlug, entry.type, entry)} prefetch={false}>
-                    {entry.title || t.entries.untitled}
+                    {listedName(structure, entry)}
                   </Link>
                 ))}
               </span>
