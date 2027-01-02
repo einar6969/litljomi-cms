@@ -74,7 +74,7 @@ export async function saveDraft(client: SupabaseClient, { entry, data, expectedU
  * define (§5.3); `title` and `sort_at` come from the same type. The caller's version is passed through, so a
  * stale save is `version_conflict`: the database decides it. A field kind the form cannot edit yet is saved
  * unchanged because the form sends it back as it received it. A saved draft also brings the entry's slug in
- * step with its title: nobody sets a slug by hand. `over` is the same save, by the same version rule, through
+ * step with its title, unless an editor chose its address (decision 122.6), which the database then keeps. `over` is the same save, by the same version rule, through
  * `api.save_draft_over`, which keeps the draft it replaces for seven days.
  *
  * The answer to a save that was made also says what the publish validator has against the document that was

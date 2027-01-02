@@ -249,7 +249,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 
 **HOSTED.** Owner: the editor, signed in to the CMS. A publish changes content on the production project.
 
-Sign in through the invitation mail and open `/t/<tenant>`. For a copy of `demo`: open "Events", create an entry with "Ný færsla", fill Title and Start date, wait for "Vistað", and press "Birta". Nobody sets a slug: it follows the title each time the draft is saved, until the first publish locks it. If the type has site pages, a publish that finds no slug is rejected with `slug_required`; that happens when the title holds nothing a slug can be made of. For a real tenant, fill whatever its type requires.
+Sign in through the invitation mail and open `/t/<tenant>`. For a copy of `demo`: open "Events", create an entry with "Ný færsla", fill Title and Start date, wait for "Vistað", and press "Birta". Nobody need set a slug: it follows the title each time the draft is saved, until the first publish locks it. If the type has site pages, a publish that finds no slug is rejected with `slug_required`; that happens when the title holds nothing a slug can be made of. For a real tenant, fill whatever its type requires.
 
 With no site, the editor ends at "Enginn vefur tengdur". That's the right result, and not an error.
 
@@ -1085,7 +1085,7 @@ cd ~/hub-recovery && mount | grep -q " on $PWD (" && export HUB=~/litljomi-cms E
 awk '/^```/ { if (f) close(f); f = ""; s = ($0 != "```"); next } s && match($0, /^(--|#) [a-z-]+\.(sql|sh|jq): /) { split($2, n, ":"); f = n[1]; printf "" > f } { s = 0 } f { print > f }' "$HUB/docs/operations.md" && ls
 ```
 
-**Verify:** `ls` shows 17 `.sql`, 10 `.sh` and 1 `.jq` file (`can.sql`, `capture.sql` and `access.sql` need the migration `20261215120000` in production, and `revoked.sql` has its two values typed in by hand): every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
+**Verify:** `ls` shows 17 `.sql`, 10 `.sh` and 1 `.jq` file (`can.sql`, `capture.sql` and `access.sql` need the migration `20261215120000` in production, `put-back.sql` and `take-back.sql` need `20270106100000`, and `revoked.sql` has its two values typed in by hand): every block below that begins with its own name. **Until the migration `20270106100000` is applied to production, run the whole procedure from the text at `origin/production`:** `git -C "$HUB" fetch origin && git -C "$HUB" show origin/production:docs/operations.md > operations.md`, and give `awk` that file instead of `"$HUB/docs/operations.md"`. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
 
 ```sh
 # run.sh: run.sh <file.sql> fills in a statement's values and runs it. Data goes in as base64, never as SQL.
@@ -1162,7 +1162,7 @@ jq -c '.[] | [.type, .slug, .title]' taken.json
 ```sql
 -- copy-out.sql: on the copy; reads only. The named entries, each with its draft as it was.
 select jsonb_agg(jsonb_build_object('id', e.id, 'tenant_id', e.tenant_id, 'type', e.type, 'slug', e.slug, 'singleton', e.singleton,
-         'schema_version', d.schema_version, 'data', d.data, 'title', d.title, 'sort_at', d.sort_at))::text as taken
+         'slug_chosen', to_jsonb(e) -> 'slug_chosen', 'schema_version', d.schema_version, 'data', d.data, 'title', d.title, 'sort_at', d.sort_at))::text as taken
 from cms.entries e join cms.drafts d on d.tenant_id = e.tenant_id and d.entry_id = e.id
 where e.id in (select x::uuid from jsonb_array_elements_text(convert_from(decode('<json:entries>', 'base64'), 'UTF8')::jsonb) x);
 ```
@@ -1181,11 +1181,11 @@ declare
   n bigint;
 begin
   create temp table t on commit drop as
-    select * from jsonb_to_recordset(l) x (id uuid, tenant_id uuid, type text, slug text, singleton boolean, schema_version int, data jsonb, title text, sort_at timestamptz);
+    select * from jsonb_to_recordset(l) x (id uuid, tenant_id uuid, type text, slug text, slug_chosen boolean, singleton boolean, schema_version int, data jsonb, title text, sort_at timestamptz);
   select count(*) into n from t join cms.entries e on e.id = t.id where (e.tenant_id, e.type) is distinct from (t.tenant_id, t.type) or e.archived_at is not null;
   if n <> 0 then raise exception 'REFUSED: % of them are in the trash (restore them there first) or are another entry', n; end if;
-  insert into cms.entries (id, tenant_id, type, slug, created_by, singleton)
-  select t.id, t.tenant_id, t.type, t.slug, v_operator, t.singleton from t where not exists (select 1 from cms.entries e where e.id = t.id);
+  insert into cms.entries (id, tenant_id, type, slug, slug_chosen, created_by, singleton)
+  select t.id, t.tenant_id, t.type, t.slug, coalesce(t.slug_chosen, false), v_operator, t.singleton from t where not exists (select 1 from cms.entries e where e.id = t.id);
   update cms.drafts d set data = t.data, schema_version = t.schema_version, title = t.title, sort_at = t.sort_at, updated_by = v_operator
   from t where d.entry_id = t.id;
   insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, sort_at, updated_by)
@@ -1545,14 +1545,18 @@ begin
   -- The entries: trash, order and slugs as they were, then the ones created since.
   create temp table was on commit drop as
     select x.* from jsonb_populate_recordset(null::cms.entries, l -> 'entries') x;
+  -- An address stands still while a publication waits, and the backup may hold one that waited.
+  alter table cms.entries disable trigger entries_check_address;
   update cms.entries e set archived_at = w.archived_at, order_key = w.order_key,
     slug = case when e.first_published_at is null then w.slug else e.slug end,
+    slug_chosen = case when e.first_published_at is null then coalesce(w.slug_chosen, false) else e.slug_chosen end,
     first_published_at = coalesce(e.first_published_at, w.first_published_at), last_published_at = w.last_published_at
   from was w where e.tenant_id = w.tenant_id and e.id = w.id;
+  alter table cms.entries enable trigger entries_check_address;
   create temp table published on commit drop as
     select x.* from jsonb_populate_recordset(null::cms.revisions, l -> 'revisions') x;
-  insert into cms.entries (id, tenant_id, type, slug, first_published_at, last_published_at, created_at, created_by, archived_at, singleton, order_key)
-  select w.id, w.tenant_id, w.type, w.slug, w.first_published_at, w.last_published_at, w.created_at, w.created_by, w.archived_at, w.singleton, w.order_key
+  insert into cms.entries (id, tenant_id, type, slug, slug_chosen, first_published_at, last_published_at, created_at, created_by, archived_at, singleton, order_key)
+  select w.id, w.tenant_id, w.type, w.slug, coalesce(w.slug_chosen, false), w.first_published_at, w.last_published_at, w.created_at, w.created_by, w.archived_at, w.singleton, w.order_key
   from was w where w.first_published_at is not null and not exists (select 1 from cms.entries e where e.id = w.id);
 
   -- What is published: exactly what was. An entry the ledger doesn't have as published is not.
@@ -2179,7 +2183,7 @@ A client site in its own repository (DLD's, LABAK's, TORT's) isn't affected: it 
 
 **HOSTED.** A rollback, and the promotion that ends it, need Einar's authorization, as every change of what production serves (`CLAUDE.md`). The session puts the target, the checks below and its recommendation to him in one message, then runs it on his word. The commands are Vercel's documented ones (read 2026-12-16). They haven't been run on the Hub yet.
 
-**What it is.** Vercel's Instant Rollback points the project's address at an earlier production deployment, within seconds and without a build. **The database stays as it is, and the `production` branch doesn't move:** it is never forced back. After a rollback to code from before migration `20261230111000_replaced_drafts`, nothing deletes expired replaced drafts: they are hidden at seven days, but stay stored until the newer code's sweep runs again. After one to code from before migration `20270102100000_timed_withdrawal`, **no time set for an entry to leave the site fires** until the newer code is back, and then the late ones do: list what waits before the rollback (section 12, "Withdrawal at a chosen time"). After one to code from before migration `20270101100000_people`, the same goes for who had an entry open and what an editor had just asked of it at that moment (`entry_presence`, `presence_windows`): nothing shows them, and nothing deletes them until the newer code is back. When the fault can be corrected about as fast, or the target fails a check below, correct it forward with an ordinary release instead.
+**What it is.** Vercel's Instant Rollback points the project's address at an earlier production deployment, within seconds and without a build. **The database stays as it is, and the `production` branch doesn't move:** it is never forced back. After a rollback to code from before migration `20261230111000_replaced_drafts`, nothing deletes expired replaced drafts: they are hidden at seven days, but stay stored until the newer code's sweep runs again. After one to code from before migration `20270106100000_chosen_address`, an address an editor chose stays as it is and there is no control for it: no save moves it, and each save whose title no longer fits it writes `auto slug failed: P0001` to the log, which is harmless. Nobody is told, and „Birta“ publishes at the chosen address; the control is back with the newer code. After one to code from before migration `20270102100000_timed_withdrawal`, **no time set for an entry to leave the site fires** until the newer code is back, and then the late ones do: list what waits before the rollback (section 12, "Withdrawal at a chosen time"). After one to code from before migration `20270101100000_people`, the same goes for who had an entry open and what an editor had just asked of it at that moment (`entry_presence`, `presence_windows`): nothing shows them, and nothing deletes them until the newer code is back. When the fault can be corrected about as fast, or the target fails a check below, correct it forward with an ordinary release instead.
 
 **1. Choose the target.** Each line is an address, its commit and when it was made, newest first. The faulty one is normally the first, and the target the one after it:
 

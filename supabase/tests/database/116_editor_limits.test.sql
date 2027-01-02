@@ -78,8 +78,8 @@ select tests.act_as(tests.persona('editor_labak'));
 select is(api.entry_detail_by_id(tests.entry('ce01')),
   jsonb_build_object('id', tests.entry('ce01'), 'tenant_id', tests.tenant('labak'), 'type', 'news', 'slug', 'frett',
     'data', '{"title": "Drög"}'::jsonb, 'schema_version', 3, 'draft_version', 1, 'published_draft_version', 1,
-    'first_published_at', to_jsonb('2026-11-01 10:00+00'::timestamptz), 'status', 'published', 'singleton', false),
-  'entry_detail_by_id: an editor reads their entry, with the view''s columns, the data and whether it is a singleton');
+    'first_published_at', to_jsonb('2026-11-01 10:00+00'::timestamptz), 'status', 'published', 'singleton', false, 'slug_chosen', false),
+  'entry_detail_by_id: an editor reads their entry, with the view''s columns, the data, whether it is a singleton and whether its address was chosen (159)');
 select is(api.revision_detail_by_id(tests.revision('de01')) ->> 'entry_id', tests.entry('ce01')::text,
   'revision_detail_by_id: an editor reads their revision');
 select is(api.revision_detail_by_id(tests.revision('de01')) - 'committed_at',

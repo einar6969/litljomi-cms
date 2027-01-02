@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { copyEntryAction, createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
 import { previewPagesAction } from '@/app/(editor)/t/[tenant]/preview-actions';
-import { entrySiteLinkAction, schedulePublishAction } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { entrySiteLinkAction, requestPublishAction, schedulePublishAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
 import { signOut } from '@/app/login/actions';
@@ -72,10 +72,12 @@ import { useTogether, type TogetherRead } from './together/use-together';
 import { SharedCard } from './share/SharePreview';
 import { useSharedPreview } from './share/use-shared-preview';
 import type { Shared } from '../shared-preview';
+import type { Address } from '../address';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { Locked } from './locked';
 import { LockedNotice, PublishLaterQuestion } from './PublishLater';
 import { ScheduleSaid, UnpublishQuestion } from './Unpublish';
+import { useAddress, type AddressShown } from './use-address';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
@@ -136,6 +138,8 @@ type Props = {
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
   siteUrl?: string | null;
+  /** The address it will have, where an editor may choose it until the first publication, or give up the one that was chosen (decision 122.6): null for an entry not made yet. Absent: it can't be chosen. */
+  address?: Address | null;
   /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
   siteHome?: string | null;
   /** The site's pages the entry's preview shows it on, after the one „Forskoða“ opens (`pagesBeside`). */
@@ -230,6 +234,7 @@ export function EntryForm({
   review,
   sections: givenSections,
   siteUrl = null,
+  address,
   siteHome = null,
   previewPages,
   placedBy,
@@ -262,7 +267,16 @@ export function EntryForm({
   // title says from then on (`browserTitle`), what places it among the others (`placedBy`), and how many
   // times that has happened. Null until then: the page's own title is right.
   const [saved, setSaved] = useState<{ title: string; place: unknown; count: number } | null>(null);
-  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), place: placedBy === undefined ? null : values[placedBy], count: (last?.count ?? 0) + 1 })), [titleKey, placedBy]);
+  // Its title by itself, before React has drawn it: a publish that saved it goes on at once (`useAddress`).
+  const titleSaved = useRef<string | null>(null);
+  const lastTitle = useCallback(() => titleSaved.current, []);
+  const nameSaved = useCallback(
+    (values: Record<string, unknown>) => {
+      titleSaved.current = entryName(values[titleKey]);
+      setSaved((last) => ({ title: entryName(values[titleKey]), place: placedBy === undefined ? null : values[placedBy], count: (last?.count ?? 0) + 1 }));
+    },
+    [titleKey, placedBy],
+  );
   // WR-05: what the last save said the draft still lacks. It is of the saved draft, a beat behind what
   // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
   const savedGaps = useSavedGaps(fresh ? 0 : initialVersion, initialGaps, initialData);
@@ -457,6 +471,17 @@ export function EntryForm({
   // Without sections from the page: one part with every field but the title in the heading.
   const sections: FormSection[] = givenSections ?? [{ label: null, keys: fields.map((f) => f.key).filter((k) => k !== titleField?.key) }];
 
+  // Until the first publication, where the address can be chosen (decision 122.6): a publication carries the one this page showed, and the
+  // server requests nothing if it is another (`useAddress`, below, which needs the publication itself). Anywhere else the calls are as
+  // they have always been.
+  const canChoose = address !== undefined && !inline;
+  const addressShown = useRef<AddressShown | null>(null);
+  const { prepareToPublish } = autosave;
+  const prepareShowing = useCallback(() => {
+    addressShown.current?.press();
+    return prepareToPublish();
+  }, [prepareToPublish]);
+  const [publishShowing] = useState(() => (id: string, version: number, confirmed?: number) => addressShown.current!.ask(id, confirmed === undefined, (shown) => requestPublishAction(id, version, confirmed, shown)));
   // The request carries the version the autosave acknowledged once it has saved what the editor saw
   // when they pressed Publish (review focus 3; 2026-12-11). One instance: the bar, the history panel
   // and the pinned bar all read it.
@@ -464,7 +489,8 @@ export function EntryForm({
     entryId,
     tenantId: tenant.id,
     version: autosave.version,
-    prepare: autosave.prepareToPublish,
+    prepare: canChoose ? prepareShowing : prepareToPublish,
+    publish: canChoose ? publishShowing : undefined,
     disabled: blocked,
     initiallyPublished: published,
     publishedVersion,
@@ -478,7 +504,12 @@ export function EntryForm({
   });
   const waits = initialSchedules === 'unread' ? undefined : initialSchedules;
   // What is on the screen is saved first, and the time is set for that very version.
-  const publishLater = async (id: string, at: string, confirmed?: number) => (setBothSaid(false), (await settle().catch(() => false)) ? schedulePublishAction(id, savedVersion(), at, confirmed) : { error: 'error' as const });
+  const publishLater = async (id: string, at: string, confirmed?: number) => {
+    setBothSaid(false);
+    addressShown.current?.press();
+    if (!(await settle().catch(() => false))) return { error: 'error' as const };
+    return canChoose ? addressShown.current!.ask(id, confirmed === undefined, (shown) => schedulePublishAction(id, savedVersion(), at, confirmed, shown)) : schedulePublishAction(id, savedVersion(), at, confirmed);
+  };
   const [bothSaid, setBothSaid] = useState(false);
   const publishAhead = useSchedule({ action: 'publish', entryId, tenantId: tenant.id, offered: tenant.publishLater === true && !inline, initial: waits && waits.publish, publication, schedule: publishLater });
   const withdrawing = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: waits && waits.unpublish, publication, follows: !!publishAhead.waiting || publishAhead.fired });
@@ -634,7 +665,7 @@ export function EntryForm({
     );
   };
 
-  // The entry's address on the site, as the page read it with its slug. A slug follows the title until
+  // The entry's address on the site, as the page read it with its slug. A slug follows the title, or is chosen, until
   // the first publish locks it (decision 81), so once this page sees its first publish committed the
   // address is read again, and then stays.
   const [siteAddress, setSiteAddress] = useState(siteUrl);
@@ -664,6 +695,19 @@ export function EntryForm({
       live = false;
     };
   }, [publication.published, entryId, readSiteLink, addressRetry]);
+
+  // Until the first publication, what the address will be (decision 122.6). One published before and taken off the site was never offered it.
+  const { addressing, shown: shownNow } = useAddress({
+    entryId,
+    offered: canChoose,
+    initial: address,
+    published: publication.published,
+    publishing: publication.publishing,
+    savedTitle: saved?.title ?? null,
+    titleNow: lastTitle,
+    settle,
+  });
+  addressShown.current = shownNow;
 
   // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
   // differs from what is published once an edit is typed, not only once it is saved.
@@ -859,6 +903,8 @@ export function EntryForm({
           copy={copyable ? { run: () => void copyEntry(), state: copying } : null}
           siteUrl={siteAddress}
           addressSure={addressSure}
+          addressing={addressing}
+          titleField={data[titleKey]}
           siteLink={siteAddress ?? siteHome}
           column={frame === 'entry'}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
@@ -898,6 +944,7 @@ export function EntryForm({
         <NotesSaid notes={together.notes} />
         <ScheduleSaid said={appearing.said || withdrawing.said} />
         <span className="sr-only" aria-live="polite">{sharing.said}</span>
+        <span className="sr-only" aria-live="polite" data-testid="address-said">{addressing?.said}</span>
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />

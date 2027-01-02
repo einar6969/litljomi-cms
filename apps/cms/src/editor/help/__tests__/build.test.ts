@@ -89,8 +89,8 @@ describe('which tasks a tenant is shown', () => {
 
 describe('which lines of a task are said', () => {
   it('knows the facts of a module', () => {
-    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false });
-    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false });
+    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false, choosesAddress: false });
+    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false, choosesAddress: false });
     // Decision 122.8: a module that names the events „Tölfræði“ counts is told of those, not of the three contact actions.
     expect(helpFacts({ ...news, analytics: { umamiWebsiteId: '4ab8d9d1-4991-455d-bfa2-41afcc5a6219', events: [{ event: 'quote-started', label: 'Tilboðsferli hafið' }] } }, OFF)).toMatchObject({ contactActions: false, namedActions: true });
     expect(helpFacts(page, ON)).toMatchObject({ lists: false, workspace: false, singletons: true });
@@ -99,6 +99,22 @@ describe('which lines of a task are said', () => {
   it('uses every fact it knows, and knows every fact the text uses', () => {
     const used = new Set(Object.values(helpText.tasks).flatMap((t) => t.lines.flatMap((line) => (typeof line === 'string' ? [] : [line.when]))));
     expect([...used].sort()).toEqual((Object.keys(helpFacts(page, ON)) as HelpWhen[]).sort());
+  });
+
+  it('tells of choosing an address only where the module allows it for one of its lists, and every other tenant’s page is as it was', () => {
+    const site = { article: { path: () => '/a', checks: () => [] } };
+    const allows = task(buildHelp({ ...news, site: { article: { ...site.article, chooseAddress: true } } }, ON), 'publishing').lines;
+    const not = task(buildHelp({ ...news, site }, ON), 'publishing').lines;
+    const line = allows.find((l) => l.includes(`„${is.address.change}“`))!;
+    expect(allows.filter((l) => l !== line)).toEqual(not);
+    const everySwitch = { autoReleases: true, schedules: true, publishLater: true, linkCheck: true, sharesPreview: true, asksForPhotos: true };
+    for (const m of modules) {
+      const shown = words(buildHelp(m, everySwitch)).filter((l) => l === line);
+      // `choosesAddress` is the one thing of this change a page goes by; a module without it has no word of it.
+      expect(shown, m.tenant).toHaveLength(Object.values(m.site).some((s) => s.chooseAddress) ? 1 : 0);
+      if (shown.length === 0) expect(JSON.stringify(buildHelp(m, everySwitch)), m.tenant).not.toMatch(/slóð færslu/i);
+    }
+    expect(modules.some((m) => Object.values(m.site).some((s) => s.chooseAddress))).toBe(true);
   });
 
   it('has the photo requests as a task of their own only where photos can be asked for', () => {

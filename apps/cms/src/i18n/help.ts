@@ -28,8 +28,10 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * switch `scheduled_withdrawal`), `publishLater`: or to be published at (`scheduled_publishing`). `linkCheck`: links in what is published are checked (the switch `link_check`). `sharesPreview`: an entry's preview can be shared (`shared_preview`, and a site that previews).
  * `asksForPhotos`: photos can be asked for by a link (`photo_request`). `contactActions`: „Tölfræði“ counts the
  * three contact actions; `namedActions`: it counts the events the tenant's module names instead (decision 122.8).
+ * `choosesAddress`: an entry of one of the lists can be given an address before its first publication (the module's `chooseAddress`).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos' | 'contactActions' | 'namedActions';
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos' | 'contactActions' | 'namedActions'
+  | 'choosesAddress';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
 export type HelpTask = { readonly title: string; readonly lines: readonly HelpLine[] };
@@ -86,6 +88,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Hvort breytingin er komin á vefinn sést á línunni „{publish.controls.site}“.',
       // Phase V, Release 3 (decision 118).
       { when: 'publishLater', text: 'Ef færslan á að birtast síðar velurðu „{entries.bar.more}“, „{publish.schedule.publish.menu}“ og síðan dag og tíma. Hún birtist þá sjálfkrafa, eins og hún var þegar þú valdir tímann. Þangað til er hún læst. Þú eða annar ritstjóri getur hætt við með „{publish.schedule.publish.cancel}“ og þá er aftur hægt að breyta henni.' },
+      // Decision 122.6 (DRAFT, for Einar's approval).
+      { when: 'choosesAddress', text: 'Slóð færslu verður til úr titlinum. Þar sem „{address.change}“ stendur á línunni „{publish.controls.site}“ geturðu valið aðra slóð, en aðeins áður en færslan er birt í fyrsta sinn.' },
       // ST-03 (DRAFT, for Einar's approval).
       { when: 'linkCheck', text: '{links.lede} Ef tengill virkar ekki stendur það undir „{home.waiting}“ á síðunni „{tenant.home}“. Þar sérðu líka í hvaða færslum hann er.' },
     ],
