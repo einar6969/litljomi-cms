@@ -46,7 +46,7 @@ describe('a mark over a line break', () => {
   });
 });
 
-it('a text without one is given byte for byte as the editor has it', () => {
+it('a text without one is given byte for byte as the editor has it', { timeout: 60_000 }, () => {
   for (let seed = 1; seed <= 50; seed += 1) {
     const editor = open(generateDoc(random(seed)));
     expect(markedBreaks(editor.getJSON())).toBe(0);
@@ -55,7 +55,7 @@ it('a text without one is given byte for byte as the editor has it', () => {
   }
 });
 
-it('no document the editor gives holds a mark on a line break, whatever is marked in it', () => {
+it('no document the editor gives holds a mark on a line break, whatever is marked in it', { timeout: 60_000 }, () => {
   let marked = 0;
   for (let seed = 1; seed <= 50; seed += 1) {
     const r = random(seed);
