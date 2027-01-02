@@ -136,7 +136,8 @@ describe('RichTextField with the images option', () => {
     await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Brauð'), para('b')] }} onChange={vi.fn()} />);
     await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
     const at = () => [editorOf().state.selection.from, editorOf().state.selection.to];
-    const jumpToStart = () => setTimeout(() => editorOf().view.dispatch(editorOf().state.tr.setSelection(TextSelection.create(editorOf().state.doc, 1))), 5);
+    // Right after the focus, before the first frame: with a timer, a busy machine made the jump later than the moment it is watched for.
+    const jumpToStart = () => queueMicrotask(() => editorOf().view.dispatch(editorOf().state.tr.setSelection(TextSelection.create(editorOf().state.doc, 1))));
     const frames = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 200))));
 
     await act(async () => void editorOf().commands.setNodeSelection(3));
