@@ -68,6 +68,8 @@ export {
   type BrandMark,
   type LiveCheck,
   type OrderedPage,
+  ANALYTICS_EVENTS_MAX,
+  type AnalyticsEvent,
   type ModuleAnalytics,
   type ModuleManifest,
   type ReleaseView,

@@ -89,8 +89,10 @@ describe('which tasks a tenant is shown', () => {
 
 describe('which lines of a task are said', () => {
   it('knows the facts of a module', () => {
-    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false });
-    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false });
+    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false });
+    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false });
+    // Decision 122.8: a module that names the events „Tölfræði“ counts is told of those, not of the three contact actions.
+    expect(helpFacts({ ...news, analytics: { umamiWebsiteId: '4ab8d9d1-4991-455d-bfa2-41afcc5a6219', events: [{ event: 'quote-started', label: 'Tilboðsferli hafið' }] } }, OFF)).toMatchObject({ contactActions: false, namedActions: true });
     expect(helpFacts(page, ON)).toMatchObject({ lists: false, workspace: false, singletons: true });
   });
 

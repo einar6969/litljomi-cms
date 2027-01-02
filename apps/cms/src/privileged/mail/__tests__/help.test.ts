@@ -308,7 +308,7 @@ describe('the pieces', () => {
   it('a sender without a name is named by the address alone', () => {
     const mail = helpRequestMail('x', { tenantName: 'Acme', tenantSlug: 'acme', page: null, entry: null, browser: null, window: null, at: new Date(NOW) }, { email: 'a@example.is', name: null });
     expect(mail.text.startsWith('a@example.is sendi þessa beiðni úr vefstjórn Acme:\n\nx\n')).toBe(true);
-    expect(mail.to).toBe('litljomi');
+    expect(mail.to).toBe('operator');
   });
 
   it('the receipt says that the request arrived, quotes nothing of it, links nowhere and carries no address', () => {
