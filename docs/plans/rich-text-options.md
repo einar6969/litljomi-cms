@@ -24,9 +24,10 @@ A site carries the renderer as files and updates when it chooses. The renderer 0
 ```
 
 - **Code** stands alone or with a link, in either order, and never with bold or italic.
-- **A table** is rectangular: 1 to 100 rows, each of the same 1 to 12 cells (`RICH_TEXT_TABLE_MAX_ROWS`, `RICH_TEXT_TABLE_MAX_COLUMNS`). Its three attributes are all there, always. `caption` is one line of at most 300 characters (`RICH_TEXT_TABLE_MAX_CAPTION`), empty in a draft if need be. The headings are the table's, never a cell's. A cell holds text nodes alone, with no line break in them; an empty one has no `content`, or an empty list. A cell has no attributes.
+- **A table** is rectangular: 1 to 100 rows, each of the same 1 to 12 cells (`RICH_TEXT_TABLE_MAX_ROWS`, `RICH_TEXT_TABLE_MAX_COLUMNS`). Its three attributes are all there, always. `caption` is one line of at most 300 characters (`RICH_TEXT_TABLE_MAX_CAPTION`), empty in a draft if need be. The headings are the table's, never a cell's. A cell holds text nodes alone, with no line break in them (U+2028 and U+2029 included); an empty one has no `content`, or an empty list. A cell has no attributes.
 - **A component** has a `name` (`[a-z][a-z0-9-]*`, at most 64) and, where its declaration has choices, a `choice` (`[a-z0-9][a-z0-9-]*`, at most 64), which is otherwise absent, not null or empty. Nothing else.
 - A table and a component stand directly in the document, never in a list, a quote or a cell.
+- **A node is read by its `type`** (`nodeOf` in `doc-schema.ts`), and not by trying each kind in turn, which read a large table once for every older kind. What is accepted, given back and refused, with its codes and places, is as it was.
 
 ## The options
 
@@ -43,6 +44,8 @@ Only while on: `code: true`, `tables: true`, and `components`, each name with it
 - **(c)** Every table that the format accepts or the editor can produce is rectangular and within its bounds.
 - **(d)** A component never carries content.
 - **(e)** The editor never drops silently what was typed or pasted: it keeps it, or says what it left out.
+
+(e) is tested by `paste-keeps-words.test.tsx` in `apps/cms`: random pastes, drops and moves, from outside and from another text, into a caret, a selection, a cell and selected cells, with each set of options. Every word that went in or stood outside the selection is there once afterwards, or a notice stands. **A field without tables leaves a table's caption out,** and says so for a paste but not for a drop: so it has been since before this, for every field, and the test doesn't ask it of them.
 
 (a) to (d) are tested over documents made at random: `options-format.test.ts` and `tiptap-options.test.ts` in `packages/rich-text`, `rich-text-options.test.ts` in `packages/schema`. The second works on them in a real editor: typing, deleting, pasting, rows and columns.
 
@@ -73,8 +76,11 @@ A text's `target` length counts plain text fields alone, never a rich text, and 
 - **ProseMirror's table editing** (`@tiptap/pm/tables`, already installed) over nodes of our own, not Tiptap's table extension: its cells hold any blocks and its headings are cells of another kind. The editing keeps `colspan`, `rowspan` and `colwidth` on a cell, always the same here; `richTextJSON` takes them off before anything is saved, and the format refuses them.
 - **Merged cells are split** when pasted: the first keeps the words and the others are empty, so nothing is lost. One cell alone from a spreadsheet comes in as words.
 - **A table over the bounds is left out whole,** with a sentence; the words around it come in.
-- **Cells pasted into a table** go into the cells from the caret on, and the table grows for them, as in a spreadsheet. Anything else pasted into a cell becomes one line.
+- **Cells pasted into a table** go into the cells from the caret, or from the selection's top left, on, and the table grows for them, as in a spreadsheet. Words that stood in cells that weren't selected are said to have given way. One cell at a caret is its words.
+- **Anything else pasted into a cell** becomes one line, but for what a line can't hold (an image, a component, a table among other blocks or with a caption), which goes in whole after the table.
 - **A table pasted with the caret in a list or a quote** goes after it.
+- **A drop goes by the paste's rules,** at the place it is dropped on. A move that would divide a table (a selection that begins in a table and ends outside it) does nothing. A whole table that is moved leaves nothing behind.
+- **Several lines of code** pasted from a block of code (`<pre>`) are lines of inline code with line breaks between them, since there is no block of code.
 - **Enter in a cell** goes down a row, and from the last row out of the table. Tab in the last cell makes a new row.
 - **A component copied in the editor** carries a key made anew with each page, so HTML from elsewhere never makes one. One copied in another window is left out, with a sentence.
 - **A stored text with something its field has no option for** isn't opened by the editor, which would drop it: it is shown as unreadable and kept, as any text the editor can't load.
