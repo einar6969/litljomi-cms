@@ -129,6 +129,19 @@ describe('an SVG at the door', () => {
   });
 });
 
+describe('an original’s address', () => {
+  it('says that the file is to be saved by what Storage serves, whatever its name; a picture’s opens as before', async () => {
+    const { previewUrl } = await import('@/editor/upload');
+    const served = async (file: { path: string }) => {
+      const answer = await fetch((await previewUrl(inApi(demo), file.path))!);
+      await answer.arrayBuffer();
+      return [answer.headers.get('content-type'), answer.headers.get('content-disposition')?.startsWith('attachment') ?? false];
+    };
+    expect(await served(await stored(demo, TENANT.demo, HOSTILE, 'mynd.png', 'image/svg+xml'))).toEqual(['image/svg+xml', true]);
+    expect(await served(await stored(demo, TENANT.demo, 'JPEG', 'mynd.jpg', 'image/jpeg'))).toEqual(['image/jpeg', false]);
+  });
+});
+
 describe('an SVG on the site', () => {
   it('is published as a copy written anew, in the shape every image has', async () => {
     const file = await stored(demo, TENANT.demo, GOOD);

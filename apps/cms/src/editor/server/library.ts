@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { isSvgMime, isSvgPath, MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl } from '../upload';
+import { isSvgMime, MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl, toBeSaved } from '../upload';
 import { entryName } from '../entry-name';
 import { entryHref } from '../entry-url';
 import type { AssetFile, AssetUse } from '../media/AssetDetail';
@@ -181,12 +181,12 @@ export async function signPaths(client: SupabaseClient, paths: readonly string[]
   const urls = new Map<string, string>();
   if (paths.length === 0) return urls;
   const bucket = client.storage.from(MEDIA_PRIVATE_BUCKET);
-  // An SVG's address says that it is to be saved, as `previewUrl`'s does: an `<img>` shows it, and nothing opens it.
-  const drawings = paths.filter(isSvgPath);
-  const others = paths.filter((path) => !isSvgPath(path));
+  // As `previewUrl` does: what a browser could run is to be saved, and an `<img>` shows it all the same.
+  const saved = await toBeSaved(bucket, paths);
+  const others = paths.filter((path) => !saved.has(path));
   const answers = await Promise.all([
     ...(others.length > 0 ? [bucket.createSignedUrls(others, PREVIEW_SECONDS)] : []),
-    ...(drawings.length > 0 ? [bucket.createSignedUrls(drawings, PREVIEW_SECONDS, { download: true })] : []),
+    ...(saved.size > 0 ? [bucket.createSignedUrls([...saved], PREVIEW_SECONDS, { download: true })] : []),
   ]);
   // A thumbnail that cannot be signed is asked for again from the browser, which signs or remakes it.
   for (const { data, error } of answers) {

@@ -46,6 +46,7 @@ const fake = {
   storage: {
     from: (bucket: string) => ({
       download: async (...args: unknown[]) => (state.storage.push({ bucket, method: 'download', args }), state.object),
+      info: async () => ({ data: { contentType: 'image/jpeg' }, error: null }),
       createSignedUrl: async (...args: unknown[]) => (
         state.storage.push({ bucket, method: 'createSignedUrl', args }), typeof state.signed === 'function' ? state.signed(args[0] as string) : state.signed
       ),

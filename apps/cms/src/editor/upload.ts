@@ -51,7 +51,7 @@ export const isSvgUrl = (url: string): boolean => isSvgPath(url.split('?')[0]!);
 /** Why the reader refused an SVG, as an action's code. */
 export type SvgRefusal = `svg-${SvgReason}`;
 export const svgRefusal = (reason: SvgReason): SvgRefusal => `svg-${reason}`;
-const SVG_REFUSALS: Record<SvgRefusal, true> = { 'svg-size': true, 'svg-limits': true, 'svg-style': true, 'svg-text': true, 'svg-picture': true, 'svg-viewbox': true, 'svg-malformed': true, 'svg-content': true };
+const SVG_REFUSALS: Record<SvgRefusal, true> = { 'svg-program': true, 'svg-size': true, 'svg-limits': true, 'svg-style': true, 'svg-text': true, 'svg-picture': true, 'svg-viewbox': true, 'svg-malformed': true, 'svg-content': true };
 export const isSvgRefusal = (code: string): code is SvgRefusal => Object.hasOwn(SVG_REFUSALS, code);
 
 /** What a file chooser may offer: images, and PDFs (`documents`) and SVGs (`svg`) where they are taken. */
@@ -176,12 +176,34 @@ export async function uploadWithProgress(
   });
 }
 
+type PrivateBucket = ReturnType<SupabaseClient['storage']['from']>;
+/** The types a browser may be sent to: it runs nothing in them. */
+const OPENED: ReadonlySet<unknown> = new Set([...Object.keys(IMAGE_EXTENSIONS), PDF_MIME]);
+const ASKED_AT_A_TIME = 20;
+
 /**
- * A short-lived signed URL of an object in `media-private` (§5.6), a thumbnail or an original, or null. An
- * SVG's says that the file is to be saved, so a browser that is sent to it opens nothing; an `<img>` shows it all the same.
+ * Which of these objects' addresses are to say that the file is to be saved, not opened (§5.6; decision 122.7): an
+ * SVG by its name, and any other original that Storage would not serve as one of the kinds a browser runs nothing in,
+ * whatever its name and its row say, since Storage serves what the upload called itself. One that can't be asked about
+ * is saved too. A thumbnail isn't asked about: nothing sends a browser to one. An `<img>` shows a file all the same.
  */
+export async function toBeSaved(bucket: PrivateBucket, paths: readonly string[]): Promise<Set<string>> {
+  const saved = new Set(paths.filter(isSvgPath));
+  const asked = paths.filter((path) => !saved.has(path) && !path.endsWith('/thumb/480.webp'));
+  for (let i = 0; i < asked.length; i += ASKED_AT_A_TIME) {
+    await Promise.all(
+      asked.slice(i, i + ASKED_AT_A_TIME).map(async (path) => {
+        const type = await bucket.info(path).then(({ data }) => data?.contentType, () => undefined);
+        if (!OPENED.has(type)) saved.add(path);
+      }),
+    );
+  }
+  return saved;
+}
+
+/** A short-lived signed URL of an object in `media-private` (§5.6), a thumbnail or an original, or null; `toBeSaved` decides what it says. */
 export async function previewUrl(client: SupabaseClient, path: string): Promise<string | null> {
   const bucket = client.storage.from(MEDIA_PRIVATE_BUCKET);
-  const { data, error } = await (isSvgPath(path) ? bucket.createSignedUrl(path, PREVIEW_SECONDS, { download: true }) : bucket.createSignedUrl(path, PREVIEW_SECONDS));
+  const { data, error } = await ((await toBeSaved(bucket, [path])).has(path) ? bucket.createSignedUrl(path, PREVIEW_SECONDS, { download: true }) : bucket.createSignedUrl(path, PREVIEW_SECONDS));
   return error || !data ? null : data.signedUrl;
 }

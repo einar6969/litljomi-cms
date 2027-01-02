@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@/lib/supabase/types';
 import type { ReleaseStorage } from '../worker/build-release';
 import { localStackOrigin, type ContextAsset } from '../worker/projection-context';
 import { callRpc } from '../worker/rpc';
-import { isSvgPath } from '@/editor/upload';
+import { toBeSaved } from '@/editor/upload';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
 import { entryHref } from '@/editor/entry-url';
 import { withPreviewed } from '@/lib/preview-pages';
@@ -217,10 +217,12 @@ const signWith =
   (db: SupabaseClient) =>
   async (paths: string[], expiresIn: number): Promise<Map<string, string>> => {
     const out = new Map<string, string>();
-    // An SVG's address says that it is to be saved (decision 122.7): the site's `<img>` shows it, and nobody who has the address opens it.
-    for (const [some, options] of [[paths.filter((path) => !isSvgPath(path)), undefined], [paths.filter(isSvgPath), { download: true }]] as const) {
+    const bucket = db.storage.from(MEDIA_PRIVATE);
+    // What a browser could run is to be saved (decision 122.7): the site's `<img>` shows it, and the address opens nothing.
+    const saved = await toBeSaved(bucket, paths);
+    for (const [some, options] of [[paths.filter((path) => !saved.has(path)), undefined], [[...saved], { download: true }]] as const) {
       if (some.length === 0) continue;
-      const { data, error } = await db.storage.from(MEDIA_PRIVATE).createSignedUrls(some, expiresIn, options);
+      const { data, error } = await bucket.createSignedUrls([...some], expiresIn, options);
       if (error) throw error;
       for (const s of data ?? []) if (!s.error && s.path && s.signedUrl) out.set(s.path, s.signedUrl);
     }
