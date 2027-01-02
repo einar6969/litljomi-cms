@@ -21,8 +21,8 @@ One session owns the whole initiative, the work in the site's repository include
 |---|---|---|
 | 0 | Decision 122 recorded; core's literal `litljomi` renamed to `operator` (122.9) | Merged: #313, #314 |
 | 0 | Three probes in the site: the 404 rule against publishing without a deploy, the read path, the band of marks from another origin | Done 2027-01-02 (below). The site's branch `probe/cms-read-path`, never pushed, holds the probe code at `3d7dbfa`; it is evidence, not the integration |
-| 1 | The platform release, four parts through the integration branch `claude/platform-122` | Three parts being built (below); the fourth waits for a free builder |
-| 2 | `modules/litljomi`; the export converter and the site's integration, in the site's repository | Not started: they wait for the parts' names and shapes |
+| 1 | The platform release, four parts through the integration branch `claude/platform-122` | Three parts being built (below); the fourth, the events, is reviewed and merged into the branch (#315) |
+| 2 | `modules/litljomi`; the export converter and the site's integration, in the site's repository | The site's first part is being built on its branch `cms/read-layer` (never pushed until the session decides): one read layer over today's content files, and the proxy, the 404 page and the sitemap on request, with no CMS connected. The module, the export and the site's second part wait for the platform parts' names and shapes |
 | 3 | Local rehearsal in production's order; every page compared; `seo:check`; performance on a preview | Not started |
 | 4 | Production: tenant, import, switches, the site connected and merged | Not started |
 | 5 | Close: documents, clean-up | Not started |
