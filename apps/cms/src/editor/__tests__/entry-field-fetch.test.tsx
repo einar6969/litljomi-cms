@@ -41,7 +41,8 @@ let saved: Record<string, unknown>;
 beforeEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
-  vi.useFakeTimers();
+  // A day in the year of HISTORY's dates: a time is said without its year only in the year it is read (icelandic-date.ts).
+  vi.useFakeTimers({ now: new Date('2026-12-28T12:00:00Z') });
   saved = DRAFT;
   let version_ = 3;
   actions.saveDraftAction.mockImplementation(async (_id: string, _v: number, values: Record<string, unknown>) => {

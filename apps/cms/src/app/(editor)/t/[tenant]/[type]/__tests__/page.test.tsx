@@ -185,6 +185,9 @@ describe('the entry list', () => {
 
 describe('the mark on an entry somebody else has changed (decision 117.13)', () => {
   const change = { entry_id: '00000000-0000-4000-8000-0000000000e1', saved_by: 'b', saved_at: '2026-11-03T12:00:00Z' };
+  // A day in the year of that change: a time is said without its year only in the year it is read (icelandic-date.ts).
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00Z') }));
+  afterEach(() => void vi.useRealTimers());
 
   it('stands on that row alone, and says when, and names nobody, before the names are read', async () => {
     rows.data = [...rows.data, { id: '00000000-0000-4000-8000-0000000000e2', slug: null, title: 'Önnur', status: 'draft', updated_at: '2026-11-03T12:00:00Z' }];

@@ -42,7 +42,10 @@ const answer = (version: Data, newest: Data, draft: Data = newest, over: Partial
 let container: HTMLDivElement;
 let root: Root;
 let current: VersionComparisonProps;
+// A day in the year of the dates below: a time is said without its year only in the year it is read (icelandic-date.ts).
+const TODAY = new Date('2026-12-28T12:00:00Z');
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: TODAY });
   actions.compare.mockReset();
   actions.restore.mockReset();
   container = document.createElement('div');
@@ -52,6 +55,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  vi.useRealTimers();
 });
 
 const props = (over: Partial<VersionComparisonProps> = {}): VersionComparisonProps => ({
