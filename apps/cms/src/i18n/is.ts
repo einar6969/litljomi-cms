@@ -740,6 +740,9 @@ export const is = {
       text: 'Í texta',
       // Phase V, increment 2 (approved by Einar 2026-12-29, WR-01): ⌘K in a text, which is the search's everywhere else.
       link: 'Tengill, með orð valin eða bendilinn í tengli',
+      // Decision 122.4 (DRAFT): in a form with a text that takes tables.
+      tableCell: 'Næsti reitur í töflu, eða sá fyrri',
+      tableRow: 'Næsta lína í töflu, eða út úr henni',
       undo: 'Afturkalla',
       redo: 'Endurgera',
       typed: 'Í texta, slegið inn í byrjun línu',

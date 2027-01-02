@@ -68,7 +68,7 @@
       {
         "id": "22222222-2222-4222-8222-222222222222",
         "revisionId": "00000000-0000-4000-8000-000000000002",
-        "contentHash": "5fb58a2df384e21edca07b37c64a30fe55bb429471350731425800cd27337b61",
+        "contentHash": "e59b3bde692ff1d3d749f6af148cfbc9631cf7bdf556584b70cce7de6f00bbf1",
         "slug": "jolamarkadur",
         "title": "Jólamarkaður",
         "sortAt": "2026-12-15",
@@ -91,6 +91,98 @@
                     "text": "Handverk og heitt súkkulaði."
                   }
                 ]
+              }
+            ]
+          },
+          "details": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Sendu á "
+                  },
+                  {
+                    "type": "text",
+                    "text": "jol@example.is",
+                    "marks": [
+                      {
+                        "type": "code"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "attrs": {
+                  "caption": "Opnunartímar",
+                  "headingRow": true,
+                  "headingColumn": false
+                },
+                "content": [
+                  {
+                    "type": "tableRow",
+                    "content": [
+                      {
+                        "type": "tableCell",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Dagur"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "tableCell",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Tími"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableRow",
+                    "content": [
+                      {
+                        "type": "tableCell",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Laugardagur"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "tableCell",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "12–18"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "component",
+                "attrs": {
+                  "name": "attendance-chart",
+                  "choice": "line"
+                }
+              },
+              {
+                "type": "component",
+                "attrs": {
+                  "name": "not-on-this-site"
+                }
               }
             ]
           },

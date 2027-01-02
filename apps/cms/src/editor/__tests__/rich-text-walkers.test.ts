@@ -86,7 +86,7 @@ it('„XX“ is found in a cell and a caption, by the question and by the mark i
 });
 
 it('a refused publish says what to fix', () => {
-  const line = (value: unknown) => validate(type, { title: 'x', body: value })!.issues!.map((issue) => problemOf(body, { code: issue.code, path: issue.path as (string | number)[] }));
+  const line = (value: unknown) => (validate(type, { title: 'x', body: value })!.issues as { code: string; path: (string | number)[] }[]).map((issue) => problemOf(body, issue));
   const r = t.publish.refusal;
   expect(line(doc(table([[cell()]], { caption: '' })))).toEqual([{ line: r.tableCaption, missing: true }]);
   expect(line(doc(component('gone')))).toEqual([{ line: r.componentGone, missing: false }]);

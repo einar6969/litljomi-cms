@@ -62,6 +62,23 @@ const records: Array<{ id: string; slug: string | null; sortAt: string | null; d
       endDate: null,
       location: 'Hafnarfjörður',
       description: paragraph('Handverk og heitt súkkulaði.'),
+      // Decision 122.4: inline code, a table and components, one of which the site has none of.
+      details: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Sendu á ' }, { type: 'text', text: 'jol@example.is', marks: [{ type: 'code' }] }] },
+          {
+            type: 'table',
+            attrs: { caption: 'Opnunartímar', headingRow: true, headingColumn: false },
+            content: [
+              ['Dagur', 'Tími'],
+              ['Laugardagur', '12–18'],
+            ].map((row) => ({ type: 'tableRow', content: row.map((text) => ({ type: 'tableCell', content: [{ type: 'text', text }] })) })),
+          },
+          { type: 'component', attrs: { name: 'attendance-chart', choice: 'line' } },
+          { type: 'component', attrs: { name: 'not-on-this-site' } },
+        ],
+      },
       registration: null,
     },
   },

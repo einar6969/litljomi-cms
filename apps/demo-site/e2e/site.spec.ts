@@ -66,6 +66,16 @@ describe.each(SITE_BUILDS)('demo site (%s) against the fixture bundle', (build) 
       expect(html).toContain(`<a href="${href}" target="_blank" rel="noopener noreferrer">`);
     }
   });
+  it('/events/jolamarkadur draws inline code, a table and the site’s own component, and nothing for one it has none of', async () => {
+    const res = await get('/events/jolamarkadur');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<p>Sendu á <code>jol@example.is</code></p>');
+    expect(html).toContain(
+      '<div class="cms-table"><table><caption>Opnunartímar</caption><thead><tr><th scope="col">Dagur</th><th scope="col">Tími</th></tr></thead><tbody><tr><td>Laugardagur</td><td>12–18</td></tr></tbody></table></div><figure data-insert="attendance-chart" data-choice="line">',
+    );
+    expect(html.match(/data-insert=/g)).toHaveLength(1);
+  });
   it('/events lists every event with its marker', async () => {
     expect(events.length, 'the listing needs more than one event to prove anything').toBeGreaterThan(1);
     const res = await get('/events');
