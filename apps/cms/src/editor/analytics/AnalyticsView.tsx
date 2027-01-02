@@ -304,7 +304,8 @@ function Board({ data, range, dates, held, counted }: { data: AnalyticsData | nu
                 return (
                   <div key={event}>
                     <dt>{label}</dt>
-                    <dd className="num">{count === undefined ? <Wait className="ph-contact" /> : <span className="stats-in">{formatCount(count)}</span>}</dd>
+                    {/* A period that is read and has no count for this row (a view left open while the module's events changed) says so; only an unread period waits. */}
+                    <dd className="num">{data === null ? <Wait className="ph-contact" /> : <span className="stats-in">{count === undefined ? '–' : formatCount(count)}</span>}</dd>
                   </div>
                 );
               })}

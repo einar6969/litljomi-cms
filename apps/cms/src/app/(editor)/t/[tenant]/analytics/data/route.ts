@@ -1,6 +1,6 @@
 import { answering, readAnswer, readRouteAccess } from '@/editor/server/read-route';
 import { withPageTitles } from '@/editor/server/top-pages';
-import { parseRange } from '@/lib/analytics/range';
+import { countedEvents, parseRange } from '@/lib/analytics/range';
 import { loadAnalytics } from '@/lib/analytics/umami';
 import { getAnalyticsEvents, getAnalyticsWebsiteId, getModule } from '@/modules/registry';
 
@@ -31,8 +31,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
     if (!websiteId) return readAnswer({ error: 'not_found' }, 404);
     const started = performance.now();
     // The request's own signal: a read the browser abandons asks Umami nothing more.
-    // The same events the page counts, from the module (decision 122.8); where it names none, the loader's three.
-    const figures = await loadAnalytics(websiteId, range, new Date(), req.signal, getAnalyticsEvents(access.tenant.slug)?.events.map(({ event }) => event));
+    // The same events the page counts, from the module (decision 122.8), by the same function.
+    const figures = await loadAnalytics(websiteId, range, new Date(), req.signal, countedEvents(getAnalyticsEvents(access.tenant.slug)?.events));
     const took = performance.now() - started;
     const result = req.signal.aborted ? figures : await withPageTitles(access.client, { tenantId: access.tenant.id, module: getModule(access.tenant.slug) }, figures);
     const response = readAnswer(result);

@@ -175,6 +175,17 @@ describe('AnalyticsView', () => {
     expect(card.textContent).not.toContain(t.analytics.contactEvents['tel-click']);
   });
 
+  // A view left open while the module's events changed: the period read counts other events than the
+  // card's rows. A row with no count says so; it doesn't go on waiting beside figures that have come.
+  it('shows a dash, not a placeholder, for a row the period that was read has no count for', async () => {
+    const answer = await open(30, { heading: 'Aðgerðir gesta', events: [{ event: 'renamed-away', label: 'Gamalt heiti' }] });
+    const card = () => container.querySelector('[aria-labelledby="stats-contacts-h"]')!;
+    expect(card().querySelector('.ph-contact')).not.toBeNull();
+    await answer(figures(30));
+    expect(card().querySelector('.ph-contact')).toBeNull();
+    expect(card().querySelector('dd')!.textContent).toBe('–');
+  });
+
   it("draws the frame and each figure's placeholder while the server's request runs, and asks nothing itself", async () => {
     await open(30);
     expect(stats().dataset.state).toBe('loading');

@@ -16,6 +16,12 @@ export const CONTACT_EVENTS = ['form-submit', 'tel-click', 'mailto-click'] as co
 export type ContactEvent = (typeof CONTACT_EVENTS)[number];
 /** An event the page counts, with what it is called there: a contact action in the editor's words, or one the module named in its own. */
 export type ShownEvent = { event: string; label: string };
+/**
+ * The names of the events a tenant's page counts, in order: the module's own where it names any, else
+ * the three contact actions. The page and its read route both ask the loader for these, so a period
+ * counts the same events whichever of them read it.
+ */
+export const countedEvents = (named?: readonly { event: string }[]): readonly string[] => named?.map(({ event }) => event) ?? CONTACT_EVENTS;
 /** The card of counted events: its heading and its rows, in order (editor/analytics/events.ts). */
 export type ShownEvents = { heading: string; events: ShownEvent[] };
 

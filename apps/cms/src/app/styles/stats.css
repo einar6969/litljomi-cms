@@ -213,10 +213,12 @@
     white-space: nowrap;
   }
 
-  /* The contact actions: three figures side by side, the overview's totals in small. */
+  /* The counted events: figures side by side, three to a row, the overview's totals in small. A module
+     may name up to twelve (decision 122.8), so the rule between two figures is by column, not by order. */
   .stats-contacts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 16px;
     margin: 0;
   }
 
@@ -229,11 +231,11 @@
     padding: 2px 16px;
   }
 
-  .stats-contacts > div:first-child {
+  .stats-contacts > div:nth-child(3n + 1) {
     padding-left: 0;
   }
 
-  .stats-contacts > div + div {
+  .stats-contacts > div:not(:nth-child(3n + 1)) {
     border-left: 1px solid var(--border);
   }
 
