@@ -389,7 +389,7 @@ export default defineModule({
   // it; a page of the site is named without quotes.
   help: {
     notes: [
-      { topic: 'ordering', text: 'Röð verka ræður röðinni á síðunni Verkefni. Verkin á forsíðunni og röð þeirra eru valin sérstaklega, í „Í forgrunni“.' },
+      { topic: 'ordering', text: 'Röð verka ræður röðinni á síðunni Verkefni og því hvort tveggja jafnhraðra verka kemur fyrr í Vefskoðun. Verkin á forsíðunni og röð þeirra eru valin sérstaklega, í „Í forgrunni“.' },
       { topic: 'text-more', text: 'Vefurinn teiknar skýringarmyndirnar sjálfur, með tölum og texta. Nýja skýringarmynd þarf fyrst að smíða í vefnum áður en hægt er að velja hana í grein.' },
       { title: 'Röð greina', text: 'Greinar raðast eftir „Dagsetning“, sú nýjasta fyrst. Séu fleiri en ein frá sama degi raðast þær í stafrófsröð eftir slóð.' },
       {
