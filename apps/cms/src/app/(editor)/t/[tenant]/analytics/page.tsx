@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AnalyticsView } from '@/editor/analytics/AnalyticsView';
+import { shownEvents } from '@/editor/analytics/events';
 import { tenantMetadata } from '@/editor/page-title';
 import { withPageTitles } from '@/editor/server/top-pages';
 import { t } from '@/i18n/is';
@@ -8,7 +9,7 @@ import { parseRange } from '@/lib/analytics/range';
 import { loadAnalytics } from '@/lib/analytics/umami';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getAnalyticsWebsiteId, getModule } from '@/modules/registry';
+import { getAnalyticsEvents, getAnalyticsWebsiteId, getModule } from '@/modules/registry';
 import { TopBar } from '@/ui/TopBar';
 
 type Props = {
@@ -49,14 +50,22 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   const range = parseRange((await searchParams).dagar);
   const requestedAt = Date.now();
   // Started first and not awaited; the editor's client is then made (it reads the request's cookies, no network).
-  const figures = loadAnalytics(websiteId, range, new Date(requestedAt));
+  // The events counted are the module's, like the website's id (decision 122.8): nothing of them comes from the request.
+  const counted = shownEvents(getAnalyticsEvents(tenant.slug), t.analytics);
+  const figures = loadAnalytics(
+    websiteId,
+    range,
+    new Date(requestedAt),
+    undefined,
+    counted.events.map(({ event }) => event),
+  );
   const client = await createEditorClient();
   const result = figures.then((period) => withPageTitles(client, { tenantId: tenant.id, module: getModule(tenant.slug) }, period));
   return (
     <>
       <TopBar title={tenant.name} />
       <main className="page page-stats">
-        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} result={result} requestedAt={requestedAt} />
+        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} result={result} requestedAt={requestedAt} counted={counted} />
       </main>
     </>
   );

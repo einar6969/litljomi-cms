@@ -8,9 +8,16 @@ export const RANGE_DAYS = [7, 30, 90] as const;
 export type RangeDays = (typeof RANGE_DAYS)[number];
 export const DEFAULT_RANGE: RangeDays = 30;
 
-/** The custom events counted as contact actions, in the order shown. Litljómi's sites send these names. */
+/**
+ * The custom events counted as contact actions, in the order shown, for a tenant whose module names
+ * no events of its own (decision 122.8). Litljómi's sites send these names.
+ */
 export const CONTACT_EVENTS = ['form-submit', 'tel-click', 'mailto-click'] as const;
 export type ContactEvent = (typeof CONTACT_EVENTS)[number];
+/** An event the page counts, with what it is called there: a contact action in the editor's words, or one the module named in its own. */
+export type ShownEvent = { event: string; label: string };
+/** The card of counted events: its heading and its rows, in order (editor/analytics/events.ts). */
+export type ShownEvents = { heading: string; events: ShownEvent[] };
 
 export const DAY_MS = 86_400_000;
 
@@ -89,8 +96,11 @@ export type AnalyticsData = {
    * each host with its own figure and the service with none (sources.ts `groupSources`).
    */
   sources: Source[];
-  /** The contact actions, each counted, in `CONTACT_EVENTS` order. */
-  contacts: { event: ContactEvent; count: number }[];
+  /**
+   * The events the page counts, each counted, in the order asked for: the module's own where it names
+   * any, else `CONTACT_EVENTS`. The name `contacts` is from before a module could name them.
+   */
+  contacts: { event: string; count: number }[];
 };
 
 export type AnalyticsResult = { status: 'ok'; data: AnalyticsData } | { status: 'not-configured' } | { status: 'error' };

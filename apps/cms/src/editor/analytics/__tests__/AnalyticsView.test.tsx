@@ -5,7 +5,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
-import { umamiDateRange, windowDates, type AnalyticsResult, type RangeDays } from '@/lib/analytics/range';
+import { umamiDateRange, windowDates, type AnalyticsResult, type RangeDays, type ShownEvents } from '@/lib/analytics/range';
+import { shownEvents } from '../events';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +43,8 @@ const { periodLine } = await import('../format');
 
 // 2026-12-17 14:30 in Reykjavík.
 const NOW = Date.UTC(2026, 11, 17, 14, 30);
+/** The card of a tenant whose module names no events: the three contact actions. */
+const CONTACTS: ShownEvents = shownEvents(undefined, t.analytics);
 /** A range's figures, its visitors a number that says which range they are: 7 → 707, 30 → 3.030, 90 → 9.090. */
 const figures = (range: RangeDays, visitors = range * 101): AnalyticsResult => {
   const { startAt, endAt } = umamiDateRange(range, new Date(NOW));
@@ -133,10 +136,10 @@ afterEach(async () => {
 });
 
 /** Renders the view with the server's request for `range`, and returns how to answer it. */
-async function open(range: RangeDays = 30) {
+async function open(range: RangeDays = 30, counted: ShownEvents = CONTACTS) {
   let resolve!: (result: AnalyticsResult) => void;
   const result = new Promise<AnalyticsResult>((r) => (resolve = r));
-  await act(async () => root.render(<AnalyticsView tenantSlug="acme" initialRange={range} result={result} requestedAt={NOW} />));
+  await act(async () => root.render(<AnalyticsView tenantSlug="acme" initialRange={range} result={result} requestedAt={NOW} counted={counted} />));
   return (answer: AnalyticsResult) => act(async () => resolve(answer));
 }
 
@@ -149,6 +152,29 @@ const pending = (days: number) => tab(days).dataset.pending === 'true';
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 describe('AnalyticsView', () => {
+  // Decision 122.8: the card of counted events is what the page gives it. A tenant whose module names
+  // none has the three contact actions, as before; one that names its own has those alone.
+  it('shows the three contact actions where the module names no events', async () => {
+    const answer = await open();
+    await answer(figures(30));
+    const card = container.querySelector('[aria-labelledby="stats-contacts-h"]')!;
+    expect(card.querySelector('h2')!.textContent).toBe(t.analytics.contacts);
+    expect([...card.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([t.analytics.contactEvents['form-submit'], t.analytics.contactEvents['tel-click'], t.analytics.contactEvents['mailto-click']]);
+  });
+
+  it('shows the events the module names, by its labels and under its heading, and no telephone row it did not name', async () => {
+    const named: ShownEvents = { heading: 'Aðgerðir gesta', events: [{ event: 'form-submit', label: 'Fyrirspurn send' }, { event: 'quote-started', label: 'Tilboðsferli hafið' }] };
+    const answer = await open(30, named);
+    const period = figures(30);
+    if (period.status !== 'ok') throw new Error('expected figures');
+    await answer({ ...period, data: { ...period.data, contacts: [{ event: 'form-submit', count: 2 }, { event: 'quote-started', count: 7 }] } });
+    const card = container.querySelector('[aria-labelledby="stats-contacts-h"]')!;
+    expect(card.querySelector('h2')!.textContent).toBe('Aðgerðir gesta');
+    expect([...card.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Fyrirspurn send', 'Tilboðsferli hafið']);
+    expect([...card.querySelectorAll('dd')].map((dd) => dd.textContent)).toEqual(['2', '7']);
+    expect(card.textContent).not.toContain(t.analytics.contactEvents['tel-click']);
+  });
+
   it("draws the frame and each figure's placeholder while the server's request runs, and asks nothing itself", async () => {
     await open(30);
     expect(stats().dataset.state).toBe('loading');

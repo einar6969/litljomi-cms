@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react';
 import { StatusTabs } from '@/editor/StatusTabs';
 import { t } from '@/i18n/is';
-import { CONTACT_EVENTS, DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Source } from '@/lib/analytics/range';
+import { DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Source, type ShownEvents } from '@/lib/analytics/range';
 import { HelpLink } from '@/ui/HelpLink';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice } from '@/ui/Notice';
@@ -25,6 +25,8 @@ type Props = {
   result: Promise<AnalyticsResult>;
   /** When the server started it (ms since the epoch): the figures count as that old, and the dates are that day's until the editor chooses. */
   requestedAt: number;
+  /** The card of counted events: the three contact actions, or the events the tenant's module names (editor/analytics/events.ts). */
+  counted: ShownEvents;
 };
 
 /** How many rows a list holds at most (umami.ts cuts each to 10): the placeholder's rows before anything is held. */
@@ -55,7 +57,7 @@ export const PENDING_MS = 400;
  * Nothing is read ahead on its own: a period is read when the pointer or the focus comes to its tab,
  * unless the period in view is still being read, and a click joins that read.
  */
-export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }: Props) {
+export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt, counted }: Props) {
   const [store] = useState<AnalyticsStore>(() =>
     createAnalyticsStore({
       fetcher: (range, signal) => fetchRange(tenantSlug, range, signal),
@@ -197,7 +199,7 @@ export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }:
             {view.state === 'error' ? t.analytics.failed : t.analytics.notConfigured}
           </Notice>
         ) : (
-          <Board data={data} range={selected} dates={dates} held={held} />
+          <Board counted={counted} data={data} range={selected} dates={dates} held={held} />
         )}
       </div>
     </>
@@ -229,7 +231,7 @@ const Wait = ({ className }: { className: string }) => <span className={`ph ${cl
  * placeholder of its size, and the rest is drawn as it will be. `held`: figures of any period
  * already read, whose list lengths and widest value give the placeholders their size.
  */
-function Board({ data, range, dates, held }: { data: AnalyticsData | null; range: RangeDays; dates: string[]; held: AnalyticsData | null }) {
+function Board({ data, range, dates, held, counted }: { data: AnalyticsData | null; range: RangeDays; dates: string[]; held: AnalyticsData | null; counted: ShownEvents }) {
   const quiet = data !== null && data.totals.pageviews === 0 && data.totals.visitors === 0;
   const sizer = held ? formatCount(valueScale(Math.max(0, ...held.days.map((d) => Math.max(d.pageviews, d.visitors)))).top) : '00';
   // The lists in plain words (ST-05): a page by its entry's title, a referring site by its service's name.
@@ -294,14 +296,14 @@ function Board({ data, range, dates, held }: { data: AnalyticsData | null; range
           />
           <section className="card stats-card" aria-labelledby="stats-contacts-h">
             <h2 id="stats-contacts-h" className="stats-h">
-              {t.analytics.contacts}
+              {counted.heading}
             </h2>
             <dl className="stats-contacts">
-              {CONTACT_EVENTS.map((event) => {
+              {counted.events.map(({ event, label }) => {
                 const count = data?.contacts.find((c) => c.event === event)?.count;
                 return (
                   <div key={event}>
-                    <dt>{t.analytics.contactEvents[event]}</dt>
+                    <dt>{label}</dt>
                     <dd className="num">{count === undefined ? <Wait className="ph-contact" /> : <span className="stats-in">{formatCount(count)}</span>}</dd>
                   </div>
                 );
