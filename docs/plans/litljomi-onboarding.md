@@ -27,20 +27,19 @@ One session owns the whole initiative, the work in the site's repository include
 | 4 | Production: tenant, import, switches, the site connected and merged | Not started |
 | 5 | Close: documents, clean-up | Not started |
 
-## Where each piece stood after the restart of 2027-01-02
+## Where each piece stands (2027-01-02, evening)
 
-The machine (16 GB) ran out of memory with about eight agents at work, each with its own suites and browsers, and was forced off. Nothing was lost: commits were in the worktrees, and uncommitted work was backed up to the remote. **From here one heavy job runs at a time** (a stack, a browser, a build or a whole suite), with at most two light ones beside it; whole suites are left to CI.
+The machine (16 GB) ran out of memory with about eight agents at work and was forced off; nothing was lost. macOS kept no record of the moment itself. What it did keep (one `node` and OrbStack's helper each writing 8.6 GB to disk within the hour, and a `node` process dying of its own out-of-memory) points at the sum of many test runners and builds with default worker counts beside two stacks, not at one leak. **Since then concurrency goes by the machine's readings, with no fixed number** (Einar, the same day): every agent reads memory, swap and load before a heavy step and waits if they are bad, caps its workers, runs one browser worker and no whole suite locally; a sampler wakes the coordinating session when free memory falls under a quarter, swap passes 1 GB or load passes 30.
 
 | Piece | Where | State |
 |---|---|---|
 | Events (122.8) | #315, merged into `claude/platform-122` | Reviewed, done. Still owed: the card drawn with more than three events, in Einar's look |
-| Address (122.6) | #319, `claude/122-address` | Security PASS `72c04ba5` with five Minors; spec FAIL, four Majors on what the page tells an editor. Being fixed; unfinished work is also at `backup/122-address-wip` |
-| SVG (122.7) | #318, `claude/122-svg` | Security FAIL `4dd83cef` on drawing cost (a clip used by many shapes; tiny dashes) with three Minors; spec review not finished. Fixes waiting for their turn; unfinished work also at `backup/122-svg-wip` |
-| Rich text (122.4, 122.5) | #317, `claude/122-rich-text` | Security PASS `6670422f` with four Minors; spec FAIL, seven Majors on how the editor treats content around tables. Fixes committed to `c5df9466`, not yet re-reviewed. Its browser specs, database tests and pictures still wait for a stack |
+| Address (122.6) | #319, `claude/122-address`, `8b1edd6c` | Both reviews' findings answered, the integration branch merged in, CI green. Re-reviews of `72c04ba5..8b1edd6c` under way |
+| SVG (122.7) | #318, `claude/122-svg`, `878bf537` | Both reviews' findings answered in code with provisional bounds. Under way: the drawing-cost timings, then the merge of the integration branch (no CI runs until then), the stack's tests and the picture; then both re-reviews |
+| Rich text (122.4, 122.5) | #317, `claude/122-rich-text`, `10583930` | Security PASS and spec PASS on `10583930`, CI green. Under way: its browser specs and pictures on slot 2 |
 | The line-break fault (status.md, P1) | On the rich-text branch, `466b0e8c` and after | Fixed there; goes out with the release |
-| The site's first part | The site's branch `cms/read-layer`, six commits to `3e0ec78`, never pushed as a branch (a copy is at `refs/backup/cms-read-layer`) | The read layer, props, the proxy, the 404 page and the sitemap, the band of marks and the documents are committed. Its whole-file comparison and screenshots were not finished |
-
-**Order of the heavy turns:** the address fixes; the rich-text part's browser work; the SVG timings; the site's comparison. Then each part's re-review, the integration branch, its rehearsal and its one full browser run on GitHub.
+| The module (122.10 to 122.16) | `claude/122-module`, on `claude/platform-122-preview` | Being built. The preview is the integration branch with the three open parts merged in; they conflict only where each adds a line beside the others' (the schema's options, the help's facts, the look's screens, two documents), and the merged tree typechecks and passes the shared files' tests |
+| The site's first part | The site's branch `cms/read-layer`, six commits to `3e0ec78`, never pushed as a branch (a copy is at `refs/backup/cms-read-layer`) | Committed. Its whole-file comparison and screenshots are being finished |
 
 **Pictures for Einar's look** are in each worktree's `apps/cms/e2e-screenshots/look/` (git-ignored; take them out before a worktree is removed): nine screens of the SVG part, nine of the address part.
 
