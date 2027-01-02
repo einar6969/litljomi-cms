@@ -662,6 +662,7 @@ const openLogoPicker = async (page: Page) => {
   await untilHydrated(page);
   await page.locator('[data-field="logo"]').getByRole('button', { name: t.editor.image.fromLibrary }).click();
   await expect(picker(page).getByRole('option').first().locator('img')).toBeVisible();
+};
 
 const addressLine = (page: Page) => page.getByTestId('address-line').filter({ visible: true });
 /** The line with the address: in the column, else in „Birting“. */
