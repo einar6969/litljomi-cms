@@ -143,7 +143,9 @@ const detail = (over: Record<string, unknown> = {}) => ({
   tenant_id: TENANT.id, type: 'news', slug: null, data: { title: 'Um okkur' }, schema_version: 1, draft_version: 3, published_draft_version: null, first_published_at: null, status: 'draft', singleton: true, ...over,
 });
 
+// A day in the year of the dates below: a time is said without its year only in the year it is read (icelandic-date.ts).
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00Z') });
   structure.singleton = false;
   structure.orderBy = 'date';
   structure.known = true;
@@ -160,6 +162,7 @@ beforeEach(() => {
   rows.calls = [];
   rows.data = [{ id: '00000000-0000-4000-8000-0000000000e1', slug: null, title: 'Frétt', status: 'draft', updated_at: '2026-11-03T12:00:00Z' }];
 });
+afterEach(() => void vi.useRealTimers());
 
 describe('the entry list', () => {
   // Decision 117.13: a list is a visit, or nothing would ever stop being new; and „back“ reads it again.
