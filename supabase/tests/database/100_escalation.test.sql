@@ -111,7 +111,8 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- The share card (20270104110000_share_card, 142 and 155) added the view link_check_days.
 -- The photo request (20270105100000_photo_request, 158) added open_photo_request, close_photo_request, claim_photo, finish_photo
 -- and decline_photo for editors, seven worker functions, and the views photo_request_list, photo_inbox_list and photo_inbox_counts.
-select is((select count(*)::int from tests.api_functions()), 169, 'api holds 169 functions');
+-- The chosen address (20270106100000_chosen_address, 159) added choose_slug for editors.
+select is((select count(*)::int from tests.api_functions()), 170, 'api holds 170 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 91,
   '91 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 33, 'api holds 33 views');

@@ -11,5 +11,5 @@ export const addressWith = ({ before, after }: Pick<Address, 'before' | 'after'>
  * for good. `scheduled`: a time is set for the publication. `publishing`: one is on its way.
  */
 export type AddressRefusal = 'empty' | 'taken' | 'published' | 'scheduled' | 'publishing' | 'auth' | 'error';
-/** `address`: as it is after the change; null where the entry has been published since. */
-export type AddressResult = { ok: true; address: Address | null } | { ok: false; code: AddressRefusal };
+/** `address`: as it is after the change; null where the entry has been published since, undefined where the change was made and it could not be read after it. */
+export type AddressResult = { ok: true; address: Address | null | undefined } | { ok: false; code: AddressRefusal };

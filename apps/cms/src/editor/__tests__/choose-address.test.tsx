@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   closed = 0;
   load.mockResolvedValue(address('verk'));
-  options = { entryId: ENTRY, offered: true, initial: address('verk'), published: false, savedTitle: null, settle, load, choose, automatic };
+  options = { entryId: ENTRY, offered: true, initial: address('verk'), published: false, publishing: false, savedTitle: null, settle, load, choose, automatic };
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -85,6 +85,14 @@ describe('the line', () => {
     expect(line()!.textContent).toContain('/verk/nyjast');
     await draw({ savedTitle: 'Nýjast' });
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits while a publish is on its way, and is read once it ended without a publication', async () => {
+    await draw();
+    await draw({ publishing: true, savedTitle: 'Nýtt' });
+    expect(load).not.toHaveBeenCalled();
+    await draw({ publishing: false, savedTitle: 'Nýtt' });
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('says that there is none yet, or that it could not be read', async () => {

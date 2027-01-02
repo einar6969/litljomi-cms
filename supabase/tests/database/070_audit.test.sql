@@ -108,8 +108,9 @@ select triggers_are('cms', 'entries', array['entries_force_actor', 'entries_chec
     'entries_activity_insert', 'entries_activity_update', -- the activity record (129_activity)
     'entries_end_schedule', -- a withdrawal that waits ends when the entry leaves the site (153_timed_withdrawal)
     'entries_close_shared_previews', -- a link to the preview, when the entry goes to the trash (157_shared_preview)
+    'entries_clear_choice', 'entries_check_address', -- an address chosen before the first publication (159_chosen_address)
     'entries_end_publish_schedule'], -- a publication that waits, when the entry reaches it or goes to the trash (156_timed_publication)
-  'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check, trashed_by (119_trash), the type''s order version, the activity record, the schedule''s end and the shared links''');
+  'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check, trashed_by (119_trash), the type''s order version, the activity record, the schedule''s end, the shared links'' and the chosen address''s');
 select triggers_are('cms', 'releases', array['releases_audit_update', 'releases_schedule_retry'],
   'releases triggers: audit on status change, and the retry schedule on failure (M3-02)');
 select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation', 'memberships_close_shared_previews', 'memberships_close_photo_requests'],

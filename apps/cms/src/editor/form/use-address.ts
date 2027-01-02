@@ -39,13 +39,14 @@ const SAY_AFTER_MS = 400;
  * chosen: the module doesn't allow it, the entry isn't made yet, or it has been published, here or as the page was read.
  *
  * An automatic address follows the title, so it is read again after each save that changed the title (`savedTitle`: what
- * the last one of this page saved). `settle`: what waits in the form is saved first, so that an address given up follows the title on the screen.
+ * the last one of this page saved); not while a publish is on its way, which a read would hold up and which makes it needless. `settle`: what waits in the form is saved first, so that an address given up follows the title on the screen.
  */
 export function useAddress({
   entryId,
   offered,
   initial,
   published,
+  publishing,
   savedTitle,
   settle,
   choose = chooseAddressAction,
@@ -56,6 +57,7 @@ export function useAddress({
   offered: boolean;
   initial: Address | null | undefined;
   published: boolean;
+  publishing: boolean;
   savedTitle: string | null;
   settle: () => Promise<boolean>;
   choose?: typeof chooseAddressAction;
@@ -83,10 +85,10 @@ export function useAddress({
   }, [entryId, load]);
   const readFor = useRef({ entryId, savedTitle });
   useEffect(() => {
-    if (!on || (readFor.current.entryId === entryId && readFor.current.savedTitle === savedTitle)) return;
+    if (!on || publishing || (readFor.current.entryId === entryId && readFor.current.savedTitle === savedTitle)) return;
     readFor.current = { entryId, savedTitle };
     read();
-  }, [on, entryId, savedTitle, read]);
+  }, [on, publishing, entryId, savedTitle, read]);
 
   const sending = useRef(false);
   const change = async (send: (id: string) => Promise<AddressResult>, done: string): Promise<string | null> => {

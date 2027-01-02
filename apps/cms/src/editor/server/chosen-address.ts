@@ -63,6 +63,9 @@ const refused = (error: ApiError, status?: number): { ok: false; code: AddressRe
   return { ok: false, code: own ?? (failureOf({ error, status }) === 'auth' ? 'auth' : 'error') };
 };
 
+/** The change is made: a read that fails after it is no failure of the change. */
+const changed = async (client: SupabaseClient, entryId: string): Promise<AddressResult> => ({ ok: true, address: await readAddress(client, entryId).catch(() => undefined) });
+
 /** What was typed, as a slug, becomes the entry's address and stays. A taken one is refused, never numbered: it is the editor's to choose another. */
 export async function chooseAddress(client: SupabaseClient, entryId: string, typed: string): Promise<AddressResult> {
   const slug = slugBase(typed);
@@ -71,7 +74,7 @@ export async function chooseAddress(client: SupabaseClient, entryId: string, typ
   if (!context) return { ok: false, code: 'error' };
   const { error, status } = await client.rpc('choose_slug', { p_entry_id: context.entryId, p_slug: slug, p_chosen: true });
   if (error) return refused(error, status);
-  return { ok: true, address: await readAddress(client, context.entryId) };
+  return changed(client, context.entryId);
 }
 
 /** The saved draft's title, as the lists have it. */
@@ -98,8 +101,8 @@ export async function giveUpAddress(client: SupabaseClient, entryId: string): Pr
     const { error, status } = (base === '' ? await set(null) : await setFreeSlug(base, set)) ?? { error: null };
     // Taken here means that no number was free, which is no choice of the editor's.
     if (error) return error.message === 'slug_taken' ? { ok: false, code: 'error' } : refused(error, status);
-    const after = await savedTitle(client, context.entryId);
-    if (after.title !== title) await syncSlug(client, context.entryId, after.slug, after.title);
+    const after = await savedTitle(client, context.entryId).catch(() => null);
+    if (after && after.title !== title) await syncSlug(client, context.entryId, after.slug, after.title);
   }
-  return { ok: true, address: await readAddress(client, context.entryId) };
+  return changed(client, context.entryId);
 }

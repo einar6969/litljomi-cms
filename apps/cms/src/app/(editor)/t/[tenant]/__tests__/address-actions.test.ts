@@ -80,6 +80,11 @@ describe('chooseAddressAction', () => {
     expect(state.calls).toEqual([]);
   });
 
+  it('a choice that was made is never said to have failed because the address could not be read after it', async () => {
+    state.rpc.entry_detail_by_id = () => ({ error: { code: 'XX000' }, status: 500 });
+    expect(await chooseAddressAction(ENTRY, 'valin')).toEqual({ ok: true, address: undefined });
+  });
+
   it('says why it was refused', async () => {
     for (const [message, code] of [['slug_taken', 'taken'], ['slug_locked', 'published'], ['draft_locked', 'scheduled'], ['in_flight', 'publishing'], ['trashed', 'error'], ['not_found', 'error']] as const) {
       state.rpc.choose_slug = refused(message);

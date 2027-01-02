@@ -676,6 +676,7 @@ export function EntryForm({
     offered: address !== undefined && !inline,
     initial: address,
     published: publication.published,
+    publishing: publication.publishing,
     savedTitle: saved?.title ?? null,
     settle,
   });
