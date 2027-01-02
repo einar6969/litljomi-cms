@@ -204,13 +204,19 @@ describe('the search route', () => {
   it("shows what was found in a single page's first text, which is not its name, cut as the database cuts a line", async () => {
     const long = `${'orð '.repeat(40)}sagan okkar ${'meira '.repeat(40)}`.trim();
     const text = (n: number, title: string) => found(n, { type: 'about', title });
-    state.found = { data: [text(1, 'Sagan okkar'), text(2, long), text(3, `${'x'.repeat(90)}sagan`), found(4, { title: 'Sagan' })] };
+    state.found = { data: [text(1, 'Sagan okkar'), text(2, long), text(3, `${'x'.repeat(90)}sagan${'y'.repeat(200)}`), found(4, { title: 'Sagan' })] };
     const { hits } = (await (await get('sagan')).json()) as { hits: { snippet: string | null }[] };
     const [whole, cut, unbroken, titled] = hits.map((h) => h.snippet);
-    expect([whole, unbroken, titled]).toEqual(['Sagan okkar', '…sagan', null]);
-    expect(cut).toMatch(/^…(orð )+sagan okkar meira .*…$/);
-    expect(cut!.length).toBeLessThanOrEqual(162);
+    expect([whole, unbroken, titled]).toEqual(['Sagan okkar', `…${'x'.repeat(60)}sagan${'y'.repeat(93)}…`, null]);
+    expect(cut).toMatch(/^…(orð )+sagan okkar( meira)+…$/);
+    expect(cut!.length).toBeLessThanOrEqual(160);
     expect(cut!.indexOf('sagan')).toBeLessThanOrEqual(61);
+  });
+
+  it("shows no such line where the single page's name holds what was asked for too", async () => {
+    state.found = { data: [found(1, { type: 'about', title: 'Meira um okkur' })] };
+    const { hits } = (await (await get('okkur')).json()) as { hits: { title: string; snippet: string | null }[] };
+    expect(hits.map((h) => [h.title, h.snippet])).toEqual([['Um okkur', null]]);
   });
 
   it('shows no such line for the entries saved last, where nothing was asked for', async () => {

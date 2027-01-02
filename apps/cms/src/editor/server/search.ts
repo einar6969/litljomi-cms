@@ -16,12 +16,25 @@ type MediaRef = { entry_id: string; asset_id: string; type: string; path: string
 /** The tenant asked about, and its module: `types` by name, in their order. */
 export type SearchScope = { tenantId: string; tenantSlug: string; structure: StructureNode[]; types: ReadonlyMap<string, ContentType>; signal: AbortSignal };
 
-/** What was found in a title that isn't shown, cut as `api.search_entries` cuts a line of the text: from a word at most 60 characters before it, 160 in all. */
+/**
+ * What was found in a title that isn't shown, cut as `api.search_entries` cuts a line of the text: at a space
+ * where there is one, at most 60 characters before the match and 160 in all, with the marks of what is cut.
+ */
 function foundIn(title: string, q: string): string {
-  const before = aroundMatch(title, q)?.[0].length ?? 0;
-  const from = before <= 60 ? 0 : Math.min(title.indexOf(' ', before - 61) + 1 || before, before);
-  const end = from + 160;
-  return `${from > 0 ? '…' : ''}${title.slice(from, end).trim()}${end < title.length ? '…' : ''}`;
+  const [before, match, after] = aroundMatch(title, q) ?? ['', '', title];
+  const near = before.slice(-61);
+  const head = before.length <= 60 ? before : near.includes(' ') ? near.slice(near.indexOf(' ') + 1) : near.slice(1);
+  const tail = match + after;
+  const room = 158 - head.length;
+  const space = tail.lastIndexOf(' ', room);
+  const end = tail.length <= room ? tail.length : space >= match.length ? space : room;
+  return `${head.length < before.length ? '…' : ''}${head}${tail.slice(0, end)}${end < tail.length ? '…' : ''}`;
+}
+
+/** A single page goes by its label: what was found in its title is shown under it, as what is found in the text is, unless the label holds it too. */
+function shown(structure: StructureNode[], row: FoundRow, q: string): FoundRow {
+  const name = singleName(structure, row.type);
+  return name === undefined || row.snippet !== null || row.title === null || aroundMatch(name, q) ? row : { ...row, snippet: foundIn(row.title, q) };
 }
 
 /** The rows as the palette lists them, with one read of their pictures when their types have one. */
@@ -62,9 +75,7 @@ export async function searchEntries(client: SupabaseClient, scope: SearchScope, 
     .abortSignal(scope.signal);
   if (error) throw new Error(`search_entries: ${error.code}`);
   const rows = (data ?? []) as FoundRow[];
-  // A single page goes by its label, so what was found in its title is shown under it, as what is found in the text is.
-  const shown = rows.slice(0, SEARCH_LIMIT).map((row) => (row.snippet === null && row.title !== null && singleName(scope.structure, row.type) !== undefined ? { ...row, snippet: foundIn(row.title, q) } : row));
-  return { hits: await hitsOf(client, scope, shown), more: rows.length > SEARCH_LIMIT };
+  return { hits: await hitsOf(client, scope, rows.slice(0, SEARCH_LIMIT).map((row) => shown(scope.structure, row, q))), more: rows.length > SEARCH_LIMIT };
 }
 
 /** The files the library's own search finds (file name, alt text, caption and credit), newest first, and whether there are more than FILE_LIMIT. */
