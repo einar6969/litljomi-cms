@@ -10,7 +10,7 @@ import { changedFields } from '../form/conflict';
 import { placesToCheck } from '../form/copy-checks';
 import { describeFields, type FieldDescriptor } from '../form/descriptors';
 import { placeholderRanges } from '../form/placeholder-marks';
-import { fetchable, markChanges, valueText } from '../form/version-differences';
+import { fetchable, markChanges, onlyTablesDiffer, valueText } from '../form/version-differences';
 import { refsOf } from '../form/version-refs';
 import { placeholdersInRichText } from '../publish/checks';
 import { problemOf } from '../publish/refusal';
@@ -60,6 +60,24 @@ describe('a comparison of versions', () => {
     // The caption is text, and is not said twice.
     expect(of(table([[cell(words('a'))]]), table([[cell(words('a'))]], { caption: 'Annað' }))).toEqual({ links: false, format: false });
     expect(of(table([[cell(words('a'))]]), table([[cell(words('a'))]]))).toEqual({ links: false, format: false });
+  });
+  it('tells a table of another shape, or words in another cell, where the words read the same', () => {
+    const body = (rows: unknown[][]) => doc(table(rows));
+    const [ab, c] = [cell(words('a | b')), cell(words('c'))];
+    for (const [a, b] of [
+      [[[c]], [[c], [cell()]]],
+      [[[c], [c]], [[c], [cell()], [c]]],
+      [[[cell(), cell()], [cell(), cell()]], [[cell(), cell(), cell()], [cell(), cell(), cell()]]],
+      [[[ab, c]], [[cell(words('a')), cell(words('b | c'))]]],
+    ] as [unknown[][], unknown[][]][]) {
+      expect(markChanges(body(a), body(b))).toEqual({ links: false, format: true });
+      const [field] = changedFields(fields, { body: body(a) }, { body: body(b) });
+      // The conflict view says it only where its words don't.
+      expect(onlyTablesDiffer(field!, body(a), body(b))).toBe(field!.mine === field!.theirs);
+    }
+    // Other words are seen, and nothing more is said of them; nor of a text without tables.
+    expect(markChanges(body([[c]]), body([[cell(words('d'))]]))).toEqual({ links: false, format: false });
+    expect(markChanges(doc(para(words('ab'))), doc(para(words('a')), para(words('b'))))).toEqual({ links: false, format: false });
   });
   it('finds what a cell links to, so a field with a deleted entry in one is not offered by itself', () => {
     const value = doc(table([[cell(words('a', { type: 'link', attrs: { entry: { _ref: ENTRY, _kind: 'entry' } } })), cell(words('b', { type: 'link', attrs: { asset: { _ref: ASSET, _kind: 'asset' } } }))]]), component('map'));

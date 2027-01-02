@@ -4,7 +4,7 @@ import { richTextDocSchema, toPlainText } from '@litljomi/rich-text';
 import { t } from '@/i18n/is';
 import { formatDate, formatDateTime, formatDayMonth } from '@/lib/icelandic-date';
 import { isSingular } from '../overview';
-import { componentInWords, describeValue, sameValue } from './conflict';
+import { componentInWords, describeValue, sameValue, type ChangedField } from './conflict';
 import type { FieldDescriptor } from './descriptors';
 import { formatNumber } from './fields/NumberField';
 import { differs, isEmpty, refsOf, type Compared, type EntryState, type FileState, type ImageUse } from './version-refs';
@@ -176,7 +176,8 @@ type Span = { key: string; from: number; to: number };
  * A value's texts in one, how they are formatted and what they link to, in order: headings, lists,
  * quotes, tables with their headings, components, bold, italic and code, and each link's target. One mark over neighbouring words counts once.
  */
-function textMarks(value: unknown): { text: string; format: Span[]; links: Span[] } {
+function textMarks(value: unknown): { text: string; format: Span[]; links: Span[]; cells: string[][][] } {
+  const cells: string[][][] = [];
   let text = '';
   const format: Span[] = [];
   const links: Span[] = [];
@@ -206,6 +207,7 @@ function textMarks(value: unknown): { text: string; format: Span[]; links: Span[
     const attrs = node.type === 'table' && isObject(node.attrs) ? { ...node.attrs, caption: undefined } : node.attrs;
     const span = { key: `${String(node.type)} ${JSON.stringify(attrs ?? null)}`, from: text.length, to: 0 };
     if (['heading', 'bulletList', 'orderedList', 'blockquote', 'table', 'component'].includes(String(node.type))) format.push(span);
+    if (node.type === 'table') cells.push(content.filter(isObject).map((row) => (Array.isArray(row.content) ? row.content : []).map(cellWords)));
     if (node.type === 'table' && isObject(node.attrs)) text += `${String(node.attrs.caption)}\n`;
     if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'tableCell') inline(content);
     else content.forEach(block);
@@ -219,8 +221,18 @@ function textMarks(value: unknown): { text: string; format: Span[]; links: Span[
     }
   };
   walk(value);
-  return { text, format, links };
+  return { text, format, links, cells };
 }
+
+const cellWords = (cell: unknown): string => (isObject(cell) && Array.isArray(cell.content) ? cell.content.map((node) => (isObject(node) ? String(node.text ?? '') : '')).join('') : '');
+
+/** How many rows and columns each table has. */
+const sizes = (cells: string[][][]): [number, number][] => cells.map((table) => [table.length, table[0]?.length ?? 0]);
+/** The tables' words with nothing said of where a cell ends, as a reader may take them. */
+const undivided = (cells: string[][][]): string => JSON.stringify(cells.flat(2)).replace(/[\s",|[\]]+/g, '');
+
+/** Whether two values' tables differ in a way their words don't show: in their rows and columns, or in which cell the words are. */
+const tablesDiffer = (a: string[][][], b: string[][][]): boolean => !sameValue(sizes(a), sizes(b)) || (!sameValue(a, b) && undivided(a) === undivided(b));
 
 /**
  * What differs in two values' texts that their words don't show: where links lead, and the formatting.
@@ -230,7 +242,7 @@ function textMarks(value: unknown): { text: string; format: Span[]; links: Span[
 export function markChanges(a: unknown, b: unknown): { links: boolean; format: boolean } {
   const [x, y] = [textMarks(a), textMarks(b)];
   const of = (spans: Span[]) => (x.text === y.text ? spans : spans.map(({ key }) => key));
-  return { links: !sameValue(of(x.links), of(y.links)), format: !sameValue(of(x.format), of(y.format)) };
+  return { links: !sameValue(of(x.links), of(y.links)), format: !sameValue(of(x.format), of(y.format)) || tablesDiffer(x.cells, y.cells) };
 }
 
 /** What happened to a field's pictures, its order, its links and its formatting since it was published, one sentence each. */
@@ -293,4 +305,9 @@ export function missingLines(c: Pick<Compared, 'version' | 'files' | 'entries'>,
       goneDocuments > 0 ? count(goneDocuments, h.documentGoneOne, h.documentGoneMany) : null,
     ),
   };
+}
+
+/** For the conflict view, which has no line on formatting: whether two values read the same there and only their tables' shape tells them apart. */
+export function onlyTablesDiffer(field: ChangedField, mine: unknown, theirs: unknown): boolean {
+  return field.mine === field.theirs && tablesDiffer(textMarks(mine).cells, textMarks(theirs).cells);
 }

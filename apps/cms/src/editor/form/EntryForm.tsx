@@ -41,6 +41,7 @@ import { keepsVersion, type ReplacedDraft } from '../replaced';
 import type { Workspace } from '../workspace';
 import type { EntryUse } from '../server/entry-uses';
 import { changedFields } from './conflict';
+import { onlyTablesDiffer } from './version-differences';
 import { CopiedList, CopiedNote, CopiedProvider, useCopied } from './Copied';
 import type { OpenCheck } from './copy-checks';
 import type { FieldDescriptor, FormSection } from './descriptors';
@@ -1090,6 +1091,7 @@ function ConflictNotice({ theirs, fields, mine, retry, keepMine, reloadTheirs }:
                       <dd className="whitespace-pre-wrap break-words">{f.mine}</dd>
                     </div>
                   </dl>
+                  {ready && onlyTablesDiffer(f, mine[f.key], ready.data[f.key]) ? <p className="vc-note">{t.editor.history.formatDiffers}</p> : null}
                 </div>
               ))}
             </section>
