@@ -2425,7 +2425,7 @@ A row with a tenant turns a feature on for that tenant; a row with no tenant tur
 | `link_check` | The sweep reads the links in what is published and asks each once a week; „2 tenglar virka ekki“ on the start page opens „Tenglar“ (architecture §8.1, §8.4) | Nothing is asked, listed or shown, at once. **The next sweep deletes what was found:** turned on again, it starts from nothing. See "The weekly link check" |
 | `shared_preview` | „Deila forskoðun…“ in an entry's „Meira“: a link to one version of a draft, for somebody without an account, and their answers on the entry (architecture §7.5). **Only for a tenant whose site runs SDK 0.5.2** | Every link stops working at once, and the entry shows neither link nor answers. Nothing is deleted: turned on again, the answers show, and a link still within its seven days works. See "Shared previews" |
 | `share_card` | „Svona birtist færslan“ in an entry's „Meira“, where the site shows the type: the server reads the site's preview page and shows the shared link and the search result (architecture §7.5) | Not offered, and the route refuses (`feature_off`) |
-| `photo_request` | The photo request link: an editor asks for photos, somebody without an account sends them, and they wait in a tray until an editor takes or declines them (architecture §8.1). **For no client before decision 120.9 is answered** | Every link stops working at once, and requests and photos are shown to nobody, taken by nobody and declined by nobody. **Nothing is deleted by it, and what waits still goes when its time comes.** Turned on again before that, what is left shows and a link within its days works. See "Photo requests" |
+| `photo_request` | The photo request link: an editor asks for photos, somebody without an account sends them, and they wait in a tray until an editor takes or declines them (architecture §8.1). **For no client before decision 120.9 is answered and Einar has ruled on the tray's address for reading (120.12)** | Every link stops working at once, and requests and photos are shown to nobody, taken by nobody and declined by nobody. **Nothing is deleted by it, and what waits still goes when its time comes.** Turned on again before that, what is left shows and a link within its days works. See "Photo requests" |
 
 What is on, read-only:
 
@@ -2734,7 +2734,7 @@ One long past `ends_at` means that the sweep's step fails (`shared_previews`, in
 
 ### Photo requests: the switch, and ending what is open
 
-**HOSTED: Einar's word first, for each tenant. For no client before decision 120.9 is answered:** what unfinished uploads can do to the project's storage and availability on the hosted service is to be known and written down first, and `demo` is where that is found out. Each client is told when its switch goes on (decision 120.8).
+**HOSTED: Einar's word first, for each tenant. For no client before decision 120.9 is answered:** what unfinished uploads can do to the project's storage and availability on the hosted service is to be known and written down first, and `demo` is where that is found out. **And for no client before Einar has ruled on the tray's address for reading** (decision 120.12; [status.md](status.md), "Acknowledged limitations"). Neither holds back another switch. Each client is told when its switch goes on (decision 120.8).
 
 `demo` first:
 
