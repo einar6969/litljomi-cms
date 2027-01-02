@@ -81,7 +81,7 @@ const TYPE = defineType({
     },
   },
 });
-const HOME = defineType({ name: 'home', version: 1, label: 'Forsíða', fields: { heading: text({ label: 'Heading' }) }, preview: { title: 'heading' } });
+const HOME = defineType({ name: 'home', version: 1, label: 'Forsíða', fields: { heading: text({ label: 'Heading' }) }, preview: { title: 'heading' }, orderBy: 'heading' });
 vi.mock('@/modules/registry', () => ({ getType: (_slug: string, type: string) => (type === 'home' ? HOME : TYPE), getModule: () => ({ structure: [{ type: 'work', label: 'Work' }, { type: 'home', label: 'Forsíða', singleton: true }] }) }));
 
 const { compareRevisionAction, restoreRevisionAction } = await import('../actions');
