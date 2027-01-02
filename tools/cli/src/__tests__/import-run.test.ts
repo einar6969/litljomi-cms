@@ -6,7 +6,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { runCli } from '../cli.ts';
 import { IMPORT_USAGE, runImport, type ImportDeps } from '../import.ts';
-import { assetIdFor } from '../import/media.ts';
+import { extendType } from '@litljomi/cms-schema';
+import { readSvg } from '../../../../apps/cms/src/lib/svg.ts';
+import { assetIdFor, svgInspector } from '../import/media.ts';
 import { POLL_MS, STALL_MS } from '../import/run.ts';
 import { EMAIL, FakeHub, ORIGIN, OTHER_TENANT_ID, PASSWORD, PUBLISHABLE, REF, TENANT_ID } from './import-fake-hub.ts';
 import { MEDIA, exampleManifest, exampleMedia, sha, testModule, type FakeMedia } from './import-fixture.ts';
@@ -27,6 +29,9 @@ interface World {
   writes: string[];
   password: string | null;
   sweep: boolean;
+  /** The tenant's module, and the reader of SVG files the run gets: by default the test module, which takes none, and no reader. */
+  module?: typeof testModule;
+  inspectSvg?: ImportDeps['inspectSvg'];
   /** The thumbnail maker the run gets (main.ts passes L2's); none by default. */
   thumbnail?: ImportDeps['thumbnail'];
 }
@@ -66,7 +71,8 @@ async function run(w: World, extra: string[] = []): Promise<Run> {
     },
     readPassword: async () => w.password,
     inspectImage: (await import('./import-fixture.ts')).fakeInspect,
-    loadModule: async () => testModule,
+    loadModule: async () => w.module ?? testModule,
+    ...(w.inspectSvg === undefined ? {} : { inspectSvg: w.inspectSvg }),
     ...(w.thumbnail === undefined ? {} : { thumbnail: w.thumbnail }),
     now: () => w.hub.clock,
     sleep: async (ms) => {
@@ -104,6 +110,31 @@ afterEach(() => {
       expect(text).not.toMatch(/access-[0-9a-f-]{36}|refresh-[0-9a-f-]{36}/);
     }
   }
+});
+
+describe('import: an SVG (decision 122.7)', () => {
+  it('is uploaded as one and registered with its size, asks for no thumbnail, and is in the report with no difference', async () => {
+    const module = { ...testModule, types: testModule.types.map((t) => (t.name === 'news' ? extendType(t, { fieldOverrides: { image: { svg: true } } }) : t)) };
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><path d="M1 1h2"/></svg>');
+    const asked: string[] = [];
+    const w = world((x) => {
+      x.hub = new FakeHub(module);
+      x.module = module;
+      x.inspectSvg = svgInspector(async () => readSvg);
+      x.thumbnail = async (_bytes, _tenant, asset) => (asked.push(asset), null);
+      x.media.put('news/opening.svg', svg);
+      x.manifest.files[1] = { ...x.manifest.files[1], path: 'news/opening.svg', sha256: sha(svg), bytes: svg.byteLength };
+      x.manifest.entries.news[0].data.image = { $file: 'news/opening.svg' };
+    });
+    const first = await run(w);
+    expect(first.code, first.text).toBe(0);
+    const id = assetIdFor(TENANT_ID, sha(svg));
+    const upload = w.hub.calls.find((c) => c.method === 'POST' && c.path.endsWith(`/${id}/opening.svg`))!;
+    expect(new Headers(upload.headers as Record<string, string>).get('content-type')).toBe('image/svg+xml');
+    expect(asked).not.toContain(id);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(report(w).differences).toEqual([]);
+  });
 });
 
 describe('import: a full run', () => {

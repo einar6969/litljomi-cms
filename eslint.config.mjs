@@ -71,6 +71,12 @@ const TRASH_ONLY_MESSAGE = 'The trash actions may import only privileged/trash/p
 const privilegedExceptTrashPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!trash/purge-route(\\.ts)?$))`, message: TRASH_ONLY_MESSAGE },
 ];
+// A refused upload (decision 122.7): the action that registers a file imports its entry,
+// `privileged/refused/discard-route`, which removes one refused file that could run if it were opened.
+const REFUSED_ONLY_MESSAGE = 'The asset actions may import only privileged/refused/discard-route from privileged/.';
+const privilegedExceptRefusedPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!refused/discard-route(\\.ts)?$))`, message: REFUSED_ONLY_MESSAGE },
+];
 // Editor invitations (decision 94): the pages and actions that show who edits a tenant, invite and
 // accept import their entry, `privileged/editors/editors-route`, under the same rules.
 const EDITORS_ONLY_MESSAGE = 'The editor and invitation pages and actions may import only privileged/editors/editors-route from privileged/.';
@@ -250,6 +256,7 @@ const privilegedExceptShare = boundary(privilegedExceptSharePaths);
 const privilegedExceptPhotoRequest = boundary(privilegedExceptPhotoRequestPaths);
 const privilegedExceptPhotoTray = boundary(privilegedExceptPhotoTrayPaths);
 const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
+const privilegedExceptRefused = boundary(privilegedExceptRefusedPaths);
 const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
 const privilegedExceptPublishers = boundary(privilegedExceptPublishersPaths);
 const privilegedExceptPeople = boundary(privilegedExceptPeoplePaths);
@@ -369,6 +376,11 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/trash-actions.ts'],
     rules: rulesOf(secret, privilegedExceptTrash, modules, supabase, integrationTests),
+  },
+  // Decision 122.7: the action that registers an upload may import the entry that removes a refused one.
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/asset-actions.ts'],
+    rules: rulesOf(secret, privilegedExceptRefused, modules, supabase, integrationTests),
   },
   // Decision 94: exactly these five may import the editors' entry from privileged/: the tenant's
   // account page and its actions, the start page (an account with no tenant and an invitation goes

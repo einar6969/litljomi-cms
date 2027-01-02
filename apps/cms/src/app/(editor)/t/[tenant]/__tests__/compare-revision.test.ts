@@ -51,6 +51,7 @@ const client = {
   },
   storage: {
     from: () => ({
+      info: async () => ({ data: { contentType: 'image/jpeg' }, error: null }),
       createSignedUrls: async (paths: string[]) => {
         state.signed.push(...paths);
         return { data: paths.map((path) => (state.unsignable.has(path) ? { path, signedUrl: '', error: 'no' } : { path, signedUrl: `https://signed/${path}`, error: null })), error: null };

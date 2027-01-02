@@ -8,6 +8,7 @@ import { t } from '../../src/i18n/is';
 import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
 import type { ShareCard } from '../../src/editor/share-card';
 import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
+import { styledMark, svgFile } from '../support/marks';
 import { expect, test } from '../support/test';
 import { LOOK_ALONE_SESSION, LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, picture, type LookDemoIds, type LookIds } from './look';
 
@@ -656,6 +657,13 @@ const withOptions = async (page: Page, rows = '<tr><th>Dagur</th><th>Tími</th><
   return body;
 };
 
+/** The picker of a partner's logo, which takes SVG files too. */
+const openLogoPicker = async (page: Page) => {
+  await untilHydrated(page);
+  await page.locator('[data-field="logo"]').getByRole('button', { name: t.editor.image.fromLibrary }).click();
+  await expect(picker(page).getByRole('option').first().locator('img')).toBeVisible();
+};
+
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
   // Decision 122.4: the caret in the table, with its controls; a component selected; the menu; and a table wider than the text.
   'text-table': { path: '/event/_new', serial: true, open: async (page) => (await (await withOptions(page)).locator('td').nth(2).click(), toTop(page.locator('[data-field="details"]'))) },
@@ -663,6 +671,38 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
   'text-component-menu': { path: '/event/_new', serial: true, open: async (page) => (await withOptions(page), await toTop(page.locator('[data-field="details"]')), page.getByRole('button', { name: t.editor.richText.component, exact: true }).click()) },
   'text-table-wide': { path: '/event/_new', serial: true, open: async (page) => (await (await withOptions(page, `<tr>${'<td>Langt orð</td>'.repeat(9)}</tr>`)).locator('td').first().click(), toTop(page.locator('[data-field="details"]'))) },
   'text-help': { path: '/help#text-more', open: (page) => expect(page.locator('#text-more')).toBeInViewport() },
+  // Decision 122.7: SVG files. The library with a light and a dark mark among pictures, as a grid and a list; a mark's own panel; the
+  // field with each; the picker, and the light one chosen in it; and a file saved with a style sheet refused, in the library and at the field.
+  'svg-library': { path: '/assets' },
+  'svg-library-list': { path: '/assets?view=list' },
+  'svg-file': { path: ({ lightFile }) => `/assets?file=${lightFile}`, open: (page) => expect(page.getByTestId('asset-preview').filter({ visible: true })).toBeInViewport() },
+  'svg-field-light': { path: ({ lightMark }) => `/partner/${lightMark}`, open: (page) => expect(page.getByTestId('field-logo-preview')).toBeVisible() },
+  'svg-field-dark': { path: ({ darkMark }) => `/partner/${darkMark}`, open: (page) => expect(page.getByTestId('field-logo-preview')).toBeVisible() },
+  'svg-picker': { path: ({ lightMark }) => `/partner/${lightMark}`, open: openLogoPicker },
+  'svg-picker-chosen': {
+    path: ({ darkMark }) => `/partner/${darkMark}`,
+    open: async (page) => {
+      await openLogoPicker(page);
+      await picker(page).getByRole('option', { name: /merki-ljost/ }).first().click();
+    },
+  },
+  'svg-refused-library': {
+    path: '/assets',
+    open: async (page) => {
+      await untilHydrated(page, t.library.upload);
+      await page.locator('input[type=file]').first().setInputFiles(svgFile('Merki félagsins.svg', styledMark(String(Date.now()))));
+      await expect(page.getByText(t.upload.svg['svg-style'])).toBeVisible();
+    },
+  },
+  'svg-refused-field': {
+    path: ({ lightMark }) => `/partner/${lightMark}`,
+    open: async (page) => {
+      await untilHydrated(page);
+      await page.locator('#field-logo').setInputFiles(svgFile('Merki félagsins.svg', styledMark(String(Date.now()))));
+      await expect(page.getByTestId('field-logo-notice')).toHaveText(t.upload.svg['svg-style']);
+      await page.getByTestId('field-logo-notice').scrollIntoViewIfNeeded();
+    },
+  },
   // MD-10: the library with the way to what was sent, the requests with their trays, the dialog, what it refuses, the link
   // shown once (a request is made, which the next content clears), and the two questions.
   'photo-library': { path: '/assets' },

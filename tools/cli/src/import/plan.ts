@@ -1,10 +1,10 @@
 // The dry run (import plan section 2.1): every check that needs no network, listing every problem
 // rather than the first. The real run starts with the same checks, so nothing is written for a
 // manifest the dry run would refuse.
-import { isManuallyOrdered, isSingleton, type ContentType, type ModuleManifest } from '@litljomi/cms-schema';
+import { isManuallyOrdered, isSingleton, misplacedSvgs, supportsSvg, type ContentType, type ModuleManifest } from '@litljomi/cms-schema';
 import { richTextDocSchema } from '@litljomi/rich-text';
 import { checkFrame, type Manifest } from './manifest.ts';
-import { IMPORT_NAMESPACE, safeFilename, sha256Hex, slugBase, slugFits, uuidV5, type ImageMetadata, type InspectImage } from './media.ts';
+import { IMPORT_NAMESPACE, isSvgName, safeFilename, sha256Hex, slugBase, slugFits, uuidV5, type ImageMetadata, type InspectImage, type InspectSvg } from './media.ts';
 import { pointer, resolveData, type EntryUse, type Lookup, type Path } from './refs.ts';
 import { deriveWaves } from './waves.ts';
 import { slugify } from '@litljomi/cms-schema';
@@ -122,10 +122,21 @@ function validates(label: string, schema: { safeParse(v: unknown): { success: tr
   return diff === null ? [] : [`${label}: ${pointer(diff)}: the validator would strip or change this value (unknown field, or a value it rewrites)`];
 }
 
+const planned = (f: Manifest['files'][number], meta: ImageMetadata): PlanFile => ({
+  path: f.path,
+  sha256: f.sha256,
+  bytes: f.bytes,
+  alt: f.alt ?? '',
+  caption: f.caption ?? null,
+  credit: f.credit ?? null,
+  meta,
+  filename: safeFilename(f.path, meta.mime),
+});
+
 const fileLabel = (path: string) => `file ${JSON.stringify(path)}`;
 
-/** Every file: under the media folder, no symlink on the way, its size and hash as written, an accepted image. */
-export async function checkFiles(manifest: Manifest, media: string, fs: MediaFs, inspectImage: InspectImage): Promise<{ files: Map<string, PlanFile>; problems: string[] }> {
+/** Every file: under the media folder, no symlink on the way, its size and hash as written, an accepted image; an SVG only with `inspectSvg`, which a module that takes them has. */
+export async function checkFiles(manifest: Manifest, media: string, fs: MediaFs, inspectImage: InspectImage, inspectSvg: InspectSvg | null = null): Promise<{ files: Map<string, PlanFile>; problems: string[] }> {
   const problems: string[] = [];
   const files = new Map<string, PlanFile>();
   const root = await fs.lstat(media);
@@ -181,21 +192,21 @@ export async function checkFiles(manifest: Manifest, media: string, fs: MediaFs,
       problems.push(`${label}: its sha256 is not the manifest's`);
       continue;
     }
+    if (isSvgName(f.path)) {
+      const svg = inspectSvg === null ? { ok: false as const, detail: 'no field of this tenant takes SVG files' } : await inspectSvg(bytes);
+      if (!svg.ok) {
+        problems.push(`${label}: is not an SVG the CMS accepts here: ${svg.detail}`);
+        continue;
+      }
+      files.set(f.path, planned(f, svg));
+      continue;
+    }
     const meta = await inspectImage(bytes);
     if (!meta.ok) {
       problems.push(`${label}: ${meta.reason === 'size' ? 'is empty or over 20 MB' : 'is not a JPEG, PNG or WebP image the CMS accepts'}`);
       continue;
     }
-    files.set(f.path, {
-      path: f.path,
-      sha256: f.sha256,
-      bytes: f.bytes,
-      alt: f.alt ?? '',
-      caption: f.caption ?? null,
-      credit: f.credit ?? null,
-      meta,
-      filename: safeFilename(f.path, meta.mime),
-    });
+    files.set(f.path, planned(f, meta));
   }
   return { files, problems };
 }
@@ -254,6 +265,9 @@ export function planImport(manifest: Manifest, module: ModuleManifest, files: Ma
     },
   };
 
+  // The SVGs, by the id each has here: one may stand only in an image field that takes them (decision 122.7), as the worker asks at publish.
+  const svgs = new Map([...files.keys()].filter(isSvgName).map((path) => [placeholderId(`file/${path}`), path]));
+
   const slugs = new Map<string, Map<string, string>>();
   const slugsAtRisk: Plan['slugsAtRisk'] = [];
   for (const item of items) {
@@ -264,6 +278,7 @@ export function planImport(manifest: Manifest, module: ModuleManifest, files: Ma
     problems.push(...resolved.problems.map((p) => `${label}: ${p}`));
     problems.push(...validates(`${label}: draft`, item.contentType.draftValidator(), resolved.data));
     problems.push(...validates(`${label}: publish`, item.contentType.publishValidator(), resolved.data));
+    for (const id of misplacedSvgs(item.contentType, resolved.data, (asset) => svgs.has(asset))) problems.push(`${label}: uses ${fileLabel(svgs.get(id)!)} where no SVG is taken`);
     // Rich text is checked by its own schema as well as through the field, so a bad document is named once more with its field.
     for (const [name, field] of Object.entries(item.contentType.fields as Record<string, { kind: string }>)) {
       const value = resolved.data[name];
@@ -330,6 +345,7 @@ export async function dryRun(
   media: string,
   fs: MediaFs,
   inspectImage: InspectImage,
+  inspectSvg: InspectSvg | null = null,
 ): Promise<{ ok: true; plan: Plan } | { ok: false; problems: string[]; plan?: Plan }> {
   let raw: unknown;
   try {
@@ -339,7 +355,7 @@ export async function dryRun(
   }
   const frame = checkFrame(raw);
   if (!frame.ok) return { ok: false, problems: frame.problems };
-  const checked = await checkFiles(frame.manifest, media, fs, inspectImage);
+  const checked = await checkFiles(frame.manifest, media, fs, inspectImage, supportsSvg(module) ? inspectSvg : null);
   const plan = planImport(frame.manifest, module, checked.files, checked.problems);
   return plan.problems.length > 0 ? { ok: false, problems: plan.problems, plan } : { ok: true, plan };
 }

@@ -74,4 +74,5 @@ export interface NoticeBandEntry {
 export interface PartnerEntry {
   title: string | null;
   website: { href: string } | { entry: EntrySummary | null } | null;
+  logo: PublicAsset | null;
 }

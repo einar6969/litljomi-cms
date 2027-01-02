@@ -103,15 +103,16 @@ select triggers_are('cms', 'assets', array['assets_force_actor', 'assets_check_a
   'assets triggers: force_actor and check_actor on created_by (decision 11), the audit triggers (Task 10), the details version and the activity record');
 
 -- Buckets (§5.6). media-private also carries the upload limits of §5.6 (JPEG,
--- PNG, WebP and PDF; 50 MB, the largest, since 20261212120000_pdf_documents),
+-- PNG, WebP and PDF, 50 MB, the largest, since 20261212120000_pdf_documents; SVG
+-- since 20270106110000_svg_files),
 -- enforced by the Storage API; the asset row's constraints below are the
 -- database's own check, per type.
 select results_eq($$ select id, name, public, file_size_limit, allowed_mime_types from storage.buckets
      where id in ('media-private', 'media-public', 'delivery') order by id $$,
   $$ values ('delivery'::text, 'delivery'::text, true, null::bigint, null::text[]),
-            ('media-private', 'media-private', false, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+            ('media-private', 'media-private', false, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'image/svg+xml']),
             ('media-public', 'media-public', true, null, null) $$,
-  'buckets: media-private (private, 50 MB, three image types and PDF), media-public and delivery (public)');
+  'buckets: media-private (private, 50 MB, three image types, PDF and SVG), media-public and delivery (public)');
 select ok((select c.relrowsecurity from pg_catalog.pg_class c where c.oid = 'storage.objects'::regclass),
   'RLS enabled on storage.objects');
 -- Exactly two policies on storage.objects: editors select and insert in

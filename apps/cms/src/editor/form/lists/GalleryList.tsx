@@ -170,6 +170,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
           frames={of?.frames}
           minWidth={of?.minWidth}
           minHeight={of?.minHeight}
+          svg={of?.svg}
           returnFocus={opener}
           onClosed={() => setOpen(null)}
           onChange={(next) => (next === undefined ? remove(at) : list.replace(shown._key, next as ImageValue))}
@@ -201,6 +202,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
       {picking ? (
         <LibraryPicker
           mode="many"
+          kind={of?.svg ? 'image-svg' : 'image'}
           fieldLabel={label}
           returnFocus={addButton}
           onClose={() => setPicking(false)}

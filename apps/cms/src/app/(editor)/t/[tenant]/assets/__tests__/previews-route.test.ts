@@ -55,6 +55,7 @@ vi.mock('@/lib/supabase/server', () => ({
     },
     storage: {
       from: (bucket: string) => ({
+        info: async () => ({ data: { contentType: 'image/jpeg' }, error: null }),
         createSignedUrls: async (paths: string[], seconds: number) => {
           state.signs.push([bucket, paths, seconds]);
           if (state.signError) return { data: null, error: state.signError };

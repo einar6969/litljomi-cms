@@ -7,6 +7,7 @@ import type { Metadata } from 'sharp';
 import { readImageHeader } from '../../editor/server/image-header';
 import { publicImage } from '../../lib/public-image';
 import { pdfjsPages, publicPdf } from '../../lib/public-pdf';
+import { publicSvg } from '../../lib/svg';
 
 /**
  * How long the CDN and browsers may keep a public file. What every browser upload has asked for and
@@ -23,6 +24,19 @@ export async function hasPublicCopy(original: Uint8Array): Promise<boolean> {
   try {
     const copy = publicImage(original);
     return drawnAs(await readImageHeader(original)) === drawnAs(await readImageHeader(copy));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether an SVG original has a public copy (decision 122.7): written anew from what the CMS's own reader
+ * took, and read back by it as the same picture (`publicSvg`). No library reads either.
+ */
+export function hasPublicSvgCopy(original: Uint8Array): boolean {
+  try {
+    publicSvg(original);
+    return true;
   } catch {
     return false;
   }

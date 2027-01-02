@@ -1,14 +1,15 @@
 'use server';
 
-import { supportsDocuments } from '@litljomi/cms-schema';
+import { supportsDocuments, supportsSvg } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
+import { PICK_KINDS, takesSvg, type PickKind } from '@/editor/media/file-kind';
 import { MAX_LIBRARY_PAGE } from '@/editor/media/library-filter';
 import { authOrError, failureAmong, hasSession } from '@/editor/server/entry-context';
 import { countLibraryFiles, loadPickerFiles, type PickerFilter } from '@/editor/server/library';
 import { registerOriginal, type RegisterAssetResult } from '@/editor/server/register-original';
 import { ensureThumbnail } from '@/editor/server/thumbnail';
-import { cleanName, previewUrl, SAFE_FILENAME } from '@/editor/upload';
+import { cleanName, isSvgPath, previewUrl, SAFE_FILENAME } from '@/editor/upload';
 import { getModule } from '@/modules/registry';
 import {
   assetChangeShape,
@@ -25,6 +26,7 @@ import {
   type AssetDetailsChange,
 } from '@/editor/media/asset-metadata';
 import { createEditorClient } from '@/lib/supabase/server';
+import { discardRefusedUpload } from '@/privileged/refused/discard-route';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { isActive, resolveTenant } from '@/lib/tenant';
 
@@ -85,7 +87,7 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
     if (!tenant || !isActive(tenant)) return { ok: false, code: 'invalid' };
     if (args.data.path !== `${tenant.id}/${args.data.assetId}/${args.data.filename}`) return { ok: false, code: 'invalid' };
 
-    return await registerOriginal(client, tenant, args.data);
+    return await registerOriginal(client, tenant, args.data, () => discardRefusedUpload(tenant.slug, args.data.assetId, args.data.filename));
   } catch {
     return { ok: false, code: 'error' };
   }
@@ -144,8 +146,8 @@ export async function assetPreviewAction(id: string): Promise<AssetPreviewResult
 /**
  * A signed URL of the asset's thumbnail, made, stored and recorded first if it has none
  * (`ensureThumbnail`), for a view that asks for each visible file without one, one after another
- * (the library, docs-1.0:docs/plans/media-library.md section 5). Never an original: a file that cannot have
- * a thumbnail answers the generic error and keeps its icon. The tenant comes from the asset.
+ * (the library, docs-1.0:docs/plans/media-library.md section 5). Never an original, but for an SVG, which has
+ * no thumbnail and is shown as it is: a file that cannot have a thumbnail answers the generic error and keeps its icon. The tenant comes from the asset.
  */
 export async function ensureThumbnailAction(id: string): Promise<EnsureThumbnailResult> {
   const args = assetIdShape.safeParse(id);
@@ -155,7 +157,7 @@ export async function ensureThumbnailAction(id: string): Promise<EnsureThumbnail
     if (!(await hasSession(client))) return { ok: false, code: 'auth' };
     const asset = await loadAsset(client, args.data);
     if (!asset) return { ok: false, code: 'error' };
-    const thumbnail = await ensureThumbnail(client, asset);
+    const thumbnail = isSvgPath(asset.original_path) ? { ok: true as const, path: asset.original_path } : await ensureThumbnail(client, asset);
     if (!thumbnail.ok) return { ok: false, code: thumbnail.code };
     const url = await previewUrl(client, thumbnail.path);
     if (!url) return { ok: false, code: 'error' };
@@ -242,13 +244,13 @@ const pickerArgs = z.object({
   tenantSlug: z.string(),
   q: z.string().max(MAX_QUERY_LENGTH),
   page: z.number().int().min(1).max(MAX_LIBRARY_PAGE),
-  kind: z.enum(['image', 'document']),
+  kind: z.enum(PICK_KINDS),
   filter: z.enum(['unused', 'missing-alt']).nullable(),
 });
 
 /**
  * The library in pick mode, for an image field or a list of images (docs-1.0:docs/plans/media-library.md
- * section 6.3, slice L6), or for a rich-text link to a PDF (`kind: 'document'`, LB-32): the tenant's images (or PDFs), newest first, narrowed by the search (trimmed), every
+ * section 6.3, slice L6), with SVGs where the place takes them (`media/file-kind.ts`), or for a rich-text link to a PDF (`kind: 'document'`, LB-32): the tenant's images (or PDFs), newest first, narrowed by the search (trimmed), every
  * page of 60 up to `page`, with their thumbnails signed (`loadPickerFiles`). The tenant comes only
  * from `api.my_tenants` and must be active; RLS decides what `api.asset_list` returns. A database
  * error answers the generic error, never an empty list.
@@ -257,7 +259,7 @@ export async function pickerFilesAction(
   tenantSlug: string,
   q: string,
   page: number,
-  kind: 'image' | 'document' = 'image',
+  kind: PickKind = 'image',
   filter: PickerFilter | null = null,
 ): Promise<PickerFilesResult> {
   const args = pickerArgs.safeParse({ tenantSlug, q, page, kind, filter });
@@ -269,12 +271,14 @@ export async function pickerFilesAction(
     if (!tenant || !isActive(tenant)) return { ok: false, code: 'invalid' };
     // PDFs only where the module takes documents (LB-32).
     if (args.data.kind === 'document' && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return { ok: false, code: 'invalid' };
+    // SVGs only where one of the module's fields takes them (decision 122.7). `image` lists none.
+    if (takesSvg(args.data.kind) && !supportsSvg(getModule(tenant.slug) ?? { types: [] })) return { ok: false, code: 'invalid' };
     // A document has no alt text: its picker has no such tab, and lists no file under it.
     const filterOf = args.data.kind === 'document' && args.data.filter === 'missing-alt' ? null : args.data.filter;
     const q = args.data.q.trim();
     const [listed, counted] = await Promise.all([
       loadPickerFiles(client, tenant.id, q, args.data.page, args.data.kind, filterOf),
-      countLibraryFiles(client, tenant.id, q, args.data.kind === 'image' ? [null, 'unused', 'missing-alt'] : [null, 'unused'], args.data.kind),
+      countLibraryFiles(client, tenant.id, q, args.data.kind === 'document' ? [null, 'unused'] : [null, 'unused', 'missing-alt'], args.data.kind),
     ]);
     return {
       ok: true,

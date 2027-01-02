@@ -200,6 +200,11 @@
           "kind": "link",
           "required": false,
           "entryTypes": null
+        },
+        "logo": {
+          "kind": "image",
+          "required": false,
+          "svg": true
         }
       },
       "retired": {}

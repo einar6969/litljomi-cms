@@ -27,6 +27,14 @@ export interface ImageOptions extends FieldDisplayOptions {
    */
   minWidth?: number;
   minHeight?: number;
+  /**
+   * The field also takes SVG files (off by default; decision 122.7): a mark or a logo that is drawn at any
+   * size. Like a text's `documents` it is enforced: a field without it refuses an SVG on publish and never
+   * delivers one, and a module whose fields never have it can't upload one (`supportsSvg`). `frames`, the
+   * focal point and the smallest size mean nothing for an SVG. In the schema snapshot while it is on:
+   * taking it off would leave a published SVG out of the site.
+   */
+  svg?: boolean;
 }
 
 /** One shape the site cuts an image to: its name in the editor („Tölva“), its width and its height. */
@@ -46,7 +54,7 @@ export interface ImageSlot {
   remove?: string;
 }
 
-export type ImageField = FieldKind<ImageValue, PublicAsset> & { frames?: readonly ImageFrame[]; slot?: ImageSlot; minWidth?: number; minHeight?: number };
+export type ImageField = FieldKind<ImageValue, PublicAsset> & { frames?: readonly ImageFrame[]; slot?: ImageSlot; minWidth?: number; minHeight?: number; svg?: true };
 
 /**
  * `{ _ref, _kind: 'asset', alt }`: an asset reference with the alt text for this use (spec §4.3, §5.1).
@@ -92,14 +100,17 @@ export function image(o: ImageOptions): ImageField {
     ...(o.minHeight ? { minHeight: o.minHeight } : {}),
     ...(o.frames ? { frames: o.frames } : {}),
     ...(o.slot ? { slot: o.slot } : {}),
+    // Only when on, so a field without the option is exactly what it was before the option existed.
+    ...(o.svg === true ? { svg: true as const } : {}),
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),
     // The use's own alt text replaces the asset's default alt, even when it is empty (an empty alt
-    // marks a decorative image on purpose; the asset default is not substituted back). Null when the asset is unknown or
+    // marks a decorative image on purpose; the asset default is not substituted back). Null when the asset is unknown, is an
+    // SVG in a field that takes none, or
     // its URL is not https, nor http on a local stack's own address (see resolveAsset).
     project: (v, ctx) => {
       if (v == null) return null;
-      const asset = resolveAsset(ctx, v._ref);
+      const asset = resolveAsset(ctx, v._ref, o.svg === true);
       return asset === null ? null : { ...asset, alt: v.alt };
     },
     tsType: () => 'PublicAsset | null',

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadAssetPreview } from './media/preview-loader';
+import { isSvgUrl } from './upload';
 
 /** An entry's picture: its signed thumbnail and where the focal point puts it. */
 export type Picture = { url: string; position: string };
@@ -19,8 +20,8 @@ const FRESH_MS = 30_000;
 /**
  * The pictures of the entries shown, by file id: asked for through the previews route in batches
  * (preview-loader.ts), so the page itself waits for none of them, and held here, so that another view
- * of the same entries asks for nothing. Only thumbnails: a file that has none has no picture here,
- * never its full-size original.
+ * of the same entries asks for nothing. Only thumbnails, and an SVG, which has none and is small: any other
+ * file without one has no picture here, never its full-size original.
  */
 export function useEntryPictures(tenantSlug: string, assetIds: readonly (string | null | undefined)[]): Pictures {
   const [pictures, setPictures] = useState<ReadonlyMap<string, Picture | null>>(() => new Map());
@@ -37,7 +38,7 @@ export function useEntryPictures(tenantSlug: string, assetIds: readonly (string 
       asked.current.set(id, Date.now());
       void loadAssetPreview(tenantSlug, id).then((result) => {
         if (!live.current) return;
-        const picture = result.ok && result.thumbnail ? { url: result.url, position: `${(result.focalX ?? 0.5) * 100}% ${(result.focalY ?? 0.5) * 100}%` } : null;
+        const picture = result.ok && (result.thumbnail || isSvgUrl(result.url)) ? { url: result.url, position: `${(result.focalX ?? 0.5) * 100}% ${(result.focalY ?? 0.5) * 100}%` } : null;
         setPictures((was) => new Map(was).set(id, picture));
       });
     },

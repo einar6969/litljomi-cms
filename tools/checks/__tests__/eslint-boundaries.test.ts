@@ -657,6 +657,24 @@ describe('trash actions exception', () => {
   });
 });
 
+// Decision 122.7: the action that registers an upload may import privileged/refused/discard-route, which removes a
+// refused one, and nothing else from privileged/; the other rules still apply.
+describe('refused upload exception', () => {
+  const ENTRY = `import { x } from '@/privileged/refused/discard-route'`;
+  const PATH = 'apps/cms/src/app/(editor)/t/[tenant]/asset-actions.ts';
+  it('lets the action import the entry, and nothing else privileged', async () => {
+    expect(await ruleIds(PATH, ENTRY)).toEqual([]);
+    for (const other of ['admin-client', 'refused/discard', 'trash/purge-route', 'inbox/tray-route', 'refused/discard-route/../../admin-client']) {
+      expect(await ruleIds(PATH, `import { x } from '@/privileged/${other}'`), other).toEqual([IMPORT]);
+    }
+    expect(await ruleIds(PATH, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
+    expect(await ruleIds(PATH, `import { createClient } from '@supabase/supabase-js'`)).toEqual([IMPORT]);
+  });
+  it.each(['apps/cms/src/app/(editor)/t/[tenant]/photo-actions.ts', 'apps/cms/src/editor/server/register-original.ts', 'apps/cms/src/app/(editor)/t/[tenant]/assets/page.tsx'])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([IMPORT]);
+  });
+});
+
 // Decision 94: the five files that show who edits a tenant, invite and accept may import
 // privileged/editors/editors-route, and nothing else from privileged/; the other rules still apply.
 describe('editor invitations exception', () => {

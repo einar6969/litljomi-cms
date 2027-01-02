@@ -35,6 +35,8 @@ export interface FieldSnapshot {
   tables?: true;
   /** richText: each component by its name, with its choices' values; only when there are any. */
   components?: Record<string, string[]>;
+  /** image: the field takes SVG files too; absent when it doesn't. */
+  svg?: true;
   /** list: the item field. */
   of?: FieldSnapshot;
   /** group: the nested fields. */
@@ -98,6 +100,9 @@ function fieldSnapshot(field: AnyFieldKind): FieldSnapshot {
       if (f.code === true) s.code = true;
       if (f.tables === true) s.tables = true;
       if (Array.isArray(f.components)) s.components = Object.fromEntries((f.components as readonly RichTextComponentOption[]).map((c) => [c.name, (c.choices ?? []).map((x) => x.value)]));
+      break;
+    case 'image':
+      if (f.svg === true) s.svg = true;
       break;
     case 'list':
       num('min');
@@ -249,6 +254,11 @@ function compareField(path: string, a: FieldSnapshot, b: FieldSnapshot, breaking
       }
       break;
     }
+    case 'image':
+      // A published SVG would be left out of the next release, and its entry refused at the next publish.
+      if (a.svg === true && b.svg !== true) breaking.push(`${path}: no longer takes SVG files`);
+      if (a.svg !== true && b.svg === true) allowed.push(`${path}: now takes SVG files`);
+      break;
     case 'list':
       raised('min');
       lowered('max');

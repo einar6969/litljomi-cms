@@ -24,6 +24,8 @@ export interface FieldOptionOverrides {
   tables?: boolean;
   /** Rich text only: the components the site draws (`richText`'s `components`). */
   components?: readonly RichTextComponentOption[];
+  /** Images only: the field takes SVG files too (`image`'s `svg`). */
+  svg?: boolean;
   /** Help text the editor shows with the field (`FieldKind.help`). */
   help?: string;
   /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`). */

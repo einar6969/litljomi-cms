@@ -67,6 +67,8 @@ export type FieldDescriptor = {
   /** The smallest picture that looks right in an image field's place, in pixels of the file (MD-13). */
   minWidth?: number;
   minHeight?: number;
+  /** An image field that takes SVGs too (decision 122.7); present only when on. */
+  svg?: true;
   /** The shapes the site cuts an image to, the main one first; present only when the field has them. */
   frames?: readonly ImageFrame[];
   /** An image's fixed place on the site, shown as a card; present only when the field has one. */
@@ -105,7 +107,7 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
   // `fields` on group, `still` on video, and a rich text's own options. Each is passed only
   // when the field has it. `links` is not the field's own: every rich text of the tenant gets it.
-  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, code, tables, components, view: named, firstLabel, words, frames, slot, format, target, minWidth, minHeight, empty, rules: own } = field as {
+  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, code, tables, components, view: named, firstLabel, words, frames, slot, format, target, minWidth, minHeight, svg, empty, rules: own } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -129,6 +131,7 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
     target?: TextTarget;
     minWidth?: unknown;
     minHeight?: unknown;
+    svg?: unknown;
     empty?: unknown;
     rules?: readonly FieldRule[];
   };
@@ -172,6 +175,7 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
     ...(field.kind === 'list' && typeof empty === 'string' && empty !== '' ? { empty } : {}),
     ...(field.kind === 'image' && typeof minWidth === 'number' ? { minWidth } : {}),
     ...(field.kind === 'image' && typeof minHeight === 'number' ? { minHeight } : {}),
+    ...(field.kind === 'image' && svg === true ? { svg: true as const } : {}),
     ...(field.kind === 'image' && frames ? { frames: frames.map(({ label, width, height }) => ({ label, width, height })) } : {}),
     ...(field.kind === 'image' && slot ? { slot: { ...slot } } : {}),
   };

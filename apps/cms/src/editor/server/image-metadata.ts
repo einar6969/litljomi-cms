@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import type { Metadata } from 'sharp';
+import { readSvg, SVG_MIME, type SvgReason } from '../../lib/svg';
 import { MAX_UPLOAD_BYTES, type AcceptedMime } from '../upload';
 import { readImageHeader } from './image-header';
 
@@ -34,4 +35,18 @@ export async function inspectImage(bytes: Uint8Array): Promise<ImageMetadata | I
   if (!mime || !isPositiveInt(width) || !isPositiveInt(height)) return { ok: false, reason: 'type' };
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return { ok: true, mime, bytes: bytes.byteLength, width, height, sha256 };
+}
+
+export type SvgMetadata = { ok: true; mime: typeof SVG_MIME; bytes: number; width: number; height: number; sha256: string };
+
+/**
+ * The metadata of an uploaded SVG (decision 122.7), derived as an image's is, by the CMS's own reader
+ * (lib/svg.ts) and no library: sharp is never given one. A file outside the reader's strict subset is
+ * refused with its reason. The size is the `viewBox`'s.
+ */
+export function inspectSvg(bytes: Uint8Array): SvgMetadata | { ok: false; reason: SvgReason } {
+  const read = readSvg(bytes);
+  if (!read.ok) return { ok: false, reason: read.reason };
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { ok: true, mime: SVG_MIME, bytes: bytes.byteLength, width: read.picture.width, height: read.picture.height, sha256 };
 }

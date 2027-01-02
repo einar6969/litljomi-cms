@@ -29,7 +29,7 @@ One JSON file, `format: 1`. It names no tenant, no id and no host, so the same f
 
 | Part | Holds | Rules |
 |---|---|---|
-| `files[]` | `path` (relative to the media folder), `sha256`, `bytes`, `alt` (the file's default alt), `caption`, `credit` | Path: no leading `/`, no `.` or `..` segment, no backslash, no symlink on disk. JPEG, PNG or WebP, at most 20 MB. Limits: alt and caption 1,000, credit 300. Two paths with the same `sha256` are refused (they would be one library file) |
+| `files[]` | `path` (relative to the media folder), `sha256`, `bytes`, `alt` (the file's default alt), `caption`, `credit` | Path: no leading `/`, no `.` or `..` segment, no backslash, no symlink on disk. JPEG, PNG or WebP, at most 20 MB; and SVG (by its name, `.svg`), at most 1 MB and as the strict subset the CMS takes, where the tenant's module has an image field with the `svg` option. Limits: alt and caption 1,000, credit 300. Two paths with the same `sha256` are refused (they would be one library file) |
 | `entries.<type>[]` | `key`, optional `slug`, `data` | `key` is stable and unique across the whole manifest. `slug` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 200. `data` is the type's stored shape at its current schema version |
 | `singletons.<type>` | `key`, `data` | Only for types the module's structure marks `singleton` |
 | `order.<type>` | Keys in the wanted order | Optional, and only for a type the module orders by hand (`orderBy: 'manual'`); any other type is a dry-run problem. The keys it names come first, then the type's other entries in the order `entries.<type>` lists them. A type ordered by hand without an `order` entry is put in the order `entries.<type>` lists it. Applied in step 5 (2.3) |
@@ -100,7 +100,7 @@ No network, no env file, no password. It checks, and lists every problem rather 
 | Check | Against |
 |---|---|
 | The frame | The JSON Schema |
-| Every file | Exists under `--media`, is not a symlink, its `bytes` and `sha256` match, and the image inspection the CMS uses (`inspectImage`) accepts it |
+| Every file | Exists under `--media`, is not a symlink, its `bytes` and `sha256` match, and the image inspection the CMS uses (`inspectImage`) accepts it. An SVG is read by the CMS's own reader (`apps/cms/src/lib/svg.ts`, no copy), the line says what stood in the way, and it may be used only in an image field that takes one |
 | Every key and path | Unique; every `$entry` and `$file` resolves; `$entry` targets a type the reference field's `to` allows |
 | Every type | Is in the module; singletons only in `singletons`, other types only in `entries` |
 | Every `data` | After replacing references with placeholder ids: `draftValidator`, then `publishValidator`. **Anything the validators would strip is an error**, not a silent loss: the parsed value must equal the input |
