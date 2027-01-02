@@ -132,7 +132,8 @@ const personType = defineType({
     name: text({ label: 'Nafn', required: true, max: 120 }),
     jobTitle: text({ label: 'Starfsheiti', required: true, max: 120 }),
     role: text({ label: 'Hlutverk hjá DLD', max: 200 }),
-    email: text({ label: 'Netfang', max: 200, format: 'email' }),
+    // In a copied entry it is somebody else's: looked over before it is published (Einar, 2027-01-02).
+    email: text({ label: 'Netfang', max: 200, format: 'email', confirmOnCopy: true }),
     portrait: image({ label: 'Andlitsmynd', required: true }),
     bio: list(
       group({
@@ -381,7 +382,8 @@ export default defineModule({
         ];
       },
     },
-    // No `path` on the next three: they have no page of their own and are checked where they show (A7).
+    // No `path` from here on: none has an address of its own by its slug, and each is checked where it shows (A7).
+    // `home` and `services` are themselves pages of the site.
     person: {
       checks(e, release) {
         const expect: LiveCheck['expect'] = has(release.entries('person'), e) ? 'present' : 'absent';
@@ -391,6 +393,7 @@ export default defineModule({
       ordered: (release) => [{ path: '/um-okkur', ids: release.entries('person').map((e) => e.id) }],
     },
     home: {
+      ownPage: true,
       checks(e, release) {
         const expect: LiveCheck['expect'] = has(release.entries('home'), e) ? 'present' : 'absent';
         return [{ path: '/', expect }];
@@ -406,6 +409,7 @@ export default defineModule({
       },
     },
     services: {
+      ownPage: true,
       checks(e, release) {
         const expect: LiveCheck['expect'] = has(release.entries('services'), e) ? 'present' : 'absent';
         return [{ path: '/thjonusta', expect }];
@@ -422,6 +426,8 @@ export default defineModule({
       },
     },
   },
+  // „Allt er rétt“: how many months each may stand before the editors are asked (Einar, 2027-01-02).
+  review: { person: 12, contact: 12 },
   // The help page's notes on this site (SV-02): what the README's reasons make of the model that an
   // editor can't see in the form. Approved by Einar, 2026-12-29. A name in „ “ is a label of
   // this module's, as the editor shows it; a page of the site is named without quotes.

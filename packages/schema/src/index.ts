@@ -55,6 +55,7 @@ export {
   BRAND_MARK_MAX_BYTES,
   defineModule,
   introducedBy,
+  hasOwnPage,
   isSingleton,
   listWorkspaceOf,
   RESERVED_TYPE_NAMES,

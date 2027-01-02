@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSingleton, newsType as libraryNews, structureItems, workspaceOf, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
+import { hasOwnPage, isSingleton, newsType as libraryNews, structureItems, workspaceOf, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import project from '../../fixtures/project.json';
 import news from '../../fixtures/news.json';
 import person from '../../fixtures/person.json';
@@ -39,6 +39,17 @@ describe('dld module', () => {
     expect(structureItems(dld).filter((s) => s.createOnHome === false).map((s) => s.type)).toEqual(['person']);
     for (const t of ['home', 'contact', 'services', 'site-images']) expect(isSingleton(dld, t)).toBe(true);
     for (const t of ['project', 'news', 'person']) expect(isSingleton(dld, t)).toBe(false);
+  });
+
+  it('asks about a copied person’s email, and after a year whether the staff and the contact details are still right', () => {
+    const asked = dld.types.flatMap((t) => Object.entries(t.fields).flatMap(([k, f]) => ((f as AnyFieldKind).confirmOnCopy ? [`${t.name}.${k}`] : [])));
+    expect(asked).toEqual(['person.email']);
+    expect(dld.review).toEqual({ person: 12, contact: 12 });
+  });
+
+  it('a project, a news post, the home page and the services have a page; the others are shown on pages they share', () => {
+    const paged = dld.types.filter((t) => hasOwnPage(dld.site[t.name]!)).map((t) => t.name);
+    expect(paged).toEqual(['project', 'news', 'home', 'services']);
   });
 
   it('the menu reads as approved (Einar, 2026-12-16): two groups, and Uppsetning with three pages that publish by name', () => {

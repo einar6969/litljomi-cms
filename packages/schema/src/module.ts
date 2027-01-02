@@ -36,6 +36,14 @@ export interface SiteIntegration {
    */
   path?(e: SiteEntry): string;
   /**
+   * A single page (`singleton`) that is itself a page of the site: the home page, or a page the site
+   * shows nothing else on. That page is the first its `checks` name, which is what „Forskoða“ opens.
+   * Only the share card asks (§7.5): without this, an entry with no `path` is said to have no page of
+   * its own, which is right of contact details in a footer and wrong of a home page. A type with a
+   * `path` says it already.
+   */
+  ownPage?: true;
+  /**
    * The live checks for a release, declared per entry; `previous` is the release before it (null
    * for the first). An entry with no check is delivered but never confirmed live (§7.4).
    */
@@ -437,6 +445,18 @@ function checkOrdered(m: ModuleManifest): void {
   }
 }
 
+/** Whether an entry of the type has a page of its own on the site, by its `path`, or is one (`ownPage`). */
+export const hasOwnPage = ({ path, ownPage }: SiteIntegration): boolean => path !== undefined || ownPage === true;
+
+/** `ownPage` is for a single page with no `path`: of an entry among others it would say that they all are one page. */
+function checkOwnPage(m: ModuleManifest): void {
+  for (const [name, integration] of Object.entries(m.site)) {
+    if (integration.ownPage === undefined) continue;
+    if (!isSingleton(m, name)) throw new Error(`site: type "${name}" is said to be a page itself but is not a single page`);
+    if (integration.path !== undefined) throw new Error(`site: type "${name}" has a path, which says already that it has a page of its own`);
+  }
+}
+
 function checkTypeNames(m: ModuleManifest): void {
   for (const type of m.types) {
     if (!TYPE_NAME.test(type.name)) throw new Error(`types: type name "${type.name}" is not a lower-case kebab name`);
@@ -525,7 +545,7 @@ function checkHelp(m: ModuleManifest): void {
  * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
  * structure does not fit its types (see `checkStructure`), its brand mark is not one it accepts (`checkMark`), its
  * analytics name no canonical website id (`checkAnalytics`), a type that isn't ordered by hand
- * declares ordered pages (`checkOrdered`), or its notes for the help page are not ones it accepts
+ * declares ordered pages (`checkOrdered`), a type that isn't a single page is said to be one (`checkOwnPage`), or its notes for the help page are not ones it accepts
  * (`checkHelp`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
@@ -535,6 +555,7 @@ export function defineModule(m: ModuleManifest): ModuleManifest {
   checkStructure(m);
   checkShortcuts(m);
   checkOrdered(m);
+  checkOwnPage(m);
   checkReview(m);
   checkHelp(m);
   return m;
