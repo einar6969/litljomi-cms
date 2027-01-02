@@ -13,7 +13,7 @@ export type People = { ok: true; you: string; people: { id: string; name: string
 /** The same without what only the start page shows: what an entry's form, in the browser, is given. */
 export type Names = Omit<Extract<People, { ok: true }>, 'invitations'> | { ok: false };
 
-export type Tone = 'you' | 'other' | 'litljomi';
+export type Tone = 'you' | 'other' | 'operator';
 /** Someone as the editor names them: „Þú“, a name, „Litljómi“, or „Annar ritstjóri“ where the name isn't known. */
 export type Named = { name: string; tone: Tone; initials: string };
 
@@ -21,7 +21,7 @@ export type Named = { name: string; tone: Tone; initials: string };
 export function namedAs(people: Names, id: string): Named {
   const found = people.ok ? people.people.find((p) => p.id === id) : undefined;
   if (people.ok && id === people.you) return { name: t.home.you, tone: 'you', initials: initialsOf(found?.name ?? null) };
-  if (found?.litljomi) return { name: t.home.litljomi, tone: 'litljomi', initials: initialsOf(t.home.litljomi) };
+  if (found?.litljomi) return { name: t.home.litljomi, tone: 'operator', initials: initialsOf(t.home.litljomi) };
   return { name: found?.name ?? t.home.otherEditor, tone: 'other', initials: initialsOf(found?.name ?? null) };
 }
 

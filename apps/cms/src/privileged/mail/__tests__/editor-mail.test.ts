@@ -81,7 +81,7 @@ describe('a request for help', () => {
   it("goes to Litljómi's help address, from the internal sender, with the editor as Reply-To", async () => {
     vi.stubEnv('CMS_NOTIFY_EMAIL_FROM', 'notifications@example.is');
     const s = setup();
-    expect(await sendEditorMail(s.deps, claim({ kind: 'help_request' }), () => ({ to: 'litljomi', subject: 'Beiðni', text: 'Hjálp' }))).toBe('sent');
+    expect(await sendEditorMail(s.deps, claim({ kind: 'help_request' }), () => ({ to: 'operator', subject: 'Beiðni', text: 'Hjálp' }))).toBe('sent');
     expect(s.send).toHaveBeenCalledWith({ ...CONFIG, from: 'status@example.is', to: ['einsi@vefstjorn.is'] }, { subject: 'Beiðni', text: 'Hjálp', replyTo: 'ritstjori@example.is' });
   });
 

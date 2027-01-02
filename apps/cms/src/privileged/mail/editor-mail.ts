@@ -46,7 +46,7 @@ export type MailAccount = { email: string; name: string | null };
  * A mail as its composer writes it. `to`: the claim's own account, from the sender of mail to clients'
  * people; or Litljómi's help address, from the internal sender and with the account as Reply-To.
  */
-export type EditorMail = { to: 'account' | 'litljomi'; subject: string; text: string; html?: string };
+export type EditorMail = { to: 'account' | 'operator'; subject: string; text: string; html?: string };
 
 export type MailDeps = {
   /** The secret-key client. */
@@ -169,14 +169,14 @@ export async function sendEditorMail(deps: MailDeps, claim: MailClaim, compose: 
     if (account === null) throw new MailFailure('no_recipient');
     const mail = compose(account);
     const envelope: AlertEmailConfig =
-      mail.to === 'litljomi'
+      mail.to === 'operator'
         ? { ...config, to: [t.app.helpEmail] }
         : { ...config, from: process.env.CMS_NOTIFY_EMAIL_FROM?.trim() || config.from, to: [account.email] };
     await (deps.send ?? sendSmtp)(envelope, {
       subject: mail.subject,
       text: mail.text,
       ...(mail.html === undefined ? {} : { html: mail.html }),
-      ...(mail.to === 'litljomi' ? { replyTo: account.email } : {}),
+      ...(mail.to === 'operator' ? { replyTo: account.email } : {}),
     });
     sent = true;
   } catch (error) {
