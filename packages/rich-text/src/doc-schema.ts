@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { canonicalHref } from './safe-url.ts';
 
-// v1 rich-text document (spec §5.4). References inside JSON are `{ _ref, _kind }` (§4.3).
+// v1 rich-text document (spec §5.4), with the three additions of decision 122.4: inline code, a
+// table and a component („Innskot“), each of which a field takes on publish only with its option. References inside JSON are `{ _ref, _kind }` (§4.3).
 // The shapes are strict: an unknown node, mark or attribute is rejected, never stripped.
 
 export type RichTextMark =
   | { type: 'bold' }
   | { type: 'italic' }
+  | { type: 'code' }
   | {
       type: 'link';
       attrs:
@@ -35,10 +37,45 @@ export interface RichTextListItem {
   content: RichTextBlock[];
 }
 
+/** One cell: one line of text, with its marks. Without `content` it is empty. */
+export interface RichTextTableCell {
+  type: 'tableCell';
+  content?: Extract<RichTextInline, { type: 'text' }>[];
+}
+
+/**
+ * A standard table (decision 122.4). Its headings are properties of the whole table, so none can
+ * stand in the middle of it, and nothing merges cells or sets a width or a colour. `caption` may be
+ * empty in a draft; publishing requires it.
+ */
+export interface RichTextTable {
+  type: 'table';
+  attrs: { caption: string; headingRow: boolean; headingColumn: boolean };
+  content: { type: 'tableRow'; content: RichTextTableCell[] }[];
+}
+
+/** „Innskot“ (decision 122.4): the name of a component the site draws, and a choice from the module's list. */
+export interface RichTextComponent {
+  type: 'component';
+  attrs: { name: string; choice?: string | undefined };
+}
+
+/** What stands directly in the document: a table and a component are never inside a list or a quote. */
+export type RichTextTopBlock = RichTextBlock | RichTextTable | RichTextComponent;
+
 export interface RichTextDoc {
   type: 'doc';
-  content: RichTextBlock[];
+  content: RichTextTopBlock[];
 }
+
+/** The bounds of a table. Loosening them later is free; tightening them is not. */
+export const RICH_TEXT_TABLE_MAX_COLUMNS = 12;
+export const RICH_TEXT_TABLE_MAX_ROWS = 100;
+export const RICH_TEXT_TABLE_MAX_CAPTION = 300;
+
+/** A component's name, or a choice's value: a plain lower-case identifier. A name starts with a letter. */
+export const COMPONENT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
+export const COMPONENT_CHOICE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 // A link's href follows the one rule in safe-url.ts (`canonicalHref`), which the schema package's
 // link field imports too. A valid href is stored in its canonical form, so consumers can classify
@@ -68,6 +105,7 @@ const unset = z.undefined().optional();
 const markSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('bold') }),
   z.strictObject({ type: z.literal('italic') }),
+  z.strictObject({ type: z.literal('code') }),
   z.strictObject({
     type: z.literal('link'),
     attrs: z.union([
@@ -80,8 +118,13 @@ const markSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
+// Code is literal text: beside it only a link, whose words may be code.
+const marksSchema = z
+  .array(markSchema)
+  .refine((marks) => !marks.some((m) => m.type === 'code') || marks.every((m) => m.type === 'code' || m.type === 'link'), 'code is combined with a link only');
+
 const inlineSchema = z.union([
-  z.strictObject({ type: z.literal('text'), text: z.string().min(1), marks: z.array(markSchema).optional() }),
+  z.strictObject({ type: z.literal('text'), text: z.string().min(1), marks: marksSchema.optional() }),
   z.strictObject({ type: z.literal('hardBreak') }),
 ]);
 
@@ -140,9 +183,45 @@ function exceedsMaxDepth(root: unknown): boolean {
   return false;
 }
 
+const ONE_LINE = /^[^\r\n]*$/;
+
+const tableSchema = z
+  .strictObject({
+    type: z.literal('table'),
+    attrs: z.strictObject({
+      caption: z.string().max(RICH_TEXT_TABLE_MAX_CAPTION).regex(ONE_LINE),
+      headingRow: z.boolean(),
+      headingColumn: z.boolean(),
+    }),
+    content: z
+      .array(
+        z.strictObject({
+          type: z.literal('tableRow'),
+          content: z
+            .array(
+              z.strictObject({
+                type: z.literal('tableCell'),
+                content: z.array(z.strictObject({ type: z.literal('text'), text: z.string().min(1).regex(ONE_LINE), marks: marksSchema.optional() })).optional(),
+              }),
+            )
+            .min(1)
+            .max(RICH_TEXT_TABLE_MAX_COLUMNS),
+        }),
+      )
+      .min(1)
+      .max(RICH_TEXT_TABLE_MAX_ROWS),
+  })
+  .refine((t) => t.content.every((row) => row.content.length === t.content[0]!.content.length), 'every row of a table has the same number of cells');
+
+const componentSchema = z.strictObject({
+  type: z.literal('component'),
+  attrs: z.strictObject({ name: z.string().regex(COMPONENT_NAME), choice: z.string().regex(COMPONENT_CHOICE).optional() }),
+});
+
 const docShape = z.strictObject({
   type: z.literal('doc'),
-  content: z.array(blockSchema).min(1),
+  // Only here: `blockSchema`, which lists and quotes hold, knows neither.
+  content: z.array(z.union([blockSchema, tableSchema, componentSchema])).min(1),
 });
 
 export const richTextDocSchema: z.ZodType<RichTextDoc> = z

@@ -1,5 +1,5 @@
 export { refSchema, type Ref, type RefKind } from './ref.ts';
-export type { FieldDisplayOptions, FieldKind, FieldOptionOverrides, FieldRule, HelpWhen } from './field-kind.ts';
+export type { FieldDisplayOptions, FieldKind, FieldOptionOverrides, FieldRule, HelpWhen, RichTextComponentOption } from './field-kind.ts';
 export {
   FieldProjectionError,
   ProjectionError,

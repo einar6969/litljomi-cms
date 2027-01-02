@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bundle } from '../bundle.ts';
-import { FIELD_PATH_MAX, fieldId, markedText, marksIn, withFieldMarks, withoutPreviewMarks } from '../marks.ts';
+import { FIELD_PATH_MAX, fieldId, markedText, markPreviewTexts, marksIn, withFieldMarks, withoutPreviewMarks } from '../marks.ts';
 
 const ENTRY = '0b5d4c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e';
 const OTHER = '1c6e5d2f-3a4b-4c5d-9e8f-0a1b2c3d4e5f';
@@ -87,4 +87,15 @@ describe('what a preview marks', () => {
     const key = 'a'.repeat(FIELD_PATH_MAX + 1);
     expect(marked({ [key]: 'x' }, [key])).toEqual({ [key]: 'x' });
   });
+});
+
+it('marks the words of a cell, and never inline code: a name or an address to copy stays what it is', () => {
+  const code = { type: 'text', text: '_dmarc.example.is', marks: [{ type: 'link', attrs: { href: 'https://example.is/' } }, { type: 'code' }] };
+  const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Settu ' }, code] }, { type: 'table', attrs: { caption: 'Verð', headingRow: false, headingColumn: false }, content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'text', text: 'Nafn' }] }, { type: 'tableCell', content: [code] }] }] }, { type: 'component', attrs: { name: 'map' } }] };
+  const entries = { a: [{ id: 'e', data: { body: structuredClone(body) } }] } as never;
+  markPreviewTexts(entries, 'e', [{ path: 'body' }]);
+  const expected = structuredClone(body);
+  (expected.content[0]!.content![0] as { text: string }).text = markedText('Settu ', 'body');
+  ((expected.content[1]!.content![0] as { content: { content: { text: string }[] }[] }).content[0]!.content[0]!).text = markedText('Nafn', 'body');
+  expect((entries as { a: { data: { body: unknown } }[] }).a[0]!.data.body).toEqual(expected);
 });

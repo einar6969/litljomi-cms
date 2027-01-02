@@ -1,16 +1,18 @@
 'use client';
 
-import { richTextDocSchema } from '@litljomi/rich-text';
-import { richTextExtensions } from '@litljomi/rich-text/editor';
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import type { RichTextComponentOption } from '@litljomi/cms-schema';
+import { optionalNodes, richTextDocSchema } from '@litljomi/rich-text';
+import { richTextExtensions, richTextJSON } from '@litljomi/rich-text/editor';
+import { EditorContent, useEditor, useEditorState, type Editor, type Extensions } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { startingAlt, type PickedFile } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
-import { Button } from '@/ui/Button';
+import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { Menu, MenuItem } from '@/ui/Menu';
 import { describedByOf, FieldUnder, RequiredMarker, type FieldNotice } from '@/ui/Field';
 import { withoutPreviewMarks } from '@litljomi/cms-sdk/src/marks.ts';
 import { LostText, useLostPaste } from '@/ui/LostText';
@@ -23,9 +25,12 @@ import { withPlaceholderMarks } from '../placeholder-marks';
 import { useOptionalEditorTenant } from '../tenant-context';
 import { altOnReplace, captionOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
 import { focusText, withLinkKey } from '../rich-text-links';
+import { currentTable, insertComponent, insertTable, removeTopBlock, sameComponent, sameTable, selectedComponent } from '../rich-text-tables';
+import { withComponentView } from './RichTextComponent';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 import { RichTextLink } from './RichTextLink';
-import { RichTextRemoved, type RemovedImage } from './RichTextRemoved';
+import { RichTextRemoved, type RemovedBlock } from './RichTextRemoved';
+import { RichTextTable } from './RichTextTable';
 
 /**
  * A rich-text field (§5.4): Tiptap with the v1 configuration from `@litljomi/rich-text/editor`,
@@ -53,10 +58,17 @@ import { RichTextRemoved, type RemovedImage } from './RichTextRemoved';
  * A field whose `documents` option is on (LB-32) also links to a PDF of the library: „Tengja við
  * skjal“ in the link controls opens the picker for documents, and a selected file link names its
  * file („Tengill á skjalið …“). The publish refuses a file link in a field without the option.
+ *
+ * A field with `code`, `tables` or `components` (decision 122.4) has a control for each: inline code;
+ * a table, whose own controls stand under the toolbar while the caret is in it (fields/RichTextTable);
+ * and „Innskot“, a menu of the components the site draws (fields/RichTextComponent). Without them the
+ * field is exactly what it was. A document that holds one the field has no option for is not opened
+ * here, since the editor would drop it: it is shown as unreadable and kept.
  */
-export function RichTextField({ id, label, required, value, onChange, images = false, documents = false, links = NO_LINKS, help, notices }: FieldProps) {
+export function RichTextField({ id, label, required, value, onChange, images = false, documents = false, code = false, tables = false, components = NO_COMPONENTS, links = NO_LINKS, help, notices }: FieldProps) {
   const initial = value == null ? { success: true as const, data: undefined } : richTextDocSchema.safeParse(value);
-  if (!initial.success) {
+  const holds = initial.success && initial.data ? optionalNodes(initial.data) : null;
+  if (!initial.success || (holds && ((holds.code && !code) || (holds.tables && !tables) || (holds.components && components.length === 0)))) {
     // A stored document this editor cannot load is shown as a notice and saved back unchanged.
     return (
       <div className="fld">
@@ -69,25 +81,29 @@ export function RichTextField({ id, label, required, value, onChange, images = f
       </div>
     );
   }
-  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} documents={documents} links={links} help={help} notices={notices} />;
+  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} documents={documents} code={code} tables={tables} components={components} links={links} help={help} notices={notices} />;
 }
 
 const NO_LINKS: readonly string[] = [];
+const NO_COMPONENTS: readonly RichTextComponentOption[] = [];
 
-type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean; documents: boolean; links: readonly string[]; help?: ReactNode; notices?: readonly FieldNotice[] };
+type Extras = { code: boolean; tables: boolean; components: readonly RichTextComponentOption[] };
+type EditorProps = Extras & { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean; documents: boolean; links: readonly string[]; help?: ReactNode; notices?: readonly FieldNotice[] };
 
 /** Opens the link control anew, also when it is open: it then reads the link at the caret again. */
 const askAgain = (asked: number | null): number => (asked ?? 0) + 1;
 
-function RichTextEditor({ id, label, required, initial, onChange, images, documents, links, help, notices }: EditorProps) {
+function RichTextEditor({ id, label, required, initial, onChange, images, documents, code, tables, components, links, help, notices }: EditorProps) {
   const [invalid, setInvalid] = useState(false);
   // The link control: null while closed, and a new number each time it is asked for (its button, or ⌘K in the text).
   const [linkAsked, setLinkAsked] = useState<number | null>(null);
   // What the last paste left out, said in one line until the next paste (A10).
   const [pasteNote, setPasteNote] = useState<string | null>(null);
-  // WR-15: the image the toolbar's „Fjarlægja“ last took out, while the text is as that left it.
-  const [removedImage, setRemovedImage] = useState<RemovedImage | null>(null);
-  const [forgetRemoved] = useState(() => () => setRemovedImage(null));
+  // WR-15: the image, table or component the toolbar's „Fjarlægja“ last took out, while the text is as that left it.
+  const [removed, setRemoved] = useState<RemovedBlock | null>(null);
+  const [forgetRemoved] = useState(() => () => setRemoved(null));
+  const names = components.map((c) => c.name);
+  const extras = code || tables || names.length > 0;
   const dropped = useRef<Dropped>({ images: false, tables: false });
   const latest = useRef(onChange);
   useEffect(() => {
@@ -104,9 +120,28 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     const { slug } = tenant;
     return imagePreviews((ref) => loadAssetPreview(slug, ref));
   });
+  /** What was left out by the editor itself, after the tidying: said beside what that left out. */
+  const lost = useRef<Dropped>({ images: false, tables: false });
   const editor = useEditor({
     // WR-17: a standalone „XX“ is marked where it stands (a decoration; the document is as it was).
-    extensions: withPlaceholderMarks(withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain))),
+    extensions: withPlaceholderMarks(
+      withLinkKey(
+        withViews(
+          richTextExtensions({
+            code,
+            tables,
+            components: names,
+            onRefused: (why) => {
+              lost.current = { ...lost.current, ...(why === 'tooLarge' ? { tooLarge: true } : { notInCell: true }) };
+              setPasteNote(droppedNotice(lost.current));
+            },
+          }),
+          previews,
+          components,
+        ),
+        () => setLinkAsked(askAgain),
+      ),
+    ),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,
     // Rendered on the server too; the editor mounts in the browser.
     immediatelyRender: false,
@@ -116,7 +151,7 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
       attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, 'aria-label': label, ...(required ? { 'aria-required': 'true' } : {}), ...(describedBy ? { 'aria-describedby': describedBy } : {}) },
       // ProseMirror calls this while it parses a paste, before `handlePaste`.
       transformPastedHTML: (html) => {
-        const result = normalizePastedHtml(withoutPreviewMarks(html));
+        const result = normalizePastedHtml(withoutPreviewMarks(html), { tables, components: names });
         dropped.current = result.dropped;
         return result.html;
       },
@@ -127,11 +162,22 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
         // picture of the copied text beside the text, so a file next to text does not count.
         const types = data ? [...data.types] : [];
         const imageOnly = !types.includes('text/html') && !types.includes('text/plain') && [...(data?.files ?? [])].some((file) => file.type.startsWith('image/'));
-        const lost = dropped.current;
+        lost.current = { ...dropped.current, images: dropped.current.images || imageOnly };
         dropped.current = { images: false, tables: false };
-        setPasteNote(droppedNotice({ images: lost.images || imageOnly, tables: lost.tables }));
+        setPasteNote(droppedNotice(lost.current));
         return false;
       },
+      // A drop says it too where a table or a component can be among what is dropped.
+      ...(extras
+        ? {
+            handleDrop: () => {
+              lost.current = dropped.current;
+              dropped.current = { images: false, tables: false };
+              setPasteNote(droppedNotice(lost.current));
+              return false;
+            },
+          }
+        : {}),
     },
     onUpdate: ({ editor: current, transaction }) => {
       // StarterKit's trailing-node plugin puts an empty paragraph after a document's last block
@@ -143,12 +189,13 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
       // plugin appends to a transaction that changed nothing; today only the trailing node does that,
       // so check any new extension that answers a selection-only transaction against it.
       if (!transaction.docChanged) return;
-      if (current.isEmpty) {
+      // A table with nothing written in it yet is there all the same.
+      if (current.isEmpty && !(tables && holdsTable(current))) {
         setInvalid(false);
         latest.current(undefined);
         return;
       }
-      const parsed = richTextDocSchema.safeParse(current.getJSON());
+      const parsed = richTextDocSchema.safeParse(richTextJSON(current));
       setInvalid(!parsed.success);
       if (parsed.success) latest.current(parsed.data);
     },
@@ -166,12 +213,12 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
         {required ? <RequiredMarker /> : null}
       </span>
       <div className="rt-box" data-locked={locked ? '' : undefined}>
-        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} onImageRemoved={setRemovedImage} /> : null}
+        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} documents={documents} code={code} tables={tables} components={components} links={links} linkAsked={linkAsked} setLinkAsked={setLinkAsked} onRemoved={setRemoved} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
       <LabelEnd id={id} />
       <FieldUnder id={id} help={help} notices={notices} />
-      {editor && previews ? <RichTextRemoved editor={editor} removed={removedImage} onGone={forgetRemoved} /> : null}
+      {editor && (previews || tables || components.length > 0) ? <RichTextRemoved editor={editor} removed={removed} onGone={forgetRemoved} /> : null}
       {/* Not role="status": the form's save status is the page's one status region. */}
       <div aria-live="polite">
         {pasteNote ? (
@@ -189,7 +236,21 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
   );
 }
 
-type ToolbarProps = {
+/** Images and components as they are shown in the text, in a field that has them. */
+function withViews(extensions: Extensions, previews: ImagePreviews | null, components: readonly RichTextComponentOption[]): Extensions {
+  const shown = previews ? withImageView(extensions, previews) : extensions;
+  return components.length > 0 ? withComponentView(shown, components) : shown;
+}
+
+const holdsTable = (editor: Editor): boolean => {
+  let found = false;
+  editor.state.doc.forEach((node) => {
+    found ||= node.type.name === 'table';
+  });
+  return found;
+};
+
+type ToolbarProps = Extras & {
   editor: Editor;
   id: string;
   label: string;
@@ -198,16 +259,17 @@ type ToolbarProps = {
   links: readonly string[];
   linkAsked: number | null;
   setLinkAsked: Dispatch<SetStateAction<number | null>>;
-  /** „Fjarlægja“ took an image out: the document before and after, for its way back under the text. */
-  onImageRemoved: (removed: RemovedImage) => void;
+  /** „Fjarlægja“ took an image, a table or a component out: the document before and after, for its way back under the text. */
+  onRemoved: (removed: RemovedBlock) => void;
 };
 
-function Toolbar({ editor, id, label, previews, documents, links, linkAsked, setLinkAsked, onImageRemoved }: ToolbarProps) {
+function Toolbar({ editor, id, label, previews, documents, code, tables, components, links, linkAsked, setLinkAsked, onRemoved }: ToolbarProps) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       bold: e.isActive('bold'),
       italic: e.isActive('italic'),
+      code: code && e.isActive('code'),
       heading2: e.isActive('heading', { level: 2 }),
       heading3: e.isActive('heading', { level: 3 }),
       bulletList: e.isActive('bulletList'),
@@ -218,6 +280,12 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
   });
   // The selected image, for a field with the images option.
   const image = useEditorState({ editor, selector: ({ editor: e }) => (previews ? selectedImage(e) : null), equalityFn: sameImage });
+  // The table the caret is in, and the selected component, for a field that has them.
+  const table = useEditorState({ editor, selector: ({ editor: e }) => (tables ? currentTable(e) : null), equalityFn: sameTable });
+  const component = useEditorState({ editor, selector: ({ editor: e }) => (components.length > 0 ? selectedComponent(e) : null), equalityFn: sameComponent });
+  const inTable = table !== null;
+  // Whether the menu of components just put one in: the text then takes the focus, and not the menu's button.
+  const inserted = useRef(false);
   const linkOpen = linkAsked !== null;
   /** Closes the link control; the text takes the focus where it was. */
   const closeLink = () => {
@@ -257,11 +325,16 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
   };
 
   const chain = () => editor.chain().focus();
-  const toggle = (name: keyof typeof active, text: string, run: () => boolean, glyph: ReactNode) => (
-    <Button aria-label={text} title={text} aria-pressed={active[name] === true} onMouseDown={(e) => e.preventDefault()} onClick={() => run()}>
+  const toggle = (name: keyof typeof active, text: string, run: () => boolean, glyph: ReactNode, disabled = false) => (
+    <Button disabled={disabled} aria-label={text} title={text} aria-pressed={active[name] === true} onMouseDown={(e) => e.preventDefault()} onClick={() => run()}>
       {glyph}
     </Button>
   );
+  /** Takes out the block at `pos` with `take`, and offers the way back under the text. */
+  const removeBlock = (pos: number, what: string, take: (editor: Editor, pos: number) => boolean) => {
+    const before = editor.state.doc;
+    if (take(editor, pos)) onRemoved({ before, after: editor.state.doc, pos, what });
+  };
   const pick = (file: PickedFile, target: 'insert' | SelectedImage) => {
     if (target === 'insert') {
       insertImage(editor, file);
@@ -291,35 +364,82 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
       <div className="rt-group">
         {toggle('bold', t.editor.richText.bold, () => chain().toggleBold().run(), <Icon name="bold" />)}
         {toggle('italic', t.editor.richText.italic, () => chain().toggleItalic().run(), <Icon name="italic" />)}
+        {code ? toggle('code', t.editor.richText.code, () => chain().toggleMark('code').run(), <Icon name="code" />) : null}
       </div>
       <div className="rt-group">
-        {toggle('heading2', t.editor.richText.heading2, () => chain().toggleHeading({ level: 2 }).run(), 'H2')}
-        {toggle('heading3', t.editor.richText.heading3, () => chain().toggleHeading({ level: 3 }).run(), 'H3')}
+        {toggle('heading2', t.editor.richText.heading2, () => chain().toggleHeading({ level: 2 }).run(), 'H2', inTable)}
+        {toggle('heading3', t.editor.richText.heading3, () => chain().toggleHeading({ level: 3 }).run(), 'H3', inTable)}
       </div>
       <div className="rt-group">
-        {toggle('bulletList', t.editor.richText.bulletList, () => chain().toggleBulletList().run(), <Icon name="bulletList" />)}
-        {toggle('orderedList', t.editor.richText.orderedList, () => chain().toggleOrderedList().run(), <Icon name="orderedList" />)}
-        {toggle('blockquote', t.editor.richText.blockquote, () => chain().toggleBlockquote().run(), <Icon name="quote" />)}
+        {toggle('bulletList', t.editor.richText.bulletList, () => chain().toggleBulletList().run(), <Icon name="bulletList" />, inTable)}
+        {toggle('orderedList', t.editor.richText.orderedList, () => chain().toggleOrderedList().run(), <Icon name="orderedList" />, inTable)}
+        {toggle('blockquote', t.editor.richText.blockquote, () => chain().toggleBlockquote().run(), <Icon name="quote" />, inTable)}
       </div>
       <div className="rt-group">
-        <Button aria-label={t.editor.richText.hardBreak} title={t.editor.richText.hardBreak} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().setHardBreak().run()}>
+        <Button disabled={inTable} aria-label={t.editor.richText.hardBreak} title={t.editor.richText.hardBreak} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().setHardBreak().run()}>
           <Icon name="hardBreak" />
         </Button>
         <Button aria-label={t.editor.richText.link} title={t.editor.richText.link} aria-pressed={active.link} aria-expanded={linkOpen} onMouseDown={(e) => e.preventDefault()} onClick={() => (linkOpen ? closeLink() : setLinkAsked(askAgain))}>
           <Icon name="link" />
         </Button>
       </div>
-      {previews ? (
+      {previews || tables || components.length > 0 ? (
         <div className="rt-group">
-          <Button
-            aria-label={t.editor.richText.image}
-            title={t.editor.richText.image}
-            aria-haspopup="dialog"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setPicking('insert')}
-          >
-            <Icon name="image" />
-          </Button>
+          {previews ? (
+            <Button
+              aria-label={t.editor.richText.image}
+              title={t.editor.richText.image}
+              aria-haspopup="dialog"
+              disabled={inTable}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setPicking('insert')}
+            >
+              <Icon name="image" />
+            </Button>
+          ) : null}
+          {tables ? (
+            <Button
+              aria-label={t.editor.richText.table}
+              title={t.editor.richText.table}
+              disabled={inTable}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                insertTable(editor);
+                focusText(editor);
+              }}
+            >
+              <Icon name="table" />
+            </Button>
+          ) : null}
+          {components.length > 0 ? (
+            <Menu
+              label={t.editor.richText.component}
+              triggerClassName={buttonClasses()}
+              align="start"
+              trigger={
+                <>
+                  <Icon name="component" />
+                  {t.editor.richText.component}
+                </>
+              }
+              returnFocus={() => {
+                if (!inserted.current) return null;
+                inserted.current = false;
+                return backToText.current;
+              }}
+            >
+              {components.map((c) => (
+                <MenuItem
+                  key={c.name}
+                  onSelect={() => {
+                    inserted.current = insertComponent(editor, c);
+                  }}
+                >
+                  {c.label}
+                </MenuItem>
+              ))}
+            </Menu>
+          ) : null}
         </div>
       ) : null}
       {/* Mounted anew each time it is asked for, so it reads the link at the caret then, and its address takes the focus. */}
@@ -340,15 +460,20 @@ function Toolbar({ editor, id, label, previews, documents, links, linkAsked, set
           <Button
             variant="danger"
             size="sm"
-            onClick={() => {
-              const before = editor.state.doc;
-              if (removeImage(editor, image.pos)) onImageRemoved({ before, after: editor.state.doc, pos: image.pos });
-            }}
+            onClick={() => removeBlock(image.pos, t.editor.resolve.image, removeImage)}
           >
             {t.editor.image.remove}
           </Button>
           <LostText text={altPaste.lost} onDismiss={altPaste.forget} testId={`${id}-image-alt-lost`} />
           <LostText text={captionPaste.lost} onDismiss={captionPaste.forget} testId={`${id}-image-caption-lost`} />
+        </span>
+      ) : null}
+      {table ? <RichTextTable editor={editor} id={id} table={table} onRemove={() => removeBlock(table.pos, t.editor.richText.table, removeTopBlock)} /> : null}
+      {component ? (
+        <span className="rt-image" data-testid={`${id}-component`}>
+          <Button variant="danger" size="sm" onClick={() => removeBlock(component.pos, components.find((c) => c.name === component.name)?.label ?? t.editor.richText.component, removeTopBlock)}>
+            {t.editor.richText.removeComponent}
+          </Button>
         </span>
       ) : null}
       {previews && picking ? (

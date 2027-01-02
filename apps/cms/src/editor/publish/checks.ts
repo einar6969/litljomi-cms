@@ -64,12 +64,13 @@ const inText = (value: unknown): number => (typeof value === 'string' ? placehol
  */
 export const inlineText = (content: readonly unknown[]): string => content.map((child) => (isObject(child) && child.type === 'text' && typeof child.text === 'string' ? child.text : '\n')).join('');
 
-/** How many placeholders a rich-text document holds: in its text, and in the alt text and caption of its images. */
+/** How many placeholders a rich-text document holds: in its text, and in the alt text and caption of its images, and the caption of its tables. */
 export function placeholdersInRichText(doc: unknown): number {
   let count = 0;
   const walk = (node: unknown): void => {
     if (!isObject(node)) return;
     if (node.type === 'image' && isObject(node.attrs)) count += inText(node.attrs.alt) + inText(node.attrs.caption);
+    if (node.type === 'table' && isObject(node.attrs)) count += inText(node.attrs.caption);
     if (!Array.isArray(node.content)) return;
     count += placeholdersIn(inlineText(node.content)).length;
     for (const child of node.content) walk(child);

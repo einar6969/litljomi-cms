@@ -1088,6 +1088,28 @@ export const is = {
       // LABAK stage 3 (DRAFT): the toolbar's button that inserts an image from the library, in a
       // field that allows images.
       image: 'Mynd',
+      // Decision 122.4 (DRAFT): inline code, a table and „Innskot“, in a field whose module has each on.
+      // `table` and `component` are also what „Fjarlægt: …“ and the comparisons call them. `{heiti}`: the
+      // component's own label.
+      code: 'Kóði',
+      table: 'Tafla',
+      component: 'Innskot',
+      tableCaption: 'Heiti töflu',
+      tableCaptionHelp: 'Heitið stendur við töfluna á vefnum og þarf að vera komið áður en birt er.',
+      headingRow: 'Fyrirsagnir í efstu línu',
+      headingColumn: 'Fyrirsagnir í fremsta dálki',
+      addRow: 'Bæta við línu',
+      removeRow: 'Fjarlægja línu',
+      addColumn: 'Bæta við dálki',
+      removeColumn: 'Fjarlægja dálk',
+      removeTable: 'Fjarlægja töflu',
+      tableFull: 'Tafla getur mest verið {columns} dálkar og {rows} línur.',
+      removeComponent: 'Fjarlægja innskot',
+      componentChoice: 'Útfærsla: {heiti}',
+      componentUnknown: 'Þetta innskot er ekki lengur til á vefnum. Fjarlægðu það til að geta birt.',
+      tableTooLarge: 'Taflan er of stór og kom ekki með. Tafla getur mest verið {columns} dálkar og {rows} línur.',
+      droppedComponent: 'Innskot kom ekki með. Settu það inn af tækjastikunni.',
+      notInCell: 'Myndir og innskot komast ekki í töflu og var sleppt.',
       invalid: 'Textinn inniheldur eitthvað sem ekki er hægt að vista. Síðasta gilda útgáfan er vistuð.',
       unreadable: 'Ekki er hægt að opna þennan texta hér. Gildi hans helst óbreytt.',
       // A10 (draft): one line after a paste that left something out.
@@ -1316,6 +1338,10 @@ export const is = {
       videoTitle: 'Myndbandið þarf titil til að geta birt.',
       videoStill: 'Myndbandið þarf kyrrmynd til að geta birt.',
       invalidLink: 'Slóðin er ekki gild. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /.',
+      // Decision 122.4 (DRAFT): a table without its caption, a component the site no longer has, and one without a valid choice.
+      tableCaption: 'Tafla í textanum þarf heiti til að geta birt.',
+      componentGone: 'Innskot í textanum er ekki lengur til á vefnum. Fjarlægðu það og birtu aftur.',
+      componentChoice: 'Veldu útfærslu á innskoti í textanum og birtu aftur.',
       generic: 'Athugaðu þennan reit og birtu aftur.',
       // After `deliveryFailedDetail` when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',

@@ -4,7 +4,7 @@ import { richTextDocSchema, toPlainText } from '@litljomi/rich-text';
 import { t } from '@/i18n/is';
 import { formatDate, formatDateTime, formatDayMonth } from '@/lib/icelandic-date';
 import { isSingular } from '../overview';
-import { describeValue, sameValue } from './conflict';
+import { componentInWords, describeValue, sameValue } from './conflict';
 import type { FieldDescriptor } from './descriptors';
 import { formatNumber } from './fields/NumberField';
 import { differs, isEmpty, refsOf, type Compared, type EntryState, type FileState, type ImageUse } from './version-refs';
@@ -125,7 +125,7 @@ export function valueText(field: FieldDescriptor, value: unknown, entries: Entri
       return formatDateTime(String(value)) || String(value);
     case 'richText': {
       const doc = richTextDocSchema.safeParse(value);
-      return doc.success ? toPlainText(doc.data) : describeValue(value);
+      return doc.success ? toPlainText(doc.data, (attrs) => componentInWords(attrs, field.components ?? [])) : describeValue(value);
     }
     case 'reference':
       return entryText(value, entries);
@@ -174,7 +174,7 @@ type Span = { key: string; from: number; to: number };
 
 /**
  * A value's texts in one, how they are formatted and what they link to, in order: headings, lists,
- * quotes, bold and italic, and each link's target. One mark over neighbouring words counts once.
+ * quotes, tables with their headings, components, bold, italic and code, and each link's target. One mark over neighbouring words counts once.
  */
 function textMarks(value: unknown): { text: string; format: Span[]; links: Span[] } {
   let text = '';
@@ -202,9 +202,12 @@ function textMarks(value: unknown): { text: string; format: Span[]; links: Span[
   const block = (node: unknown): void => {
     if (!isObject(node)) return;
     const content = Array.isArray(node.content) ? node.content : [];
-    const span = { key: `${String(node.type)} ${JSON.stringify(node.attrs ?? null)}`, from: text.length, to: 0 };
-    if (['heading', 'bulletList', 'orderedList', 'blockquote'].includes(String(node.type))) format.push(span);
-    if (node.type === 'paragraph' || node.type === 'heading') inline(content);
+    // A table's caption is text; its headings are how it is formatted.
+    const attrs = node.type === 'table' && isObject(node.attrs) ? { ...node.attrs, caption: undefined } : node.attrs;
+    const span = { key: `${String(node.type)} ${JSON.stringify(attrs ?? null)}`, from: text.length, to: 0 };
+    if (['heading', 'bulletList', 'orderedList', 'blockquote', 'table', 'component'].includes(String(node.type))) format.push(span);
+    if (node.type === 'table' && isObject(node.attrs)) text += `${String(node.attrs.caption)}\n`;
+    if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'tableCell') inline(content);
     else content.forEach(block);
     span.to = text.length;
   };

@@ -8,10 +8,28 @@
 // - A level-1 heading becomes level 2 (v1 has levels 2 and 3; the parser made it a paragraph).
 // - A table's cells become one paragraph each (the parser ran bare cell text together), and images
 //   are taken out. Both are reported, so the editor is told in one line.
+//
+// In a field whose `tables` option is on (decision 122.4), a table stays one, in the standard shape: a
+// line of text in each cell, merged cells split (the first keeps the words), headings where the
+// first row or column was marked as such. One over the bounds is taken out whole and reported, never cut.
+import { RICH_TEXT_TABLE_MAX_CAPTION, RICH_TEXT_TABLE_MAX_COLUMNS, RICH_TEXT_TABLE_MAX_ROWS } from '@litljomi/rich-text';
+import { COMPONENT_ATTRIBUTE, COMPONENT_KEY } from '@litljomi/rich-text/editor';
 import { t } from '@/i18n/is';
 
-/** What a paste lost: the v1 rich text has no images by paste and no tables. */
-export type Dropped = { images: boolean; tables: boolean };
+/** What a paste lost. `tables`: tables whose text came as paragraphs, in a field without them. The rest are there only when they happened. */
+export type Dropped = {
+  images: boolean;
+  tables: boolean;
+  /** A table over the bounds, left out. */
+  tooLarge?: true;
+  /** A component („Innskot“) this field can't be given: another field's, or copied in another window. */
+  components?: true;
+  /** An image or a component pasted into a table's cell. */
+  notInCell?: true;
+};
+
+/** What the field takes beyond the text every field does. */
+export type Takes = { tables?: boolean; components?: readonly string[] };
 
 const BULLET = /^[\s ]*[•·▪◦‣⁃]+[\s ]+/;
 const ORDERED_MARKER = /^\(?(\d{1,6}|[a-z]{1,5}|[A-Z]{1,5})[.)]$/;
@@ -123,15 +141,133 @@ function removeImage(img: Element): void {
   if (parent && parent.tagName === 'P' && (parent.textContent ?? '').trim() === '' && parent.querySelector('img, br') === null) parent.remove();
 }
 
-/** The pasted HTML in the shapes the v1 parser keeps, and what was left out. */
-export function normalizePastedHtml(html: string): { html: string; dropped: Dropped } {
+// ---- Tables, in a field that takes them ---------------------------------------------------------
+
+const BLOCKS = 'address, article, aside, blockquote, caption, center, dd, div, dl, dt, figure, figcaption, footer, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, tbody, td, tfoot, th, thead, tr, ul';
+const isHidden = (el: Element): boolean => /display:\s*none/i.test(el.getAttribute('style') ?? '');
+const oneLine = (text: string | null | undefined): string => (text ?? '').replace(/[\s\u00a0]+/g, ' ').trim();
+
+/** A cell's words as one line with their marks: what ended a block or a line is a space. */
+function lineOf(cell: Element): Node[] {
+  const doc = cell.ownerDocument;
+  if (oneLine(cell.textContent) === '') return [];
+  for (const br of cell.querySelectorAll('br')) br.replaceWith(' ');
+  for (const block of cell.querySelectorAll(BLOCKS)) block.replaceWith(' ', ...block.childNodes, ' ');
+  for (const text of textsOf(cell)) text.data = text.data.replace(/[\u2028\u2029]/g, ' ');
+  // A spreadsheet sets bold and italic on the cell itself.
+  const style = cell.getAttribute('style') ?? '';
+  let nodes: Node[] = [...cell.childNodes];
+  for (const [tag, on] of [['b', /font-weight:\s*(bold|[6-9]00)/i.test(style)], ['i', /font-style:\s*italic/i.test(style)]] as const) {
+    if (!on) continue;
+    const mark = doc.createElement(tag);
+    mark.append(...nodes);
+    nodes = [mark];
+  }
+  return nodes;
+}
+
+function textsOf(el: Element): Text[] {
+  const walker = el.ownerDocument.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
+  const out: Text[] = [];
+  while (walker.nextNode()) out.push(walker.currentNode as Text);
+  return out;
+}
+
+const span = (cell: Element, name: 'colspan' | 'rowspan'): number => {
+  const n = Number(cell.getAttribute(name) ?? '1');
+  return Number.isSafeInteger(n) && n > 1 ? n : 1;
+};
+
+/** The table's cells by row and column, each merged cell at its first place and nothing at the others; null when it is over the bounds. */
+function gridOf(rows: readonly Element[]): (Element | null)[][] | null {
+  if (rows.length > RICH_TEXT_TABLE_MAX_ROWS) return null;
+  const grid: (Element | null)[][] = rows.map(() => []);
+  for (const [r, row] of rows.entries()) {
+    let c = 0;
+    for (const cell of [...row.children].filter((child) => child.tagName === 'TD' || child.tagName === 'TH')) {
+      while (grid[r]![c] !== undefined) c += 1;
+      const width = span(cell, 'colspan');
+      if (c + width > RICH_TEXT_TABLE_MAX_COLUMNS) return null;
+      // A cell that is said to reach past the last row ends there.
+      for (let down = 0; down < span(cell, 'rowspan') && r + down < rows.length; down += 1) {
+        for (let across = 0; across < width; across += 1) grid[r + down]![c + across] ??= down === 0 && across === 0 ? cell : null;
+      }
+      c += width;
+    }
+  }
+  const width = Math.max(...grid.map((row) => row.length));
+  return grid.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? null));
+}
+
+/** Puts a table into the standard shape where it stands. False: it is over the bounds and was taken out. */
+function standardTable(table: Element, fromEditor: boolean): boolean {
+  const doc = table.ownerDocument;
+  const rows = [...table.querySelectorAll('tr')].filter((row) => row.closest('table') === table && !isHidden(row) && row.querySelector(':scope > td, :scope > th') !== null);
+  if (rows.length === 0) {
+    table.replaceWith(...table.childNodes);
+    return true;
+  }
+  const grid = gridOf(rows);
+  if (grid === null) {
+    table.remove();
+    return false;
+  }
+  const caption = oneLine(table.querySelector(':scope > caption')?.textContent);
+  // One cell copied from a spreadsheet is words, not a table.
+  if (!fromEditor && grid.length === 1 && grid[0]!.length === 1 && caption === '') {
+    const words = doc.createElement('div');
+    words.append(...lineOf(grid[0]![0]!));
+    table.replaceWith(words);
+    return true;
+  }
+  const isHeading = (cell: Element | null | undefined): boolean => cell === null || cell?.tagName === 'TH';
+  const headingRow = table.getAttribute('data-heading-row') ?? String(grid[0]![0]?.closest('thead') != null || grid[0]!.every(isHeading));
+  const headingColumn = table.getAttribute('data-heading-column') ?? String(grid.length > 1 && grid.slice(1).every((row) => isHeading(row[0])) && grid.slice(1).some((row) => row[0] !== null));
+  const body = doc.createElement('tbody');
+  for (const row of grid) {
+    const tr = doc.createElement('tr');
+    for (const cell of row) {
+      const td = doc.createElement('td');
+      if (cell) td.append(...lineOf(cell));
+      tr.append(td);
+    }
+    body.append(tr);
+  }
+  table.replaceChildren(body);
+  // A caption that is too long to be one is a paragraph above the table: nothing is cut.
+  if (caption !== '' && caption.length <= RICH_TEXT_TABLE_MAX_CAPTION) {
+    const title = doc.createElement('caption');
+    title.textContent = caption;
+    table.prepend(title);
+  } else if (caption !== '') {
+    const above = doc.createElement('p');
+    above.textContent = caption;
+    table.before(above);
+  }
+  table.setAttribute('data-heading-row', headingRow);
+  table.setAttribute('data-heading-column', headingColumn);
+  return true;
+}
+
+/** The pasted HTML in the shapes the v1 parser keeps, and those the field `takes` besides, and what was left out. */
+export function normalizePastedHtml(html: string, takes: Takes = {}): { html: string; dropped: Dropped } {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const body = doc.body;
   const images = [...body.querySelectorAll('img, picture, svg'), ...body.getElementsByTagName('v:imagedata')];
   const tables = [...body.querySelectorAll('table')];
-  const dropped: Dropped = { images: images.length > 0, tables: tables.length > 0 };
+  const dropped: Dropped = { images: images.length > 0, tables: takes.tables !== true && tables.length > 0 };
+  for (const component of body.querySelectorAll(`[${COMPONENT_ATTRIBUTE}]`)) {
+    // Only the editor writes these, and the parser takes only this page's own, of this field's.
+    if (component.getAttribute('data-key') === COMPONENT_KEY && takes.components?.includes(component.getAttribute(COMPONENT_ATTRIBUTE)!)) continue;
+    component.remove();
+    dropped.components = true;
+  }
   for (const image of body.querySelectorAll('img, picture, svg')) if (image.isConnected) removeImage(image);
-  for (const table of tables) flattenTable(table);
+  if (takes.tables === true) {
+    const fromEditor = body.querySelector('[data-pm-slice]') !== null;
+    // A table inside a cell is part of its words.
+    for (const table of tables.filter((one) => one.parentElement?.closest('table') == null)) if (!standardTable(table, fromEditor)) dropped.tooLarge = true;
+  } else for (const table of tables) flattenTable(table);
   for (const h1 of [...body.querySelectorAll('h1')]) rename(h1, 'h2');
   listify(body);
   return { html: body.innerHTML, dropped };
@@ -140,8 +276,11 @@ export function normalizePastedHtml(html: string): { html: string; dropped: Drop
 /** The one line that tells the editor what a paste left out, or null. */
 export function droppedNotice(dropped: Dropped): string | null {
   const r = t.editor.richText;
-  if (dropped.images && dropped.tables) return r.droppedBoth;
-  if (dropped.images) return r.droppedImages;
-  if (dropped.tables) return r.droppedTables;
-  return null;
+  const lines = [
+    dropped.images && dropped.tables ? r.droppedBoth : dropped.images ? r.droppedImages : dropped.tables ? r.droppedTables : null,
+    dropped.tooLarge ? r.tableTooLarge.replace('{columns}', String(RICH_TEXT_TABLE_MAX_COLUMNS)).replace('{rows}', String(RICH_TEXT_TABLE_MAX_ROWS)) : null,
+    dropped.components ? r.droppedComponent : null,
+    dropped.notInCell ? r.notInCell : null,
+  ].filter((line) => line !== null);
+  return lines.length > 0 ? lines.join(' ') : null;
 }

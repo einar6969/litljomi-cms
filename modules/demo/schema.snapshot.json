@@ -51,6 +51,19 @@
             "talk"
           ]
         },
+        "details": {
+          "kind": "richText",
+          "required": false,
+          "code": true,
+          "tables": true,
+          "components": {
+            "countdown": [],
+            "attendance-chart": [
+              "bars",
+              "line"
+            ]
+          }
+        },
         "doorsOpen": {
           "kind": "datetime",
           "required": false

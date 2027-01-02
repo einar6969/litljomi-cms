@@ -1,5 +1,5 @@
 import { canonicalMediaUrl, isRootRelativePath } from './safe-url.ts';
-import type { RichTextBlock, RichTextDoc, RichTextInline, RichTextListItem } from './doc-schema.ts';
+import type { RichTextBlock, RichTextComponent, RichTextDoc, RichTextInline, RichTextListItem, RichTextTable, RichTextTopBlock } from './doc-schema.ts';
 
 /** What is known of a document a link points to: its size, and how many pages it has. */
 export interface FileFacts {
@@ -27,6 +27,7 @@ export interface RichTextResolver {
 export type ProjectedMark =
   | { type: 'bold' }
   | { type: 'italic' }
+  | { type: 'code' }
   /** `file`: a link to a document of the library, with its size and page count, each null when it isn't known. */
   | { type: 'link'; attrs: { href: string; file?: { bytes: number | null; pages: number | null } } };
 
@@ -50,9 +51,21 @@ export interface ProjectedListItem {
   content: ProjectedBlock[];
 }
 
+/** A table, as it is stored, with the links in its cells resolved (decision 122.4). */
+export interface ProjectedTable {
+  type: 'table';
+  attrs: RichTextTable['attrs'];
+  content: { type: 'tableRow'; content: { type: 'tableCell'; content?: Extract<ProjectedInline, { type: 'text' }>[] }[] }[];
+}
+
+/** A component of the site's own, as it is stored. */
+export type ProjectedComponent = RichTextComponent;
+
+export type ProjectedTopBlock = ProjectedBlock | ProjectedTable | ProjectedComponent;
+
 export interface ProjectedRichTextDoc {
   type: 'doc';
-  content: ProjectedBlock[];
+  content: ProjectedTopBlock[];
 }
 
 const wholeAbove0 = (n: unknown): number | null => (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : null);
@@ -63,8 +76,9 @@ function factsOf(f: FileFacts): { file?: { bytes: number | null; pages: number |
   return file.bytes === null && file.pages === null ? {} : { file };
 }
 
-function projectInline(n: RichTextInline, r: RichTextResolver): ProjectedInline {
-  if (n.type === 'hardBreak') return n;
+const projectInline = (n: RichTextInline, r: RichTextResolver): ProjectedInline => (n.type === 'hardBreak' ? n : projectText(n, r));
+
+function projectText(n: Extract<RichTextInline, { type: 'text' }>, r: RichTextResolver): Extract<ProjectedInline, { type: 'text' }> {
   if (!n.marks) return { type: 'text', text: n.text };
   const marks: ProjectedMark[] = [];
   for (const m of n.marks) {
@@ -121,6 +135,19 @@ function projectBlock(b: RichTextBlock, r: RichTextResolver): ProjectedBlock | n
   }
 }
 
+function projectTopBlock(b: RichTextTopBlock, r: RichTextResolver): ProjectedTopBlock | null {
+  if (b.type === 'component') return b;
+  if (b.type !== 'table') return projectBlock(b, r);
+  return {
+    type: 'table',
+    attrs: b.attrs,
+    content: b.content.map((row) => ({
+      type: 'tableRow',
+      content: row.content.map((cell) => (cell.content ? { type: 'tableCell', content: cell.content.map((n) => projectText(n, r)) } : { type: 'tableCell' })),
+    })),
+  };
+}
+
 const projectBlocks = (bs: RichTextBlock[], r: RichTextResolver): ProjectedBlock[] =>
   bs.flatMap((b) => projectBlock(b, r) ?? []);
 
@@ -132,7 +159,8 @@ const projectItems = (items: RichTextListItem[], r: RichTextResolver): Projected
 
 /**
  * Resolves references: images get their delivery URL and size; entry links become path links;
- * file links become links to the file's delivery URL.
+ * file links become links to the file's delivery URL, in a table's cells as anywhere else. A table and
+ * a component are delivered as they are stored.
  *
  * Resolver output is checked, not trusted: an entry path must be root-relative (`/x`, not `//x`
  * or `/\x`) and an asset URL must be `https:`, or `http:` on exactly the resolver's
@@ -145,5 +173,5 @@ const projectItems = (items: RichTextListItem[], r: RichTextResolver): Projected
  * document that loses all its blocks projects to `{ type: 'doc', content: [] }`.
  */
 export function projectRichText(doc: RichTextDoc, r: RichTextResolver): ProjectedRichTextDoc {
-  return { type: 'doc', content: projectBlocks(doc.content, r) };
+  return { type: 'doc', content: doc.content.flatMap((b) => projectTopBlock(b, r) ?? []) };
 }

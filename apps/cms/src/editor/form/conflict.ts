@@ -1,4 +1,5 @@
-import { richTextDocSchema, toPlainText, type RichTextBlock, type RichTextDoc } from '@litljomi/rich-text';
+import type { RichTextComponentOption } from '@litljomi/cms-schema';
+import { richTextDocSchema, toPlainText, type RichTextComponent, type RichTextDoc, type RichTextTopBlock } from '@litljomi/rich-text';
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from './descriptors';
 
@@ -50,15 +51,27 @@ const shortId = (ref: unknown) => (typeof ref === 'string' ? ref.slice(0, 8) : '
 const isListItems = (value: unknown[]): value is { _key: string; value: unknown }[] =>
   value.every((item) => isObject(item) && typeof item._key === 'string' && 'value' in item);
 
+/** The components the fields under `field` may name, for their labels: one label a name, as one module declares them. */
+export function componentsOf(field: FieldDescriptor): readonly RichTextComponentOption[] {
+  return [...(field.components ?? []), ...(field.of ? componentsOf(field.of) : []), ...(field.fields ?? []).flatMap(componentsOf)];
+}
+
+/** „[Innskot: Verðþróun, Breitt]“: a component has no words of its own, so a comparison says which it is. One that isn't declared goes by its stored name. */
+export function componentInWords({ name, choice }: RichTextComponent['attrs'], declared: readonly RichTextComponentOption[]): string {
+  const component = declared.find((c) => c.name === name);
+  const chosen = choice === undefined ? null : (component?.choices?.find((c) => c.value === choice)?.label ?? choice);
+  return `[${t.editor.richText.component}: ${[component?.label ?? name, chosen].filter((part) => part !== null).join(', ')}]`;
+}
+
 /**
  * A text in words, block by block as `toPlainText` gives it, with each image where it stands (MD-06):
  * a line as an image field is described, and its caption named on a line under it. Without them a
  * change to an image, its alt text or its caption would show as a changed field with the same words
  * on both sides.
  */
-function describeText(doc: RichTextDoc): string {
-  const blocks = (all: readonly RichTextBlock[], separator: string): string => all.map(block).filter((text) => text !== '').join(separator);
-  const block = (b: RichTextBlock): string => {
+function describeText(doc: RichTextDoc, components: readonly RichTextComponentOption[]): string {
+  const blocks = (all: readonly RichTextTopBlock[], separator: string): string => all.map(block).filter((text) => text !== '').join(separator);
+  const block = (b: RichTextTopBlock): string => {
     switch (b.type) {
       case 'image': {
         const image = describe({ ...b.attrs.asset, alt: b.attrs.alt });
@@ -70,7 +83,7 @@ function describeText(doc: RichTextDoc): string {
       case 'blockquote':
         return blocks(b.content, '\n\n');
       default:
-        return toPlainText({ type: 'doc', content: [b] });
+        return toPlainText({ type: 'doc', content: [b] }, (attrs) => componentInWords(attrs, components));
     }
   };
   return blocks(doc.content, '\n\n');
@@ -80,7 +93,7 @@ function describeText(doc: RichTextDoc): string {
  * `nested`: the value is inside a list item or a group, where a list is one line ("a; b"); a list
  * field of its own has a numbered line per item.
  */
-function describe(value: unknown, nested = false): string {
+function describe(value: unknown, nested = false, components: readonly RichTextComponentOption[] = []): string {
   if (value === undefined || value === null || value === '') return t.editor.resolve.empty;
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return String(value);
@@ -88,15 +101,15 @@ function describe(value: unknown, nested = false): string {
   if (Array.isArray(value)) {
     if (value.length === 0) return t.editor.resolve.empty;
     if (isListItems(value)) {
-      const items = value.map((item) => describe(item.value, true));
+      const items = value.map((item) => describe(item.value, true, components));
       return nested ? items.join('; ') : items.map((text, i) => `${i + 1}. ${text}`).join('\n');
     }
-    return value.map((v) => describe(v, true)).join('; ');
+    return value.map((v) => describe(v, true, components)).join('; ');
   }
   if (!isObject(value)) return t.editor.resolve.empty;
   if (value.type === 'doc') {
     const doc = richTextDocSchema.safeParse(value);
-    return doc.success ? describeText(doc.data) || t.editor.resolve.empty : canonical(value);
+    return doc.success ? describeText(doc.data, components) || t.editor.resolve.empty : canonical(value);
   }
   if (value._kind === 'asset') {
     const image = `${t.editor.resolve.image} ${shortId(value._ref)}`;
@@ -113,7 +126,7 @@ function describe(value: unknown, nested = false): string {
   const parts = Object.entries(value)
     .filter(([key, v]) => key !== '_key' && v !== undefined)
     .map(([, v]) => v);
-  return parts.length === 0 ? t.editor.resolve.empty : parts.map((v) => describe(v, true)).join('; ');
+  return parts.length === 0 ? t.editor.resolve.empty : parts.map((v) => describe(v, true, components)).join('; ');
 }
 
 const cut = (text: string, from: number): string => {
@@ -137,9 +150,9 @@ export function describeValue(value: unknown): string {
  * Both sides' texts, each cut to MAX_LENGTH characters. When the cut would make two different texts
  * read the same, both are cut from a little before the first place they differ (probe §14, 8).
  */
-function describePair(mine: unknown, theirs: unknown): { mine: string; theirs: string } {
-  const a = describe(mine);
-  const b = describe(theirs);
+function describePair(mine: unknown, theirs: unknown, components: readonly RichTextComponentOption[]): { mine: string; theirs: string } {
+  const a = describe(mine, false, components);
+  const b = describe(theirs, false, components);
   if (cut(a, 0) !== cut(b, 0) || a === b) return { mine: cut(a, 0), theirs: cut(b, 0) };
   let first = 0;
   while (first < a.length && first < b.length && a[first] === b[first]) first += 1;
@@ -154,5 +167,5 @@ function describePair(mine: unknown, theirs: unknown): { mine: string; theirs: s
 export function changedFields(fields: FieldDescriptor[], mine: Record<string, unknown>, theirs: Record<string, unknown>): ChangedField[] {
   return fields
     .filter((f) => !sameValue(mine[f.key], theirs[f.key]))
-    .map((f) => ({ key: f.key, label: f.label, ...describePair(mine[f.key], theirs[f.key]) }));
+    .map((f) => ({ key: f.key, label: f.label, ...describePair(mine[f.key], theirs[f.key], componentsOf(f)) }));
 }

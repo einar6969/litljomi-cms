@@ -48,9 +48,12 @@ export function markedText(text: string, path: string): string {
 type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Marks every text node of a rich text. Addresses, alt texts and captions are attributes, and are left alone. */
+/** Inline code is literal: a name or an address to copy. Words beside it carry the field's mark. */
+const isCode = (node: Json): boolean => Array.isArray(node.marks) && node.marks.some((mark) => isRecord(mark) && mark.type === 'code');
+
+/** Marks every text node of a rich text but inline code. Addresses, alt texts and captions are attributes, and are left alone. */
 function markDoc(node: Json, path: string): void {
-  if (node.type === 'text' && typeof node.text === 'string') node.text = markedText(node.text, path);
+  if (node.type === 'text' && typeof node.text === 'string' && !isCode(node)) node.text = markedText(node.text, path);
   if (Array.isArray(node.content)) for (const child of node.content) if (isRecord(child)) markDoc(child, path);
 }
 
