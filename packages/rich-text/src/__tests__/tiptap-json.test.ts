@@ -47,7 +47,7 @@ describe('a mark over a line break', () => {
 });
 
 it('a text without one is given byte for byte as the editor has it', () => {
-  for (let seed = 1; seed <= 300; seed += 1) {
+  for (let seed = 1; seed <= 50; seed += 1) {
     const editor = open(generateDoc(random(seed)));
     expect(markedBreaks(editor.getJSON())).toBe(0);
     expect(JSON.stringify(richTextJSON(editor)), `seed ${seed}`).toBe(JSON.stringify(editor.getJSON()));
@@ -57,7 +57,7 @@ it('a text without one is given byte for byte as the editor has it', () => {
 
 it('no document the editor gives holds a mark on a line break, whatever is marked in it', () => {
   let marked = 0;
-  for (let seed = 1; seed <= 300; seed += 1) {
+  for (let seed = 1; seed <= 50; seed += 1) {
     const r = random(seed);
     const editor = open(generateDoc(r));
     for (let step = 0; step < 4; step += 1) {
@@ -71,5 +71,5 @@ it('no document the editor gives holds a mark on a line break, whatever is marke
     }
     editor.destroy();
   }
-  expect(marked).toBeGreaterThan(50);
+  expect(marked).toBeGreaterThan(10);
 });

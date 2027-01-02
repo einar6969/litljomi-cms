@@ -64,6 +64,10 @@ Only while on: `code: true`, `tables: true`, and `components`, each name with it
 
 A text's `target` length counts plain text fields alone, never a rich text, and nothing counts images in a table, which holds none.
 
+## The help page
+
+„Hjálp“ has a part, `text-more`, with lines for each of the three, each said only where a text of the module has that option (`textOptions` in `packages/schema`; `textCode`, `textTables` and `textComponents` in `helpFacts`). A tenant with none of them reads the page it read before.
+
 ## Choices made in building
 
 - **ProseMirror's table editing** (`@tiptap/pm/tables`, already installed) over nodes of our own, not Tiptap's table extension: its cells hold any blocks and its headings are cells of another kind. The editing keeps `colspan`, `rowspan` and `colwidth` on a cell, always the same here; `richTextJSON` takes them off before anything is saved, and the format refuses them.

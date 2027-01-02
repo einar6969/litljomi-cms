@@ -62,6 +62,7 @@ export {
   TYPE_NAME,
   structureItems,
   supportsDocuments,
+  textOptions,
   type BrandMark,
   type LiveCheck,
   type OrderedPage,

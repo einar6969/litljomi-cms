@@ -65,8 +65,8 @@ test.describe('desktop', () => {
   test('the page shows this tenant\'s tasks, its notes, the address and what is included', async ({ page }) => {
     await page.goto('/t/demo/help');
     const ids = await tasks(page).evaluateAll((els) => els.map((el) => el.id));
-    // The demo module: a site, pictures and images in a text, a hand-ordered list; no PDF documents, no figures.
-    expect(ids).toEqual(['writing', 'preview', 'publishing', 'site-status', 'unpublishing', 'history', 'images', 'text-images', 'library', 'ordering', 'trash', 'editors', 'password', 'keys']);
+    // The demo module: a site, pictures, images in a text, and code, tables and components in another, a hand-ordered list; no PDF documents, no figures.
+    expect(ids).toEqual(['writing', 'preview', 'publishing', 'site-status', 'unpublishing', 'history', 'images', 'text-images', 'text-more', 'library', 'ordering', 'trash', 'editors', 'password', 'keys']);
     await expect(page.locator('#publishing')).toContainText(`„${t.publish.publish}“`);
     await expect(page.locator('#site-status')).toContainText(`„${t.publish.controls.confirmed}“ merkir`);
     await expect(page.locator('#library').getByRole('heading', { level: 3 })).toHaveText(t.library.title);
