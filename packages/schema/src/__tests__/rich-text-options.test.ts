@@ -54,6 +54,15 @@ describe('publishing', () => {
     expect(issues(field(), component({ name: 'map' }))).toEqual([': this text may not hold a component (the field has no components option)']);
     for (const value of [code, table(''), component({ name: 'gone', choice: 'x' })]) expect(field().draftSchema().safeParse(value).success).toBe(true);
   });
+  it('a node that breaks a rule of its own is still seen by the field: both are reported', () => {
+    const bold = doc({ type: 'paragraph', content: [{ type: 'text', text: 'www', marks: [{ type: 'code' }, { type: 'bold' }] }] });
+    const rule = 'content.0.content.0.marks: code is combined with a link only';
+    expect(issues(field(), bold)).toEqual([rule, ': this text may not hold inline code (the field has no code option)']);
+    expect(issues(field({ code: true }), bold)).toEqual([rule]);
+    const uneven = table('');
+    (uneven.content[0] as { content: object[] }).content.push({ type: 'tableRow', content: [{ type: 'tableCell' }, { type: 'tableCell' }] });
+    expect(issues(field({ tables: true }), uneven)).toEqual(['content.0: every row of a table has the same number of cells', 'content.0.attrs.caption: a table needs a caption']);
+  });
   it('a field with it takes it, and no other', () => {
     expect(issues(field({ code: true }), code)).toEqual([]);
     expect(issues(field({ tables: true }), table())).toEqual([]);

@@ -75,7 +75,8 @@ describe('a comparison of versions', () => {
       // The conflict view says it only where its words don't.
       expect(onlyTablesDiffer(field!, body(a), body(b))).toBe(field!.mine === field!.theirs);
     }
-    // Other words are seen, and nothing more is said of them; nor of a text without tables.
+    // Other words are seen, and nothing more is said of them, however little differs; nor of a text without tables.
+    for (const [a, b] of [['1,5', '15'], ['Opið, lokað', 'Opið lokað'], ['a "b"', 'a b'], ['a|b', 'ab']] as const) expect(markChanges(body([[cell(words(a)), c]]), body([[cell(words(b)), c]])), a).toEqual({ links: false, format: false });
     expect(markChanges(body([[c]]), body([[cell(words('d'))]]))).toEqual({ links: false, format: false });
     expect(markChanges(doc(para(words('ab'))), doc(para(words('a')), para(words('b'))))).toEqual({ links: false, format: false });
   });

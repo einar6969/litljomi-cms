@@ -126,8 +126,11 @@ const marksSchema = z
 /**
  * One of several kinds of node, chosen by its `type` before it is looked into: a union tries every kind
  * in turn, which reads a large table once for each. It accepts, gives back and refuses exactly as
- * `z.union` of the same kinds does, with its codes and places, which a refused publish is told by: what
- * only the right kind's own rules refuse is reported where it is, and anything else at the node itself.
+ * `z.union` of the same kinds does, with its codes and places, which a refused publish is told by:
+ * - what only a rule of the right kind refuses (code that is bold, a table with uneven rows) is reported
+ *   where it is, and the node is given on as it was read, so that the field's own checks see it too and
+ *   report what they have against it (bold code in a field without `code` is two issues);
+ * - anything else is one issue at the node itself, and the field's own checks are then not run.
  */
 function nodeOf<T>(kinds: Record<string, z.ZodType>): z.ZodType<T> {
   const byType = new Map(Object.entries(kinds));
@@ -137,8 +140,11 @@ function nodeOf<T>(kinds: Record<string, z.ZodType>): z.ZodType<T> {
     const read = kind?._zod.run({ value: node, issues: [] }, { async: false }) as z.core.ParsePayload | undefined;
     if (read?.issues.length === 0) return read.value;
     // `continue`: Zod's own sign that the shape was right and a rule on it was not met.
-    if (read?.issues.every((issue) => issue.continue === true)) ctx.issues.push(...read.issues);
-    else ctx.issues.push({ code: 'invalid_union', errors: [], input: node, inst: INVALID_NODE });
+    if (read?.issues.every((issue) => issue.continue === true)) {
+      ctx.issues.push(...read.issues);
+      return read.value;
+    }
+    ctx.issues.push({ code: 'invalid_union', errors: [], input: node, inst: INVALID_NODE });
     return z.NEVER;
   }) as unknown as z.ZodType<T>;
 }

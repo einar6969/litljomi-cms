@@ -228,11 +228,11 @@ const cellWords = (cell: unknown): string => (isObject(cell) && Array.isArray(ce
 
 /** How many rows and columns each table has. */
 const sizes = (cells: string[][][]): [number, number][] => cells.map((table) => [table.length, table[0]?.length ?? 0]);
-/** The tables' words with nothing said of where a cell ends, as a reader may take them. */
-const undivided = (cells: string[][][]): string => JSON.stringify(cells.flat(2)).replace(/[\s",|[\]]+/g, '');
+/** The tables as the comparison shows them (`toPlainText`): a row's cells with a bar between, a row without words not at all. */
+const shown = (cells: string[][][]): string[] => cells.map((table) => table.map((row) => (row.every((cell) => cell === '') ? '' : row.join(' | '))).filter((line) => line.trim() !== '').join('\n'));
 
 /** Whether two values' tables differ in a way their words don't show: in their rows and columns, or in which cell the words are. */
-const tablesDiffer = (a: string[][][], b: string[][][]): boolean => !sameValue(sizes(a), sizes(b)) || (!sameValue(a, b) && undivided(a) === undivided(b));
+const tablesDiffer = (a: string[][][], b: string[][][]): boolean => !sameValue(sizes(a), sizes(b)) || (!sameValue(a, b) && sameValue(shown(a), shown(b)));
 
 /**
  * What differs in two values' texts that their words don't show: where links lead, and the formatting.
