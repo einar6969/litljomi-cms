@@ -1,19 +1,17 @@
-name: browser-trial
+name: browser
 
-# A trial (decision 115.7): the full browser suite on GitHub's runners, beside the local run. It is
-# evidence for nothing: before a merge or a deploy the local run decides (docs/architecture.md §8.5).
-# How it is used and what it has shown: docs/plans/workflow-speed.md.
-#
-# Started by hand, with the full local run: gh workflow run browser-trial --ref <branch>. A
-# pull request that changes this file runs it too. It has no secrets and reaches no hosted system: each
+# The full browser suite, in five parts at once. It is not part of `ci`: it runs once for each integrated
+# change that needs it, started by hand on the commit that is to be merged (docs/working.md, "Testing"):
+#   gh workflow run browser --ref <branch>
+# A pull request that changes this file runs it too. It has no secrets and reaches no hosted system: each
 # part builds the CMS against a Supabase stack of its own, on the runner.
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/browser-trial.yml]
+    paths: [.github/workflows/browser.yml]
 
 concurrency:
-  group: browser-trial-${{ github.ref }}
+  group: browser-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -21,17 +19,21 @@ permissions:
 
 jobs:
   browser:
-    name: browser (${{ matrix.part }} of 4)
+    name: browser (${{ matrix.part }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5]
     env:
       # As in ci.yml.
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
+      # As in ci.yml, no outgoing connection may hold a port the stack needs; here it comes first, since the steps
+      # below open connections, and a port that is already taken isn't freed. The CMS's and the sites'
+      # own ports (3100 to 3200) are below that range.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -44,13 +46,10 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.121.0
-      # As in ci.yml: no outgoing connection may hold a port the stack needs. The CMS's and the
-      # sites' own ports (3100 to 3200) are below that range.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: pnpm db:start
       - run: npx playwright install --with-deps chromium
         working-directory: apps/cms
-      - run: npx playwright test --shard=${{ matrix.part }}/4 --trace retain-on-failure
+      - run: npx playwright test --shard=${{ matrix.part }}/5 --trace retain-on-failure
         working-directory: apps/cms
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

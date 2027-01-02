@@ -636,9 +636,11 @@
       visibility: hidden;
     }
 
+    /* The title's line, then status and time; where the two have no room side by side, the time takes
+       a line of its own under the status, as in a narrow table. */
     .entry-table tr {
-      display: grid;
-      grid-template-columns: 1fr auto;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0 12px;
       padding: 6px 14px 12px;
@@ -657,7 +659,12 @@
     }
 
     .entry-table td:first-child {
-      grid-column: 1 / -1;
+      flex: 1 0 100%;
+      min-width: 0;
+    }
+
+    .entry-table td.c-status {
+      flex: 1 1 auto;
     }
 
     .entry-table .row-thumb {
@@ -667,7 +674,7 @@
 
     /* A dated type's date: a line of its own under the title. */
     .entry-table td.c-date {
-      grid-column: 1 / -1;
+      flex: 1 0 100%;
       margin: -2px 0 6px;
       color: var(--ink-muted);
       font-size: 13px;
@@ -1018,13 +1025,7 @@
     }
 
     /* The ordered list at phone width: title and the move controls on the first line, status and
-       time on the second. Each line divides its own width, so a long status never pushes the
-       controls off the card. The title's basis leaves the controls (136 px) and the gap their room. */
-    .entry-table.ordered tr {
-      display: flex;
-      flex-wrap: wrap;
-    }
-
+       time on the second. The title's basis leaves the controls (136 px) and the gap their room. */
     .entry-table.ordered td.c-title {
       flex: 1 1 calc(100% - 150px);
       order: -2;
@@ -1035,16 +1036,6 @@
       flex: none;
       order: -1;
       padding: 0;
-      text-align: right;
-    }
-
-    .entry-table.ordered td.c-status {
-      flex: 1 1 0;
-      min-width: 0;
-    }
-
-    .entry-table.ordered td.c-time {
-      flex: none;
       text-align: right;
     }
 
@@ -1070,6 +1061,11 @@
 
     .entry-table.ordered.jumps td.c-time {
       padding-right: 42px;
+    }
+
+    /* A long refusal, which fills its line, keeps clear of the menu too. */
+    .entry-table.ordered.jumps td.c-status {
+      max-width: calc(100% - 42px);
     }
 
     /* As on a touch screen, the row's quiet actions are on the entry's page: beside the move

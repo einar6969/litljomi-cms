@@ -2031,7 +2031,7 @@ The second line lists the migrations, and the third what they drop. Each drop in
 3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
 4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
 5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. Before the tests run, check that every row of step 2 is still there and the old release still reads.
-6. Then `pnpm db:reset` and the full suites on the branch (§8.4). The browser suite's run here is the branch's one full run, not another: split over both slots ([working.md](working.md), "Testing"), with the other slot reset on the same commit. The suites can follow one another on the stack without another reset.
+6. Then `pnpm db:reset` and the full suites on the branch (§8.4). The browser suite's one full run is GitHub's, on the same commit ([working.md](working.md), "Testing"); only its fallback, the local run, needs the slots. The suites can follow one another on the stack without another reset.
 
 Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.
 

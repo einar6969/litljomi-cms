@@ -53,13 +53,13 @@
   }
 
   /* The menu that puts a list in order stands where the column headings that do it don't: on cards, and in
-     a list too narrow for all its columns (below, 940 px). There it is only hidden, so a search still
+     a list too narrow for all its columns (below, 970 px). There it is only hidden, so a search still
      sends the order in force. */
   .list-bar[data-view] {
     container: list-bar / inline-size;
   }
 
-  @container list-bar (min-width: 940px) {
+  @container list-bar (min-width: 970px) {
     [data-view='table'] .list-sort {
       display: none;
     }
@@ -72,7 +72,7 @@
 
   /* On cards the menu is always there: the search gives it room, so the bar stays one row beside the
      sidebar at 1440 px, and where it can't, the views stay at its right. */
-  @container list-bar (min-width: 940px) and (max-width: 1120px) {
+  @container list-bar (min-width: 970px) and (max-width: 1120px) {
     [data-view]:not([data-view='table']) .list-search,
     .list-tools:has(.list-sort) .list-search {
       flex-basis: 200px;
@@ -267,12 +267,14 @@
   }
 
   /* The list's own width decides, not the window's: the sidebar comes back at 1024 px and takes
-     240 px of it (288 px from 1100 px), so a list is narrower there than at 800 px. */
+     240 px of it (288 px from 1100 px), so a list is narrower there than at 800 px. All the columns
+     need some 950 px with the longest status and the order menu when the time wraps, and a few more
+     where letters are drawn wider (Linux): hence 970. */
   .tbl-w:has(> .entry-table) {
     container: entry-list / inline-size;
   }
 
-  @container entry-list (max-width: 939px) {
+  @container entry-list (max-width: 969px) {
     .row-detail {
       display: block;
       margin-top: -6px;
@@ -300,9 +302,19 @@
       min-width: 290px;
     }
 
-    @container entry-list (max-width: 939px) {
+    @container entry-list (max-width: 969px) {
       .tbl.entry-table.ordered td.c-order {
         padding-inline: 8px 4px;
+      }
+
+      /* The longest status has to fit beside the sidebar at 1024 px: the column gives up 10 px of the
+         space before its words, which stay where they were. */
+      .tbl.entry-table .w-status {
+        width: 150px;
+      }
+
+      .tbl.entry-table :is(.w-status, .c-status) {
+        padding-left: 6px;
       }
 
       .row-time {
@@ -385,7 +397,7 @@
     transition: background-color var(--t-0-out) var(--ease-out);
   }
 
-  @container entry-list (min-width: 940px) {
+  @container entry-list (min-width: 970px) {
     .tbl :is(th, td):first-child {
       padding-left: 20px;
     }
@@ -453,13 +465,9 @@
   }
 
   /* In a narrow list the fixed columns give the title its room. */
-  @container entry-list (max-width: 939px) {
+  @container entry-list (max-width: 969px) {
     .tbl .w-date {
       width: 112px;
-    }
-
-    .tbl .w-status {
-      width: 160px;
     }
   }
 
@@ -468,7 +476,7 @@
      on a second line under the move buttons, as on a phone's stacked rows: 44 px wide, 28 high. The
      column is then exactly as wide as without it. Below 768 px: responsive.css. */
   @media (min-width: 768px) {
-    @container entry-list (max-width: 939px) {
+    @container entry-list (max-width: 969px) {
       .tbl.jumps .w-order {
         width: 164px;
       }
@@ -491,13 +499,6 @@
         position: absolute;
         inset: -8px 0;
       }
-    }
-  }
-
-  /* The time keeps to one line below 1024 px, a phone's stacked rows included. */
-  @media (max-width: 1023px) {
-    .entry-table td.c-time {
-      white-space: nowrap;
     }
   }
 

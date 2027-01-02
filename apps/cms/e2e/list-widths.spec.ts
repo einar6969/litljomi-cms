@@ -10,8 +10,8 @@ import { test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
 
-/** Around each change of layout: 768 and 1024 px (the sidebar), and the list's own 940 px (989 and 1262 px). */
-const WIDTHS = [375, 767, 768, 800, 900, 989, 990, 1023, 1024, 1100, 1200, 1261, 1262, 1280, 1440];
+/** Around each change of layout: 768 and 1024 px (the sidebar), and the list's own 970 px (1010 and 1342 px). */
+const WIDTHS = [360, 375, 430, 767, 768, 800, 900, 980, 989, 1009, 1010, 1023, 1024, 1100, 1200, 1280, 1341, 1342, 1440];
 const TITLES = ['Sigurbjörg Aðalheiður Þorvaldsdóttir', 'Kristín Ragnheiður Guðmundsdóttir', 'Ari Þór'];
 /** The longest label on one line, the one a site-less tenant shows on every row, and a refusal, which wraps. */
 const STATUSES = [
@@ -32,16 +32,31 @@ async function ensureRow(page: Page, type: string): Promise<void> {
   await expect(page.locator('.entry-table tbody tr').first()).toBeVisible();
 }
 
-/** Gives the rows the widest content a list can have: picture, contextual fact, both quiet actions, title and status. */
+/** The longest time a row shows, an entry of another year: a row just made says only „í dag, …“. */
+const TIME = '28. des. 2026, 13:12';
+
+/** Gives the rows the widest content a list can have: picture, contextual fact under a heading that sorts, both quiet
+    actions, title, status, time and, in a hand-ordered list, the menu after its buttons, which the page itself shows
+    only from a few rows up. */
 async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Promise<void> {
   await page.evaluate(
-    ({ titles, label, pill }) => {
+    ({ titles, label, pill, time }) => {
       const table = document.querySelector('.entry-table')!;
       const make = (tag: string, className: string, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
       const body = table.querySelector('tbody')!;
       while (body.rows.length < titles.length) body.append(body.rows[0]!.cloneNode(true));
-      if (!table.querySelector('.w-detail')) table.querySelector('.w-status')!.before(make('th', 'w-detail', 'Starfsheiti'));
+      if (!table.querySelector('.w-detail')) {
+        // A heading that sorts is a link with a small chevron: the title's own, with another name.
+        const heading = make('th', 'w-detail');
+        const sort = table.querySelector('.th-sort')!.cloneNode(true) as Element;
+        sort.firstChild!.textContent = 'Starfsheiti';
+        heading.append(sort);
+        table.querySelector('.w-status')!.before(heading);
+      }
+      if (table.classList.contains('ordered')) table.classList.add('jumps');
       [...body.rows].forEach((row, i) => {
+        const tools = row.querySelector('.order-tools');
+        if (tools && !tools.querySelector('.order-more')) tools.append(make('button', 'icbtn order-more'));
         const link = row.querySelector('a.t')!;
         link.replaceChildren(make('span', 'row-thumb'), make('span', '', titles[i % titles.length]));
         row.querySelectorAll('.c-detail, .row-detail').forEach((el) => el.remove());
@@ -52,9 +67,10 @@ async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Prom
         const status = row.querySelector('.c-status .pill')!;
         status.className = pill;
         status.lastElementChild!.textContent = label;
+        row.querySelectorAll('.c-status time, .c-time time').forEach((el) => (el.textContent = time));
       });
     },
-    { titles: TITLES, label, pill },
+    { titles: TITLES, label, pill, time: TIME },
   );
 }
 
@@ -74,8 +90,17 @@ const measure = (page: Page) =>
     const card = document.querySelector('.tbl-w')!;
     const edge = card.getBoundingClientRect().right;
     const cut = [...card.querySelectorAll('.order-tools, .pill, time')].filter((el) => el.getBoundingClientRect().right > edge).length;
+    // A status that runs into the time or the order's menu: its box, and its words where they leave it.
+    const met = [...card.querySelectorAll('tbody tr')].filter((row) => {
+      const pill = row.querySelector('.c-status .pill')!;
+      const status = [pill, pill.lastElementChild!].map((el) => el.getBoundingClientRect());
+      return [...row.querySelectorAll('.c-status time, .c-time time, .order-more')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && status.some((s) => r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top);
+      });
+    }).length;
     const root = document.documentElement;
-    return { broken, cut, listOver: card.scrollWidth - card.clientWidth, pageOver: root.scrollWidth - root.clientWidth };
+    return { broken, cut, met, listOver: card.scrollWidth - card.clientWidth, pageOver: root.scrollWidth - root.clientWidth };
   });
 
 for (const type of ['partner', 'event']) {
@@ -89,7 +114,7 @@ for (const type of ['partner', 'event']) {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
         // Polled: the layout settles after the resize. Soft: one run names every width that fails.
-        await expect.soft.poll(() => measure(page), { message: `${status[0]} at ${width} px`, timeout: 2000 }).toEqual({ broken: [], cut: 0, listOver: 0, pageOver: 0 });
+        await expect.soft.poll(() => measure(page), { message: `${status[0]} at ${width} px`, timeout: 2000 }).toEqual({ broken: [], cut: 0, met: 0, listOver: 0, pageOver: 0 });
       }
     }
   });
