@@ -43,6 +43,15 @@ describe('identicalFile', () => {
   });
 });
 
+describe('an SVG that is there already (decision 122.7)', () => {
+  it('comes with the address of its original, since it has no thumbnail', async () => {
+    const row = { id: 'a', filename: 'Merki.svg', mime: 'image/svg+xml', default_alt: null, caption: null, width: 120, height: 40, bytes: 10, original_path: 't/a/merki.svg', thumb_path: null };
+    const { client } = clientOf({ data: [row], error: null });
+    const file = await identicalFile(client, 't', 'f'.repeat(64), 'image');
+    expect(file).toEqual({ id: 'a', filename: 'Merki.svg', defaultAlt: null, caption: null, width: 120, height: 40, bytes: 10, thumbUrl: 'http://signed' });
+  });
+});
+
 describe('sameNameFile', () => {
   function library(files: unknown, usage: unknown) {
     const calls: unknown[][] = [];

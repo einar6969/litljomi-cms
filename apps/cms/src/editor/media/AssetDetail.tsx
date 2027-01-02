@@ -449,8 +449,8 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   );
 
   const original = (
-    <a href={originalHref} target="_blank" rel="noreferrer" className="btn btn-line btn-sm lib-original" aria-label={t.library.detail.original}>
-      {t.library.detail.openOriginal}
+    <a href={originalHref} target="_blank" rel="noreferrer" className="btn btn-line btn-sm lib-original" aria-label={isSvg ? t.library.detail.originalSaved : t.library.detail.original}>
+      {isSvg ? t.library.detail.saveOriginal : t.library.detail.openOriginal}
       <Icon name="arrowUpRight" />
     </a>
   );

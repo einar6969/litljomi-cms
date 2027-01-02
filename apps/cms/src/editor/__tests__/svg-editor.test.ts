@@ -39,7 +39,7 @@ describe('a refused SVG', () => {
     expect(await outcome(svg(), 'svg-unknown')).toBe('error');
     expect(await outcome(svg(1_048_577), 'never asked')).toBe('svg-size');
     const words = Object.keys(t.upload.svg);
-    expect(words).toHaveLength(8);
+    expect(words).toHaveLength(9);
     for (const code of words) expect(isSvgRefusal(code) && reasonText(code, {})).toBe(t.upload.svg[code as keyof typeof t.upload.svg]);
   });
 

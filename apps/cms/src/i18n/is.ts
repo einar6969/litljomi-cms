@@ -1640,6 +1640,9 @@ export const is = {
       original: 'Opna upprunalegu skrána (í nýjum flipa)',
       // Phase C WS2 (DRAFT): the foot's link; its name for a screen reader is the line above.
       openOriginal: 'Opna frumrit',
+      // SVG files (decision 122.7), DRAFT for Einar: an SVG's original is saved, never opened. The second is read aloud.
+      saveOriginal: 'Sækja frumrit',
+      originalSaved: 'Sækja upprunalegu skrána',
     },
     usage: {
       title: 'Notkun',
@@ -1957,9 +1960,10 @@ export const is = {
       'svg-style': 'Litir og línur í skránni eru í stílsniði (CSS). Flyttu myndina aftur út sem SVG og veldu „Presentation attributes“ í stað CSS.',
       'svg-text': 'Í skránni er texti sem þarf leturgerð. Breyttu textanum í útlínur („Create outlines“) og flyttu myndina aftur út sem SVG.',
       'svg-picture': 'Inni í skránni er ljósmynd eða önnur mynd. Taktu hana út eða hladdu myndinni upp sem PNG.',
-      'svg-viewbox': 'Í skrána vantar stærð teikningarinnar (viewBox). Flyttu myndina aftur út sem SVG og hafðu viewBox með.',
+      'svg-program': 'Skráin er vistuð á vinnusniði teikniforritsins. Vistaðu hana sem venjulegt SVG („Plain SVG“ í Inkscape) og hladdu henni upp aftur.',
+      'svg-viewbox': 'Í skránni er engin nothæf stærð teikningarinnar (viewBox). Flyttu myndina aftur út sem SVG og hafðu viewBox með.',
       'svg-malformed': 'Ekki er hægt að lesa þessa SVG-skrá. Hún getur verið skemmd eða vistuð á eldra sniði. Flyttu myndina aftur út sem SVG.',
-      'svg-content': 'Í skránni er fleira en einföld teikning, til dæmis gríma, sía, hreyfing eða tengill. Einfaldaðu hana og flyttu hana aftur út sem SVG.',
+      'svg-content': 'Í skránni er fleira en einföld teikning, til dæmis strikalína, gríma, sía, hreyfing eða tengill. Einfaldaðu hana og flyttu hana aftur út sem SVG.',
     },
     pdfSize: 'PDF-skjal má ekki vera stærra en 50 MB.',
     pdfUnreadable: 'Ekki er hægt að opna þetta PDF-skjal. Það getur verið læst með lykilorði eða skemmt. Vistaðu það aftur sem PDF og reyndu á ný.',

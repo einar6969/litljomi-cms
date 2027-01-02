@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareSchema, defineType, group, image, list, misplacedSvgs, moduleSnapshot, resolveAsset, richText, supportsSvg, text, video, type ModuleManifest, type ProjectionContext } from '../index.ts';
+import { compareSchema, defineType, extendType, group, image, list, misplacedSvgs, moduleSnapshot, resolveAsset, richText, supportsSvg, text, video, type ModuleManifest, type ProjectionContext } from '../index.ts';
 
 // The image field's `svg` option (decision 122.7): enforced wherever content is delivered, and the module's capability.
 const SVG = '33333333-3333-4333-8333-333333333333';
@@ -41,6 +41,15 @@ describe('the image field’s svg option', () => {
     expect(supportsSvg({ types: [type({ photo }), type({ mark })] })).toBe(true);
     expect(supportsSvg({ types: [type({ l: list(mark, { label: 'L' }) })] })).toBe(true);
     expect(supportsSvg({ types: [type({ g: group({ label: 'G', fields: { l: list(mark, { label: 'L' }) } }) })] })).toBe(true);
+  });
+});
+
+describe('extendType', () => {
+  it('turns it on for an image, and refuses it on any other field', () => {
+    const base = type({ photo, body: richText({ label: 'B' }) });
+    expect(extendType(base, { fieldOverrides: { photo: { svg: true } } }).fields.photo).toMatchObject({ kind: 'image', svg: true });
+    for (const field of ['title', 'body']) expect(() => extendType(base, { fieldOverrides: { [field]: { svg: true } } })).toThrow(`field "${field}" is not an image, so it has no svg option`);
+    expect(() => extendType(base, { fieldOverrides: { photo: { documents: true } } })).toThrow('is not rich text, so it has no documents option');
   });
 });
 
