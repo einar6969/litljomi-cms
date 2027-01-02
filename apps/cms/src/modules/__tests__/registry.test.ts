@@ -71,8 +71,14 @@ describe('module registry', () => {
   it('takes documents for DLD only (supportsDocuments)', () => {
     expect(['dld', 'labak', 'demo', 'tort'].map((slug) => supportsDocuments(getModule(slug)!))).toEqual([true, false, false, false]);
   });
-  it("gives the demo event's description the images option", () => {
-    expect(richTextFields('demo').map((f) => [f.key, f.images])).toEqual([['description', true]]);
+  it("gives the demo event's description the images option, and its details the three of decision 122.4", () => {
+    expect(richTextFields('demo').map((f) => [f.key, f.images, f.code, f.tables, f.components?.map((c) => c.name)])).toEqual([
+      ['description', true, undefined, undefined, undefined],
+      ['details', undefined, true, true, ['countdown', 'attendance-chart']],
+    ]);
+  });
+  it.each(['dld', 'labak', 'tort'])('%s has none of the three: its site draws none of them', (slug) => {
+    expect(richTextFields(slug).filter((f) => f.code || f.tables || f.components)).toEqual([]);
   });
 });
 
