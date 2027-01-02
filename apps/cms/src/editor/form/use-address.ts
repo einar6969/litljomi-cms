@@ -38,8 +38,8 @@ export type AddressShown = {
   /** As „Birta“ or „Velja tíma“ is pressed, before what waits is saved: what the page shows now. */
   press: () => void;
   /**
-   * Asks for the publication with what the page showed. Where the title was saved on the way, or the entry was only just made, the
-   * address is read and shown first: one that moved with that title is then the one carried, and one somebody chose meanwhile is not,
+   * Asks for the publication with what the page showed. Where that was an older title's (saved on the way, or just before the press
+   * with its address still being read), or the entry was only just made, the address is read and shown first: one that moved with that title is then the one carried, and one somebody chose meanwhile is not,
    * so the server refuses. `first` false: the answer to what was asked first (AskFirst), which carries the first press's.
    */
   ask: <T extends object>(id: string, first: boolean, request: (shown: ShownAddress | undefined) => Promise<T>) => Promise<T | { error: 'error' }>;
@@ -92,26 +92,29 @@ export function useAddress({
   if (published && !over) setOver(true);
   const on = offered && !over && entryId !== null;
 
-  // What the page shows, for what happens between two drawings of it.
-  const known = useRef(initial);
-  const show = useCallback((now: AddressRead | undefined) => {
-    known.current = now;
+  // What the page shows, for what happens between two drawings of it, and the title this form had saved as that was asked for: until a
+  // read for a newer title has answered, what is shown is the older one's.
+  const known = useRef({ address: initial, title: savedTitle });
+  const show = useCallback((now: AddressRead | undefined, title: string | null) => {
+    known.current = { address: now, title };
     setAddress(now);
   }, []);
   // The newest answer wins, whichever way it was asked for.
   const asked = useRef(0);
   const readOf = useCallback(
-    async (id: string, put: (now: AddressRead | undefined) => void): Promise<AddressRead | undefined> => {
+    async (id: string, put: typeof show): Promise<AddressRead | undefined> => {
       const mine = ++asked.current;
+      const title = titleNow();
       const now = await load(id).catch(() => undefined);
-      if (mine === asked.current) put(now);
+      if (mine === asked.current) put(now, title);
       return now;
     },
-    [load],
+    [load, titleNow],
   );
   const read = useCallback(() => {
     if (entryId !== null) void readOf(entryId, show);
   }, [entryId, readOf, show]);
+  // What it was last asked for, answered or not, so that each title is read once.
   const readFor = useRef({ entryId, savedTitle });
   useEffect(() => {
     if (!on || publishing || (readFor.current.entryId === entryId && readFor.current.savedTitle === savedTitle)) return;
@@ -126,6 +129,7 @@ export function useAddress({
     setBusy(true);
     setSaid('');
     const mine = ++asked.current;
+    const title = titleNow();
     try {
       const result = await send(entryId);
       if (!result.ok) {
@@ -133,7 +137,7 @@ export function useAddress({
         if (result.code !== 'empty') read();
         return WORDS[result.code];
       }
-      if (mine === asked.current) show(result.address);
+      if (mine === asked.current) show(result.address, title);
       setTimeout(() => setSaid(done), SAY_AFTER_MS);
       return null;
     } catch {
@@ -146,27 +150,29 @@ export function useAddress({
     }
   };
 
-  const pressed = useRef<ShownAddress | undefined>(undefined);
-  const carried = useRef<ShownAddress | undefined>(undefined);
-  const press = useCallback(() => void (pressed.current = shownOf(known.current)), []);
+  type Carried = { shown: ShownAddress | undefined; title: string | null };
+  const pressed = useRef<Carried>({ shown: undefined, title: null });
+  const carried = useRef<Carried>({ shown: undefined, title: null });
+  const press = useCallback(() => void (pressed.current = { shown: shownOf(known.current.address), title: known.current.title }), []);
   const ask = useCallback(
     async <T extends object>(id: string, first: boolean, request: (shown: ShownAddress | undefined) => Promise<T>): Promise<T | { error: 'error' }> => {
       if (first) carried.current = pressed.current;
       const title = titleNow();
-      if (carried.current === undefined || readFor.current.savedTitle !== title) {
-        // Drawn before the request goes, not with it.
-        const now = await readOf(id, (found) => flushSync(() => show(found)));
-        if (now === undefined) return { error: 'error' };
+      // Shown for an older title than the one saved: by this press, or just before it, with its address still being read.
+      if (carried.current.shown === undefined || carried.current.title !== title) {
         readFor.current = { entryId: id, savedTitle: title };
+        // Drawn before the request goes, not with it.
+        const now = await readOf(id, (found, of) => flushSync(() => show(found, of)));
+        if (now === undefined) return { error: 'error' };
         const fresh = shownOf(now);
-        if (fresh === undefined) carried.current = undefined;
-        else if (!fresh.chosen && carried.current?.chosen !== true) carried.current = fresh;
-        // Chosen by somebody else before this page had shown any: no address at all is what it showed.
-        else carried.current ??= { slug: null, chosen: false };
+        const before = carried.current.shown;
+        // The title's own is the one carried. One that somebody chose, or gave up, is not: then what was shown, which may be none at all.
+        const moved = fresh !== undefined && !fresh.chosen && before?.chosen !== true;
+        carried.current = { shown: fresh === undefined || moved ? fresh : (before ?? { slug: null, chosen: false }), title };
       }
       let refused = true;
       try {
-        const answer = await request(carried.current);
+        const answer = await request(carried.current.shown);
         refused = 'error' in answer;
         return answer;
       } finally {

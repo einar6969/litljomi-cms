@@ -225,6 +225,63 @@ describe('what a publication carries', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  // The autosave has saved the title and the page is reading its address as „Birta“ is pressed: nobody else touched anything.
+  describe('a title saved just before the press, whose address is still being read', () => {
+    let answer: (value: Address) => void;
+    beforeEach(async () => {
+      await draw();
+      load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      saved = 'Nýr titill';
+      await draw({ savedTitle: 'Nýr titill' });
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(line()!.textContent).toContain('/verk/verk');
+    });
+
+    it('carries the address of that title, shown before the request goes, whenever the read answers', async () => {
+      load.mockResolvedValue(address('nyr-titill'));
+      let then: string | undefined;
+      request.mockImplementationOnce(async () => ((then = line()!.textContent!), { requestId: 'r' }));
+      await pressed();
+      expect(request).toHaveBeenCalledWith({ slug: 'nyr-titill', chosen: false });
+      expect(then).toContain('/verk/nyr-titill');
+      // The older read's answer comes last, and changes nothing.
+      await act(async () => answer(address('verk')));
+      expect(line()!.textContent).toContain('/verk/nyr-titill');
+    });
+
+    it('the same where it answers while the press still saves what waits', async () => {
+      shown.press();
+      await act(async () => answer(address('nyr-titill')));
+      load.mockResolvedValue(address('nyr-titill'));
+      await publish();
+      expect(request).toHaveBeenCalledWith({ slug: 'nyr-titill', chosen: false });
+    });
+
+    it('an address somebody chose meanwhile is not taken as shown, whenever the read answers', async () => {
+      load.mockResolvedValue(address('annars', true));
+      await pressed();
+      expect(request).toHaveBeenLastCalledWith({ slug: 'verk', chosen: false });
+    });
+
+    it('nor, where it answers while the press still saves', async () => {
+      shown.press();
+      load.mockResolvedValue(address('annars', true));
+      await act(async () => answer(address('annars', true)));
+      await publish();
+      expect(request).toHaveBeenLastCalledWith({ slug: 'verk', chosen: false });
+    });
+  });
+
+  it('a choice given up elsewhere is not taken as the title’s, though this page saved one', async () => {
+    options.initial = address('valin', true);
+    await draw();
+    shown.press();
+    load.mockResolvedValue(address('nyr-titill'));
+    saved = 'Nýr titill';
+    await publish();
+    expect(request).toHaveBeenLastCalledWith({ slug: 'valin', chosen: true });
+  });
+
   it('a title saved on the way, and another address chosen meanwhile: what the page showed, so that the server refuses', async () => {
     await draw();
     load.mockResolvedValue(address('annars', true));
