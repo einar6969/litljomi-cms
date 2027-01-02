@@ -27,10 +27,13 @@ describe('linksIn', () => {
         { type: 'heading', attrs: { level: 2 }, content: [linked({ href: 'http://a.example/2' })] },
         { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [linked({ href: 'https://a.example/3' })] }] }] },
         { type: 'blockquote', content: [{ type: 'paragraph', content: [linked({ href: 'https://a.example/4' })] }] },
+        // Decision 122.4: a cell's link is followed as any other; a component has none.
+        { type: 'table', attrs: { caption: 'https://not-a-link.example/', headingRow: false, headingColumn: false }, content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [linked({ href: 'https://a.example/5' })] }] }] },
+        { type: 'component', attrs: { name: 'map' } },
       ],
     };
     const text = richText({ label: 'Texti', documents: true }).project(doc as never, context);
-    expect(found({ text })).toEqual(['http://a.example/2', 'https://a.example/1', 'https://a.example/3', 'https://a.example/4']);
+    expect(found({ text })).toEqual(['http://a.example/2', 'https://a.example/1', 'https://a.example/3', 'https://a.example/4', 'https://a.example/5']);
   });
 
   it('leaves out what the CMS made itself, a link to an entry or a file, and what no server is asked about', () => {

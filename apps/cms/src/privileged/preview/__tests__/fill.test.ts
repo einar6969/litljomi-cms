@@ -59,6 +59,18 @@ describe('a gap that is filled', () => {
     expect(fill(richText({ label: 'Texti', required: true }), {})).toEqual(paragraph('[Vantar: Texti]'));
   });
 
+  it('a table without the caption that publishing requires says so, and its gap leads to the text it is in', () => {
+    const table = (caption: string) => ({ type: 'table', attrs: { caption, headingRow: true, headingColumn: false }, content: [{ type: 'tableRow', content: [{ type: 'tableCell' }] }] });
+    const f = richText({ label: 'Texti', tables: true });
+    const dropped = { type: 'image', attrs: { asset: { _ref: ASSET, _kind: 'asset' }, alt: '' } };
+    const draft = { f: { type: 'doc', content: [dropped, table(''), table('Verð'), table(' ')] } };
+    expect(fill(f, draft)).toEqual({ type: 'doc', content: [table('[Vantar: Heiti töflu]'), table('Verð'), table('[Vantar: Heiti töflu]')] });
+    expect(fillDraft(typeOf({ f }), draft).gaps).toEqual([1, 2].map(() => ({ path: 'f', label: 'Heiti töflu', text: '[Vantar: Heiti töflu]' })));
+    expect(draft.f.content[1]).toEqual(table(''));
+    // Without the option it is refused, as publishing refuses it.
+    expect(refused(richText({ label: 'Texti' }), draft)).toEqual(['f']);
+  });
+
   it('a missing picture is a grey frame, in the first shape the site cuts it to', () => {
     expect(fill(image({ label: 'Andlitsmynd', required: true }), {})).toEqual(frame('[Vantar: Andlitsmynd]'));
     const frames = [{ label: 'Tölva', width: 4, height: 3 }, { label: 'Sími', width: 1, height: 1 }];

@@ -1,6 +1,16 @@
 import type { z } from 'zod';
 import type { ProjectionContext } from './projection.ts';
 
+/** A component of the site's own that a rich-text field may name („Innskot“, decision 122.4). */
+export interface RichTextComponentOption {
+  /** What is stored and delivered, and the site maps to its component: lower case, digits and `-`. Never reused for another. */
+  name: string;
+  /** What the editor calls it, a whole phrase („Verðþróun, línurit“). */
+  label: string;
+  /** The choices the editor has, where the component has any; one of them is then always chosen. */
+  choices?: readonly { value: string; label: string }[];
+}
+
 export interface FieldOptionOverrides {
   label?: string;
   required?: boolean;
@@ -8,6 +18,12 @@ export interface FieldOptionOverrides {
   images?: boolean;
   /** Rich text only: the text may link to PDFs of the library (`richText`'s `documents`). */
   documents?: boolean;
+  /** Rich text only: inline code (`richText`'s `code`). */
+  code?: boolean;
+  /** Rich text only: tables (`richText`'s `tables`). */
+  tables?: boolean;
+  /** Rich text only: the components the site draws (`richText`'s `components`). */
+  components?: readonly RichTextComponentOption[];
   /** Help text the editor shows with the field (`FieldKind.help`). */
   help?: string;
   /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`). */

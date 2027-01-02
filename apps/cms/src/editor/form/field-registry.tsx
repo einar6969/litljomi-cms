@@ -1,4 +1,4 @@
-import type { ImageFrame, ImageSlot, ListView, ListWords } from '@litljomi/cms-schema';
+import type { ImageFrame, ImageSlot, ListView, ListWords, RichTextComponentOption } from '@litljomi/cms-schema';
 import type { ComponentType, ReactNode } from 'react';
 import type { FieldNotice } from '@/ui/Field';
 import type { FieldDescriptor, SelectChoice } from './descriptors';
@@ -53,6 +53,10 @@ export type FieldProps = {
   images?: boolean;
   /** A rich-text field's text may link to PDFs of the library (LB-32). */
   documents?: boolean;
+  /** A rich-text field's inline code, tables and components (decision 122.4). */
+  code?: boolean;
+  tables?: boolean;
+  components?: readonly RichTextComponentOption[];
   /** A rich-text field: the content types a link in its text may lead to (WR-02); none, and it offers no such link. */
   links?: readonly string[];
   /** How a list shows its items; without it, each in a box of its own. */

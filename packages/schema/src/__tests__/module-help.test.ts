@@ -7,6 +7,7 @@ import {
   HELP_NOTE_MAX_LENGTH,
   HELP_TOPICS,
   helpTopics,
+  textOptions,
   image,
   list,
   RESERVED_TYPE_NAMES,
@@ -36,7 +37,7 @@ describe('helpTopics', () => {
     expect(new Set(HELP_TOPICS).size).toBe(HELP_TOPICS.length);
     const all = helpTopics(
       manifest({
-        types: [type('card', { picture: image({ label: 'Picture' }), body: richText({ label: 'Body', images: true, documents: true }) }, 'manual')],
+        types: [type('card', { picture: image({ label: 'Picture' }), body: richText({ label: 'Body', images: true, documents: true, code: true }) }, 'manual')],
         structure: [{ type: 'card', label: 'Cards' }],
         site: { card: { checks: () => [] } },
         analytics: { umamiWebsiteId: '4ab8d9d1-4991-455d-bfa2-41afcc5a6219' },
@@ -58,6 +59,14 @@ describe('helpTopics', () => {
     expect(has({ gallery: list(image({ label: 'Picture' }), { label: 'Gallery' }) })).toBe(true);
     expect(has({ facts: group({ label: 'Facts', fields: { inner: list(image({ label: 'Picture' }), { label: 'Pictures' }) } }) })).toBe(true);
     expect(has({ body: richText({ label: 'Body', images: true }) })).toBe(true);
+  });
+
+  it('has code, tables and components where a text takes any of them, at any depth', () => {
+    const body = (o: object) => ({ parts: list(group({ label: 'Part', fields: { body: richText({ label: 'Body', ...o }) } }), { label: 'Parts' }) });
+    const has = (o: object) => helpTopics(manifest({ types: [type('card', body(o))] })).includes('text-more');
+    expect(has({ images: true, documents: true })).toBe(false);
+    for (const o of [{ code: true }, { tables: true }, { components: [{ name: 'map', label: 'Map' }] }]) expect(has(o)).toBe(true);
+    expect(textOptions(manifest({ types: [type('card', body({ tables: true }))] }))).toEqual({ code: false, tables: true, components: false });
   });
 
   it('has images in text only where a text takes them, and documents only where a text links to them', () => {

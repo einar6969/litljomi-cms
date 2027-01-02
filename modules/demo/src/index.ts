@@ -25,6 +25,24 @@ const eventType = defineType({
         { value: 'talk', label: 'Talk' },
       ],
     }),
+    // Decision 122.4: the three options of a rich text, in a field of their own, with two made-up
+    // components that the demo site draws (`apps/demo-site/src/app/events/inserts.tsx`).
+    details: richText({
+      label: 'More about the event',
+      code: true,
+      tables: true,
+      components: [
+        { name: 'countdown', label: 'Countdown to the event' },
+        {
+          name: 'attendance-chart',
+          label: 'Attendance, chart',
+          choices: [
+            { value: 'bars', label: 'Bars' },
+            { value: 'line', label: 'Line' },
+          ],
+        },
+      ],
+    }),
     doorsOpen: datetime({ label: 'Doors open' }),
     related: reference({ label: 'Related event', to: ['event'] }),
     // A group holding a list of references (M2-06), a list of videos (A11) and a list of images
@@ -49,7 +67,7 @@ const eventType = defineType({
   // The editor's headings; Program, a group with its own heading, follows them.
   sections: [
     { label: 'Basics', fields: ['startDate', 'endDate', 'doorsOpen', 'location', 'category'] },
-    { label: 'Description', fields: ['description'] },
+    { label: 'Description', fields: ['description', 'details'] },
     { label: 'Details', fields: ['registration', 'capacity', 'freeEntry', 'related'] },
   ],
 });

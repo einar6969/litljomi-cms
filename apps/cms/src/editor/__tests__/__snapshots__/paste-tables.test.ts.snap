@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a field without the options > Excel: the cells are paragraphs, and it is said 1`] = `
+"<!--StartFragment-->
+<div>Sameinað</div><div>C1</div><div>A2</div><div>B2<br>önnur lína</div><div>B3</div><div>1.500</div><!--EndFragment-->"
+`;
+
+exports[`a field without the options > Google Docs: the cells are paragraphs, and it is said 1`] = `"<b style="font-weight:normal;" id="docs-internal-guid-1"><div dir="ltr" align="left"><div><p dir="ltr"><span style="font-size:11pt;font-weight:700;">a</span></p></div><div><p dir="ltr"><span style="font-weight:400">b</span></p></div></div></b>"`;
+
+exports[`a field without the options > Google Sheets: the cells are paragraphs, and it is said 1`] = `"<google-sheets-html-origin><style type="text/css"><!--td {border: 1px solid #cccccc;}--></style><div>Ár</div><div>Fjöldi</div><div>2024</div><div>12</div></google-sheets-html-origin>"`;
+
+exports[`a field without the options > Word: the cells are paragraphs, and it is said 1`] = `"<p class="MsoNormal">Á undan<o:p></o:p></p><div><p class="MsoNormal"><b>Nafn<o:p></o:p></b></p></div><div><p class="MsoNormal">Gildi</p><p class="MsoNormal">í tveimur málsgreinum</p></div><div><ul><li>eitt</li><li>tvö</li></ul></div><div><a href="https://visir.is/">visir</a></div><p class="MsoNormal">Á eftir</p>"`;

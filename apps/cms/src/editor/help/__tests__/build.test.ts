@@ -56,7 +56,7 @@ describe('which tasks a tenant is shown', () => {
   });
 
   it('shows a portfolio everything but images in a text', () => {
-    expect(ids(buildHelp(portfolio, ON))).toEqual(HELP_TOPICS.filter((topic) => topic !== 'text-images' && topic !== 'photo-requests'));
+    expect(ids(buildHelp(portfolio, ON))).toEqual(HELP_TOPICS.filter((topic) => topic !== 'text-images' && topic !== 'text-more' && topic !== 'photo-requests'));
   });
 
   it('shows a news site images in its text, and nothing on ordering, documents or the figures', () => {
@@ -89,8 +89,8 @@ describe('which tasks a tenant is shown', () => {
 
 describe('which lines of a task are said', () => {
   it('knows the facts of a module', () => {
-    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false });
-    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false });
+    expect(helpFacts(portfolio, ON)).toEqual({ lists: true, workspace: true, singletons: true, orderedTable: true, orderedBoth: true, orderedCards: false, autoReleases: true, nextPublish: false, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false, textCode: false, textTables: false, textComponents: false });
+    expect(helpFacts(news, OFF)).toEqual({ lists: true, workspace: false, singletons: false, orderedTable: false, orderedBoth: false, orderedCards: false, autoReleases: false, nextPublish: true, schedules: false, publishLater: false, linkCheck: false, sharesPreview: false, asksForPhotos: false, contactActions: true, namedActions: false, textCode: false, textTables: false, textComponents: false });
     // Decision 122.8: a module that names the events „Tölfræði“ counts is told of those, not of the three contact actions.
     expect(helpFacts({ ...news, analytics: { umamiWebsiteId: '4ab8d9d1-4991-455d-bfa2-41afcc5a6219', events: [{ event: 'quote-started', label: 'Tilboðsferli hafið' }] } }, OFF)).toMatchObject({ contactActions: false, namedActions: true });
     expect(helpFacts(page, ON)).toMatchObject({ lists: false, workspace: false, singletons: true });
@@ -99,6 +99,32 @@ describe('which lines of a task are said', () => {
   it('uses every fact it knows, and knows every fact the text uses', () => {
     const used = new Set(Object.values(helpText.tasks).flatMap((t) => t.lines.flatMap((line) => (typeof line === 'string' ? [] : [line.when]))));
     expect([...used].sort()).toEqual((Object.keys(helpFacts(page, ON)) as HelpWhen[]).sort());
+  });
+
+  // Decision 122.4.
+  it('says of inline code, tables and „Innskot“ only what a text of the module takes, at any depth', () => {
+    const r = is.editor.richText;
+    const withText = (o: object) => buildHelp(manifest({ types: [type('a', { rows: list(richText({ label: 'Body', ...o }), { label: 'Rows' }) })], structure: [{ type: 'a', label: 'A' }], site: { a: { checks: () => [] } } }), ON);
+    const lines = (o: object) => (withText(o).tasks.find((t) => t.id === 'text-more')?.lines ?? []).join(' ');
+    const [code, tables, components] = [{ code: true }, { tables: true }, { components: [{ name: 'map', label: 'Kort' }] }];
+    const named = (text: string) => [r.code, r.table, r.component].filter((name) => text.includes(`„${name}“`));
+    expect(named(lines({}))).toEqual([]);
+    expect(named(lines(code))).toEqual([r.code]);
+    expect(named(lines(tables))).toEqual([r.table]);
+    expect(named(lines(components))).toEqual([r.component]);
+    expect(task(withText({ ...code, ...tables, ...components }), 'text-more').lines).toHaveLength(5);
+    expect(ids(withText({}))).not.toContain('text-more');
+  });
+
+  it('a client whose texts take none of them reads nothing of them', () => {
+    const clients = modules.filter((m) => m.tenant !== 'demo');
+    expect(clients).toHaveLength(3);
+    for (const m of clients) {
+      const built = buildHelp(m, { ...ON, asksForPhotos: true });
+      expect(ids(built), m.tenant).not.toContain('text-more');
+      for (const name of ['code', 'table', 'component'] as const) expect(words(built).join(' '), m.tenant).not.toContain(`„${is.editor.richText[name]}“`);
+    }
+    expect(ids(buildHelp(modules.find((m) => m.tenant === 'demo'), ON))).toContain('text-more');
   });
 
   it('has the photo requests as a task of their own only where photos can be asked for', () => {

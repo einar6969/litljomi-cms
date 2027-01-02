@@ -1,5 +1,5 @@
 import 'server-only';
-import { image, projectEntry, text, type AnyFieldKind, type ContentType, type GroupField, type ImageField, type ListField, type ProjectionContext, type PublicAsset, type VideoField } from '@litljomi/cms-schema';
+import { image, projectEntry, text, type AnyFieldKind, type ContentType, type GroupField, type ImageField, type ListField, type ProjectionContext, type PublicAsset, type RichTextField, type VideoField } from '@litljomi/cms-schema';
 import type { BundlePreview } from '@litljomi/cms-sdk';
 import { t } from '@/i18n/is';
 import { placeOf } from './site-places';
@@ -7,7 +7,7 @@ import { placeOf } from './site-places';
 /**
  * An unfinished draft, projected for its preview with its gaps marked (architecture §7.5; decisions
  * 113.2 and 117.8). A gap is a text, a rich text or a picture that publishing requires and the draft
- * lacks, at any depth of groups and lists, and the title and the still that a video which is there lacks.
+ * lacks, at any depth of groups and lists, a table's caption, and the title and the still that a video which is there lacks.
  * Nothing else is filled: a missing date, number, choice, link, reference or video, and any value that is
  * there and wrong, is refused as publishing refuses it.
  *
@@ -22,7 +22,7 @@ import { placeOf } from './site-places';
  */
 
 type Path = (string | number)[];
-type Gap = { path: Path; kind: 'text' | 'richText' | 'image'; label: string; shape: Shape };
+type Gap = { path: Path; kind: 'text' | 'richText' | 'image' | 'caption'; label: string; shape: Shape };
 type Shape = { width: number; height: number };
 
 const NO_ASSET = '00000000-0000-0000-0000-000000000000';
@@ -64,12 +64,25 @@ function markOf(gap: Gap): unknown {
   return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: words }] }] };
 }
 
+/**
+ * A table with its caption: one that lacks it, which publishing requires, gets the words of the gap
+ * themselves. They are a caption the validator takes, and where the table ends up in what is projected
+ * can't be told from here, so there is no stand-in to overwrite. Its place is the text it is in.
+ */
+function captioned(block: unknown, path: Path, gaps: Gap[]): unknown {
+  if (!isRecord(block) || block.type !== 'table' || !isRecord(block.attrs) || typeof block.attrs.caption !== 'string' || block.attrs.caption.trim() !== '') return block;
+  const gap: Gap = { path, kind: 'caption', label: t.editor.richText.tableCaption, shape: DEFAULT_SHAPE };
+  gaps.push(gap);
+  return { ...block, attrs: { ...block.attrs, caption: wordsOf(gap) } };
+}
+
 /** `value` with a stand-in at each gap, which is added to `gaps`. `label` names the gap: the field's own, or its list's. */
 function standIn(field: AnyFieldKind, value: unknown, path: Path, gaps: Gap[], label = field.label): unknown {
   switch (field.kind) {
     case 'text':
     case 'richText':
     case 'image': {
+      if (field.kind === 'richText' && (field as RichTextField).tables === true && isRecord(value) && Array.isArray(value.content)) return { ...value, content: value.content.map((block) => captioned(block, path, gaps)) };
       if (!field.required || !(isNothing(value) || (field.kind === 'text' && value === ''))) return value;
       gaps.push({ path, kind: field.kind, label, shape: (field as ImageField).frames?.[0] ?? DEFAULT_SHAPE });
       return STAND_IN[field.kind];
@@ -148,7 +161,7 @@ export function fillDraft(type: ContentType, data: unknown): FilledDraft {
     gaps: gaps.map((gap) => ({ path: placeOf(gap.path, stored), label: gap.label, text: wordsOf(gap) })),
     project(ctx) {
       const projected = projectEntry(type, stored, ctx);
-      for (const gap of gaps) put(projected, gap.path, markOf(gap));
+      for (const gap of gaps) if (gap.kind !== 'caption') put(projected, gap.path, markOf(gap));
       return projected;
     },
   };

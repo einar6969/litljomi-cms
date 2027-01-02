@@ -14,7 +14,7 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute('open', '');
 };
 
-const { FormKeys, keyGroups } = await import('../form/FormKeys');
+const { FormKeys, keyGroups, textKeys } = await import('../form/FormKeys');
 const { isTyping } = await import('../SearchShortcut');
 
 const k = t.editor.keys;
@@ -89,6 +89,15 @@ describe('⌘S in the entry form', () => {
 });
 
 describe('„?“ lists the keys', () => {
+  it('those of code and tables only where a text of the form takes them, at any depth', () => {
+    const rich = (over: object) => ({ key: 'b', kind: 'richText', label: 'B', required: false, ...over });
+    const list = [{ key: 'l', kind: 'list', label: 'L', required: false, of: { key: 'g', kind: 'group', label: 'G', required: false, fields: [rich({ tables: true })] } }];
+    expect(textKeys([rich({})])).toEqual({ code: false, tables: false });
+    expect(textKeys([rich({ code: true }), ...list])).toEqual({ code: true, tables: true });
+    const does = (text?: object) => keyGroups(true, text).flatMap((group) => group.rows.map((row) => row.does));
+    expect(does({ code: false, tables: false })).toEqual(does());
+    expect(does({ code: true, tables: true }).filter((row) => !does().includes(row))).toEqual([t.editor.richText.code, k.tableCell, k.tableRow]);
+  });
   it('opens the dialog from the page and from a button, with the keys in groups', async () => {
     el('btn').focus();
     expect(await press('?', { shiftKey: true }, el('btn'))).toBe(true);

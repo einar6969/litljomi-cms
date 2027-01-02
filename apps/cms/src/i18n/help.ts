@@ -28,8 +28,9 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * switch `scheduled_withdrawal`), `publishLater`: or to be published at (`scheduled_publishing`). `linkCheck`: links in what is published are checked (the switch `link_check`). `sharesPreview`: an entry's preview can be shared (`shared_preview`, and a site that previews).
  * `asksForPhotos`: photos can be asked for by a link (`photo_request`). `contactActions`: „Tölfræði“ counts the
  * three contact actions; `namedActions`: it counts the events the tenant's module names instead (decision 122.8).
+ * `textCode`, `textTables`, `textComponents`: some text takes inline code, tables or „Innskot“ (decision 122.4).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos' | 'contactActions' | 'namedActions';
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos' | 'contactActions' | 'namedActions' | 'textCode' | 'textTables' | 'textComponents';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
 export type HelpTask = { readonly title: string; readonly lines: readonly HelpLine[] };
@@ -143,6 +144,17 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Í texta sem tekur myndir er hnappurinn „{editor.richText.image}“ á tækjastikunni. Hann opnar safnið og myndin fer þar sem bendillinn er.',
       'Veldu mynd í textanum til að skrifa alt-texta hennar, skipta um mynd eða fjarlægja hana.',
       'Myndir sem fylgja texta sem er límdur inn annars staðar frá koma ekki með. Settu þær inn úr safninu.',
+    ],
+  },
+  // Decision 122.4 (DRAFT, for Einar's approval). Every line waits for its option, so the task is there only where a text has one.
+  'text-more': {
+    title: 'Fleira í texta',
+    lines: [
+      { when: 'textCode', text: 'Með „{editor.richText.code}“ á tækjastikunni merkirðu það sem á að standa nákvæmlega eins og það er skrifað, til dæmis lén eða skipun.' },
+      { when: 'textTables', text: 'Hnappurinn „{editor.richText.table}“ setur inn töflu þar sem bendillinn er. Skrifaðu heiti hennar í „{editor.richText.tableCaption}“. Það þarf að vera komið áður en þú birtir.' },
+      { when: 'textTables', text: 'Þegar bendillinn er í töflunni eru hnappar hennar undir tækjastikunni, til dæmis „{editor.richText.addRow}“, „{editor.richText.addColumn}“ og „{editor.richText.headingRow}“. Með Tab ferðu í næsta reit.' },
+      { when: 'textTables', text: 'Töflu úr Excel, Word eða Google Sheets geturðu límt beint í textann. Sameinuðum reitum er skipt upp og hver reitur verður ein lína af texta.' },
+      { when: 'textComponents', text: 'Undir „{editor.richText.component}“ er það sem vefurinn teiknar sjálfur, til dæmis línurit. Í textanum sést aðeins spjald með heiti þess. Veldu „{preview.open}“ til að sjá hvernig það kemur út.' },
     ],
   },
   documents: {
