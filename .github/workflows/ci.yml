@@ -114,6 +114,10 @@ jobs:
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
       SLOW: site-proofs retention-expiry
     steps:
+      # The stack's ports lie in the range Linux takes outgoing connections' ports from, so one that is
+      # open at that moment (an image being pulled, say) can hold a port the stack needs. First, since
+      # the steps below open connections, and a port that is already taken isn't freed.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -124,9 +128,6 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.121.0
-      # The stack's ports lie in the range Linux takes outgoing connections' ports from, so one that is
-      # open at that moment (an image being pulled, say) can hold a port the stack needs.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       # Without the services no test uses (UNUSED_SERVICES in tools/stack/supabase.ts).
       - run: pnpm db:start
       - run: ${{ matrix.suites }}
