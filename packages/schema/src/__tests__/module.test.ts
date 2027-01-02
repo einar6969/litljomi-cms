@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_MARK_MAX_BYTES, defineModule, defineType, ENTRY_ICONS, entryViews, hasOwnPage, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
+import { moduleSnapshot } from '../snapshot.ts';
+import { BRAND_MARK_MAX_BYTES, choosesAddress, defineModule, defineType, ENTRY_ICONS, entryViews, hasOwnPage, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
 
 describe('newsType', () => {
   it('has the library shape', () => {
@@ -287,5 +288,39 @@ describe('structureItems and isSingleton', () => {
     expect(isSingleton(m, 'settings')).toBe(true);
     expect(isSingleton(m, 'news')).toBe(false);
     expect(isSingleton(m, 'unlisted')).toBe(false);
+  });
+});
+
+describe('defineModule: site.chooseAddress (decision 122.6)', () => {
+  const m = (site: ModuleManifest['site'], singleton = false): ModuleManifest => ({
+    tenant: 't',
+    locale: 'is',
+    branding: { name: 'T' },
+    types: [defineType({ name: 'work', version: 1, label: 'Work', fields: { title: text({ label: 'Title' }) }, preview: { title: 'title' }, orderBy: 'title' })],
+    structure: [{ type: 'work', label: 'Work', ...(singleton && { singleton: true }) }],
+    site,
+  });
+  const checks = () => [];
+  const path = (e: { slug: string | null }) => `/work/${e.slug}`;
+
+  it('is off until a module turns it on, for a type with a page of its own', () => {
+    const on = defineModule(m({ work: { path, chooseAddress: true, checks } }));
+    expect(choosesAddress(on, 'work')).toBe(true);
+    expect(choosesAddress(on, 'other')).toBe(false);
+    expect(choosesAddress(on, 'constructor')).toBe(false);
+    expect(choosesAddress(defineModule(m({ work: { path, checks } })), 'work')).toBe(false);
+  });
+
+  it('is refused on a type without a path, on a single page, on one the module does not have, and as anything but true', () => {
+    expect(() => defineModule(m({ work: { chooseAddress: true, checks } }))).toThrow('site: type "work" lets an address be chosen but has no path');
+    expect(() => defineModule(m({ work: { ownPage: true, chooseAddress: true, checks } }, true))).toThrow('site: type "work" lets an address be chosen but is a single page');
+    expect(() => defineModule(m({ work: { path, chooseAddress: true, checks } }, true))).toThrow('site: type "work" lets an address be chosen but is a single page');
+    expect(() => defineModule(m({ other: { path, chooseAddress: true, checks } }))).toThrow('site: type "other" lets an address be chosen but is not one of the module\'s types');
+    expect(() => defineModule(m({ work: { path, chooseAddress: false as unknown as true, checks } }))).toThrow('site: type "work" has a chooseAddress that is not true');
+  });
+
+  it('is how the editor behaves, and no part of the schema', () => {
+    const off = moduleSnapshot(defineModule(m({ work: { path, checks } })));
+    expect(moduleSnapshot(defineModule(m({ work: { path, chooseAddress: true, checks } })))).toEqual(off);
   });
 });

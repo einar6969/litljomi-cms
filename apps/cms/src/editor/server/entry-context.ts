@@ -9,7 +9,7 @@ export type ApiError = { code?: string; message?: string };
 export type ApiResult = { error: ApiError | null; status?: number };
 
 /** The editor-facing outcome of a failed `api` call (decision 3). `error` is the generic one. */
-export type ApiFailure = 'version_conflict' | 'draft_locked' | 'slug_taken' | 'slug_locked' | 'auth' | 'error';
+export type ApiFailure = 'version_conflict' | 'draft_locked' | 'slug_taken' | 'slug_locked' | 'slug_chosen' | 'auth' | 'error';
 
 // PostgREST answers an expired or malformed JWT with PGRST301/PGRST303 (status 401); a request
 // with no session is the `anon` role, which has no EXECUTE on the editor's functions.
@@ -22,7 +22,7 @@ const AUTH_CODES = new Set(['PGRST301', 'PGRST302', 'PGRST303']);
  */
 export function failureOf({ error, status }: ApiResult & { error: ApiError }): ApiFailure {
   if (error.code === 'P0001') {
-    if (error.message === 'version_conflict' || error.message === 'draft_locked' || error.message === 'slug_taken' || error.message === 'slug_locked') return error.message;
+    if (error.message === 'version_conflict' || error.message === 'draft_locked' || error.message === 'slug_taken' || error.message === 'slug_locked' || error.message === 'slug_chosen') return error.message;
     return 'error';
   }
   if (status === 401 || (error.code !== undefined && AUTH_CODES.has(error.code)) || /\bJWT\b/.test(error.message ?? '')) return 'auth';

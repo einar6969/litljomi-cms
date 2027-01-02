@@ -135,7 +135,7 @@ The server is the truth; a **ledger** file is the memory. It sits beside the man
 
 #### 2.4 Slugs
 
-`create_entry` takes the slug, but until first publish every editor save re-derives it from the title (`auto-slug.ts:32-34`) unless the slug already fits the title (`slugFits`). So an imported slug holds only if the entry is published before any editor saves it.
+`create_entry` takes the slug, but until first publish every editor save re-derives it from the title (`syncSlug`, `auto-slug.ts`) unless the slug already fits the title (`slugFits`). The import doesn't mark it as an address an editor chose (`choose_slug`, architecture §4.6), also where the tenant's module allows that. So an imported slug holds only if the entry is published before any editor saves it.
 
 - Each entry is published in the same run that creates it, and no editor of the tenant should exist yet.
 - Before `request_publish`, `entry_detail` is read again: slug and draft version must still be the importer's. If not, that entry is not published and is reported.

@@ -81,6 +81,16 @@ describe('syncSlug', () => {
     expect(tried).toEqual(['annad']);
   });
 
+  it('leaves a chosen slug alone, and one that stands still while a publication is set, without a word (decision 122.6)', async () => {
+    for (const message of ['slug_chosen', 'draft_locked']) {
+      tried = [];
+      answer = () => ({ error: { code: 'P0001', message }, status: 400 });
+      await syncSlug(client, ENTRY, 'valin', 'Annað');
+      expect(tried).toEqual(['annad']);
+    }
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
   it('never fails the save', async () => {
     answer = () => ({ error: { code: 'XX000', message: 'boom' }, status: 500 });
     await expect(syncSlug(client, ENTRY, null, 'Brauð')).resolves.toBeUndefined();

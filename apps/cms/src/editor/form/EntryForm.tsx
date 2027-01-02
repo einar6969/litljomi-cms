@@ -72,10 +72,12 @@ import { useTogether, type TogetherRead } from './together/use-together';
 import { SharedCard } from './share/SharePreview';
 import { useSharedPreview } from './share/use-shared-preview';
 import type { Shared } from '../shared-preview';
+import type { Address } from '../address';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { Locked } from './locked';
 import { LockedNotice, PublishLaterQuestion } from './PublishLater';
 import { ScheduleSaid, UnpublishQuestion } from './Unpublish';
+import { useAddress } from './use-address';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
@@ -136,6 +138,8 @@ type Props = {
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
   siteUrl?: string | null;
+  /** The address it will have, where an editor may choose it until the first publication (decision 122.6): null for an entry not made yet. Absent: it can't be chosen. */
+  address?: Address | null;
   /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
   siteHome?: string | null;
   /** The site's pages the entry's preview shows it on, after the one „Forskoða“ opens (`pagesBeside`). */
@@ -230,6 +234,7 @@ export function EntryForm({
   review,
   sections: givenSections,
   siteUrl = null,
+  address,
   siteHome = null,
   previewPages,
   placedBy,
@@ -634,7 +639,7 @@ export function EntryForm({
     );
   };
 
-  // The entry's address on the site, as the page read it with its slug. A slug follows the title until
+  // The entry's address on the site, as the page read it with its slug. A slug follows the title, or is chosen, until
   // the first publish locks it (decision 81), so once this page sees its first publish committed the
   // address is read again, and then stays.
   const [siteAddress, setSiteAddress] = useState(siteUrl);
@@ -664,6 +669,16 @@ export function EntryForm({
       live = false;
     };
   }, [publication.published, entryId, readSiteLink, addressRetry]);
+
+  // Until the first publication, what the address will be (decision 122.6). One published before and taken off the site was never offered it.
+  const addressing = useAddress({
+    entryId,
+    offered: address !== undefined && !inline,
+    initial: address,
+    published: publication.published,
+    savedTitle: saved?.title ?? null,
+    settle,
+  });
 
   // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
   // differs from what is published once an edit is typed, not only once it is saved.
@@ -859,6 +874,7 @@ export function EntryForm({
           copy={copyable ? { run: () => void copyEntry(), state: copying } : null}
           siteUrl={siteAddress}
           addressSure={addressSure}
+          addressing={addressing}
           siteLink={siteAddress ?? siteHome}
           column={frame === 'entry'}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
@@ -898,6 +914,7 @@ export function EntryForm({
         <NotesSaid notes={together.notes} />
         <ScheduleSaid said={appearing.said || withdrawing.said} />
         <span className="sr-only" aria-live="polite">{sharing.said}</span>
+        <span className="sr-only" aria-live="polite" data-testid="address-said">{addressing?.said}</span>
         <div className="ed-page">
           {notices}
           <CopiedList copied={copied} />

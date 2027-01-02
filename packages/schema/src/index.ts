@@ -53,6 +53,7 @@ export { slugify } from './slugify.ts';
 export { newsType } from './library/news.ts';
 export {
   BRAND_MARK_MAX_BYTES,
+  choosesAddress,
   defineModule,
   introducedBy,
   hasOwnPage,

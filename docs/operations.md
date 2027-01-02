@@ -249,7 +249,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 
 **HOSTED.** Owner: the editor, signed in to the CMS. A publish changes content on the production project.
 
-Sign in through the invitation mail and open `/t/<tenant>`. For a copy of `demo`: open "Events", create an entry with "Ný færsla", fill Title and Start date, wait for "Vistað", and press "Birta". Nobody sets a slug: it follows the title each time the draft is saved, until the first publish locks it. If the type has site pages, a publish that finds no slug is rejected with `slug_required`; that happens when the title holds nothing a slug can be made of. For a real tenant, fill whatever its type requires.
+Sign in through the invitation mail and open `/t/<tenant>`. For a copy of `demo`: open "Events", create an entry with "Ný færsla", fill Title and Start date, wait for "Vistað", and press "Birta". Nobody need set a slug: it follows the title each time the draft is saved, until the first publish locks it. If the type has site pages, a publish that finds no slug is rejected with `slug_required`; that happens when the title holds nothing a slug can be made of. For a real tenant, fill whatever its type requires.
 
 With no site, the editor ends at "Enginn vefur tengdur". That's the right result, and not an error.
 
@@ -1162,7 +1162,7 @@ jq -c '.[] | [.type, .slug, .title]' taken.json
 ```sql
 -- copy-out.sql: on the copy; reads only. The named entries, each with its draft as it was.
 select jsonb_agg(jsonb_build_object('id', e.id, 'tenant_id', e.tenant_id, 'type', e.type, 'slug', e.slug, 'singleton', e.singleton,
-         'schema_version', d.schema_version, 'data', d.data, 'title', d.title, 'sort_at', d.sort_at))::text as taken
+         'slug_chosen', to_jsonb(e) -> 'slug_chosen', 'schema_version', d.schema_version, 'data', d.data, 'title', d.title, 'sort_at', d.sort_at))::text as taken
 from cms.entries e join cms.drafts d on d.tenant_id = e.tenant_id and d.entry_id = e.id
 where e.id in (select x::uuid from jsonb_array_elements_text(convert_from(decode('<json:entries>', 'base64'), 'UTF8')::jsonb) x);
 ```
@@ -1181,11 +1181,11 @@ declare
   n bigint;
 begin
   create temp table t on commit drop as
-    select * from jsonb_to_recordset(l) x (id uuid, tenant_id uuid, type text, slug text, singleton boolean, schema_version int, data jsonb, title text, sort_at timestamptz);
+    select * from jsonb_to_recordset(l) x (id uuid, tenant_id uuid, type text, slug text, slug_chosen boolean, singleton boolean, schema_version int, data jsonb, title text, sort_at timestamptz);
   select count(*) into n from t join cms.entries e on e.id = t.id where (e.tenant_id, e.type) is distinct from (t.tenant_id, t.type) or e.archived_at is not null;
   if n <> 0 then raise exception 'REFUSED: % of them are in the trash (restore them there first) or are another entry', n; end if;
-  insert into cms.entries (id, tenant_id, type, slug, created_by, singleton)
-  select t.id, t.tenant_id, t.type, t.slug, v_operator, t.singleton from t where not exists (select 1 from cms.entries e where e.id = t.id);
+  insert into cms.entries (id, tenant_id, type, slug, slug_chosen, created_by, singleton)
+  select t.id, t.tenant_id, t.type, t.slug, coalesce(t.slug_chosen, false), v_operator, t.singleton from t where not exists (select 1 from cms.entries e where e.id = t.id);
   update cms.drafts d set data = t.data, schema_version = t.schema_version, title = t.title, sort_at = t.sort_at, updated_by = v_operator
   from t where d.entry_id = t.id;
   insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, sort_at, updated_by)
@@ -1545,10 +1545,14 @@ begin
   -- The entries: trash, order and slugs as they were, then the ones created since.
   create temp table was on commit drop as
     select x.* from jsonb_populate_recordset(null::cms.entries, l -> 'entries') x;
+  -- An address stands still while a publication waits, and the backup may hold one that waited.
+  alter table cms.entries disable trigger entries_check_address;
   update cms.entries e set archived_at = w.archived_at, order_key = w.order_key,
     slug = case when e.first_published_at is null then w.slug else e.slug end,
+    slug_chosen = case when e.first_published_at is null then coalesce(w.slug_chosen, false) else e.slug_chosen end,
     first_published_at = coalesce(e.first_published_at, w.first_published_at), last_published_at = w.last_published_at
   from was w where e.tenant_id = w.tenant_id and e.id = w.id;
+  alter table cms.entries enable trigger entries_check_address;
   create temp table published on commit drop as
     select x.* from jsonb_populate_recordset(null::cms.revisions, l -> 'revisions') x;
   insert into cms.entries (id, tenant_id, type, slug, first_published_at, last_published_at, created_at, created_by, archived_at, singleton, order_key)

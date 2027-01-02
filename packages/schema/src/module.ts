@@ -44,6 +44,13 @@ export interface SiteIntegration {
    */
   ownPage?: true;
   /**
+   * An editor may choose the address of an entry of the type until its first publication (decision 122.6), in place of the
+   * one made from its title. Only for a type with a `path`, among others of its kind (`defineModule` refuses any
+   * other). How the editor behaves, and no part of the schema: it is turned on or off with no new version, and an
+   * address that was chosen stays chosen.
+   */
+  chooseAddress?: true;
+  /**
    * The live checks for a release, declared per entry; `previous` is the release before it (null
    * for the first). An entry with no check is delivered but never confirmed live (§7.4).
    */
@@ -457,6 +464,20 @@ function checkOwnPage(m: ModuleManifest): void {
   }
 }
 
+/** Whether the module lets an editor choose the address of an entry of the type before its first publication. */
+export const choosesAddress = (m: Pick<ModuleManifest, 'site'>, type: string): boolean => Object.hasOwn(m.site, type) && m.site[type]!.chooseAddress === true;
+
+/** `chooseAddress` is for entries that each have a page of their own, whose address is their slug's. */
+function checkChooseAddress(m: ModuleManifest): void {
+  for (const [name, integration] of Object.entries(m.site)) {
+    if (integration.chooseAddress === undefined) continue;
+    if (integration.chooseAddress !== true) throw new Error(`site: type "${name}" has a chooseAddress that is not true`);
+    if (!m.types.some((type) => type.name === name)) throw new Error(`site: type "${name}" lets an address be chosen but is not one of the module's types`);
+    if (isSingleton(m, name)) throw new Error(`site: type "${name}" lets an address be chosen but is a single page`);
+    if (integration.path === undefined) throw new Error(`site: type "${name}" lets an address be chosen but has no path`);
+  }
+}
+
 function checkTypeNames(m: ModuleManifest): void {
   for (const type of m.types) {
     if (!TYPE_NAME.test(type.name)) throw new Error(`types: type name "${type.name}" is not a lower-case kebab name`);
@@ -545,7 +566,8 @@ function checkHelp(m: ModuleManifest): void {
  * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
  * structure does not fit its types (see `checkStructure`), its brand mark is not one it accepts (`checkMark`), its
  * analytics name no canonical website id (`checkAnalytics`), a type that isn't ordered by hand
- * declares ordered pages (`checkOrdered`), a type that isn't a single page is said to be one (`checkOwnPage`), or its notes for the help page are not ones it accepts
+ * declares ordered pages (`checkOrdered`), a type that isn't a single page is said to be one (`checkOwnPage`), an address may be
+ * chosen for a type whose entries have none of their own (`checkChooseAddress`), or its notes for the help page are not ones it accepts
  * (`checkHelp`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
@@ -556,6 +578,7 @@ export function defineModule(m: ModuleManifest): ModuleManifest {
   checkShortcuts(m);
   checkOrdered(m);
   checkOwnPage(m);
+  checkChooseAddress(m);
   checkReview(m);
   checkHelp(m);
   return m;

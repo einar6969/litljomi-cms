@@ -29,7 +29,7 @@ export function linkableTypes(tenantSlug: string): string[] {
 
 /**
  * Where an entry is on its site, by its type's path and its slug as it is now, whatever its status: a
- * draft has an address it will have once published (its slug follows its title until then, decision 81).
+ * draft has an address it will have once published (until then its slug follows its title, decision 81, or was chosen, 122.6).
  * „Afrita slóð“ offers it only while the entry is published, and „Opna á vef“ only when nothing waits.
  * Null for a type with no page of its own, or a site with no usable address.
  */

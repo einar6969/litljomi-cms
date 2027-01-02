@@ -181,6 +181,8 @@ export default defineModule({
   site: {
     event: {
       path: eventPath,
+      // Decision 122.6: an event's address can be chosen until it is first published, so that it can be tried.
+      chooseAddress: true,
       checks(e, release) {
         const expect = release.entries('event').some((x) => x.id === e.id) ? 'present' : 'absent';
         return [
