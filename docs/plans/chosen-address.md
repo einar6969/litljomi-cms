@@ -31,4 +31,4 @@ The database doesn't know a client's module. An editor who calls `api.choose_slu
 
 ## The test
 
-`apps/cms/src/privileged/worker/__tests__/chosen-address.integration.test.ts` runs random orders of these events on the local stack, through the code the editor's pages use, and compares the entries with a model after each. `supabase/tests/database/159_chosen_address.test.sql` has each refusal by itself.
+`apps/cms/src/privileged/worker/__tests__/chosen-address.integration.test.ts` runs these events on the local stack, through the code the editor's pages use, and compares the entries with a model after each: the orders the rule speaks of, each once as written, and then random ones, in search of what nobody wrote down. `supabase/tests/database/159_chosen_address.test.sql` has each refusal by itself.

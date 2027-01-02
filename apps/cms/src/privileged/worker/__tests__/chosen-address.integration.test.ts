@@ -1,7 +1,7 @@
 // An address chosen before the first publication (decision 122.6; migration 20270106100000_chosen_address), against the
-// local stack, through the code the editor's pages and the worker run. The rule is docs/plans/chosen-address.md; the first
-// test tries random orders of everything that can happen to an entry against it, and the others force what an order of
-// events alone can't show: two sessions at once. What the database itself refuses is in
+// local stack, through the code the editor's pages and the worker run. The rule is docs/plans/chosen-address.md; every
+// order it names is run once, as written, then random orders of everything that can happen to an entry, and the rest force what an order
+// of events alone can't show: two sessions at once. What the database itself refuses is in
 // supabase/tests/database/159_chosen_address.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -116,137 +116,187 @@ const EVENTS = ['save', 'save', 'save', 'stale', 'over', 'takeBack', 'transform'
 /** What the rule says of one entry's address after an event; every other entry's is as it was. */
 type Expected = { address: { slug: string | null; chosen: boolean }; answer?: string };
 
-async function round(seed: number, steps: number): Promise<Set<string>> {
-  const tenant = await start();
-  const pick = randomFrom(seed);
-  const story: string[] = [];
-  const met = new Set<string>();
-  for (const title of TITLES.slice(0, 3)) await create(tenant.id, title);
-  for (let step = 0; step < steps; step += 1) {
-    const before = await rowsOf(tenant.id);
-    const e = before[pick(before.length)]!;
-    const event = EVENTS[pick(EVENTS.length)]!;
-    const [title, typed] = [TITLES[pick(TITLES.length)]!, TYPED[pick(TYPED.length)]!];
-    const free = (slug: string) => !before.some((o) => o.id !== e.id && !o.trashed && o.slug === slug);
-    const numbered = (base: string) => (free(base) ? base : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `${base}-${n}`).find(free)!);
-    const as = { slug: e.slug, chosen: e.chosen };
-    /** What a save that went through leaves. */
-    const followed = (to: string) => (e.first || e.chosen || slugFits(e.slug, slugBase(to)) ? as : { slug: numbered(slugBase(to)), chosen: false });
-    const locked = e.waits || e.scheduled;
-    let answer = '';
-    let expected: Expected = { address: as };
-    let made: Row | undefined;
+type Play = { event: (typeof EVENTS)[number]; entry: number; title: string; typed: string };
 
-    if (event === 'save' || event === 'over') {
-      if (e.trashed) continue;
-      const saved = await save(e.id, title, e.version, event === 'over');
-      answer = saved.ok ? 'ok' : saved.code;
-      expected = locked ? { address: as, answer: 'draft_locked' } : { address: followed(title), answer: 'ok' };
-    } else if (event === 'stale') {
-      // The save read the entry before the choice was made, and lands after it.
-      if (e.trashed || e.first || locked || e.asked) continue;
-      const context = await loadEntryContext(editor, e.id);
-      const chose = await chooseAddress(editor, e.id, typed);
-      const saved = await save(e.id, title, e.version, false, context);
-      answer = `${chose.ok ? 'ok' : chose.code} ${saved.ok ? 'ok' : saved.code}`;
-      const slug = slugBase(typed);
-      expected = free(slug) ? { address: { slug, chosen: true }, answer: 'ok ok' } : { address: followed(title), answer: 'taken ok' };
-    } else if (event === 'takeBack') {
-      const [copy] = await ownerQuery<{ id: string }>(`select id from cms.replaced_drafts where entry_id = $1 order by replaced_at desc limit 1`, [e.id]);
-      if (!copy || e.trashed) continue;
-      const taken = await takeBackDraft(editor, e.id, copy.id, e.version, 2);
-      answer = taken.ok ? 'ok' : 'refused';
-      expected = { address: as, answer: locked ? 'refused' : 'ok' };
-    } else if (event === 'transform') {
-      if (e.trashed || locked) continue;
-      await ownerQuery(`update cms.drafts set schema_version = 1, version = version + 1 where entry_id = $1`, [e.id]);
-      const done = await updateDraftSchema(editor, e.id, e.version + 1);
-      answer = done.ok ? 'ok' : done.code;
-      expected = { address: as, answer: 'ok' };
-    } else if (event === 'revision') {
-      const [revision] = await ownerQuery<{ id: string }>(`select id from cms.revisions where entry_id = $1 order by random() limit 1`, [e.id]);
-      if (!revision || e.trashed) continue;
-      const done = await restoreRevision(editor, e.id, revision.id, e.version, 2);
-      answer = done.ok ? 'ok' : 'refused';
-      expected = { address: as, answer: locked ? 'refused' : 'ok' };
-    } else if (event === 'choose') {
-      const slug = slugBase(typed);
-      const chose = await chooseAddress(editor, e.id, typed);
-      answer = chose.ok ? 'ok' : chose.code;
-      if (e.first) expected.answer = 'published';
-      else if (e.trashed) expected.answer = 'trashed';
-      else if (e.asked || e.scheduled) expected.answer = 'publishing';
-      else if (e.waits) expected.answer = 'scheduled';
-      else if (e.chosen && e.slug === slug) expected.answer = 'ok';
-      else if (!free(slug)) expected.answer = 'taken';
-      else expected = { address: { slug, chosen: true }, answer: 'ok' };
-      if (chose.ok) expect(chose.address).toEqual({ before: '/verk/', after: '/', slug, chosen: true, offered: true });
-    } else if (event === 'giveUp') {
-      const gave = await giveUpAddress(editor, e.id);
-      answer = gave.ok ? 'ok' : gave.code;
-      if (e.first) expected.answer = 'published';
-      else if (e.trashed) expected.answer = 'trashed';
-      else if (!e.chosen) expected.answer = 'ok';
-      else if (e.asked || e.scheduled) expected.answer = 'publishing';
-      else if (e.waits) expected.answer = 'scheduled';
-      else expected = { address: { slug: numbered(slugBase(e.title)), chosen: false }, answer: 'ok' };
-    } else if (event === 'schedule') {
-      answer = (await call('schedule_publish', { p_entry_id: e.id, p_expected_version: e.version, p_due_at: new Date(Date.now() + 30 * 60_000).toISOString() })).refused ?? 'ok';
-    } else if (event === 'unschedule') {
-      await call('unschedule_publish', { p_entry_id: e.id });
-    } else if (event === 'fire') {
-      if (!e.waits) continue;
-      await ownerQuery(`update cms.entry_schedules set due_at = due_at - interval '31 minutes', set_at = set_at - interval '31 minutes' where entry_id = $1`, [e.id]);
-      await admin('worker_fire_schedules', { p_limit: 50 });
-    } else if (event === 'ask') {
-      answer = (await call('request_publish', { p_entry_id: e.id, p_expected_draft_version: e.version })).refused ?? 'ok';
-    } else if (event === 'withdraw') {
-      await call('request_unpublish', { p_entry_id: e.id });
-    } else if (event === 'work') {
-      for (const { id } of await pending(tenant.id)) await processRequestById(id);
-    } else if (event === 'trash') {
-      answer = (await call(e.trashed ? 'restore_entry' : 'trash_entry', { p_entry_id: e.id })).refused ?? 'ok';
-      const lost = e.trashed && e.slug !== null && !free(e.slug);
-      if (lost) expected = e.first ? { address: as, answer: 'slug_taken' } : { address: { slug: null, chosen: false }, answer: 'ok' };
-      else expected.answer = 'ok';
-    } else {
-      if (e.trashed || before.length >= 6) continue;
-      const copied = await copyEntry(editor, e.id, randomUUID());
-      if (!copied.ok) throw new Error(copied.code);
-      made = { ...e, id: copied.href.split('/').at(-1)!, slug: numbered(slugBase(e.title)), chosen: false };
-      // The source holds its own address against the copy.
-      if (!e.trashed && e.slug === made.slug) made.slug = [2, 3, 4, 5, 6, 7, 8].map((n) => `${slugBase(e.title)}-${n}`).find((s) => free(s) && s !== e.slug)!;
-    }
+/** One event, held to the rule. What it was, for the orders below; null where it can't happen to the entry as it stands. */
+async function happens(tenant: { id: string }, before: Row[], { event, entry, title, typed }: Play, name: string, story: string[]): Promise<string[] | null> {
+  const e = before[entry]!;
+  const free = (slug: string) => !before.some((o) => o.id !== e.id && !o.trashed && o.slug === slug);
+  const numbered = (base: string) => (free(base) ? base : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `${base}-${n}`).find(free)!);
+  const as = { slug: e.slug, chosen: e.chosen };
+  /** What a save that went through leaves. */
+  const followed = (to: string) => (e.first || e.chosen || slugFits(e.slug, slugBase(to)) ? as : { slug: numbered(slugBase(to)), chosen: false });
+  const locked = e.waits || e.scheduled;
+  let answer = '';
+  let expected: Expected = { address: as };
+  let made: Row | undefined;
 
-    story.push(`${event}:${before.indexOf(e)}:${title}:${typed} → ${answer}`);
-    const where = `seed ${seed}, step ${step}:\n${story.join('\n')}\n`;
-    if (expected.answer !== undefined) expect(answer, where).toBe(expected.answer);
-    const wanted = before.map((o) => ({ id: o.id, slug: o.id === e.id ? expected.address.slug : o.slug, chosen: o.id === e.id ? expected.address.chosen : o.chosen }));
-    if (made) wanted.push({ id: made.id, slug: made.slug, chosen: false });
-    const after = await rowsOf(tenant.id);
-    expect(after.map(({ id, slug, chosen }) => ({ id, slug, chosen })), where).toEqual(wanted);
-    // Said again without the model: what has once been published has its address for good, and two live ones never share one.
-    for (const o of before.filter((o) => o.first)) expect(after.find((a) => a.id === o.id), where).toMatchObject({ slug: o.slug, chosen: o.chosen, first: true });
-    const held = after.filter((a) => !a.trashed && a.slug !== null).map((a) => a.slug);
-    expect(new Set(held).size, where).toBe(held.length);
-    met.add(`${event} ${answer}`.trim());
-    if (event === 'trash' && e.chosen && expected.address.slug === null) met.add('restore that loses its address');
-    if (e.chosen && !e.first) met.add(`${event} of a chosen one`);
+  if (event === 'save' || event === 'over') {
+    if (e.trashed) return null;
+    const saved = await save(e.id, title, e.version, event === 'over');
+    answer = saved.ok ? 'ok' : saved.code;
+    expected = locked ? { address: as, answer: 'draft_locked' } : { address: followed(title), answer: 'ok' };
+  } else if (event === 'stale') {
+    // The save read the entry before the choice was made, and lands after it.
+    if (e.trashed || e.first || locked || e.asked) return null;
+    const context = await loadEntryContext(editor, e.id);
+    const chose = await chooseAddress(editor, e.id, typed);
+    const saved = await save(e.id, title, e.version, false, context);
+    answer = `${chose.ok ? 'ok' : chose.code} ${saved.ok ? 'ok' : saved.code}`;
+    const slug = slugBase(typed);
+    expected = free(slug) ? { address: { slug, chosen: true }, answer: 'ok ok' } : { address: followed(title), answer: 'taken ok' };
+  } else if (event === 'takeBack') {
+    const [copy] = await ownerQuery<{ id: string }>(`select id from cms.replaced_drafts where entry_id = $1 order by replaced_at desc limit 1`, [e.id]);
+    if (!copy || e.trashed) return null;
+    const taken = await takeBackDraft(editor, e.id, copy.id, e.version, 2);
+    answer = taken.ok ? 'ok' : 'refused';
+    expected = { address: as, answer: locked ? 'refused' : 'ok' };
+  } else if (event === 'transform') {
+    if (e.trashed || locked) return null;
+    await ownerQuery(`update cms.drafts set schema_version = 1, version = version + 1 where entry_id = $1`, [e.id]);
+    const done = await updateDraftSchema(editor, e.id, e.version + 1);
+    answer = done.ok ? 'ok' : done.code;
+    expected = { address: as, answer: 'ok' };
+  } else if (event === 'revision') {
+    const [revision] = await ownerQuery<{ id: string }>(`select id from cms.revisions where entry_id = $1 order by random() limit 1`, [e.id]);
+    if (!revision || e.trashed) return null;
+    const done = await restoreRevision(editor, e.id, revision.id, e.version, 2);
+    answer = done.ok ? 'ok' : 'refused';
+    expected = { address: as, answer: locked ? 'refused' : 'ok' };
+  } else if (event === 'choose') {
+    const slug = slugBase(typed);
+    const chose = await chooseAddress(editor, e.id, typed);
+    answer = chose.ok ? 'ok' : chose.code;
+    if (e.first) expected.answer = 'published';
+    else if (e.trashed) expected.answer = 'trashed';
+    else if (e.asked || e.scheduled) expected.answer = 'publishing';
+    else if (e.waits) expected.answer = 'scheduled';
+    else if (e.chosen && e.slug === slug) expected.answer = 'ok';
+    else if (!free(slug)) expected.answer = 'taken';
+    else expected = { address: { slug, chosen: true }, answer: 'ok' };
+    if (chose.ok) expect(chose.address).toEqual({ before: '/verk/', after: '/', slug, chosen: true, offered: true });
+  } else if (event === 'giveUp') {
+    const gave = await giveUpAddress(editor, e.id);
+    answer = gave.ok ? 'ok' : gave.code;
+    if (e.first) expected.answer = 'published';
+    else if (e.trashed) expected.answer = 'trashed';
+    else if (!e.chosen) expected.answer = 'ok';
+    else if (e.asked || e.scheduled) expected.answer = 'publishing';
+    else if (e.waits) expected.answer = 'scheduled';
+    else expected = { address: { slug: numbered(slugBase(e.title)), chosen: false }, answer: 'ok' };
+  } else if (event === 'schedule') {
+    answer = (await call('schedule_publish', { p_entry_id: e.id, p_expected_version: e.version, p_due_at: new Date(Date.now() + 30 * 60_000).toISOString() })).refused ?? 'ok';
+  } else if (event === 'unschedule') {
+    await call('unschedule_publish', { p_entry_id: e.id });
+  } else if (event === 'fire') {
+    if (!e.waits) return null;
+    await ownerQuery(`update cms.entry_schedules set due_at = due_at - interval '31 minutes', set_at = set_at - interval '31 minutes' where entry_id = $1`, [e.id]);
+    await admin('worker_fire_schedules', { p_limit: 50 });
+  } else if (event === 'ask') {
+    answer = (await call('request_publish', { p_entry_id: e.id, p_expected_draft_version: e.version })).refused ?? 'ok';
+  } else if (event === 'withdraw') {
+    await call('request_unpublish', { p_entry_id: e.id });
+  } else if (event === 'work') {
+    for (const { id } of await pending(tenant.id)) await processRequestById(id);
+  } else if (event === 'trash') {
+    answer = (await call(e.trashed ? 'restore_entry' : 'trash_entry', { p_entry_id: e.id })).refused ?? 'ok';
+    const lost = e.trashed && e.slug !== null && !free(e.slug);
+    if (lost) expected = e.first ? { address: as, answer: 'slug_taken' } : { address: { slug: null, chosen: false }, answer: 'ok' };
+    else expected.answer = 'ok';
+  } else {
+    if (e.trashed || before.length >= 6) return null;
+    const copied = await copyEntry(editor, e.id, randomUUID());
+    if (!copied.ok) throw new Error(copied.code);
+    made = { ...e, id: copied.href.split('/').at(-1)!, slug: numbered(slugBase(e.title)), chosen: false };
+    // The source holds its own address against the copy.
+    if (!e.trashed && e.slug === made.slug) made.slug = [2, 3, 4, 5, 6, 7, 8].map((n) => `${slugBase(e.title)}-${n}`).find((s) => free(s) && s !== e.slug)!;
   }
-  // Nothing is left to wait: the sweep takes ten requests a run, of any tenant, and the files after this one sweep.
-  await ownerQuery('delete from cms.entry_schedules where tenant_id = $1', [tenant.id]);
-  for (const { id } of await pending(tenant.id)) await processRequestById(id);
+
+  story.push(`${event}:${before.indexOf(e)}:${title}:${typed} → ${answer}`);
+  const where = `${name}:\n${story.join('\n')}\n`;
+  if (expected.answer !== undefined) expect(answer, where).toBe(expected.answer);
+  const wanted = before.map((o) => ({ id: o.id, slug: o.id === e.id ? expected.address.slug : o.slug, chosen: o.id === e.id ? expected.address.chosen : o.chosen }));
+  if (made) wanted.push({ id: made.id, slug: made.slug, chosen: false });
+  const after = await rowsOf(tenant.id);
+  expect(after.map(({ id, slug, chosen }) => ({ id, slug, chosen })), where).toEqual(wanted);
+  // Said again without the model: what has once been published has its address for good, and two live ones never share one.
+  for (const o of before.filter((o) => o.first)) expect(after.find((a) => a.id === o.id), where).toMatchObject({ slug: o.slug, chosen: o.chosen, first: true });
+  const held = after.filter((a) => !a.trashed && a.slug !== null).map((a) => a.slug);
+  expect(new Set(held).size, where).toBe(held.length);
+  const met = [`${event} ${answer}`.trim()];
+  if (event === 'trash' && e.chosen && expected.address.slug === null) met.push('restore that loses its address');
+  if (e.chosen && !e.first) met.push(`${event} of a chosen one`);
   return met;
 }
 
+/** A tenant with three entries, at the addresses `hofnin`, `bruin` and `hofnin-2`, for one order of events. */
+async function orderOf(play: (tenant: { id: string }) => Promise<void>): Promise<void> {
+  const tenant = await start();
+  for (const title of TITLES.slice(0, 3)) await create(tenant.id, title);
+  await play(tenant);
+  // Nothing is left to wait: the sweep takes ten requests a run, of any tenant, and the files after this one sweep.
+  await ownerQuery('delete from cms.entry_schedules where tenant_id = $1', [tenant.id]);
+  for (const { id } of await pending(tenant.id)) await processRequestById(id);
+}
+
+/**
+ * The orders the rule says something of, each by itself and every time, so that none is left to chance. The last event of each
+ * must be what its name says. `of a chosen one`: the address was chosen, and the entry never published.
+ */
+const ORDERS: readonly [reaches: string, ...events: [event: Play['event'], entry: number, text?: string][]][] = [
+  ['choose ok', ['choose', 0, 'Eigið val!']],
+  ['choose ok', ['schedule', 0], ['unschedule', 0], ['choose', 0, 'Eigið val!']],
+  ['choose taken', ['choose', 0, 'bruin']],
+  ['choose published', ['choose', 0, 'Eigið val!'], ['ask', 0], ['work', 0], ['choose', 0, 'vitinn-2']],
+  ['choose published', ['choose', 0, 'Eigið val!'], ['ask', 0], ['work', 0], ['withdraw', 0], ['work', 0], ['choose', 0, 'vitinn-2']],
+  ['choose scheduled', ['schedule', 0], ['choose', 0, 'Eigið val!']],
+  ['choose publishing', ['ask', 0], ['choose', 0, 'Eigið val!']],
+  ['choose publishing', ['schedule', 0], ['fire', 0], ['choose', 0, 'Eigið val!']],
+  ['choose trashed', ['trash', 0], ['choose', 0, 'Eigið val!']],
+  ['giveUp ok', ['choose', 0, 'Eigið val!'], ['giveUp', 0]],
+  ['giveUp published', ['choose', 0, 'Eigið val!'], ['ask', 0], ['work', 0], ['giveUp', 0]],
+  ['giveUp scheduled', ['choose', 0, 'Eigið val!'], ['schedule', 0], ['giveUp', 0]],
+  ['giveUp publishing', ['choose', 0, 'Eigið val!'], ['ask', 0], ['giveUp', 0]],
+  ['giveUp publishing', ['choose', 0, 'Eigið val!'], ['schedule', 0], ['fire', 0], ['giveUp', 0]],
+  ['giveUp trashed', ['choose', 0, 'Eigið val!'], ['trash', 0], ['giveUp', 0]],
+  ['stale ok ok', ['stale', 0, 'Eigið val!']],
+  ['save of a chosen one', ['choose', 0, 'Eigið val!'], ['save', 0, 'Vitinn']],
+  ['over of a chosen one', ['choose', 0, 'Eigið val!'], ['over', 0, 'Vitinn']],
+  ['takeBack of a chosen one', ['choose', 0, 'Eigið val!'], ['over', 0, 'Vitinn'], ['takeBack', 0]],
+  ['transform of a chosen one', ['choose', 0, 'Eigið val!'], ['transform', 0]],
+  ['revision ok', ['choose', 0, 'Eigið val!'], ['ask', 0], ['work', 0], ['save', 0, 'Vitinn'], ['revision', 0]],
+  ['copy of a chosen one', ['choose', 0, 'Eigið val!'], ['copy', 0]],
+  ['trash of a chosen one', ['choose', 0, 'Eigið val!'], ['trash', 0], ['trash', 0]],
+  ['restore that loses its address', ['choose', 0, 'Eigið val!'], ['trash', 0], ['choose', 1, 'Eigið val!'], ['trash', 0]],
+];
+
 describe('the rule (docs/plans/chosen-address.md)', () => {
+  it.each(ORDERS.map(([reaches, ...events]) => ({ reaches, by: events.map(([event]) => event).join(', '), events })))('holds in a known order: $reaches, by $by', async ({ reaches, events }) => {
+    await orderOf(async (tenant) => {
+      const story: string[] = [];
+      let met: string[] | null = null;
+      for (const [event, entry, text = 'Vitinn'] of events) {
+        met = await happens(tenant, await rowsOf(tenant.id), { event, entry, title: text, typed: text }, reaches, story);
+        expect(met, `${event} could not happen after\n${story.join('\n')}`).not.toBeNull();
+      }
+      expect(met, story.join('\n')).toContain(reaches);
+    });
+  });
+
+  // The search for what nobody thought of: which orders these reach is chance, so nothing is asked of that.
   it('holds after every one of random orders of events', { timeout: 240_000 }, async () => {
-    const met = new Set<string>();
-    // Where the rule says something: the rounds go on until the orders have been there.
-    const wanted = ['choose ok', 'choose taken', 'choose published', 'choose scheduled', 'giveUp ok', 'giveUp scheduled', 'save of a chosen one', 'stale ok ok', 'trash of a chosen one', 'takeBack of a chosen one', 'transform of a chosen one', 'choose publishing', 'choose trashed', 'giveUp publishing', 'giveUp trashed', 'copy of a chosen one', 'restore that loses its address'];
     const first = Number(process.env.ADDRESS_SEED ?? Math.floor(Math.random() * 1e9));
-    for (let i = 0; i < 6 || (i < 40 && !wanted.every((what) => met.has(what))); i += 1) for (const what of await round(first + i, 70)) met.add(what);
-    expect(wanted.filter((what) => !met.has(what))).toEqual([]);
+    for (let seed = first; seed < first + 6; seed += 1) {
+      await orderOf(async (tenant) => {
+        const pick = randomFrom(seed);
+        const story: string[] = [];
+        for (let step = 0; step < 70; step += 1) {
+          const before = await rowsOf(tenant.id);
+          const entry = pick(before.length);
+          await happens(tenant, before, { event: EVENTS[pick(EVENTS.length)]!, entry, title: TITLES[pick(TITLES.length)]!, typed: TYPED[pick(TYPED.length)]! }, `seed ${seed}, step ${step}`, story);
+        }
+      });
+    }
   });
 });
 
