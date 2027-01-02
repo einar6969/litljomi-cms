@@ -32,16 +32,27 @@ async function ensureRow(page: Page, type: string): Promise<void> {
   await expect(page.locator('.entry-table tbody tr').first()).toBeVisible();
 }
 
-/** Gives the rows the widest content a list can have: picture, contextual fact, both quiet actions, title, status and,
-    in a hand-ordered list, the menu after its buttons, which the page itself shows only from a few rows up. */
+/** The longest time a row shows, an entry of another year: a row just made says only „í dag, …“. */
+const TIME = '28. des. 2026, 13:12';
+
+/** Gives the rows the widest content a list can have: picture, contextual fact under a heading that sorts, both quiet
+    actions, title, status, time and, in a hand-ordered list, the menu after its buttons, which the page itself shows
+    only from a few rows up. */
 async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Promise<void> {
   await page.evaluate(
-    ({ titles, label, pill }) => {
+    ({ titles, label, pill, time }) => {
       const table = document.querySelector('.entry-table')!;
       const make = (tag: string, className: string, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
       const body = table.querySelector('tbody')!;
       while (body.rows.length < titles.length) body.append(body.rows[0]!.cloneNode(true));
-      if (!table.querySelector('.w-detail')) table.querySelector('.w-status')!.before(make('th', 'w-detail', 'Starfsheiti'));
+      if (!table.querySelector('.w-detail')) {
+        // A heading that sorts is a link with a small chevron: the title's own, with another name.
+        const heading = make('th', 'w-detail');
+        const sort = table.querySelector('.th-sort')!.cloneNode(true) as Element;
+        sort.firstChild!.textContent = 'Starfsheiti';
+        heading.append(sort);
+        table.querySelector('.w-status')!.before(heading);
+      }
       if (table.classList.contains('ordered')) table.classList.add('jumps');
       [...body.rows].forEach((row, i) => {
         const tools = row.querySelector('.order-tools');
@@ -56,9 +67,10 @@ async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Prom
         const status = row.querySelector('.c-status .pill')!;
         status.className = pill;
         status.lastElementChild!.textContent = label;
+        row.querySelectorAll('.c-status time, .c-time time').forEach((el) => (el.textContent = time));
       });
     },
-    { titles: TITLES, label, pill },
+    { titles: TITLES, label, pill, time: TIME },
   );
 }
 

@@ -30,6 +30,10 @@ jobs:
       # As in ci.yml.
       SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
+      # As in ci.yml: no outgoing connection may hold a port the stack needs. First, since the steps
+      # below open connections, and a port that is already taken isn't freed. The CMS's and the sites'
+      # own ports (3100 to 3200) are below that range.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -42,9 +46,6 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.121.0
-      # As in ci.yml: no outgoing connection may hold a port the stack needs. The CMS's and the
-      # sites' own ports (3100 to 3200) are below that range.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: pnpm db:start
       - run: npx playwright install --with-deps chromium
         working-directory: apps/cms

@@ -133,11 +133,18 @@ test('⌘K in a text is „Tengill“ with words selected or the caret in a link
   });
 
   await test.step('the caret in the link: „Tengill“ with its address; Escape closes it and the text has the focus again', async () => {
-    // From everything selected: to the start, then two letters into the link.
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(() => held(text)).toBe('[j]');
+    // From everything selected: to the start, then two letters into the link. The editor puts its own
+    // selection back some milliseconds after it has the focus, over a key sent meanwhile (GitHub's
+    // runner, and here now and then, 2027-01-02). So the keys are sent again, from the same start,
+    // until they hold.
+    await expect(async () => {
+      await page.keyboard.press('ControlOrMeta+A');
+      await expect.poll(() => held(text), { timeout: 500 }).toBe('Sjá verkin');
+      for (const [key, before] of [['ArrowLeft', '[]'], ['ArrowRight', '[S]'], ['ArrowRight', '[j]']] as const) {
+        await page.keyboard.press(key);
+        await expect.poll(() => held(text), { timeout: 500 }).toBe(before);
+      }
+    }).toPass({ timeout: 8000 });
     await page.keyboard.press('ControlOrMeta+k');
     await expect(address(page)).toBeFocused();
     await expect(address(page)).toHaveValue('https://www.example.com/');

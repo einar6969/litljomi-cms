@@ -268,8 +268,8 @@
 
   /* The list's own width decides, not the window's: the sidebar comes back at 1024 px and takes
      240 px of it (288 px from 1100 px), so a list is narrower there than at 800 px. All the columns
-     need some 950 px with the longest status and the order menu, and a few more where letters are
-     drawn wider (Linux): hence 970. */
+     need some 950 px with the longest status and the order menu when the time wraps, and a few more
+     where letters are drawn wider (Linux): hence 970. */
   .tbl-w:has(> .entry-table) {
     container: entry-list / inline-size;
   }
@@ -469,10 +469,6 @@
     .tbl .w-date {
       width: 112px;
     }
-
-    .tbl .w-status {
-      width: 160px;
-    }
   }
 
   /* NV-01 in a narrow list, at a table's widths: a fourth control beside the three would take the
@@ -503,13 +499,6 @@
         position: absolute;
         inset: -8px 0;
       }
-    }
-  }
-
-  /* The time keeps to one line below 1024 px, a phone's stacked rows included. */
-  @media (max-width: 1023px) {
-    .entry-table td.c-time {
-      white-space: nowrap;
     }
   }
 
