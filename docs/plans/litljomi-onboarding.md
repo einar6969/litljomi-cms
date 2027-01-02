@@ -1,6 +1,6 @@
 # Litljómi's own site on Vefstjórn: the build
 
-**Status (2027-01-02): step 1 under way.** Decision [122](../decisions.md#122) is the ruling; this page is where the work stands and what the parts have agreed between them. It is deleted when the initiative closes, and its outcome goes to `status.md`, `history.md`, the architecture and `modules/litljomi/README.md`.
+**Status (2027-01-02, after a restart of the machine): step 1 under way, every part built and in review or being fixed.** Decision [122](../decisions.md#122) is the ruling; this page is where the work stands and what the parts have agreed between them. It is deleted when the initiative closes, and its outcome goes to `status.md`, `history.md`, the architecture and `modules/litljomi/README.md`.
 
 One session owns the whole initiative, the work in the site's repository included (122, "How it is built"). The site is `einar6969/litljomi.is` (private), checked out at `~/Litljómi/litljomi.is`; its `main` deploys production, so work there is on a branch in a worktree under `~/litljomi-site-worktrees/`, and its rulebooks (`docs/SEO_RULES.md`, `docs/editorial-design-system.md`) bind that work.
 
@@ -26,6 +26,23 @@ One session owns the whole initiative, the work in the site's repository include
 | 3 | Local rehearsal in production's order; every page compared; `seo:check`; performance on a preview | Not started |
 | 4 | Production: tenant, import, switches, the site connected and merged | Not started |
 | 5 | Close: documents, clean-up | Not started |
+
+## Where each piece stood after the restart of 2027-01-02
+
+The machine (16 GB) ran out of memory with about eight agents at work, each with its own suites and browsers, and was forced off. Nothing was lost: commits were in the worktrees, and uncommitted work was backed up to the remote. **From here one heavy job runs at a time** (a stack, a browser, a build or a whole suite), with at most two light ones beside it; whole suites are left to CI.
+
+| Piece | Where | State |
+|---|---|---|
+| Events (122.8) | #315, merged into `claude/platform-122` | Reviewed, done. Still owed: the card drawn with more than three events, in Einar's look |
+| Address (122.6) | #319, `claude/122-address` | Security PASS `72c04ba5` with five Minors; spec FAIL, four Majors on what the page tells an editor. Being fixed; unfinished work is also at `backup/122-address-wip` |
+| SVG (122.7) | #318, `claude/122-svg` | Security FAIL `4dd83cef` on drawing cost (a clip used by many shapes; tiny dashes) with three Minors; spec review not finished. Fixes waiting for their turn; unfinished work also at `backup/122-svg-wip` |
+| Rich text (122.4, 122.5) | #317, `claude/122-rich-text` | Security PASS `6670422f` with four Minors; spec FAIL, seven Majors on how the editor treats content around tables. Fixes committed to `c5df9466`, not yet re-reviewed. Its browser specs, database tests and pictures still wait for a stack |
+| The line-break fault (status.md, P1) | On the rich-text branch, `466b0e8c` and after | Fixed there; goes out with the release |
+| The site's first part | The site's branch `cms/read-layer`, six commits to `3e0ec78`, never pushed as a branch (a copy is at `refs/backup/cms-read-layer`) | The read layer, props, the proxy, the 404 page and the sitemap, the band of marks and the documents are committed. Its whole-file comparison and screenshots were not finished |
+
+**Order of the heavy turns:** the address fixes; the rich-text part's browser work; the SVG timings; the site's comparison. Then each part's re-review, the integration branch, its rehearsal and its one full browser run on GitHub.
+
+**Pictures for Einar's look** are in each worktree's `apps/cms/e2e-screenshots/look/` (git-ignored; take them out before a worktree is removed): nine screens of the SVG part, nine of the address part.
 
 ## Step 1's parts
 
