@@ -70,6 +70,20 @@ describe('tort module', () => {
     expect(field('contact', 'email').label).toBe('Netfang sem birtist á vefnum');
   });
 
+  it('shows people as cards and the practice areas as a table (Einar, 2027-01-02)', () => {
+    expect(structureItems(tort).filter((s) => !isSingleton(tort, s.type)).map((s) => [s.type, s.views])).toEqual([
+      ['lawyer', ['cards']],
+      ['staff', ['cards']],
+      ['practice-area', undefined],
+    ]);
+  });
+
+  it('asks about the email address alone in a copy, and whether people and the two pages are still right', () => {
+    const asked = TYPES.flatMap((t) => Object.entries(type(t).fields).flatMap(([k, f]) => ((f as AnyFieldKind).confirmOnCopy ? [`${t}.${k}`] : [])));
+    expect(asked).toEqual(['lawyer.email', 'staff.email']);
+    expect(tort.review).toEqual({ lawyer: 6, staff: 6, contact: 12, privacy: 12 });
+  });
+
   it('validates every fixture with the publish validator', () => {
     for (const t of TYPES) expect(ok(t), t).toBe(true);
   });
