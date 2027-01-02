@@ -95,6 +95,7 @@ Reasoned from the code unless it says otherwise.
 | — | P3 | **When more than eight publishes are on their way or refused, the overview shows any eight of them.** The read of the requests has no order, so one that was refused a moment ago can stand behind „Sýna allar“. Seen on 2026-12-29 on a test database with many refused publishes; whether a client has had so many waiting was not looked at. An order, newest first, would settle it | — |
 | — | P3 | **A false „Annar notandi breytti færslunni“ in rare orders around a reload,** when a save landed unheard and the form no longer has the exact text that was sent (architecture §5.5, "After a reload", lists them). The conflict asks before anything is replaced, and nothing is lost. The common case, a page showing the text from before the last words, was fixed on 2026-12-29 | — |
 | — | P3 | **A damaged PNG can pass the check before publishing** and show up empty on the site. Older than [295](https://github.com/einar6969/litljomi-cms/pull/295), whose work noted it on 2026-12-30 and left it as it was. Not looked at further | — |
+| — | P3 | **On a screen 320 px wide, a long word in a title can break inside itself** in a list ordered by hand („Guðmundsdóttir“), since the move buttons beside it keep their 44 px. From 330 px it doesn't. Measured on 2027-01-02 before and after the list's correction of that day, which didn't cause it. Accepted: no phone that the design is made for is so narrow (375 px), and nothing is cut off | — |
 
 ### Acknowledged limitations
 

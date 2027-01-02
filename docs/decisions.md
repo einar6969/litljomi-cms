@@ -1356,9 +1356,9 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 121
 
-*Active. Ends the trial of 115.7, replaces 115.2, and amends 97.6 for the browser suite. Changes a Guarantee in architecture §8.5, whose wording waits for Einar's approval, and says in point 3 how the one in §8.4 is met.*
+*Active. Ends the trial of 115.7, replaces 115.2, and amends 97.6 for the browser suite. Changes a Guarantee in architecture §8.5, and says in point 3 how the one in §8.4 is met; Einar approved the wording on 2027-01-02.*
 
-121. **The browser suite runs on GitHub (Einar, 2027-01-02).** He was given the trial's twelve runs, none of which had passed, each for a list of ours a few pixels too wide, and the recommendation to let GitHub's run take the local one's place once it had passed. Verbatim: "I approve GitHub replacing local browser testing once the comparison passes on the same commit, with the local fallback retained." The comparison: on `7732479a`, GitHub's five parts passed in 9 min 20 s and the two local halves in 8 min 43 s and 12 min 7 s, the same 284 tests in both places and none failed. The points are the session's wording.
+121. **The browser suite runs on GitHub (Einar, 2027-01-02).** He was given the trial's twelve runs, none of which had passed, each for a list of ours a few pixels too wide, and the recommendation to let GitHub's run take the local one's place once it had passed. Verbatim: "I approve GitHub replacing local browser testing once the comparison passes on the same commit, with the local fallback retained." The comparison: on `7732479a`, GitHub's five parts passed in 9 min 20 s and the two local halves in 8 min 43 s and 12 min 7 s, the same 284 tests in both places and none failed. Shown the amendment of §8.5, point 3 and the list's look, he answered, verbatim: "I approve the visual changes and the exact Guarantee wording. The date-wrapping trade-off is acceptable." The other points are the session's wording.
 
     What this settles (architecture §8.5; [working.md](working.md), "Testing"; [operations.md](operations.md), section 8):
     1. **The full browser run that a change needs is GitHub's,** on the commit that is to be merged, started by hand, in five parts that must all pass. When one is needed, and when a second is, is unchanged (115.1).

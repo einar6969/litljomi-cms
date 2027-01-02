@@ -90,12 +90,13 @@ const measure = (page: Page) =>
     const card = document.querySelector('.tbl-w')!;
     const edge = card.getBoundingClientRect().right;
     const cut = [...card.querySelectorAll('.order-tools, .pill, time')].filter((el) => el.getBoundingClientRect().right > edge).length;
-    // A status whose words run into the time beside them.
+    // A status that runs into the time or the order's menu: its box, and its words where they leave it.
     const met = [...card.querySelectorAll('tbody tr')].filter((row) => {
-      const words = row.querySelector('.c-status .pill')!.lastElementChild!.getBoundingClientRect();
-      return [...row.querySelectorAll('.c-status time, .c-time time')].some((el) => {
+      const pill = row.querySelector('.c-status .pill')!;
+      const status = [pill, pill.lastElementChild!].map((el) => el.getBoundingClientRect());
+      return [...row.querySelectorAll('.c-status time, .c-time time, .order-more')].some((el) => {
         const r = el.getBoundingClientRect();
-        return r.width > 0 && r.left < words.right && r.right > words.left && r.top < words.bottom && r.bottom > words.top;
+        return r.width > 0 && status.some((s) => r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top);
       });
     }).length;
     const root = document.documentElement;

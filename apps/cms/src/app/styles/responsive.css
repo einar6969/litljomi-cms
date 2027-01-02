@@ -1063,6 +1063,11 @@
       padding-right: 42px;
     }
 
+    /* A long refusal, which fills its line, keeps clear of the menu too. */
+    .entry-table.ordered.jumps td.c-status {
+      max-width: calc(100% - 42px);
+    }
+
     /* As on a touch screen, the row's quiet actions are on the entry's page: beside the move
        controls they would take the title's room. */
     .entry-table.ordered .row-acts {
