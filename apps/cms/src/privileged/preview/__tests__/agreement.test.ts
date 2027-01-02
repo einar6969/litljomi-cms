@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AnyFieldKind, ContentType, GroupField, ListField, ReferenceField, SelectField } from '@litljomi/cms-schema';
 import { validate } from '@/lib/publish-validation';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { getModule } from '@/modules/registry';
+import { getModule, modules } from '@/modules/registry';
 import { readPreview } from '../endpoint';
 import { mintPreviewToken } from '../token';
 
@@ -100,7 +100,7 @@ async function both(tenant: string, type: ContentType, data: unknown, slug: stri
   return { minted, read: await readPreview(shared, { tenant, token }) };
 }
 
-describe.each(['demo', 'dld', 'labak', 'tort'])('drafts of %s', (tenant) => {
+describe.each(modules.map((m) => m.tenant))('drafts of %s', (tenant) => {
   it('the token route and the endpoint agree on every one', async () => {
     const next = random(20261230);
     const module = getModule(tenant)!;

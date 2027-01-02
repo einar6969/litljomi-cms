@@ -118,12 +118,20 @@ describe('litljomi module (decision 122)', () => {
       ['line', 160, (n) => ok('front', { works: items(1, { ...inLineup, line: x(n) }) })],
       ['question groups', 8, (n) => ok('faq-cms', { groups: items(n, { questions: items(1, question) }) })],
       ['questions', 12, (n) => ok('faq-cms', { groups: group(n) })],
+      ['group heading', 60, (n) => ok('faq-cms', { groups: items(1, { heading: x(n), questions: items(1, question) }) })],
+      ['question', 160, (n) => ok('faq-cms', { groups: items(1, { questions: items(1, { ...question, question: x(n) }) }) })],
       ['profiles', 8, (n) => ok('details', { profiles: items(n, { href: 'https://example.com/' }) })],
     ];
     for (const [name, max, publishes] of lists) {
       expect(publishes(max), `${name} ${max}`).toBe(true);
       expect(publishes(max + 1), `${name} ${max + 1}`).toBe(false);
     }
+  });
+
+  // Both are notices in the editor, which refuse nothing.
+  it('has the editor look over an address that is no email, and a revision dated before the article', () => {
+    expect(type('details').fields.email).toMatchObject({ kind: 'text', format: 'email' });
+    expect(type('article').rules).toEqual([{ kind: 'notBefore', field: 'updated', other: 'date' }]);
   });
 
   it('needs both halves of a challenge, a work and its line in the lineup, and an answer to a question', () => {

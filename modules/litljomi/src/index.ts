@@ -152,7 +152,7 @@ const workType = defineType({
       label: 'Orð í slóðum skyldra vefja',
       max: 12,
       view: 'lines',
-      help: 'Ef slóð vefs sem er mældur inniheldur eitt orðanna er þetta verk sýnt sem dæmi. Lágstafir án íslenskra stafa, minnst þrír, til dæmis „logmenn“.',
+      help: 'Ef slóð vefs sem er mældur inniheldur eitt orðanna getur þetta verk verið sýnt sem dæmi. Lágstafir án íslenskra stafa, minnst þrír, til dæmis „logmenn“.',
       empty: 'Engin orð enn.',
     }),
     scores: scores(),

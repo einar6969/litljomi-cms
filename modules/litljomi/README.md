@@ -29,7 +29,7 @@ The site's types are `Project` (`src/core/model/project.ts`), `Article` (`src/co
 | (the order by hand) | | The order of `allProjects` in `src/core/data/projects/index.ts` | |
 | (published or not) | | `published: boolean` | All 31 are |
 | `name`* | text, 60 | `name: string` | |
-| `nameAccusative` | text, 60 | `nameAccusative?: string` | Absent when it is the same as `name` |
+| `nameAccusative` | text, 60 | `nameAccusative?: string` | Optional. The source leaves it out of 12 works and sets it equal to `name` in four (Dagný Land Design, Fortuno, SOS Tölvuhjálp, Brettakantar.is), which are carried as they are: the site falls back to `name`, so it renders the same either way |
 | `about`* | text, 120 | `category: string` | One line about the client |
 | `year`* | text, 4 | `year: string` | |
 | `liveUrl`* | link | `links.live?: string` | `{ href }`. An address without a path gets a `/` at its end (one work: Önnu Konditorí) |
@@ -50,7 +50,9 @@ The site's types are `Project` (`src/core/model/project.ts`), `Article` (`src/co
 | `matchWords` | list of texts, up to 12, 30 each | `VefskodunSite.matchTags?: string[]`, joined | |
 | `scores` | group | `VefskodunSite`, joined | See "Scores" |
 
-**One work's scores don't join today.** The scores file calls Konditorsamband Íslands `konditorsamband-islands` and the work's address is `konditorsamband`, so the site never shows it as a proof card, though it counts in the average. The export has to join that one by hand, and the work can then appear as a card: a visible change on `/vefskodun`, to be listed with the expected differences.
+Every work joins: all 31 have a record in the scores file under their own `slug`.
+
+**Awaits Einar: the order of proof cards with the same performance.** The site sorts the cards by performance, and ties fall in the scores file's order, which the CMS doesn't have. He has been asked whether ties follow the works' own order.
 
 ### `article` (from `Article`)
 
@@ -132,12 +134,12 @@ The page `/vefsidugerd` builds its `FAQPage` data from the same answers, as plai
 | `lcpMs` | whole number | `lcpMs: number \| null` |
 | `measuredOn` | date | `fetchedAt: string`, the day alone |
 
-`name` and `url` in the scores file are the work's own `name` and `liveUrl`. `generatedAt`, `strategy`, `runs` and `partial` describe a run of the script and are not carried.
+`name` and `url` in the scores file are the work's own `name` and `liveUrl`. `generatedAt`, `strategy`, `runs` and `partial` describe a run of the script and are not carried, and neither is a record's own `error`, which none has today.
 
 ### Not carried over (122.14)
 
 - **`cardDescription`,** a redundant legacy key. Three of the 31 live on as `front.works[].line`.
-- **`psi`,** a placeholder that is 0 in every work, with the row it prints on the case page.
+- **`psi`,** a placeholder that is 0 in every work, and the case page's row for it, which is switched off today (`SHOW_PSI` in the site's `case-meta-rail.tsx`).
 - `vefskodun-scores.json` and `gallery-dimensions.json`, once the entries carry what they held.
 
 ### What stays in the site's code (122.13)
@@ -166,3 +168,7 @@ Every page's own copy, the quote wizard and the forms, the Vefskoðun tool, the 
 - Skip a reference whose target is unpublished, and drop a work that stands twice in the lineup: the platform refuses neither.
 - Handle an unpublished single page without failing: its content and its marker go together, and every page still answers 200.
 - Answer 404 on `/greinar` while no article is published, as today.
+- **Move the five charts' data and words into the site's code,** under the names in "The charts", before the article files are deleted. The export doesn't hold them: it carries only each chart's name.
+- **Read the contact address from `details` everywhere.** It is also hard-coded as `EMAIL` in `src/content/service-landing.ts`, which doesn't follow the CMS until the site is changed.
+- **Mind the storage size on `/netfong`.** One of its answers takes the figure from `netfongFacts.storageGb` today. Once the answer comes from the CMS it is plain text there, while the rest of the page still follows the constant: a change is made in both.
+- Do without the scores file's run details (`generatedAt`, `strategy`, `runs`, `partial`): they are not carried.

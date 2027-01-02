@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModuleManifest, SiteIntegration } from '@litljomi/cms-schema';
 import { safePreviewPath } from '@litljomi/cms-sdk';
-import { getModule } from '@/modules/registry';
+import { getModule, modules } from '@/modules/registry';
 import { previewPages, previewSlug, temporarySlug, withPreviewed } from '../preview-pages';
 
 const ID = '0b5d4c1e-2f3a-4b5c-8d7e-9f0a1b2c3d4e';
@@ -28,9 +28,9 @@ describe('previewPages', () => {
     expect(previewSlug(getModule('demo')!, { id: ID, type: 'partner', slug: null })).toBeNull();
   });
 
-  it("every type with a page, in every client's module, takes the temporary address, and it is a path on the site", () => {
+  it("every type with a page, in every module, takes the temporary address, and it is a path on the site", () => {
     let own = 0;
-    for (const tenant of ['demo', 'dld', 'labak', 'tort'])
+    for (const { tenant } of modules)
       for (const type of getModule(tenant)!.types) {
         const all = pages(tenant, type.name);
         for (const path of all) expect(safePreviewPath(path)).toBe(path);
@@ -43,7 +43,7 @@ describe('previewPages', () => {
 
   // What the editor's page offers beside „Forskoða“ stays right though the address changes while the form is open.
   it("no page after the first has the entry's address in it", () => {
-    for (const tenant of ['demo', 'dld', 'labak', 'tort'])
+    for (const { tenant } of modules)
       for (const type of getModule(tenant)!.types) expect(pages(tenant, type.name, 'annad').slice(1)).toEqual(pages(tenant, type.name).slice(1));
   });
 
