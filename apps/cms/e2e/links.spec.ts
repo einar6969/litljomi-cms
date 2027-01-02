@@ -25,7 +25,8 @@ const r = t.editor.richText;
 const description = (page: Page) => page.getByRole('textbox', { name: 'Description' });
 const linkControl = (page: Page) => page.getByTestId('field-description-link');
 const address = (page: Page) => page.getByLabel(r.linkUrl);
-const linkButton = (page: Page) => page.getByRole('button', { name: r.link, exact: true });
+// The description's own: the event has another text beside it, with a toolbar of its own.
+const linkButton = (page: Page) => page.locator('.rt-box', { has: page.locator('#field-description') }).getByRole('button', { name: r.link, exact: true });
 const searchPalette = (page: Page) => page.getByTestId('search-palette');
 
 type Held = { state: { selection: { from: number; to: number; empty: boolean }; doc: { textBetween(from: number, to: number, separator?: string): string } } };
