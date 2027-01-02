@@ -9,7 +9,7 @@ describe('who is named (117.1)', () => {
   it('the reader, a colleague, Litljómi, and nobody guessed at', () => {
     expect(namedAs(people, 'me')).toMatchObject({ name: t.home.you, tone: 'you' });
     expect(namedAs(people, 'b')).toEqual({ name: 'Birkir Valsson', tone: 'other', initials: 'BV' });
-    expect(namedAs(people, 'l')).toMatchObject({ name: 'Litljómi', tone: 'litljomi' });
+    expect(namedAs(people, 'l')).toMatchObject({ name: 'Litljómi', tone: 'operator' });
     for (const id of ['n', 'left the site']) expect(namedAs(people, id)).toMatchObject({ name: t.home.otherEditor, tone: 'other' });
     expect(namedAs({ ok: false }, 'b')).toMatchObject({ name: t.home.otherEditor, tone: 'other' });
   });

@@ -35,7 +35,16 @@ vi.mock('@/editor/server/top-pages', () => ({
   }),
 }));
 
+// Decision 122.8: the events a module names. The real registry's modules name none yet, so a test says
+// which slug does; every other helper of the registry is the real one.
+const named = vi.hoisted(() => ({ bySlug: new Map<string, { events: { event: string; label: string }[] }>() }));
+vi.mock('@/modules/registry', async (original) => ({
+  ...(await original<typeof import('@/modules/registry')>()),
+  getAnalyticsEvents: (slug: string) => named.bySlug.get(slug),
+}));
+
 const { GET } = await import('../analytics/data/route');
+const { CONTACT_EVENTS } = await import('@/lib/analytics/range');
 const { getAnalyticsWebsiteId, getModule } = await import('@/modules/registry');
 
 // DLD is the tenant whose module names a website in Umami (decision 100); demo's names none.
@@ -72,7 +81,7 @@ describe('the analytics route', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({ status: 'ok', data: DATA });
     expect(loadAnalytics).toHaveBeenCalledTimes(1);
-    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 7, expect.any(Date), expect.any(AbortSignal));
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 7, expect.any(Date), expect.any(AbortSignal), CONTACT_EVENTS);
     expect(state.queries).toEqual([{ table: 'my_tenants', calls: [['eq', 'slug', SLUG]] }]);
   });
 
@@ -106,14 +115,28 @@ describe('the analytics route', () => {
     ['7.0', 30],
   ])('reads ?dagar=%s as %i days', async (dagar, days) => {
     await get(`?dagar=${dagar}`);
-    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, days, expect.any(Date), expect.any(AbortSignal));
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, days, expect.any(Date), expect.any(AbortSignal), CONTACT_EVENTS);
+  });
+
+  // Decision 122.8: a period read here counts the events the page counts, which are the module's.
+  it("asks the loader for the events the tenant's module names, whatever the request says, and for the three contact actions where it names none", async () => {
+    named.bySlug.set(SLUG, { events: [{ event: 'quote-started', label: 'Tilboðsferli hafið' }, { event: 'form-submit', label: 'Fyrirspurn send' }] });
+    try {
+      await get('?dagar=30&events=tel-click&event=evil');
+      expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 30, expect.any(Date), expect.any(AbortSignal), ['quote-started', 'form-submit']);
+    } finally {
+      named.bySlug.clear();
+    }
+    loadAnalytics.mockClear();
+    await get('?dagar=30&events=quote-started');
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 30, expect.any(Date), expect.any(AbortSignal), CONTACT_EVENTS);
   });
 
   it('reads nothing of the request but `dagar`: other parameters never reach the loader', async () => {
     await get('?dagar=90&websiteId=00000000-0000-4000-8000-000000000000&path=/x&referrer=evil&tenant=other&dagar=7');
     expect(loadAnalytics).toHaveBeenCalledTimes(1);
     // The first `dagar` counts; the website is the module's, whatever the query says.
-    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 90, expect.any(Date), expect.any(AbortSignal));
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 90, expect.any(Date), expect.any(AbortSignal), CONTACT_EVENTS);
   });
 
   it("stops reading when the browser abandons the request: the loader gets the request's own signal", async () => {
