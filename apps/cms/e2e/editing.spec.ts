@@ -143,6 +143,31 @@ test('the rich-text area has its field label as its accessible name', async ({ p
   await expect(body).toHaveAccessibleName(BODY);
 });
 
+// A mark set over a line break was set on the break too, which the format refuses: the text stopped being
+// saved until the mark was taken off. The field has none of the options of decision 122.4.
+test('bold over words with a line break between them is saved', async ({ page }) => {
+  await createNews(page);
+  await page.getByLabel(TITLE).fill('Feitletrað yfir línuskil');
+  const body = page.getByRole('textbox', { name: BODY });
+  await body.click();
+  await page.keyboard.type('Fyrri lína');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('Seinni lína');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: t.editor.richText.bold, exact: true }).click();
+  await expect(body.locator('strong').first()).toBeVisible();
+  await expect(page.getByText(t.editor.richText.invalid)).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+
+  // Saved as it stands: both lines are bold, with the break between them, after a reload.
+  await page.reload();
+  const again = page.getByRole('textbox', { name: BODY });
+  await expect(again.locator('strong')).toHaveText(['Fyrri lína', 'Seinni lína']);
+  await expect(again.locator('p').first().locator('br')).not.toHaveCount(0);
+});
+
 // OB-07 (Phase V, increment 0): Markdown-style typing. The rich text's input rules are on
 // (packages/rich-text/src/tiptap.ts leaves the headings of levels 2 and 3 and both lists in the starter
 // kit), so `## `, `### `, `- ` and `1. ` typed at the start of a line turn it into a heading or a list.

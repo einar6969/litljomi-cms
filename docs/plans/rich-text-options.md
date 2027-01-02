@@ -46,6 +46,8 @@ Only while on: `code: true`, `tables: true`, and `components`, each name with it
 
 (a) to (d) are tested over documents made at random: `options-format.test.ts` and `tiptap-options.test.ts` in `packages/rich-text`, `rich-text-options.test.ts` in `packages/schema`. The second works on them in a real editor: typing, deleting, pasting, rows and columns.
 
+**A fault that test leaves out,** which every field has today and is not this part's: ProseMirror fails on a paste of some copies that are cut inside nested lists (`Called contentMatchAt on a node with invalid content`, from its own clipboard reading or its fitting of the slice). The paste does nothing, and the text stays as it was. The test passes over that error only when the copy holds no table and no component.
+
 ## Who reads a text, and what each does
 
 | Reader | Code | A table | A component |

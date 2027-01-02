@@ -827,17 +827,19 @@ export function extrasFor({ code = false, tables = false, components = [], onRef
   };
 }
 
-/** The editor's document as it is stored: without what the table editing keeps on each cell. */
+/**
+ * The editor's document as it is stored. Two things it holds are left out, which the format refuses:
+ * the mark on a line break (bold, italic or a link set over words on both sides of one is set on the
+ * break too, where it means nothing), and what the table editing keeps on each cell.
+ */
 export function richTextJSON(editor: { getJSON(): JSONContent }): JSONContent {
-  const strip = (node: JSONContent): JSONContent => {
-    if (node.type === 'tableCell') {
-      const { attrs: _attrs, ...rest } = node;
-      return rest;
-    }
-    return node.type === 'table' || node.type === 'tableRow' ? { ...node, content: (node.content ?? []).map(strip) } : node;
+  const stored = (node: JSONContent): JSONContent => {
+    const whole = node.content ? { ...node, content: node.content.map(stored) } : { ...node };
+    if (node.type === 'hardBreak') delete whole.marks;
+    if (node.type === 'tableCell') delete whole.attrs;
+    return whole;
   };
-  const doc = editor.getJSON();
-  return { ...doc, content: (doc.content ?? []).map(strip) };
+  return stored(editor.getJSON());
 }
 
 /** The editor's extensions. Without an option, exactly those of a field that has none (decision 122.2). */

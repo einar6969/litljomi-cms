@@ -244,12 +244,6 @@ it('no number of rows or columns is passed, whatever asks for it', () => {
   expect([grid.length, grid[0]!.length]).toEqual([RICH_TEXT_TABLE_MAX_ROWS, RICH_TEXT_TABLE_MAX_COLUMNS]);
 });
 
-/**
- * A mark over a line break is put on the break too, which the format refuses: so in every field, since
- * before these options, and not theirs to change. Left out here, so that the rest is seen.
- */
-const withoutMarkedBreaks = <T>(json: T): T => JSON.parse(JSON.stringify(json, (_key, value: unknown) => ((value as { type?: unknown } | null)?.type === 'hardBreak' ? { type: 'hardBreak' } : value))) as T;
-
 // (c) and (d) over what the editor can produce: random documents, and random work on them.
 it('whatever is done in the editor, what it would save is in the format', { timeout: 60_000 }, () => {
   let tables = 0;
@@ -314,7 +308,7 @@ it('whatever is done in the editor, what it would save is in the format', { time
       } catch (error) {
         throw new Error(`seed ${seed}: ${log.join(', ')}`, { cause: error });
       }
-      const json = withoutMarkedBreaks(richTextJSON(editor));
+      const json = richTextJSON(editor);
       const parsed = richTextDocSchema.safeParse(json);
       if (!parsed.success) throw new Error(`seed ${seed}: ${log.join(', ')}: ${JSON.stringify(parsed.error.issues).slice(0, 300)} ${JSON.stringify(json).slice(0, 1200)}`);
       editor.state.doc.forEach((node) => {
