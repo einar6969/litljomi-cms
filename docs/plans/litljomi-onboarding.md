@@ -20,7 +20,7 @@ One session owns the whole initiative, the work in the site's repository include
 | | Step | State |
 |---|---|---|
 | 0 | Decision 122 recorded; core's literal `litljomi` renamed to `operator` (122.9) | Merged: #313, #314 |
-| 0 | Three probes in the site: the 404 rule against publishing without a deploy, the read path, the band of marks from another origin | Running, on the site's branch `probe/cms-read-path` (never pushed) |
+| 0 | Three probes in the site: the 404 rule against publishing without a deploy, the read path, the band of marks from another origin | Done 2027-01-02 (below). The site's branch `probe/cms-read-path`, never pushed, holds the probe code at `3d7dbfa`; it is evidence, not the integration |
 | 1 | The platform release, four parts through the integration branch `claude/platform-122` | Three parts being built (below); the fourth waits for a free builder |
 | 2 | `modules/litljomi`; the export converter and the site's integration, in the site's repository | Not started: they wait for the parts' names and shapes |
 | 3 | Local rehearsal in production's order; every page compared; `seo:check`; performance on a preview | Not started |
@@ -36,7 +36,7 @@ Each is an option a module turns on; `modules/demo` turns each on so it can be t
 | An address chosen before first publication (122.6) | `claude/122-address` | `20270106100000_chosen_address.sql` | Security, and against the architecture |
 | SVG files, a strict subset read by our own reader (122.7) | `claude/122-svg` | `20270106110000_svg_files.sql` | Security, and against the architecture |
 | Rich text: inline code, a standard table, „Innskot“ (122.4, 122.5) | `claude/122-rich-text` | `20270106120000_code_in_search_text.sql` (one type added to the search text's list) | Security for the migration; an independent review of the rest |
-| The events „Tölfræði“ shows, named by the module (122.8) | `claude/122-events` | None | One independent look |
+| The events „Tölfræði“ shows, named by the module (122.8) | `claude/122-events` (#315) | None | One independent look |
 
 The branch then gets a review of how the parts meet, one rehearsal of the three migrations as an upgrade, one full browser run, and CI.
 
@@ -47,3 +47,26 @@ The branch then gets a review of how the parts meet, one rehearsal of the three 
 ## What the first measurements say about the model
 
 From the site's data on 2027-01-02: 31 works and 12 articles, all published. A work has 2 to 7 pictures beside its main one, 4 to 10 points, 2 to 11 paragraphs; two have outcome cards (three each) and four a challenge and solution (three lines each). Every work has a portrait picture, a mark and a live site. The articles' seven tables are at most 4 columns by 7 rows with plain text in every cell; five charts in two articles; no article has a cover, all have a share picture, none is featured, and several share a day, so the order within a day has to be carried.
+
+## What the probes found (local `next start` on Next.js 16.4.6; nothing on Vercel)
+
+**The 404 rule and publishing without a deploy can both be met,** by the pattern the other sites use, with one difference for this site. Measured on an unknown address under `/verkefni/`:
+
+| Variant | Status 404 | The site's own 404 page in the HTML, `lang="is"`, one h1 | Not cacheable as a page | A new entry gets its page | A withdrawn entry gets a correct 404 |
+|---|---|---|---|---|---|
+| Today (`dynamicParams = false`) | Yes | Yes | Yes | **No: a new build** | Only after a build |
+| Default `dynamicParams`, the page calls `notFound()` | Yes | **No:** Next.js's error shell, no `lang`, no h1 | **No:** `s-maxage=3600` | Yes | **No:** the shell |
+| The same with `global-not-found` | Yes | **No** (it covers only addresses no route matches) | **No** | Yes | **No** |
+| A proxy that sends an unknown slug to the 404 page, `global-not-found` and the sitemap rendered on request | Yes | Yes | Yes | Yes | Yes |
+
+The last is the one to build. Its proxy reads the published slugs from a prerendered route whose own read carries the `cms` tag, so a publish replaces the list and no list is rendered per request (a `fetch` cached inside a proxy has no effect in this version). `canonical` appears nowhere in any variant's 404. The site's `seo:check` passes on it (1,722 checks) until content changes after the build, when four checks fail because its expectations come from the data files: it needs a new source of them. `vercel build` with the adapter, in a scratch copy, showed the sitemap and the 404 page as fixed files unless each is rendered on request (operations, Site 8c).
+
+**What it costs the site, measured:** one proxy run for each request of a case page (1 to 2 ms locally; on Vercel a function call whose cost is not known), 404s rendered on request, a prerendered page's cache header of an hour with revalidation where it was a year, and an experimental Next.js setting (`globalNotFound`). Skip the router's prefetches in the proxy's matcher: the hub sends 33.
+
+**Not measured, and to be tried on a preview deployment before production:** the proxy's latency and cost on Vercel, whether its request to its own origin passes deployment protection, and what the pages answer when Storage is down after a publish (locally every page that reads the release answered 500; architecture §7.3 says a rendered page on Vercel keeps its last good version).
+
+**The read path:** with the data passed from the server as props on two surfaces, the markup of `/`, `/verkefni`, a case page and `/vefsidugerd` was identical outside scripts, each page about 1 KB larger compressed. No JavaScript is saved until the last client import of the data goes: the context menu looks a project up in the browser. The root layout becomes async, so every page regenerates after a publish. `/greinar` was not moved; its hub must also answer 404 with no article.
+
+**The band of marks:** one line (`img.crossOrigin = "anonymous"` before `img.src`) keeps the canvas readable for marks from Storage; without it the whole band disappears. One failing mark removes the band today too, since all load in one `Promise.all`: make it skip a mark that fails. The site's CSP allows it.
+
+**The site's SEO rulebook** (`docs/SEO_RULES.md` §2.5 and §5, and `seo:check`) describes the router's 404 and a sitemap built from the data files. Building the last variant changes how both are made, not what they answer; the rulebook's wording is Einar's to approve.
