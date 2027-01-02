@@ -15,6 +15,8 @@ export type EntryDetail = {
   status: 'draft' | 'published' | 'changed' | 'archived';
   /** Whether the entry is its type's singleton entry (`cms.entries.singleton`). Absent from a database before 20261211120100. */
   singleton?: boolean;
+  /** An editor chose the slug before the first publication, so it doesn't follow the title. Absent from a database before 20270106100000. */
+  slug_chosen?: boolean;
 };
 
 /**

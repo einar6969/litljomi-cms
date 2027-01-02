@@ -1543,6 +1543,26 @@
     margin-left: -10px;
   }
 
+  /* The address an entry will have (ChooseAddress.tsx), until it is first published. */
+  .pub-address {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .pub-address:focus {
+    outline: none;
+  }
+
+  .pub-url {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .address-whole {
+    display: block;
+    margin-bottom: 4px;
+  }
+
   /* Below 1024 px the bar's foot (responsive.css); from it, the action stays in the bar's row. */
   .bar-dock {
     display: contents;

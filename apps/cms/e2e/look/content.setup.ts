@@ -259,7 +259,13 @@ test('content on demo', async ({ page }) => {
     target: await event('markmid', 'Þrettándagleði', { program: { intro: 'Kvöldstund með söng og dansi við höfnina fyrir alla fjölskylduna.' } }),
     gallery: await event('myndir', 'Þjóðhátíðardagskrá', { program: photos() }),
     alt: await event('alt', 'Þjóðdansakvöld', { program: photos() }),
+    address: await event('fylgir', 'Sumartónleikar við höfnina', { location: 'Miðbakki' }),
+    chosen: await event('valin', 'Hausttónleikar í Hörpu', { location: 'Harpa' }),
   };
+  // Decision 122.6: an address that follows the title, and one that was chosen, as they read on a site. Those of earlier content make room.
+  for (const old of await apiRows<{ id: string }>(editor, 'entry_list?select=id&type=eq.event&archived_at=is.null&slug=in.(sumartonleikar-vid-hofnina,hausttonleikar)')) await rpc('trash_entry', { p_entry_id: old.id });
+  await rpc('set_slug', { p_entry_id: ids.address, p_slug: 'sumartonleikar-vid-hofnina' });
+  await rpc('choose_slug', { p_entry_id: ids.chosen, p_slug: 'hausttonleikar', p_chosen: true });
   writeFileSync(LOOK_DEMO_IDS, JSON.stringify(ids));
   // Two answers by the reader's own page, and the draft changed after them.
   const r = t.sharedPreview.reader;

@@ -134,8 +134,8 @@ select lives_ok($$ update cms.entries set order_key = null where id = tests.entr
 -- §4.5: one more UPDATE column for authenticated, nothing new on INSERT (030 pins the same list).
 select set_eq($$ select * from tests.column_privs('authenticated', 'cms.entries') $$,
   $$ values ('tenant_id', 'INSERT'), ('type', 'INSERT'), ('slug', 'INSERT'), ('created_by', 'INSERT'), ('singleton', 'INSERT'),
-            ('creation_key', 'INSERT'), ('slug', 'UPDATE'), ('archived_at', 'UPDATE'), ('order_key', 'UPDATE') $$,
-  'authenticated: update (slug, archived_at, order_key) on entries; insert as 030 pins it');
+            ('creation_key', 'INSERT'), ('slug', 'UPDATE'), ('archived_at', 'UPDATE'), ('order_key', 'UPDATE'), ('slug_chosen', 'UPDATE') $$,
+  'authenticated: update (slug, archived_at, order_key, slug_chosen: 159) on entries; insert as 030 pins it');
 select ok(not has_column_privilege('service_role', 'cms.entries', 'order_key', 'update')
           and not has_column_privilege('anon', 'cms.entries', 'order_key', 'select'),
   'service_role cannot set order_key; anon cannot read it');

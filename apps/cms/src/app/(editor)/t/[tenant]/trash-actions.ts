@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { entryName } from '@/editor/entry-name';
 import { entryHref } from '@/editor/entry-url';
 import { assetIdShape } from '@/editor/media/asset-metadata';
+import { addressAfterRestore } from '@/editor/server/chosen-address';
 import { authOrError, hasSession, loadEntryContext, type ApiError } from '@/editor/server/entry-context';
 import { purgeTrashedAsEditor, type PurgeResult, type TrashUseRow } from '@/privileged/trash/purge-route';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -139,7 +140,7 @@ export async function restoreEntryAction(entryId: string): Promise<RestoreEntryR
       if (message === 'slug_taken' || message === 'singleton_taken') return { ok: false, code: message };
       return failed(result.error, result.status);
     }
-    await triggerWithdrawal(client, context.entryId);
+    await Promise.all([triggerWithdrawal(client, context.entryId), addressAfterRestore(client, context)]);
     return { ok: true, href: entryHref(context.tenantSlug, context.type.name, { id: context.entryId }) };
   } catch {
     return { ok: false, code: 'error' };

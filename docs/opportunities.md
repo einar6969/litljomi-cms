@@ -281,7 +281,7 @@ These rulings and Guarantees bear on the records, as they stand on 2 January 202
 | §8.3 | EU region; Litljómi is the processor | CK-10, CK-12, CK-13, ST-08 |
 | Decisions 100, 101 and 103.7 | Analytics read on request, DLD the sole pilot, five requests per period; more figures in „Tölfræði“ left out. Wording and grouping changed with ST-05 | ST-04, ST-05, ST-11, SV-05 |
 | Decision 102 and 102.5 | No changelog or handbook on the start page. Search reaches texts, files and actions since decision 113 | SV-02, SV-03, NV-03, NV-04 |
-| Decision 81 | Addresses are permanent from first publish; nobody sets one by hand | TM-06, MD-03 |
+| Decision 81 | Addresses are permanent from first publish. Nobody sets one by hand, but for an entry never published where the module allows it (decision 122.6) | TM-06, MD-03 |
 | Decisions 55 and 56 | Single-tenant restore dropped (55); on-demand export dropped (56; B12 on the status page) | SV-07 |
 | §4.4 Guarantee, decisions 62, 72 and 113.8 | Sign-in is by email and password; magic links and emailed codes sign nobody in. A new password has at least 10 characters and is not a known leaked one; no other password rule; no CAPTCHA or lockout | PP-12 |
 | Decision 111.3 | Nothing is claimed that is not recorded, the site’s confirmation included | TM-09, TM-03 |

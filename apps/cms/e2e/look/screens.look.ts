@@ -662,6 +662,19 @@ const openLogoPicker = async (page: Page) => {
   await untilHydrated(page);
   await page.locator('[data-field="logo"]').getByRole('button', { name: t.editor.image.fromLibrary }).click();
   await expect(picker(page).getByRole('option').first().locator('img')).toBeVisible();
+
+const addressLine = (page: Page) => page.getByTestId('address-line').filter({ visible: true });
+/** The line with the address: in the column, else in „Birting“. */
+const addressShown = async (page: Page) => {
+  await openPublication(page);
+  await expect(addressLine(page)).toBeVisible();
+};
+const openAddress = async (page: Page) => {
+  await addressShown(page);
+  await addressLine(page).getByRole('button', { name: t.address.change }).click();
+  const dialog = page.getByTestId('address-dialog');
+  await expect(dialog.getByTestId('address-whole')).toBeVisible();
+  return dialog;
 };
 
 const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
@@ -732,6 +745,33 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
   'photo-close': { path: '/assets/requests', open: async (page) => (await trayDrawn(page), page.getByRole('button', { name: t.photoRequests.close }).first().click()) },
   'photo-decline': { path: '/assets/requests', open: async (page) => (await trayDrawn(page), page.getByRole('button', { name: new RegExp(`^${t.photoRequests.decline}:`) }).first().click()) },
   'photo-help': { path: '/help#photo-requests', open: (page) => expect(page.locator('#photo-requests')).toBeInViewport() },
+  // Decision 122.6: the address an event will have, at the site's line (on a phone in „Birting“); the question where it follows the
+  // title, where it was chosen, and with one that is taken.
+  address: { path: ({ address }) => `/event/${address}`, widths: [[1440, 900], [1100, 900], [375, 812]], open: addressShown },
+  'address-change': { path: ({ address }) => `/event/${address}`, open: openAddress },
+  'address-chosen': { path: ({ chosen }) => `/event/${chosen}`, open: openAddress },
+  'address-taken': {
+    path: ({ address }) => `/event/${address}`,
+    open: async (page) => {
+      const dialog = await openAddress(page);
+      await dialog.getByLabel(t.address.part).fill('Hausttónleikar');
+      await dialog.getByRole('button', { name: t.address.save }).click();
+      await expect(dialog.getByRole('alert')).toHaveText(t.address.taken);
+    },
+  },
+  // „Birta“ on a page that showed an older address (the server's answer is made up here: a real one would publish the next time).
+  'address-changed': {
+    path: ({ address }) => `/event/${address}`,
+    open: async (page) => {
+      await page.route('**/event/**', async (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST' || !request.postData()?.includes('"slug":"sumartonleikar-vid-hofnina"')) return route.continue();
+        await route.fulfill({ headers: { 'content-type': 'text/x-component' }, body: '0:{"a":"$@1","f":"","b":"development"}\n1:{"error":"address_changed"}\n' });
+      });
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).filter({ visible: true }).click();
+      await expect(page.getByText(t.address.changedPublish).filter({ visible: true }).first()).toBeVisible();
+    },
+  },
   // PP-01: „Deila forskoðun“ before a link, once it is made (each width makes one, in place of the last), and with answers; the entry's card.
   'share-none': { path: ({ gallery }) => `/event/${gallery}`, open: openShare },
   'share-made': {

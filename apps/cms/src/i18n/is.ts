@@ -1120,7 +1120,7 @@ export const is = {
       droppedTables: 'Töflum var sleppt úr textanum sem var límdur inn; texti þeirra kom inn sem málsgreinar.',
       droppedBoth: 'Myndum og töflum var sleppt úr textanum sem var límdur inn; texti taflnanna kom inn sem málsgreinar.',
     },
-    // Named when a publish finds no slug; nobody sets one by hand.
+    // Named when a publish finds no slug.
     slug: {
       label: 'Slóð',
     },
@@ -1442,6 +1442,39 @@ export const is = {
       image: 'myndin sem vísað er í',
       detail: 'Birtu fyrst færslurnar sem vísað er í, eða veldu aðrar, og birtu síðan aftur.',
     },
+  },
+  // Decision 122.6 (DRAFT, the whole block): the address an entry will have, until it is first published, where the
+  // module lets an editor choose it. At the site's line of the publishing controls, and in the dialog „Breyta slóð“ opens.
+  address: {
+    // Before the whole address, in both places.
+    will: 'Slóðin verður',
+    // In place of the address while there is none: no title; a title such as „???“; and one that waits for the next save.
+    untitled: 'Slóðin verður til þegar titillinn er kominn.',
+    unusable: 'Ekki er hægt að búa til slóð úr þessum titli. Veldu slóð eða breyttu titlinum.',
+    unsaved: 'Slóðin verður til þegar færslan vistast næst.',
+    notRead: 'Ekki tókst að sækja slóðina.',
+    change: 'Breyta slóð',
+    title: 'Slóð færslunnar',
+    follows: 'Slóðin breytist með titlinum þangað til þú velur aðra.',
+    chosen: 'Þessi slóð var valin og breytist ekki með titlinum.',
+    automatic: 'Nota sjálfvirka slóð',
+    part: 'Síðasti hluti slóðarinnar',
+    last: 'Ekki er hægt að breyta slóðinni eftir að færslan birtist í fyrsta sinn.',
+    save: 'Vista slóð',
+    empty: 'Skrifaðu að minnsta kosti einn bókstaf eða tölustaf.',
+    taken: 'Önnur færsla er með þessa slóð. Veldu aðra.',
+    published: 'Færslan hefur verið birt og slóðinni verður ekki breytt.',
+    trashed: 'Færslan er í ruslakörfunni og þar er ekki hægt að breyta slóðinni.',
+    scheduled: 'Búið er að velja birtingartíma og þá er ekki hægt að breyta slóðinni. Hættu fyrst við birtinguna.',
+    publishing: 'Verið er að birta færsluna og þá er ekki hægt að breyta slóðinni.',
+    failed: 'Ekki tókst að vista slóðina. Reyndu aftur.',
+    // A publish and a time for one, asked for from a page that showed another address than the entry has by then: a colleague changed
+    // it, or the same editor in another tab. Nothing was published or set.
+    changedPublish: 'Slóðin breyttist á meðan þú varst með færsluna opna. Færslan var því ekki birt. Skoðaðu slóðina og birtu svo aftur.',
+    changedSchedule: 'Slóðin breyttist á meðan þú varst með færsluna opna. Tíminn var því ekki vistaður. Skoðaðu slóðina og veldu svo tímann aftur.',
+    // For a screen reader, once the dialog has closed.
+    chosenSaid: 'Slóðin er vistuð.',
+    automaticSaid: 'Slóðin fylgir titlinum aftur.',
   },
   // ST-01 (DRAFT): „Svona birtist færslan“, in an entry's „Meira“: the card a shared link gets and the search result,
   // as the server read them from the site's preview. `{w}` and `{h}` are the picture's own size.
