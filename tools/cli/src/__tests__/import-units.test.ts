@@ -107,6 +107,14 @@ describe('resolveData (references inside data)', () => {
     expect(r.entries.map((u) => [u.key, u.removable])).toEqual([['project/b', true]]);
   });
 
+  it('replaces the references in a table\'s cells, and leaves the table and a component as they are written', () => {
+    const table = (...marks: unknown[]) => ({ type: 'table', attrs: { caption: 'C', headingRow: true, headingColumn: false }, content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [txt('b', marks)] }, { type: 'tableCell' }] }] });
+    const component = { type: 'component', attrs: { name: 'map', choice: 'wide' } };
+    const r = resolveData(projectType, { body: doc(table({ type: 'link', attrs: { entry: { $entry: 'project/b' } } }, { type: 'code' }), component) }, lookup);
+    expect(r.data.body).toEqual(doc(table({ type: 'link', attrs: { entry: { _ref: ID(2), _kind: 'entry' } } }, { type: 'code' }), component));
+    expect(r.problems).toEqual([]);
+  });
+
   it('names a path on the site that is not in canonical form, in rich text and in a link field', () => {
     const body = doc(para(txt('x', [{ type: 'link', attrs: { href: '/verk/ð' } }]), txt('y', [{ type: 'link', attrs: { href: '/verk/a/../b' } }])));
     const r = resolveData(newsType, { body, more: { href: '/um-okkur/./ferlid' } }, lookup);

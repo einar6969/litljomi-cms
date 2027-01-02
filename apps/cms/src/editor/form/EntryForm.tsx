@@ -41,6 +41,7 @@ import { keepsVersion, type ReplacedDraft } from '../replaced';
 import type { Workspace } from '../workspace';
 import type { EntryUse } from '../server/entry-uses';
 import { changedFields } from './conflict';
+import { onlyTablesDiffer } from './version-differences';
 import { CopiedList, CopiedNote, CopiedProvider, useCopied } from './Copied';
 import type { OpenCheck } from './copy-checks';
 import type { FieldDescriptor, FormSection } from './descriptors';
@@ -53,7 +54,7 @@ import { goToField } from './go-to-field';
 import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
 import { Refused, type RefusedHere } from './FieldGuide';
-import { FormKeys } from './FormKeys';
+import { FormKeys, textKeys } from './FormKeys';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
@@ -839,7 +840,7 @@ export function EntryForm({
         <CopiedProvider value={copied}>
         <NotesProvider value={together.notes}>
         {browserTitle}
-        <FormKeys onSave={askSave} />
+        <FormKeys onSave={askSave} text={textKeys(fields)} />
         {/* WR-17, WR-10: what a publish asks first, whichever of this entry's controls it was pressed in. */}
         <AskFirst publication={publication} go={goToField} />
         <FieldFromAddress fields={fields} data={data} />
@@ -1090,6 +1091,7 @@ function ConflictNotice({ theirs, fields, mine, retry, keepMine, reloadTheirs }:
                       <dd className="whitespace-pre-wrap break-words">{f.mine}</dd>
                     </div>
                   </dl>
+                  {ready && onlyTablesDiffer(f, mine[f.key], ready.data[f.key]) ? <p className="vc-note">{t.editor.history.formatDiffers}</p> : null}
                 </div>
               ))}
             </section>

@@ -446,6 +446,14 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
 
 **The renderer 0.2.5** needs nothing changed to be taken: links to other sites in rich text open in a new tab at once. The site then passes `siteUrls` and looks at the links it renders itself (Site 8e).
 
+**From 0.5.2 to 0.5.3, and the renderer from 0.2.8 to 0.2.9,** nothing is changed in the site, and nothing looks different: the new parts of the format reach a site only when its module turns them on (architecture §5.4). A text with a mark that the renderer doesn't know now keeps its words. **A site with code of its own that goes through a text's blocks may fail its typecheck:** `ProjectedRichTextDoc['content']` can now also be a table or a component, so code that takes every block to be one of the older kinds (a `switch` with no default, a function typed for them) has to say what it does with the two. Until its module turns an option on, passing them over is right. **For inline code, tables and „Innskot“, in this order:**
+
+1. **The site takes both packages** and is deployed.
+2. **It is made ready for what it will be given.** Inline code is a bare `<code>`. A table is `<div class="cms-table"><table>` with `<caption>`, `<thead>` and `<th scope>`: the site gives the frame `overflow-x: auto`, so that a wide table scrolls on a phone, and the cells their lines and room. For „Innskot“ the site passes its own components by the names its module will declare, each given the editor's `choice`: `<RichText doc={…} components={{ 'price-chart': PriceChart }} />`. A name it passes none for draws nothing. Both are in `apps/demo-site/src/app/events/` (`rich-text.css`, `inserts.tsx`). A site that draws the blocks itself, or walks a text for a summary, looks at what it does with the three. Deploy it.
+3. **Only then the module turns the option on** (`code`, `tables`, `components` on the field), and the CMS is deployed. An option turned on over an older renderer makes words in code disappear from the page, and tables with them, without an error.
+
+Taken back to 0.2.8 after something has been published with them, the site loses those words and tables in the same way. **An option that published texts use isn't turned off** without a transform: `pnpm check:schema` refuses it.
+
 **The version rule.** A package's version names one set of shipped files.
 
 - A PR that changes a file `npm pack` ships raises that package's version in the same PR. The shipped files are the package's `package.json` and everything under its `src/` outside `__tests__`.

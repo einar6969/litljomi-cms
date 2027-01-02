@@ -1,4 +1,4 @@
-import type { AnyFieldKind, ContentType, FieldRule, HelpWhen, ImageFrame, ImageSlot, ListView, ListWords, TextFormat, TextTarget } from '@litljomi/cms-schema';
+import type { RichTextComponentOption, AnyFieldKind, ContentType, FieldRule, HelpWhen, ImageFrame, ImageSlot, ListView, ListWords, TextFormat, TextTarget } from '@litljomi/cms-schema';
 
 /** One choice of a `select` field, as the form shows and stores it. */
 export type SelectChoice = { value: string; label: string };
@@ -48,6 +48,10 @@ export type FieldDescriptor = {
   images?: true;
   /** A rich-text field whose text may link to PDFs of the library (LB-32); present only when on. */
   documents?: true;
+  /** A rich-text field's inline code, tables and components (decision 122.4); each present only when on. */
+  code?: true;
+  tables?: true;
+  components?: RichTextComponentOption[];
   /**
    * A rich-text field: the content types a link in its text may lead to, which are the tenant's types
    * with a page of their own on the site (WR-02). Present only when there are any.
@@ -99,9 +103,9 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
   const { hasPicture, linkable } = types;
   // Kind-specific options: `max` on text, number and list fields, `multiline` on text, `min` on
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
-  // `fields` on group, `still` on video, `images` and `documents` on rich text. Each is passed only
+  // `fields` on group, `still` on video, and a rich text's own options. Each is passed only
   // when the field has it. `links` is not the field's own: every rich text of the tenant gets it.
-  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, view: named, firstLabel, words, frames, slot, format, target, minWidth, minHeight, empty, rules: own } = field as {
+  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, code, tables, components, view: named, firstLabel, words, frames, slot, format, target, minWidth, minHeight, empty, rules: own } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -113,6 +117,9 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
     still?: unknown;
     images?: unknown;
     documents?: unknown;
+    code?: unknown;
+    tables?: unknown;
+    components?: readonly RichTextComponentOption[];
     view?: ListView;
     firstLabel?: string;
     words?: ListWords;
@@ -155,6 +162,9 @@ function describeField(key: string, field: AnyFieldKind, types: Types, around: A
     // Only when on: a rich-text field without the option is described exactly as before it existed.
     ...(field.kind === 'richText' && images === true ? { images: true as const } : {}),
     ...(field.kind === 'richText' && documents === true ? { documents: true as const } : {}),
+    ...(field.kind === 'richText' && code === true ? { code: true as const } : {}),
+    ...(field.kind === 'richText' && tables === true ? { tables: true as const } : {}),
+    ...(field.kind === 'richText' && components ? { components: components.map(({ name, label, choices }) => ({ name, label, ...(choices ? { choices: choices.map((c) => ({ value: c.value, label: c.label })) } : {}) })) } : {}),
     ...(field.kind === 'richText' && linkable.length > 0 ? { links: [...linkable] } : {}),
     ...(view ? { view } : {}),
     ...(field.kind === 'list' && firstLabel ? { firstLabel } : {}),

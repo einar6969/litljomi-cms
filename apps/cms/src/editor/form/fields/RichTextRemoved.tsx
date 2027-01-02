@@ -8,18 +8,18 @@ import { focusText } from '../rich-text-links';
 import { removedLine } from '../undo';
 import { RemovedLine } from '../UndoLine';
 
-/** An image the toolbar's „Fjarlægja“ took out of a text: the document before and after, and where it stood. */
-export type RemovedImage = { before: ProseMirrorNode; after: ProseMirrorNode; pos: number };
+/** An image, a table or a component the toolbar's „Fjarlægja“ took out of a text: the document before and after, where it stood, and what it is called. */
+export type RemovedBlock = { before: ProseMirrorNode; after: ProseMirrorNode; pos: number; what: string };
 
 /**
- * WR-15 in a text: the toolbar's „Fjarlægja“ on an image can be taken back from under the text, for
+ * WR-15 in a text: the toolbar's „Fjarlægja“ on an image, a table or a component can be taken back from under the text, for
  * as long as the text is exactly what the removal left. The rule is the form's (`undo.ts`), asked of
  * the document: any later change, typed or not, and the way back is gone (⌘Z still works in the text,
- * as it always has). Taking back puts the whole document back as it was, with the image selected, as
- * one ordinary edit: the field's own `onUpdate` saves it. Backspace and Delete on an image are the
+ * as it always has). Taking back puts the whole document back as it was, with the block selected, as
+ * one ordinary edit: the field's own `onUpdate` saves it. Backspace and Delete are the
  * text's own editing and are not wrapped.
  */
-export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; removed: RemovedImage | null; onGone: () => void }) {
+export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; removed: RemovedBlock | null; onGone: () => void }) {
   // Every transaction may be the change that ends it.
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; r
     };
   }, [editor]);
   const [announcement, setAnnouncement] = useState('');
-  const line = removedLine(t.editor.resolve.image);
+  const line = removedLine(removed?.what ?? '');
   useEffect(() => {
     if (removed !== null) setAnnouncement(line);
   }, [removed, line]);
@@ -52,7 +52,7 @@ export function RichTextRemoved({ editor, removed, onGone }: { editor: Editor; r
       .setNodeSelection(removed.pos)
       .run();
     if (done) {
-      // The focus after the change, so that the image stays selected (Safari: `focusText`).
+      // The focus after the change, so that it stays selected (Safari: `focusText`).
       focusText(editor);
       setAnnouncement(t.editor.list.undone);
     }

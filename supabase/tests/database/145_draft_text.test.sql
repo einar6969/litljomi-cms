@@ -11,7 +11,7 @@
 --   6. Isolation: another tenant's member, a non-member, a revoked editor, a platform admin at aal2, anon.
 begin;
 \ir _helpers.sql
-select plan(85);
+select plan(88);
 
 select tests.seed();
 
@@ -65,6 +65,20 @@ select is(private.extract_text(tests.doc(
     tests.block('paragraph', tests.node('sjá '), tests.node('fréttina', tests.link(jsonb_build_object('entry', jsonb_build_object('_ref', tests.entry('c900'), '_kind', 'entry')))),
                 tests.node(' og '), tests.node('skjalið', tests.link(jsonb_build_object('asset', jsonb_build_object('_ref', tests.entry('c901'), '_kind', 'asset')))), tests.node(' hér')))),
   'sjá fréttina og skjalið hér', 'a link to an entry or a file breaks no phrase, and leaves no id');
+-- Decision 122.4 (20270106120000_code_in_search_text.sql): inline code, and a table.
+select is(private.extract_text(tests.doc(
+    tests.block('paragraph', tests.node('Settu '), tests.node('www', '{"type": "code"}'), tests.node(' í '),
+                tests.node('reitinn', tests.link('{"href": "https://example.is/a"}'), '{"type": "code"}'), tests.node(' fyrst')),
+    tests.para('Næsta málsgrein'))),
+  E'Settu www í reitinn fyrst\nNæsta málsgrein', 'a phrase across inline code is one line, in a link too');
+select is(private.extract_text(tests.doc(
+    '{"type": "table", "attrs": {"caption": "Verðskrá", "headingRow": true, "headingColumn": false}}'::jsonb || jsonb_build_object('content', jsonb_build_array(
+      tests.block('tableRow', tests.block('tableCell', tests.node('Nafn')), tests.block('tableCell', tests.node('Verð á '), tests.node('mann', '{"type": "bold"}'))),
+      tests.block('tableRow', '{"type": "tableCell"}', tests.block('tableCell', tests.node('2026-05-03'))))),
+    tests.para('á eftir'))),
+  E'Verðskrá\nNafn\nVerð á mann\n2026-05-03\ná eftir', 'a table''s caption and each of its cells are a line of their own');
+select is(private.extract_text(tests.doc('{"type": "component", "attrs": {"name": "price-chart", "choice": "wide"}}', tests.para('á eftir'))),
+  E'price-chart\nwide\ná eftir', 'a component''s name and choice are found as they are stored, as a select''s value is');
 select is(private.extract_text(tests.doc(tests.block('paragraph', tests.node('Laugavegur 1'), '{"type": "hardBreak"}', tests.node('101 Reykjavík')))),
   'Laugavegur 1 101 Reykjavík', 'a hard break is a space');
 select is(private.extract_text(tests.doc(

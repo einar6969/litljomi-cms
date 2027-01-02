@@ -16,12 +16,13 @@ const MAX_PLACE = 1000;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Whether a rich text says or shows anything: a text, or a node that is something by itself (an image, a rule). */
+/** Whether a rich text says or shows anything: a text, or a node that is something by itself (an image, a component). */
 const saysNothing = (node: unknown): boolean => {
   if (!isObject(node)) return true;
   if (typeof node.text === 'string') return node.text.trim() === '';
+  if (node.type === 'table' && isObject(node.attrs) && typeof node.attrs.caption === 'string' && node.attrs.caption.trim() !== '') return false;
   if (Array.isArray(node.content) && node.content.length > 0) return node.content.every(saysNothing);
-  return ['doc', 'paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem', 'hardBreak'].includes(String(node.type));
+  return ['doc', 'paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem', 'hardBreak', 'table', 'tableRow', 'tableCell'].includes(String(node.type));
 };
 
 const holdsNothing = (field: FieldDescriptor, value: unknown): boolean => isEmpty(value) || (field.kind === 'richText' && saysNothing(value));

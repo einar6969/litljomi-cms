@@ -94,6 +94,27 @@ const revisionCount = async (entryId: string) =>
   (await ownerQuery<{ n: number }>('select count(*)::int as n from cms.revisions where entry_id = $1', [entryId]))[0]!.n;
 
 describe('processRequestById (publish)', () => {
+  // Decision 122.4: the draft format takes inline code, a table and a component in every field, so a draft
+  // with one can be saved through the API. LABAK's text has none of the options, and its site's renderer
+  // may know none of the nodes: what stops them is the worker's validation, before the commit.
+  it.each([
+    ['inline code', { type: 'paragraph', content: [{ type: 'text', text: 'www', marks: [{ type: 'code' }] }] }, 'no code option'],
+    ['a table', { type: 'table', attrs: { caption: 'Verð', headingRow: true, headingColumn: false }, content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'text', text: 'a' }] }] }] }, 'no tables option'],
+    ['a component', { type: 'component', attrs: { name: 'map' } }, 'no components option'],
+  ])('refuses %s in a field without its option, with nothing committed', async (_name, block, why) => {
+    const entry = await newsEntry(validNews(await labakAsset(), { body: { type: 'doc', content: [block] } }));
+    const requestId = await rpc<string>('request_publish', { p_entry_id: entry.id, p_expected_draft_version: entry.version });
+
+    expect(await processRequestById(requestId)).toMatchObject({ status: 'failed_validation', errors: { code: 'invalid_data' } });
+
+    const row = await requestRow(requestId);
+    expect(row).toMatchObject({ status: 'failed_validation', revision_id: null, error: { code: 'invalid_data', issues: [{ path: ['body'] }] } });
+    expect(JSON.stringify(row.error)).toContain(why);
+    expect(await revisionCount(entry.id)).toBe(0);
+    const [published] = await ownerQuery<{ published_rev_id: string | null }>('select published_rev_id from cms.entries where id = $1', [entry.id]);
+    expect(published!.published_rev_id).toBeNull();
+  });
+
   it('commits a valid labak news draft; the revision equals the validated draft (exactness)', async () => {
     const image = await labakAsset();
     const data = validNews(image);

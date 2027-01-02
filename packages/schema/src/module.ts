@@ -147,6 +147,7 @@ export const HELP_TOPICS = [
   'history',
   'images',
   'text-images',
+  'text-more',
   'documents',
   'library',
   'photo-requests',
@@ -313,7 +314,7 @@ export function isSingleton(m: Pick<ModuleManifest, 'structure'>, type: string):
   return structureItems(m).some((item) => item.type === type && item.singleton === true);
 }
 
-type FieldLike = { kind?: string; images?: unknown; documents?: unknown; of?: unknown; fields?: Record<string, unknown> };
+type FieldLike = { kind?: string; images?: unknown; documents?: unknown; code?: unknown; tables?: unknown; components?: unknown; of?: unknown; fields?: Record<string, unknown> };
 
 /** Whether a field, or a field inside it (a list's items, a group's fields), is one `is` accepts. */
 function someField(field: unknown, is: (f: FieldLike) => boolean): boolean {
@@ -327,6 +328,12 @@ function someField(field: unknown, is: (f: FieldLike) => boolean): boolean {
 
 /** Whether some field of one of the module's types, at any depth, is one `is` accepts. */
 const hasField = (m: Pick<ModuleManifest, 'types'>, is: (f: FieldLike) => boolean): boolean => m.types.some((t) => Object.values(t.fields).some((f) => someField(f, is)));
+
+/** Whether some text of the module takes inline code, tables or the site's components (decision 122.4), each by its option. */
+export function textOptions(m: Pick<ModuleManifest, 'types'>): { code: boolean; tables: boolean; components: boolean } {
+  const has = (is: (f: FieldLike) => boolean): boolean => hasField(m, (f) => f.kind === 'richText' && is(f));
+  return { code: has((f) => f.code === true), tables: has((f) => f.tables === true), components: has((f) => f.components !== undefined) };
+}
 
 /** Whether a field, or a field inside it (a list's items, a group's fields), is rich text with `documents` on. */
 const hasDocuments = (field: unknown): boolean => someField(field, (f) => f.kind === 'richText' && f.documents === true);
@@ -351,8 +358,8 @@ export function manuallyOrderedLists(m: Pick<ModuleManifest, 'types' | 'structur
 /**
  * Which tasks of the help page a tenant's editors are shown (SV-02), decided from the manifest alone
  * so that nobody reads of what their editor doesn't have: no previewing without a site integration,
- * nothing on pictures where no field holds one, on images in a text or on PDF documents where no
- * text takes them, on ordering where no list is ordered by hand, or on the figures where the module
+ * nothing on pictures where no field holds one, on images in a text, on code, tables and
+ * „Innskot“ or on PDF documents where no text takes them, on ordering where no list is ordered by hand, or on the figures where the module
  * names no website. The rest every editor has. In the page's order (`HELP_TOPICS`). A task whose every
  * line waits for one of the tenant's switches (`photo-requests`) is here all the same; the page leaves it
  * out while no line of it is said.
@@ -363,6 +370,7 @@ export function helpTopics(m: Pick<ModuleManifest, 'types' | 'structure' | 'site
     preview: Object.keys(m.site).length > 0,
     images: textImages || hasField(m, (f) => f.kind === 'image'),
     'text-images': textImages,
+    'text-more': Object.values(textOptions(m)).includes(true),
     documents: supportsDocuments(m),
     ordering: manuallyOrderedLists(m).length > 0,
     analytics: m.analytics !== undefined,

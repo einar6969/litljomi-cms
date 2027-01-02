@@ -1,0 +1,18 @@
+/* What a site adds for a table of the CMS's renderer: a frame that scrolls, and lines. */
+.cms-table {
+  overflow-x: auto;
+}
+
+.cms-table table {
+  border-collapse: collapse;
+}
+
+.cms-table caption {
+  text-align: left;
+}
+
+.cms-table :is(th, td) {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #c9c9c9;
+  text-align: left;
+}

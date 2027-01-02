@@ -136,6 +136,116 @@
     line-height: 20px;
   }
 
+  /* Inline code: literal text, on a quiet ground. */
+  .rt-content .tiptap code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.9em;
+  }
+
+  /* A table, as a site shows it: its caption over it, its headings bold on a quiet ground. One wider
+     than the text scrolls inside its own frame. */
+  .rt-content .tiptap .rt-table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .rt-content .tiptap .rt-table table {
+    min-width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .rt-content .tiptap .rt-table caption {
+    padding-bottom: 6px;
+    text-align: left;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .rt-content .tiptap .rt-table td {
+    position: relative;
+    min-width: 96px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .rt-content .tiptap .rt-table [data-heading-row='true'] tr:first-child td,
+  .rt-content .tiptap .rt-table [data-heading-column='true'] td:first-child {
+    background: var(--muted);
+    font-weight: 600;
+  }
+
+  /* Cells selected together (a drag, or Shift and the arrows). */
+  .rt-content .tiptap .rt-table .selectedCell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--focus);
+    pointer-events: none;
+  }
+
+  /* „Innskot“: a quiet card that names what the site draws here. */
+  .rt-content .tiptap .rt-comp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--sidebar);
+    font-size: 15px;
+    line-height: 20px;
+    cursor: default;
+  }
+
+  .rt-content .tiptap .rt-comp-name {
+    display: flex;
+    flex: 1 1 160px;
+    flex-direction: column;
+    font-weight: 500;
+  }
+
+  .rt-content .tiptap .rt-comp-kind {
+    color: var(--ink-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .rt-content .tiptap .rt-comp select {
+    flex: 0 1 220px;
+    width: auto;
+  }
+
+  .rt-content .tiptap .rt-comp[data-selected] {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* A table's controls: buttons that belong together, side by side. */
+  .rt-box [role='toolbar'] .rt-table-tools .rt-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rt-box [role='toolbar'] .rt-table-tools label {
+    flex-basis: 100%;
+  }
+
+  .rt-box [role='toolbar'] .rt-table-tools button[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: #ffffff;
+  }
+
   .rt-content .tiptap blockquote {
     padding-left: 12px;
     border-left: 3px solid var(--border);

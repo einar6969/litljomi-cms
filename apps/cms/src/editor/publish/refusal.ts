@@ -148,6 +148,12 @@ export function problemOf(field: FieldDescriptor, issue: Issue, data?: Record<st
   if (leaf.kind === 'link') return issue.code === 'custom' || inLeaf.includes('href') ? wrong(r().invalidLink) : issue.code === 'invalid_type' ? missing(r().required) : wrong(r().generic);
   // A select refuses a value it doesn't list with a refinement (`custom`).
   if (leaf.kind === 'select' && (issue.code === 'custom' || issue.code === 'invalid_value')) return wrong(r().notAnOption);
+  // A table's caption, and a component the module no longer has (`richText`, decision 122.4).
+  if (leaf.kind === 'richText' && issue.code === 'custom' && inLeaf[2] === 'attrs') {
+    if (inLeaf[3] === 'caption') return missing(r().tableCaption);
+    if (inLeaf[3] === 'name') return wrong(r().componentGone);
+    if (inLeaf[3] === 'choice') return wrong(r().componentChoice);
+  }
   switch (issue.code) {
     case 'invalid_type':
       return missing(r().required);

@@ -1,4 +1,4 @@
-import { entryViews, manuallyOrderedLists, structureItems, supportsDocuments, workspaceOf, type ModuleManifest } from '@litljomi/cms-schema';
+import { entryViews, manuallyOrderedLists, structureItems, supportsDocuments, textOptions, workspaceOf, type ModuleManifest } from '@litljomi/cms-schema';
 import { is } from '@/i18n/is';
 import type { HelpWhen } from '@/i18n/help';
 
@@ -19,6 +19,7 @@ export function helpFacts(m: HelpModule, { autoReleases, schedules = false, publ
   const views = manuallyOrderedLists(m).map((item) => entryViews(m, item.type));
   const table = views.some((v) => v.includes('table'));
   const cards = views.some((v) => v.includes('grid') || v.includes('cards'));
+  const inText = textOptions(m);
   return {
     lists: items.some((item) => item.singleton !== true),
     workspace: items.some((item) => workspaceOf(m, item.type) !== undefined),
@@ -36,6 +37,10 @@ export function helpFacts(m: HelpModule, { autoReleases, schedules = false, publ
     // „Tölfræði“'s card of counted events (decision 122.8): the module's own, or the three contact actions.
     contactActions: m.analytics?.events === undefined,
     namedActions: m.analytics?.events !== undefined,
+    // What a text of the module takes besides the ordinary (decision 122.4).
+    textCode: inText.code,
+    textTables: inText.tables,
+    textComponents: inText.components,
   };
 }
 

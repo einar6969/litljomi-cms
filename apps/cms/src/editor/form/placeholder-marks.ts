@@ -17,12 +17,12 @@ export const PLACEHOLDER_IMAGE_CLASS = 'rt-xx-img';
 
 const holds = (value: unknown): boolean => typeof value === 'string' && placeholdersIn(value).length > 0;
 
-/** Where the document's placeholders are: each „XX“ in its text, and each image that holds one in its alt text or caption. */
+/** Where the document's placeholders are: each „XX“ in its text, and each image that holds one in its alt text or caption, or table in its caption. */
 export function placeholderRanges(doc: ProseMirrorNode): { inline: { from: number; to: number }[]; images: { from: number; to: number }[] } {
   const inline: { from: number; to: number }[] = [];
   const images: { from: number; to: number }[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === 'image' && (holds(node.attrs.alt) || holds(node.attrs.caption))) images.push({ from: pos, to: pos + node.nodeSize });
+    if ((node.type.name === 'image' && (holds(node.attrs.alt) || holds(node.attrs.caption))) || (node.type.name === 'table' && holds(node.attrs.caption))) images.push({ from: pos, to: pos + node.nodeSize });
     if (!node.inlineContent) return;
     // One character for each position inside the node: a text node's own, a line break for any other.
     let text = '';

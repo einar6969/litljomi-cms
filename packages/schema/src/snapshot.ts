@@ -8,6 +8,7 @@
 // the fields it has dropped (`retired`), so a reuse is caught however many versions later.
 
 import type { AnyFieldKind } from './define-type.ts';
+import type { RichTextComponentOption } from './field-kind.ts';
 import type { ModuleManifest } from './module.ts';
 
 /** One field: its kind, whether it is required, and the options that limit the stored value. */
@@ -29,6 +30,11 @@ export interface FieldSnapshot {
   entryTypes?: string[] | null;
   /** video: whether the still image is required on publish (absent reads as optional). */
   still?: 'required' | 'optional';
+  /** richText: inline code and tables, each only while on. */
+  code?: true;
+  tables?: true;
+  /** richText: each component by its name, with its choices' values; only when there are any. */
+  components?: Record<string, string[]>;
   /** list: the item field. */
   of?: FieldSnapshot;
   /** group: the nested fields. */
@@ -86,6 +92,12 @@ function fieldSnapshot(field: AnyFieldKind): FieldSnapshot {
       break;
     case 'video':
       s.still = f.still === 'required' ? 'required' : 'optional';
+      break;
+    case 'richText':
+      // Only when on, so that a field without them is recorded as it was before they existed.
+      if (f.code === true) s.code = true;
+      if (f.tables === true) s.tables = true;
+      if (Array.isArray(f.components)) s.components = Object.fromEntries((f.components as readonly RichTextComponentOption[]).map((c) => [c.name, (c.choices ?? []).map((x) => x.value)]));
       break;
     case 'list':
       num('min');
@@ -217,6 +229,24 @@ function compareField(path: string, a: FieldSnapshot, b: FieldSnapshot, breaking
       const after = b.still ?? 'optional';
       if (before === 'optional' && after === 'required') breaking.push(`${path}: still now required`);
       if (before === 'required' && after === 'optional') allowed.push(`${path}: still now optional`);
+      break;
+    }
+    case 'richText': {
+      // Every published revision is validated again when a release is built (§7.1): what stops being
+      // allowed takes the entries that use it off the site.
+      for (const key of ['code', 'tables'] as const) {
+        if (a[key] === true && b[key] !== true) breaking.push(`${path}: ${key} no longer allowed`);
+        if (a[key] !== true && b[key] === true) allowed.push(`${path}: ${key} now allowed`);
+      }
+      const [x, y] = [a.components ?? {}, b.components ?? {}];
+      removedFrom('component', Object.keys(x), Object.keys(y));
+      for (const [name, before] of Object.entries(x)) {
+        const after = Object.hasOwn(y, name) ? y[name] : undefined;
+        if (after === undefined) continue;
+        // One without choices is published without one, which a component with choices refuses.
+        if (before.length === 0 && after.length > 0) breaking.push(`${path}: component "${name}" now needs a choice`);
+        else removedFrom(`component "${name}" choice`, before, after);
+      }
       break;
     }
     case 'list':
