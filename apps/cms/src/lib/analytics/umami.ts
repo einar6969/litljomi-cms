@@ -119,8 +119,12 @@ const ranked = (rows: z.infer<typeof rowsSchema>): Ranked[] => rows.filter((row)
  * then says so in its own place, and nothing else waits on Umami. `abandoned`: the route's request
  * signal, so Umami is asked nothing more once the browser has gone (a view closed, or a read it no
  * longer needs); such a failure is no one's, and isn't logged.
+ *
+ * `counted`: the events to count, which like the website's id come from the tenant's module and
+ * never from the request (decision 122.8); without them, the three contact actions. They choose rows
+ * of the one answer Umami gives for events, and are never sent to it.
  */
-export async function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date(), abandoned?: AbortSignal): Promise<AnalyticsResult> {
+export async function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date(), abandoned?: AbortSignal, counted: readonly string[] = CONTACT_EVENTS): Promise<AnalyticsResult> {
   const settings = config();
   if (!settings) return { status: 'not-configured' };
   if (!UUID.test(websiteId) || abandoned?.aborted) return { status: 'error' };
@@ -150,7 +154,7 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
       const day = byDay.get(dayOf(x) ?? '');
       if (day) day.visitors += y;
     }
-    const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
+    const contacts = counted.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
     return {
       status: 'ok',
       data: {

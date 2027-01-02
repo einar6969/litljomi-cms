@@ -34,6 +34,9 @@ export function helpFacts(m: HelpModule, { autoReleases, schedules = false, publ
     sharesPreview,
     asksForPhotos,
     choosesAddress: items.some((item) => choosesAddress(m, item.type)),
+    // „Tölfræði“'s card of counted events (decision 122.8): the module's own, or the three contact actions.
+    contactActions: m.analytics?.events === undefined,
+    namedActions: m.analytics?.events !== undefined,
   };
 }
 

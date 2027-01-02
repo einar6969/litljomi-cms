@@ -31,7 +31,7 @@ function whoIs(actor: string | null, kind: ActivityRowKind, people: People): (Wh
   if (actor === null && !NAMES_LITLJOMI.has(kind)) return null;
   const person = people.ok ? people.people.find((p) => p.id === actor) : undefined;
   if (people.ok && actor === people.you) return { label: h.you, initials: initialsOf(person?.name ?? null), tone: 'you', you: true };
-  if (person?.litljomi) return NAMES_LITLJOMI.has(kind) ? { label: h.litljomi, initials: '', tone: 'litljomi', you: false } : null;
+  if (person?.litljomi) return NAMES_LITLJOMI.has(kind) ? { label: h.litljomi, initials: '', tone: 'operator', you: false } : null;
   if (person?.name) return { label: person.name, initials: initialsOf(person.name), tone: 'other', you: false };
   return { label: h.otherEditor, initials: '', tone: 'unknown', you: false };
 }

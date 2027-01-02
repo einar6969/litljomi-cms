@@ -1441,8 +1441,8 @@ export const is = {
     failed: 'Ekki tókst að vista slóðina. Reyndu aftur.',
     // A publish and a time for one, asked for from a page that showed another address than the entry has by then: a colleague changed
     // it, or the same editor in another tab. Nothing was published or set.
-    changedPublish: 'Slóð færslunnar breyttist á meðan þú varst með hana opna og því var hún ekki birt. Skoðaðu slóðina og birtu svo aftur.',
-    changedSchedule: 'Slóð færslunnar breyttist á meðan þú varst með hana opna og því var tíminn ekki vistaður. Skoðaðu slóðina og veldu svo tímann aftur.',
+    changedPublish: 'Slóðin breyttist á meðan þú varst með færsluna opna. Færslan var því ekki birt. Skoðaðu slóðina og birtu svo aftur.',
+    changedSchedule: 'Slóðin breyttist á meðan þú varst með færsluna opna. Tíminn var því ekki vistaður. Skoðaðu slóðina og veldu svo tímann aftur.',
     // For a screen reader, once the dialog has closed.
     chosenSaid: 'Slóðin er vistuð.',
     automaticSaid: 'Slóðin fylgir titlinum aftur.',
@@ -2118,6 +2118,8 @@ export const is = {
       outlook: 'Outlook',
     },
     contacts: 'Haft samband',
+    // Decision 122.8 (DRAFT): the heading over the events a tenant's module names, where it gives none of its own.
+    actions: 'Aðgerðir á vefnum',
     contactEvents: {
       'form-submit': 'Fyrirspurn send',
       'tel-click': 'Smellt á símanúmer',

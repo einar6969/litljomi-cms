@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moduleSnapshot } from '../snapshot.ts';
-import { BRAND_MARK_MAX_BYTES, choosesAddress, defineModule, defineType, ENTRY_ICONS, entryViews, hasOwnPage, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
+import { ANALYTICS_EVENTS_MAX, BRAND_MARK_MAX_BYTES, choosesAddress, defineModule, defineType, ENTRY_ICONS, entryViews, hasOwnPage, image, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
 
 describe('newsType', () => {
   it('has the library shape', () => {
@@ -105,6 +105,27 @@ describe('defineModule', () => {
         expect(() => defineModule(m({ umamiWebsiteId: id }))).toThrow('analytics: umamiWebsiteId is not a canonical lowercase UUID');
       }
       expect(() => defineModule(m(null))).toThrow('analytics: umamiWebsiteId is not a canonical lowercase UUID');
+    });
+
+    // Decision 122.8: a module names the events its page counts; without them the page has the three contact actions.
+    it('takes named events with their labels and an optional heading, and leaves a module without them as it was', () => {
+      const id = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
+      const events = [{ event: 'form-submit', label: 'Fyrirspurn send' }, { event: 'quote_started', label: 'Tilboðsferli hafið' }];
+      expect(defineModule(m({ umamiWebsiteId: id, events })).analytics).toEqual({ umamiWebsiteId: id, events });
+      expect(defineModule(m({ umamiWebsiteId: id, events, eventsHeading: 'Aðgerðir gesta' })).analytics?.eventsHeading).toBe('Aðgerðir gesta');
+    });
+
+    it('refuses events that are empty, too many, repeated, misnamed or unlabelled, a heading without events, and an option it does not know', () => {
+      const id = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
+      const bad = (analytics: object) => () => defineModule(m({ umamiWebsiteId: id, ...analytics }));
+      expect(bad({ events: [] })).toThrow('analytics: events is empty');
+      expect(bad({ events: Array.from({ length: ANALYTICS_EVENTS_MAX + 1 }, (_, i) => ({ event: `e-${i}`, label: 'Atburður' })) })).toThrow(`analytics: more than ${ANALYTICS_EVENTS_MAX} events`);
+      expect(bad({ events: [{ event: 'a', label: 'A' }, { event: 'a', label: 'B' }] })).toThrow('analytics: event "a" is named twice');
+      for (const event of ['', 'Form-Submit', 'tel click', '-x', 'x-', 'a--b', 'ö', 'x'.repeat(51)]) expect(bad({ events: [{ event, label: 'A' }] })).toThrow('is not a name of lowercase letters');
+      for (const label of ['', '   ', 'x'.repeat(61), 7]) expect(bad({ events: [{ event: 'a', label }] })).toThrow('analytics: event "a" has no label');
+      expect(bad({ eventsHeading: 'Aðgerðir' })).toThrow('analytics: eventsHeading stands over named events');
+      expect(bad({ events: [{ event: 'a', label: 'A' }], eventsHeading: ' ' })).toThrow('analytics: eventsHeading is empty');
+      expect(bad({ cache: true })).toThrow('analytics: unknown option "cache"');
     });
 
     it('reserves the analytics page\'s address, and its first one that redirects there, as type names', () => {

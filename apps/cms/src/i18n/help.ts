@@ -26,10 +26,11 @@ import type { HelpTopic } from '@litljomi/cms-schema';
  * and a new order change reaches the site by itself (the switch `shared_releases`); `nextPublish`:
  * it waits for the next publication. `schedules`: a time can be set for an entry to leave the site (the
  * switch `scheduled_withdrawal`), `publishLater`: or to be published at (`scheduled_publishing`). `linkCheck`: links in what is published are checked (the switch `link_check`). `sharesPreview`: an entry's preview can be shared (`shared_preview`, and a site that previews).
- * `asksForPhotos`: photos can be asked for by a link (`photo_request`).
+ * `asksForPhotos`: photos can be asked for by a link (`photo_request`). `contactActions`: „Tölfræði“ counts the
+ * three contact actions; `namedActions`: it counts the events the tenant's module names instead (decision 122.8).
  * `choosesAddress`: an entry of one of the lists can be given an address before its first publication (the module's `chooseAddress`).
  */
-export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos'
+export type HelpWhen = 'lists' | 'workspace' | 'singletons' | 'orderedTable' | 'orderedBoth' | 'orderedCards' | 'autoReleases' | 'nextPublish' | 'schedules' | 'publishLater' | 'linkCheck' | 'sharesPreview' | 'asksForPhotos' | 'contactActions' | 'namedActions'
   | 'choosesAddress';
 
 export type HelpLine = string | { readonly when: HelpWhen; readonly text: string };
@@ -240,7 +241,9 @@ const tasks: Record<HelpTopic, HelpTask> = {
       '„{analytics.title}“ sýnir umferð um vefinn síðustu 7, 30 eða 90 daga og breytinguna frá tímabilinu á undan.',
       '„{analytics.visitors}“ er áætlaður fjöldi einstakra gesta, „{analytics.visits}“ fjöldi heimsókna og „{analytics.pageviews}“ hve oft síður voru skoðaðar. Táknið (i) við hverja tölu segir nánar frá.',
       'Tölurnar eru áætlaðar. Sami gestur getur talist oftar en einu sinni, til dæmis ef hann notar fleiri en eitt tæki.',
-      'Listarnir sýna mest skoðuðu síðurnar og hvaðan gestir koma. „{analytics.contacts}“ telur fyrirspurnir og smelli á símanúmer og netföng, þar sem vefurinn skráir það.',
+      { when: 'contactActions', text: 'Listarnir sýna mest skoðuðu síðurnar og hvaðan gestir koma. „{analytics.contacts}“ telur fyrirspurnir og smelli á símanúmer og netföng, þar sem vefurinn skráir það.' },
+      // Decision 122.8 (DRAFT): the same line for a tenant whose module names the events counted; its heading is the module's, so none is quoted.
+      { when: 'namedActions', text: 'Listarnir sýna mest skoðuðu síðurnar og hvaðan gestir koma. Neðst eru taldar aðgerðir gesta á vefnum, þar sem vefurinn skráir þær.' },
       'Á síðunni „{tenant.home}“ sérðu umferðina síðustu 30 daga.',
     ],
   },

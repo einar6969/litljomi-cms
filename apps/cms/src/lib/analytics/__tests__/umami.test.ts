@@ -155,6 +155,20 @@ describe('loadAnalytics', () => {
     ]);
   });
 
+  // Decision 122.8: a module names the events counted. They choose rows of Umami's one answer, in the
+  // module's order; an event it doesn't name is not there, a contact action included, and one Umami
+  // has no row for counts nought. Nothing of them is sent to Umami.
+  it('counts the events it is given, in their order, and none other', async () => {
+    const result = await loadAnalytics(ID, 7, NOW, undefined, ['scroll-depth', 'form-submit', 'quote-started']);
+    if (result.status !== 'ok') throw new Error('expected figures');
+    expect(result.data.contacts).toEqual([
+      { event: 'scroll-depth', count: 50 },
+      { event: 'form-submit', count: 2 },
+      { event: 'quote-started', count: 0 },
+    ]);
+    expect(calls.map((call) => call.url).join(' ')).not.toMatch(/scroll-depth|quote-started/);
+  });
+
   // ST-05 (Einar, 2026-12-29): Umami's figure for a referring host is its distinct visitors, so a service's
   // hosts are gathered under it with each host's own figure, and nothing is added up.
   it('gathers the hosts of one service, each with the figure Umami gave it and no total, and cuts to ten after gathering', async () => {

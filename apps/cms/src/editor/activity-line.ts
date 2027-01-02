@@ -2,7 +2,7 @@
 // It names whom the words name and holds no account: an act nobody is named for says nothing of whose it was.
 import type { ActivityCursor, ActivityRowKind } from './history';
 
-export type Who = { initials: string; tone: 'you' | 'other' | 'litljomi' | 'unknown' };
+export type Who = { initials: string; tone: 'you' | 'other' | 'operator' | 'unknown' };
 
 /** One of the things a line is about, as it opens to them. */
 export type ActivityItem = {
