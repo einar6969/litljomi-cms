@@ -316,7 +316,7 @@ A site gets the SDK and the renderer as vendored `npm pack` tarballs with a real
 pnpm pack:sdk <site>/vendor
 ```
 
-It writes two tarballs and `litljomi-packages.json`, which names each package's version, tarball and SHA-256, and the commit they were packed from. **The SDK must be 0.3.0 or later** (decision 77): earlier versions read the pointer through the CDN, and every publish to the site then waits for the CDN copy, measured at 1.5–53 s, typically about 52 s (spec §7.3, §7.4, §11 A6). They still work: the CMS detects such a site from its webhook answer (anything but `pointer: "origin"`) and waits for the CDN for it alone. So rolling a site back to an older SDK is safe, only slow. It refuses if `packages/sdk` or `packages/rich-text` has uncommitted changes, or if the folder is inside this repository. It leaves nothing behind here.
+It writes two tarballs and `litljomi-packages.json`, which names each package's version, tarball and SHA-256, and the commit they were packed from. **The SDK must be 0.3.0 or later** (decision 77), and 0.5.2 for the switch `shared_preview` (section 12); take the current one: earlier versions read the pointer through the CDN, and every publish to the site then waits for the CDN copy, measured at 1.5–53 s, typically about 52 s (spec §7.3, §7.4, §11 A6). They still work: the CMS detects such a site from its webhook answer (anything but `pointer: "origin"`) and waits for the CDN for it alone. So rolling a site back to an older SDK is safe, only slow. It refuses if `packages/sdk` or `packages/rich-text` has uncommitted changes, or if the folder is inside this repository. It leaves nothing behind here.
 
 In the site's `package.json`, with the file names the command printed:
 
@@ -2084,7 +2084,7 @@ git push origin '<release>:refs/heads/production'
 
 `supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. **Run each command on its own and read its result before the next:** never pipe `db push` through `tail`, `head` or `grep`, and never chain the `production` push after it with `;`. A pipe reports the last command's exit status, so a failed push looks like success ([history.md](history.md), 2026-12-04). Push `production` only when `db push` exited 0 and printed `Finished supabase db push.`, and `supabase migration list` shows the new version in both columns. A prompt for consent, or any other stop, is a failure. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` ([environment.md](environment.md), section 1).
 
-Never force the push to `production`. It must be a fast-forward.
+Never force the push to `production`. It must be a fast-forward. **Write the commit out in the refspec, as above.** From a variable in zsh it must be `"${SHA}:refs/heads/production"`: in `"$SHA:refs/…"` zsh reads `:r` as a modifier, and the push fails.
 
 **A deploy in the presentation lane** ([working.md](working.md)): when every commit between `origin/production` and the release commit is in the lane (a merged lane pull request whose look Einar approved, or documentation only), and so no migration goes out, the check is only this: the wait below says `LIVE` for `vefstjorn`, and the changed screens open and look right on `demo`. Every other deploy has the checks below.
 
@@ -2149,12 +2149,12 @@ Expect about one record a minute, newest first, each with status 200 (`httpStatu
 
 ```sql
 select toStartOfMinute(timestamp) as minute,
-       countIf(event_message like '%rpc/worker_%' and event_message like '%| 200 |%') as ok,
-       countIf(event_message like '%rpc/worker_%' and event_message not like '%| 200 |%') as not_ok
+       countIf(event_message like '%rpc/worker_%' and event_message like '%| 2__ |%') as ok,
+       countIf(event_message like '%rpc/worker_%' and event_message not like '%| 2__ |%') as not_ok
 from logs where source = 'edge_logs' group by minute order by minute
 ```
 
-Each minute should show the sweep's `worker_*` calls (about eight) with `not_ok` at 0, after the push as before it. A publish and a preview call `worker_*` functions too, so read the path of anything in `not_ok` before blaming the sweep. A clean count shows that a sweep ran its steps against the database each minute and they succeeded. It doesn't show which deployment ran them, nor that the heartbeat was sent (Healthchecks.io, Einar's; "The sweep's heartbeat" below).
+Each minute should show the sweep's `worker_*` calls (about eight) with `not_ok` at 0, after the push as before it. Every `2xx` counts as ok: a function that returns nothing answers `204`, as `worker_finish_release` does when a release is finished. A publish and a preview call `worker_*` functions too, so read the path of anything in `not_ok` before blaming the sweep. A clean count shows that a sweep ran its steps against the database each minute and they succeeded. It doesn't show which deployment ran them, nor that the heartbeat was sent (Healthchecks.io, Einar's; "The sweep's heartbeat" below).
 
 If the sweep fails for more than a minute or two, or at all after both are Ready, stop and report.
 
@@ -2173,7 +2173,7 @@ If the sweep fails for more than a minute or two, or at all after both are Ready
 
 When deploys follow each other within minutes, one check after the last covers them all. Name what was checked in the report or the pull request; there is no log to fill in.
 
-A client site in its own repository (DLD's, LABAK's) isn't affected: it deploys from its own repository's main branch.
+A client site in its own repository (DLD's, LABAK's, TORT's) isn't affected: it deploys from its own repository's main branch.
 
 ### Rolling back
 
@@ -2630,16 +2630,6 @@ echo "checked $files files, $bad failed"; [ "$bad" = 0 ]
 
 **Verify:** it ends `checked <n> files, 0 failed`. On 2026-12-27 that was DLD 837 files, TORT 23, LABAK 171. The demo site renders no images, so there it names none: ask Storage for the file itself instead.
 
-## 13. The friction record
-
-**HOSTED, read-only.** Owner: Einar, since the command reads the secret key ([environment.md](environment.md), section 10). It prints how often editors were refused since a day, by reason: publishes, uploads, searches that found nothing, and pages that failed. What each reason means, and what isn't counted, is in [architecture.md](architecture.md), §4.6. The record is anonymous, so there is no way to ask whose refusals they were.
-
-```sh
-cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli friction --since '<YYYY-MM-DD>' --expect-ref '<project-ref>'
-```
-
-It prints a line per day, kind and reason, then the totals, the greatest first. **It succeeded only if it printed `RESULT: <n> counted since <day>`.** The numbers rank work and prove nothing by themselves: a search is counted at each pause in the typing, and a count that failed is missing.
-
 ### Withdrawal at a chosen time: its switch, and stopping what waits
 
 **HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort`, `labak` and `dld` since 2027-01-02, off elsewhere. It needs nothing set beforehand. `demo` first:
@@ -2769,3 +2759,13 @@ A request long past `ends_at` and not closed, or `unnamed` that stays above 0, m
 **To end links:** an editor closes one. All of a tenant's at once: take its switch back, `delete from cms.feature_switches where feature = 'photo_request' and tenant_id = (select id from cms.tenants where slug = '<slug>');`, which stops them at the next request and is undone by the statement above. An address for one file that was given before that can still be used for two hours; what comes on it is shown to nobody and, once its place is settled, is deleted by the sweep. To end them for good is Einar's word on the exact statement: `update cms.photo_requests set closed_at = now() where closed_at is null and tenant_id = (select id from cms.tenants where slug = '<slug>');`. What waits then goes after 30 days.
 
 **Rolling the code back past this release** leaves the requests, the photos and the bucket as they are: the earlier code's sweep doesn't tend them, so nothing is deleted until the code is back. If it won't be within days, ask Einar: the sender has been told when a photo is deleted (architecture §8.3).
+
+## 13. The friction record
+
+**HOSTED, read-only.** Owner: Einar, since the command reads the secret key ([environment.md](environment.md), section 10). It prints how often editors were refused since a day, by reason: publishes, uploads, searches that found nothing, and pages that failed. What each reason means, and what isn't counted, is in [architecture.md](architecture.md), §4.6. The record is anonymous, so there is no way to ask whose refusals they were.
+
+```sh
+cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli friction --since '<YYYY-MM-DD>' --expect-ref '<project-ref>'
+```
+
+It prints a line per day, kind and reason, then the totals, the greatest first. **It succeeded only if it printed `RESULT: <n> counted since <day>`.** The numbers rank work and prove nothing by themselves: a search is counted at each pause in the typing, and a count that failed is missing.

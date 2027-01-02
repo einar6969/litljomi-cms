@@ -99,7 +99,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **A single page can be withdrawn too,** with one click, and other pages may read it (contact details in a footer). Its content and its marker go together, every page still answers 200, nothing in the site's code stands in for what was withdrawn, and a release that can't be read still fails. The third client's plan first copied a pattern under which withdrawing the contact page would have stopped every update to the site.
 - **The 404 page and the sitemap** are rendered on request (section 2, Site 8c).
 - **Also:** the site's own `next/image` setup, preview images and the focal point (section 2, Site 2 and Site 8b). The second client's review failed a build that passed without `CMS_MEDIA_HOST` and served broken images.
-- **The delivery standard (decisions 77 and 78):** vendor `@litljomi/cms-sdk` 0.3.0 or later; set `CMS_DELIVERY_BASE_URL` to exactly `https://<project-ref>.supabase.co/storage/v1/object/public/delivery` (any other form reads the slow CDN copy and leaves publishes unconfirmed until a retry); add `"regions": ["fra1"]` to `vercel.json` and tag the commit before it. After the first production publish, check that the site answered `pointer: "origin"` and went live in seconds. An older SDK, or a rollback to one, still works but each publish waits about a minute for the CDN (section 2, Site 1, Site 9 and 11a; spec §7.3, §7.4).
+- **The delivery standard (decisions 77 and 78):** vendor the current `@litljomi/cms-sdk` (delivery needs 0.3.0 at least, and the switch `shared_preview` needs 0.5.2); set `CMS_DELIVERY_BASE_URL` to exactly `https://<project-ref>.supabase.co/storage/v1/object/public/delivery` (any other form reads the slow CDN copy and leaves publishes unconfirmed until a retry); add `"regions": ["fra1"]` to `vercel.json` and tag the commit before it. After the first production publish, check that the site answered `pointer: "origin"` and went live in seconds. An older SDK, or a rollback to one, still works but each publish waits about a minute for the CDN (section 2, Site 1, Site 9 and 11a; spec §7.3, §7.4).
 - **Trap:** a builder's own comparison can hide its defect. One compared pages with script tags removed and missed a difference in the page data; a separate reviewer comparing the whole output found it. Site builds also vary run to run in small orderings: build the base twice before calling a difference real.
 
 If the site's main branch deploys to a host the client can see, never push it during this work: branch, review, and merge on Einar's authorization.
@@ -137,7 +137,7 @@ If the site's main branch deploys to a host the client can see, never push it du
 - **Afterwards:** the import's editor comes off the tenant (section 5, "Revoke an editor"), unless it is the agents' account and Einar gave it standing access in step 1.
 - **Trap:** the import refuses an account with an authenticator, and Einar's own has one. And the first invitation went to a mistyped address: check every address character by character. Give `--report` a folder that exists (section 2, step 9b).
 
-On SDK 0.3.0 a publish usually reaches the site in a few seconds, sometimes longer. Describe it to the client that way.
+From SDK 0.3.0 on, a publish usually reaches the site in a few seconds, sometimes longer. Describe it to the client that way.
 
 ### 9. Copy
 
