@@ -276,7 +276,7 @@ describe('dld module', () => {
     for (const t of ['project', 'news']) expect(dld.site[t]!.path).toBeTypeOf('function');
   });
 
-  describe('site checks for content with no page of its own', () => {
+  describe('site checks for content with no `path`', () => {
     const entry = (type: string, n: number): SiteEntry => ({ id: id(n), type, slug: null, sortAt: null });
     const cases: [string, string[]][] = [
       ['person', ['/um-okkur']],

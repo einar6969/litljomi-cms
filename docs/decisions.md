@@ -1443,6 +1443,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     *Addendum, 2027-01-02 (Einar, in chat), on TORT.* Point 14 is lifted for TORT: `lawyer` and `staff` 6 months, `contact` and `privacy` 12, the others never. Verbatim: "I'm comfortable with the proposed content review intervals and email confirmation when duplicating staff entries." DLD and LABAK still get none until he says so.
     *Addendum, 2027-01-02 (Einar, in chat), on LABAK.* Point 14 is lifted for LABAK: `member`, `board` and `contact` 12 months, the others never. Verbatim: "I approve the LABAK rollout plan, including the seven proposed features, SDK upgrade, compatibility fixes, copy-confirmation fields and twelve-month content review intervals." DLD still gets none until he says so.
+    *Addendum, 2027-01-02 (Einar, in chat), on DLD.* Point 14 is lifted for DLD: `person` and `contact` 12 months, the others never. Verbatim: "I approve the DLD rollout plan, including the SDK upgrade, image-related fixes, share-card clarification and proposed editorial settings."
     *The same day, on the look,* two refinements: "Member cards: option B, showing the whole logo on white" and, for an entry without a page of its own, the share card's „Færslan hefur ekki eigin síðu. Hér sést hvernig síðan sem hún birtist á kemur út.“
 
 ### 116

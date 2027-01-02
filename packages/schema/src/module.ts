@@ -30,8 +30,8 @@ export type OrderedPage = { path: string; ids: string[] };
 
 export interface SiteIntegration {
   /**
-   * The entry's own public path on the site. Absent for content with no page of its own (a staff
-   * list, a home page's settings), shown only on shared pages: such an entry needs no slug, an
+   * The entry's own public path on the site. Absent for content the site shows on shared
+   * pages (a staff list), and for a single page that is itself a page (`ownPage`, below): such an entry needs no slug, an
    * `absent` check is never held to 404, and preview opens its first checked page (§3.2, §7.4, §7.5).
    */
   path?(e: SiteEntry): string;
