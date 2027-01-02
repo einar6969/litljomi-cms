@@ -3,7 +3,7 @@
 --
 --   1. cms.entries.slug_chosen: the slug was chosen, so no save may replace it.
 --   2. Triggers: a slug that is cleared takes the choice with it; the address stands still while a publication is set; and
---      the choice, like the slug, after the first publication.
+--      the choice, like the slug, after the first publication; and choosing and giving up are audited.
 --   3. api.choose_slug: chooses an address, or gives the choice up.
 --   4. api.set_slug, which every save uses, is refused on a chosen slug.
 --   5. api.entry_detail_by_id says whether the slug was chosen.
@@ -25,7 +25,7 @@
 -- arguments; until the new code is out nothing is chosen, so its answers are as before, but for an address that a member
 -- calls for while a publication is set (`draft_locked`). Code rolled back past this leaves chosen addresses as they are: its
 -- saves are refused the slug, log it, and go through.
--- Additive and forward-only: one column with a default, one check, one column grant, one function and two
+-- Additive and forward-only: one column with a default, one check, one column grant, one function and three
 -- triggers added, two functions replaced with the same signature, so their grants stay. No function is SECURITY
 -- DEFINER; all have search_path = '' and schema-qualified names.
 
@@ -91,9 +91,32 @@ create trigger entries_check_address
   when (old.slug is distinct from new.slug or old.slug_chosen is distinct from new.slug_chosen)
   execute function private.entries_check_address();
 
+-- Audited (§4.7), with who did it: a choice of the slug the entry has already changes no slug, so entry.slug_changed
+-- (private.audit_entries) would say nothing of why the address stopped following the title. private.audit_force_actor sets
+-- the actor from the session, as for every row.
+create function private.audit_entry_choice()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  insert into cms.audit_log (tenant_id, actor_id, action, target_type, target_id, details)
+  values (new.tenant_id, null, case when new.slug_chosen then 'entry.slug_chosen' else 'entry.slug_given_up' end, 'entry', new.id,
+          pg_catalog.jsonb_build_object('slug', new.slug));
+  return null;
+end;
+$$;
+revoke all on function private.audit_entry_choice() from public, anon, authenticated, service_role;
+create trigger entries_audit_choice
+  after update on cms.entries
+  for each row
+  when (old.slug_chosen is distinct from new.slug_chosen)
+  execute function private.audit_entry_choice();
+
 -- ---------------------------------------------------------------------------
 -- 3. Chooses the address (p_chosen), or gives the choice up (not p_chosen), with the slug that follows from the title, which the
--- caller works out, or null when the title gives none. Under api.set_slug's lock, and audited by the same trigger.
+-- caller works out, or null when the title gives none. Under api.set_slug's lock. A change of the slug is audited as any, and so is that it was chosen or given up.
 --   not_found     no such entry for the caller
 --   slug_locked   it has been published
 --   trashed       it is in the trash, where it holds no address

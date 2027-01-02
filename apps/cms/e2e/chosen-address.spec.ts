@@ -1,6 +1,6 @@
 // Decision 122.6: an editor chooses an event's address before it is first published. In a browser: what the page shows of
 // the address as the title changes, the dialog with what it refuses, that the choice stays through saves and a reload, the way
-// back to the automatic one, the lock while a time is set, and that the published address is the chosen one and the
+// back to the automatic one, the lock while a time is set, two pages with a choice between them, and that the published address is the chosen one and the
 // control is gone. As editor_demo, whose module allows it for events. The rule, in random orders, is
 // chosen-address.integration.test.ts's.
 import { randomBytes } from 'node:crypto';
@@ -11,7 +11,7 @@ import { toSiteInput } from '../src/lib/icelandic-date';
 import { setSwitch } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { DEMO_SITE_URL } from './support/demo-site';
-import { chooseFromMenu, unpublishFromBar } from './support/entry-bar';
+import { chooseFromMenu, unpublishFromBar, untilHydrated } from './support/entry-bar';
 import { pressTab } from './support/keyboard';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
@@ -134,6 +134,46 @@ test('while a time is set the address stands still, and cancelling frees it', as
   await expect(line(page).getByRole('button', { name: a.change })).toBeDisabled();
   await page.getByTestId('locked').getByRole('button', { name: t.publish.schedule.publish.cancel }).click();
   await expect(line(page).getByRole('button', { name: a.change })).toBeEnabled();
+});
+
+test('a page that shows an older address publishes nothing and sets no time, says so, and shows the current one', async ({ page, context }) => {
+  test.setTimeout(8 * 60_000);
+  await ensureDemoSite(page);
+  const run = some();
+  await newDemoEvent(page, `Samhliða ${run}`);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await untilHydrated(other);
+  const choose = async (words: string) => {
+    await open(other);
+    await part(other).fill(words);
+    await save(other);
+    await expect(dialog(other)).toHaveCount(0);
+  };
+  const birta = page.getByRole('button', { name: t.publish.publish, exact: true });
+
+  await choose(`Valin ${run}`);
+  await shows(page, `samhlida-${run}`);
+  await birta.click();
+  await expect(page.getByText(a.changedPublish).filter({ visible: true })).toBeVisible();
+  await shows(page, `valin-${run}`);
+  await expect(page.getByTestId('pub-draft').first()).toContainText(t.publish.controls.neverPublished);
+
+  await choose(`Aftur ${run}`);
+  await chooseFromMenu(page, t.publish.schedule.publish.menu);
+  const later = page.getByTestId('publish-later-dialog');
+  await later.getByLabel(t.publish.schedule.at).fill(`${toSiteInput(new Date(Date.now() + 86_400_000)).slice(0, 10)}T10:00`);
+  await later.getByRole('button', { name: t.publish.schedule.set }).click();
+  await expect(later.getByRole('alert')).toHaveText(a.changedSchedule);
+  await later.getByRole('button', { name: t.publish.cancel, exact: true }).click();
+  await expect(page.getByTestId('locked')).toHaveCount(0);
+  await shows(page, `aftur-${run}`);
+
+  // Seen now, and with a title typed on the way: published at it.
+  await page.locator('#field-title').fill(`Samhliða og breytt ${run}`);
+  await birta.click();
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
+  expect((await fetch(`${DEMO_SITE_URL}/events/aftur-${run}`)).status).toBe(200);
 });
 
 test('published at the chosen address, the control is gone for good; the page answers there', async ({ page }) => {

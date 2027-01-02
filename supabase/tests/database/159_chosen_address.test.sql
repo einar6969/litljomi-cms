@@ -40,6 +40,8 @@ create function tests.save_slug(p_key text, p_slug text) returns text language s
 as $$ select tests.outcome(pg_catalog.format('select api.set_slug(%L, %L)', tests.entry(p_key), p_slug)) $$;
 create function tests.address(p_key text) returns text language sql stable set search_path = ''
 as $$ select coalesce(e.slug, '-') || case when e.slug_chosen then ' chosen' else '' end from cms.entries e where e.id = tests.entry(p_key) $$;
+create function tests.named(p_user uuid) returns text language sql set search_path = ''
+as $$ select case p_user when tests.persona('editor_labak') then 'A' when tests.persona('outsider') then 'B' end $$;
 grant execute on function tests.choose(text, text, boolean), tests.save_slug(text, text), tests.address(text) to anon, authenticated, service_role;
 create function tests.changes(p_key text) returns bigint language sql stable set search_path = ''
 as $$ select count(*) from cms.audit_log a where a.target_id = tests.entry(p_key) and a.action = 'entry.slug_changed' $$;
@@ -66,10 +68,10 @@ select set_eq($$ select r, priv from unnest(array['authenticated', 'service_role
 select set_eq($$ select p.proname::text, r from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace,
        unnest(array['anon', 'authenticated', 'service_role']) r
      where n.nspname in ('api', 'private') and has_function_privilege(r, p.oid, 'execute')
-       and p.proname in ('choose_slug', 'set_slug', 'entries_clear_choice', 'entries_check_address') $$,
+       and p.proname in ('choose_slug', 'set_slug', 'entries_clear_choice', 'entries_check_address', 'audit_entry_choice') $$,
   $$ values ('choose_slug', 'authenticated'), ('set_slug', 'authenticated') $$, 'who may call them');
 select is_empty($$ select p.proname from pg_catalog.pg_proc p
-     where p.proname in ('choose_slug', 'set_slug', 'entries_clear_choice', 'entries_check_address', 'entry_detail_by_id')
+     where p.proname in ('choose_slug', 'set_slug', 'entries_clear_choice', 'entries_check_address', 'audit_entry_choice', 'entry_detail_by_id')
        and (p.prosecdef or p.proconfig is distinct from array['search_path=""']) $$, 'all SECURITY INVOKER, with search_path = ''''');
 
 -- ---------------------------------------------------------------------------
@@ -100,10 +102,21 @@ select results_eq($$ select a.actor_id, a.details from cms.audit_log a where a.t
   $$ values (tests.persona('editor_labak'), '{"from": "eitt", "to": "eitt-nytt"}'::jsonb), (tests.persona('editor_labak'), '{"from": "eitt-nytt", "to": "valin"}'),
             (tests.persona('editor_labak'), '{"from": "valin", "to": "onnur"}'), (tests.persona('editor_labak'), '{"from": "onnur", "to": "eitt"}'),
             (tests.persona('editor_labak'), '{"from": "eitt", "to": "eitt-enn"}') $$, 'each change of the address is in the log, with who made it');
-select tests.act_as(tests.persona('editor_labak'));
+create function tests.choices(p_key text) returns text language sql stable set search_path = ''
+as $$ select pg_catalog.string_agg(pg_catalog.substr(a.action, 12) || ':' || coalesce(a.details ->> 'slug', '-') || ':' || coalesce(tests.named(a.actor_id), 'nobody'), ' ' order by a.id)
+      from cms.audit_log a where a.target_id = tests.entry(p_key) and a.action in ('entry.slug_chosen', 'entry.slug_given_up') $$;
+select is(tests.choices('c591'), 'chosen:valin:A given_up:eitt:A', 'and that it was chosen and given up, with who did; another choice of a chosen one is a change of the address alone');
+-- By a colleague, so that the log tells the two apart. Choosing what it has, and giving up at the same address, change no slug.
+insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('outsider'));
+select tests.act_as(tests.persona('outsider'));
 select is(tests.choose('c591', 'eitt-enn'), '', 'the address it has can be chosen');
+select is(tests.choose('c591', 'eitt-enn'), '', 'again, which changes nothing');
+select is(tests.choose('c591', 'eitt-enn', false), '', 'given up at the same address');
+select is(tests.choose('c591', 'eitt-enn'), '', 'and chosen');
 select tests.act_as_owner();
 select is(tests.address('c591') || ' ' || tests.changes('c591'), 'eitt-enn chosen 5', 'then it stays, and no address changed');
+select is(tests.choices('c591'), 'chosen:valin:A given_up:eitt:A chosen:eitt-enn:B given_up:eitt-enn:B chosen:eitt-enn:B', 'and the log says who made it stay, each time');
+delete from cms.memberships where user_id = tests.persona('outsider');
 select is(tests.outcome($$ update cms.entries set slug_chosen = true where id = tests.entry('c594') returning slug_chosen $$), 'false', 'an entry without an address has none chosen, whoever writes');
 select is(tests.outcome($$ insert into cms.entries (tenant_id, type, created_by, slug_chosen) values (tests.tenant('labak'), 'news', tests.persona('editor_labak'), true) returning 1 $$),
   '23514 new row for relation "entries" violates check constraint "entries_chosen_slug"', 'at an insert either');
@@ -201,6 +214,9 @@ select is(tests.choose('c596', 'geymd'), '', 'another entry takes the address, w
 select api.restore_entry(tests.entry('c595'));
 select is(tests.address('c595') || ' / ' || tests.address('c596'), '- / geymd chosen', 'the restored one has none and is automatic again; the other keeps its own');
 select is(tests.save_slug('c595', 'fimm'), '', 'its next save gives it one');
+select tests.act_as_owner();
+select is(tests.choices('c595'), 'chosen:geymd:A given_up:-:A', 'and the log says that the restore took the choice');
+select tests.act_as(tests.persona('editor_labak'));
 
 -- ---------------------------------------------------------------------------
 -- 7. What an editor reads.

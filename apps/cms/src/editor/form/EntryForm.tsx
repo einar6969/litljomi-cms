@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { copyEntryAction, createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
 import { previewPagesAction } from '@/app/(editor)/t/[tenant]/preview-actions';
-import { entrySiteLinkAction, schedulePublishAction } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { entrySiteLinkAction, requestPublishAction, schedulePublishAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
 import { signOut } from '@/app/login/actions';
@@ -72,12 +72,12 @@ import { useTogether, type TogetherRead } from './together/use-together';
 import { SharedCard } from './share/SharePreview';
 import { useSharedPreview } from './share/use-shared-preview';
 import type { Shared } from '../shared-preview';
-import type { Address } from '../address';
+import type { Address, ShownAddress } from '../address';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { Locked } from './locked';
 import { LockedNotice, PublishLaterQuestion } from './PublishLater';
 import { ScheduleSaid, UnpublishQuestion } from './Unpublish';
-import { useAddress } from './use-address';
+import { useAddress, type Addressing } from './use-address';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
 const NO_CHECKS: readonly OpenCheck[] = [];
@@ -462,6 +462,30 @@ export function EntryForm({
   // Without sections from the page: one part with every field but the title in the heading.
   const sections: FormSection[] = givenSections ?? [{ label: null, keys: fields.map((f) => f.key).filter((k) => k !== titleField?.key) }];
 
+  // Until the first publication, where the address can be chosen (decision 122.6): a publication carries the one this page showed as it
+  // was asked for, and the server requests nothing if it is another by then. An answer to what was asked first (AskFirst) carries the
+  // one of that first press. Anywhere else the calls are as they have always been.
+  const canChoose = address !== undefined && !inline;
+  const addressNow = useRef<Addressing | null>(null);
+  const pressed = useRef<ShownAddress | undefined>(undefined);
+  const carried = useRef<ShownAddress | undefined>(undefined);
+  const showing = () => {
+    const now = addressNow.current?.address;
+    return now ? { slug: now.slug, chosen: now.chosen } : undefined;
+  };
+  const { prepareToPublish } = autosave;
+  const prepareShowing = useCallback(() => {
+    pressed.current = showing();
+    return prepareToPublish();
+  }, [prepareToPublish]);
+  /** Asks with what the page showed, and reads the address again where that was another. */
+  const withAddress = async <T extends object>(first: boolean, ask: (shown: ShownAddress | undefined) => Promise<T>): Promise<T> => {
+    if (first) carried.current = pressed.current;
+    const answer = await ask(carried.current);
+    if ('error' in answer && answer.error === 'address_changed') addressNow.current?.read();
+    return answer;
+  };
+  const [publishShowing] = useState(() => (id: string, version: number, confirmed?: number) => withAddress(confirmed === undefined, (shown) => requestPublishAction(id, version, confirmed, shown)));
   // The request carries the version the autosave acknowledged once it has saved what the editor saw
   // when they pressed Publish (review focus 3; 2026-12-11). One instance: the bar, the history panel
   // and the pinned bar all read it.
@@ -469,7 +493,8 @@ export function EntryForm({
     entryId,
     tenantId: tenant.id,
     version: autosave.version,
-    prepare: autosave.prepareToPublish,
+    prepare: canChoose ? prepareShowing : prepareToPublish,
+    publish: canChoose ? publishShowing : undefined,
     disabled: blocked,
     initiallyPublished: published,
     publishedVersion,
@@ -483,7 +508,12 @@ export function EntryForm({
   });
   const waits = initialSchedules === 'unread' ? undefined : initialSchedules;
   // What is on the screen is saved first, and the time is set for that very version.
-  const publishLater = async (id: string, at: string, confirmed?: number) => (setBothSaid(false), (await settle().catch(() => false)) ? schedulePublishAction(id, savedVersion(), at, confirmed) : { error: 'error' as const });
+  const publishLater = async (id: string, at: string, confirmed?: number) => {
+    setBothSaid(false);
+    pressed.current = showing();
+    if (!(await settle().catch(() => false))) return { error: 'error' as const };
+    return canChoose ? withAddress(confirmed === undefined, (shown) => schedulePublishAction(id, savedVersion(), at, confirmed, shown)) : schedulePublishAction(id, savedVersion(), at, confirmed);
+  };
   const [bothSaid, setBothSaid] = useState(false);
   const publishAhead = useSchedule({ action: 'publish', entryId, tenantId: tenant.id, offered: tenant.publishLater === true && !inline, initial: waits && waits.publish, publication, schedule: publishLater });
   const withdrawing = useSchedule({ entryId, tenantId: tenant.id, offered: tenant.schedules === true, initial: waits && waits.unpublish, publication, follows: !!publishAhead.waiting || publishAhead.fired });
@@ -673,13 +703,14 @@ export function EntryForm({
   // Until the first publication, what the address will be (decision 122.6). One published before and taken off the site was never offered it.
   const addressing = useAddress({
     entryId,
-    offered: address !== undefined && !inline,
+    offered: canChoose,
     initial: address,
     published: publication.published,
     publishing: publication.publishing,
     savedTitle: saved?.title ?? null,
     settle,
   });
+  addressNow.current = addressing;
 
   // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
   // differs from what is published once an edit is typed, not only once it is saved.

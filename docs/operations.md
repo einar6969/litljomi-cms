@@ -1085,7 +1085,7 @@ cd ~/hub-recovery && mount | grep -q " on $PWD (" && export HUB=~/litljomi-cms E
 awk '/^```/ { if (f) close(f); f = ""; s = ($0 != "```"); next } s && match($0, /^(--|#) [a-z-]+\.(sql|sh|jq): /) { split($2, n, ":"); f = n[1]; printf "" > f } { s = 0 } f { print > f }' "$HUB/docs/operations.md" && ls
 ```
 
-**Verify:** `ls` shows 17 `.sql`, 10 `.sh` and 1 `.jq` file (`can.sql`, `capture.sql` and `access.sql` need the migration `20261215120000` in production, and `revoked.sql` has its two values typed in by hand): every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
+**Verify:** `ls` shows 17 `.sql`, 10 `.sh` and 1 `.jq` file (`can.sql`, `capture.sql` and `access.sql` need the migration `20261215120000` in production, `put-back.sql` and `take-back.sql` need `20270106100000`, and `revoked.sql` has its two values typed in by hand): every block below that begins with its own name. **Until the migration `20270106100000` is applied to production, run the whole procedure from the text at `origin/production`:** `git -C "$HUB" show origin/production:docs/operations.md > operations.md`, and give `awk` that file instead of `"$HUB/docs/operations.md"`. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
 
 ```sh
 # run.sh: run.sh <file.sql> fills in a statement's values and runs it. Data goes in as base64, never as SQL.
@@ -1555,8 +1555,8 @@ begin
   alter table cms.entries enable trigger entries_check_address;
   create temp table published on commit drop as
     select x.* from jsonb_populate_recordset(null::cms.revisions, l -> 'revisions') x;
-  insert into cms.entries (id, tenant_id, type, slug, first_published_at, last_published_at, created_at, created_by, archived_at, singleton, order_key)
-  select w.id, w.tenant_id, w.type, w.slug, w.first_published_at, w.last_published_at, w.created_at, w.created_by, w.archived_at, w.singleton, w.order_key
+  insert into cms.entries (id, tenant_id, type, slug, slug_chosen, first_published_at, last_published_at, created_at, created_by, archived_at, singleton, order_key)
+  select w.id, w.tenant_id, w.type, w.slug, coalesce(w.slug_chosen, false), w.first_published_at, w.last_published_at, w.created_at, w.created_by, w.archived_at, w.singleton, w.order_key
   from was w where w.first_published_at is not null and not exists (select 1 from cms.entries e where e.id = w.id);
 
   -- What is published: exactly what was. An entry the ledger doesn't have as published is not.

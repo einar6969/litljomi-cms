@@ -139,6 +139,8 @@ const requestNotice = (result: Extract<PublishActionResult, { error: unknown }>[
   switch (result) {
     case 'version_conflict':
       return t.publish.superseded;
+    case 'address_changed':
+      return t.address.changedPublish;
     case 'auth':
       return t.editor.signedOut;
     case 'tenant_inactive':

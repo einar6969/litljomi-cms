@@ -45,7 +45,7 @@ vi.mock('@/lib/worker-trigger', () => ({
   },
 }));
 
-const { contentHash } = await import('@litljomi/cms-schema');
+const { choosesAddress, contentHash } = await import('@litljomi/cms-schema');
 const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction, schedulePublishAction, scheduleUnpublishAction, unschedulePublishAction, unscheduleUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
@@ -576,5 +576,66 @@ describe('entrySiteLinkAction', () => {
     const url = await entrySiteLinkAction(ENTRY);
     expect(url).toMatch(/^https:\/\/vefur\.example\//);
     expect(state.queries.find((q) => q.table === 'tenant_sites')?.filters).toEqual([['tenant_id', TENANT_ID], ['active', true]]);
+  });
+});
+
+// Decision 122.6: a choice doesn't raise the draft's version, so the page says which address it showed.
+describe('the address the page showed', () => {
+  const { m, type } = registry.modules.flatMap((m) => m.types.map((type) => ({ m, type }))).find(({ m, type }) => choosesAddress(m, type.name))!;
+  const at = new Date(Date.now() + 86_400_000).toISOString().replace(/:\d\d\.\d+Z$/, 'Z');
+  const data = { title: 'Höfnin', startDate: '2027-05-10' };
+  const given = (slug: string | null, chosen: boolean, over: object = {}) => {
+    state.tables = {
+      entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: type.name, slug, title: 'Höfnin' } },
+      my_tenants: { data: { id: TENANT_ID, slug: m.tenant, status: 'active' } },
+      copy_check_list: { data: [] },
+    };
+    state.rpc.entry_detail_by_id = { data: { tenant_id: TENANT_ID, type: type.name, slug, slug_chosen: chosen, data, schema_version: type.version, draft_version: 3, first_published_at: null, status: 'draft', ...over } };
+    state.rpc.schedule_publish = { data: at };
+  };
+  const requested = () => state.calls.filter(({ name }) => name === 'request_publish' || name === 'schedule_publish').length;
+  const both = async (shown?: { slug: string | null; chosen: boolean }) => [await requestPublishAction(ENTRY, 3, 3, shown), await schedulePublishAction(ENTRY, 3, at, 3, shown)];
+
+  it('another one by now: nothing is requested and no time is set, and the page is told', async () => {
+    for (const [slug, chosen, shown] of [
+      ['valin', true, { slug: 'hofnin', chosen: false }],
+      ['onnur', true, { slug: 'valin', chosen: true }],
+      ['hofnin', false, { slug: 'valin', chosen: true }],
+      // Chosen as it was: the title would no longer move it.
+      ['hofnin', true, { slug: 'hofnin', chosen: false }],
+      // Automatic both times, and the title doesn't explain it.
+      ['hofnin', false, { slug: 'hofnin-2', chosen: false }],
+    ] as const) {
+      given(slug, chosen);
+      expect(await both(shown), `${slug} ${shown.slug}`).toEqual([{ error: 'address_changed' }, { error: 'address_changed' }]);
+    }
+    expect(requested()).toBe(0);
+  });
+
+  it('the same one, or an automatic one that followed the title: both go through', async () => {
+    for (const [slug, chosen, shown] of [
+      ['valin', true, { slug: 'valin', chosen: true }],
+      ['hofnin', false, { slug: 'eldri-titill', chosen: false }],
+      ['hofnin', false, { slug: null, chosen: false }],
+    ] as const) {
+      given(slug, chosen);
+      expect(await both(shown)).toEqual([{ requestId: REQUEST }, { at }]);
+    }
+    expect(requested()).toBe(6);
+  });
+
+  it('is compared for no entry that has been published, and where the page sent none', async () => {
+    given('valin', true, { first_published_at: '2027-01-01T00:00:00Z' });
+    expect(await both({ slug: 'annad', chosen: false })).toEqual([{ requestId: REQUEST }, { at }]);
+    given('valin', true);
+    expect(await both()).toEqual([{ requestId: REQUEST }, { at }]);
+  });
+
+  it('that can’t be read is no publication', async () => {
+    given('valin', true);
+    state.rpc.entry_detail_by_id = { error: { code: 'XX000', message: 'x' }, status: 500 };
+    expect(await requestPublishAction(ENTRY, 3, 3, { slug: 'valin', chosen: true })).toEqual({ error: 'error' });
+    expect(await requestPublishAction(ENTRY, 3, 3, { slug: 7, chosen: true } as never)).toEqual({ error: 'invalid' });
+    expect(requested()).toBe(0);
   });
 });

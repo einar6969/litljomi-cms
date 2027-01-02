@@ -1,10 +1,10 @@
 import 'server-only';
 import { choosesAddress } from '@litljomi/cms-schema';
-import type { Address, AddressRefusal, AddressResult } from '@/editor/address';
+import type { Address, AddressRefusal, AddressResult, ShownAddress } from '@/editor/address';
 import { slugBase } from '@/editor/slug';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { getModule } from '@/modules/registry';
-import { setFreeSlug, syncSlug } from './auto-slug';
+import { setFreeSlug, slugFits, syncSlug } from './auto-slug';
 import { failureOf, loadEntryContext, type ApiError, type EntryContext } from './entry-context';
 import { readEntryDetail, type EntryDetail } from './entry-detail';
 import { entrySiteLink, readSiteBase } from './site-link';
@@ -55,6 +55,23 @@ export async function readAddress(client: SupabaseClient, entryId: string): Prom
   const [base, { data, error }] = await Promise.all([readSiteBase(client, context.tenantId), readEntryDetail(client, context.entryId, context.tenantId)]);
   if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
   return data && addressOf(base, context.tenantSlug, context.entryId, data);
+}
+
+/**
+ * Whether the address is another than the page showed as its editor asked for a publication: a choice doesn't raise the draft's
+ * version, so the version alone doesn't tell, and what is published is locked for good. Of an automatic address only a change that the
+ * title doesn't explain counts: the editor's own title, saved as they pressed „Birta“, moves it, and the version they name is that
+ * title's. False where the type doesn't allow a choice, and for an entry that has been published. Throws when it can't be read.
+ */
+export async function addressMoved(client: SupabaseClient, context: EntryContext, shown: ShownAddress): Promise<boolean> {
+  if (!mayChooseAddress(context.tenantSlug, context.type.name)) return false;
+  const { data, error } = await readEntryDetail(client, context.entryId, context.tenantId);
+  if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
+  if (!data || data.first_published_at !== null) return false;
+  const chosen = data.slug_chosen === true;
+  if (chosen !== shown.chosen) return true;
+  if (data.slug === shown.slug) return false;
+  return chosen || slugFits(shown.slug, slugBase((await savedTitle(client, context.entryId)).title));
 }
 
 const REFUSALS: Record<string, AddressRefusal> = { slug_taken: 'taken', slug_locked: 'published', draft_locked: 'scheduled', in_flight: 'publishing' };

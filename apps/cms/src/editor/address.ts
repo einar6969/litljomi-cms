@@ -3,6 +3,9 @@
 /** `slug` stands between `before` and `after`, which are the site's and the type's own. Null: the entry has none yet. `chosen`: an editor chose it; else it follows the title. */
 export type Address = { before: string; after: string; slug: string | null; chosen: boolean };
 
+/** What a page was showing of the address when a publication was asked for there, for the server to hold against what it is then. */
+export type ShownAddress = Pick<Address, 'slug' | 'chosen'>;
+
 /** The whole address with this as its slug. */
 export const addressWith = ({ before, after }: Pick<Address, 'before' | 'after'>, slug: string): string => `${before}${slug}${after}`;
 

@@ -10,6 +10,8 @@ import { gapsOf } from '@/editor/publish/gaps';
 import { MAX_AT_ONCE } from '@/editor/publish/several';
 import { anchor, byReadingOrder, locate, type Step } from '@/editor/publish/places';
 import { readOpenChecks } from '@/editor/server/copy-checks';
+import type { ShownAddress } from '@/editor/address';
+import { addressMoved } from '@/editor/server/chosen-address';
 import { eachOf } from '@/editor/server/draft-edits';
 import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError, type EntryContext } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
@@ -29,8 +31,11 @@ import { triggerWorker } from '@/lib/worker-trigger';
 const entryId = z.uuid();
 const draftVersion = z.number().int().min(1).max(2_147_483_647);
 const requestId = z.uuid();
+/** What the page showed of an address that can be chosen; absent wherever none can. */
+const shownAddress = z.strictObject({ slug: z.string().max(200).nullable(), chosen: z.boolean() }).optional();
 
-export type PublishError = 'invalid' | 'auth' | 'version_conflict' | 'tenant_inactive' | 'not_published' | 'error';
+/** `address_changed`: the entry's address is another than the page showed (decision 122.6), and nothing was requested. */
+export type PublishError = 'invalid' | 'auth' | 'version_conflict' | 'address_changed' | 'tenant_inactive' | 'not_published' | 'error';
 /** One place the editor is asked about: its top-level field, its name („Dagskrá 2: Titill“), and the way to it in the form. */
 export type AskedPlace = { key: string; name: string; itemKeys: string[]; controlId: string; count: number };
 /** The first places in the form's order of reading (`MAX_ASKED_PLACES` at most); `more` counts the rest. */
@@ -164,11 +169,14 @@ async function askFirst(client: Client, context: EntryContext, version: number):
  * draft version the editor was asked about and chose to publish: only when it is this very version is
  * the question skipped, so a draft saved since is asked about afresh. What a copied entry still had open is
  * settled with it, once the request is made; should that fail, the editor is asked again another time.
+ *
+ * `shown`: the address the page showed, of an entry never published whose type lets one be chosen (decision 122.6). It is held
+ * against the entry's own right before the request: with another, nothing is requested (`address_changed`).
  */
-export async function requestPublishAction(entryIdArg: string, expectedDraftVersion: number, confirmedVersion?: number): Promise<PublishActionResult> {
+export async function requestPublishAction(entryIdArg: string, expectedDraftVersion: number, confirmedVersion?: number, shown?: ShownAddress): Promise<PublishActionResult> {
   const args = z
-    .object({ id: entryId, version: draftVersion, confirmed: draftVersion.optional() })
-    .safeParse({ id: entryIdArg, version: expectedDraftVersion, confirmed: confirmedVersion });
+    .object({ id: entryId, version: draftVersion, confirmed: draftVersion.optional(), shown: shownAddress })
+    .safeParse({ id: entryIdArg, version: expectedDraftVersion, confirmed: confirmedVersion, shown });
   if (!args.success) return { error: 'invalid' };
   const { version, confirmed } = args.data;
   const asked = confirmed === version;
@@ -177,7 +185,11 @@ export async function requestPublishAction(entryIdArg: string, expectedDraftVers
     args.data.id,
     (client, entry) => client.rpc('request_publish', { p_entry_id: entry, p_expected_draft_version: version }),
     errorOf,
-    asked ? undefined : (client, context) => askFirst(client, context, version),
+    async (client, context) => {
+      const question = asked ? null : await askFirst(client, context, version);
+      if (question) return question;
+      return args.data.shown && (await addressMoved(client, context, args.data.shown)) ? { error: 'address_changed' } : null;
+    },
     asked
       ? async (client, entry) => {
           const settled = await client.rpc('confirm_copied', { p_entry_id: entry }).then(({ data, error }) => (error ? 0 : Number(data)), () => 0);
@@ -238,7 +250,7 @@ export async function requestUnpublishAction(entryIdArg: string): Promise<Reques
 }
 
 /** Why a time could not be set or cancelled, for the words beside it. */
-export type ScheduleError = 'invalid' | 'past' | 'far' | 'order' | 'off' | 'auth' | 'tenant_inactive' | 'not_published' | 'in_flight' | 'conflict' | 'no_changes' | 'gaps' | 'reference' | 'outdated' | 'error';
+export type ScheduleError = 'invalid' | 'past' | 'far' | 'order' | 'off' | 'auth' | 'tenant_inactive' | 'not_published' | 'in_flight' | 'conflict' | 'no_changes' | 'gaps' | 'reference' | 'outdated' | 'address_changed' | 'error';
 
 const SCHEDULE_ERRORS: Readonly<Record<string, ScheduleError>> = { due_past: 'past', due_far: 'far', feature_off: 'off', tenant_inactive: 'tenant_inactive', not_published: 'not_published', due_order: 'order', in_flight: 'in_flight', version_conflict: 'conflict', no_changes: 'no_changes', reference_waits: 'reference' };
 
@@ -289,11 +301,12 @@ export async function unscheduleUnpublishAction(entryIdArg: string): Promise<{ c
  *
  * Nobody may be looking when the time comes, so what the worker would refuse a publish for is asked now: what the
  * draft lacks (`gapsOf`), and an entry it refers to that will not be on the site. The worker asks all of it again.
+ * `shown`: as for a publish, held against the entry's address last.
  */
-export async function schedulePublishAction(entryIdArg: string, version: number, at: string, confirmedVersion?: number): Promise<{ at: string } | { error: ScheduleError } | PublishAsk> {
+export async function schedulePublishAction(entryIdArg: string, version: number, at: string, confirmedVersion?: number, shown?: ShownAddress): Promise<{ at: string } | { error: ScheduleError } | PublishAsk> {
   const args = z
-    .object({ id: entryId, version: draftVersion, at: z.iso.datetime({ offset: true, precision: -1 }), confirmed: draftVersion.optional() })
-    .safeParse({ id: entryIdArg, version, at, confirmed: confirmedVersion });
+    .object({ id: entryId, version: draftVersion, at: z.iso.datetime({ offset: true, precision: -1 }), confirmed: draftVersion.optional(), shown: shownAddress })
+    .safeParse({ id: entryIdArg, version, at, confirmed: confirmedVersion, shown });
   if (!args.success) return { error: 'invalid' };
   const asked = args.data.confirmed === args.data.version;
   const result = await schedule<PublishAsk>(
@@ -311,9 +324,9 @@ export async function schedulePublishAction(entryIdArg: string, version: number,
       if (read.data.schema_version !== context.type.version) return { error: 'outdated' };
       const gaps = gapsOf(context.type, read.data.data);
       if (gaps === null || gaps.length > 0) return { error: gaps === null ? 'error' : 'gaps' };
-      if (asked) return null;
-      const question = await askFirst(client, context, args.data.version);
-      return question !== null && 'error' in question ? { error: question.error === 'auth' ? 'auth' : 'error' } : question;
+      const question = asked ? null : await askFirst(client, context, args.data.version);
+      if (question) return 'error' in question ? { error: question.error === 'auth' ? 'auth' : 'error' } : question;
+      return args.data.shown && (await addressMoved(client, context, args.data.shown)) ? { error: 'address_changed' } : null;
     },
   );
   if ('error' in result || 'ask' in result) return result;

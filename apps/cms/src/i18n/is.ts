@@ -1435,6 +1435,10 @@ export const is = {
     scheduled: 'Búið er að velja birtingartíma og þá er ekki hægt að breyta slóðinni. Hættu fyrst við birtinguna.',
     publishing: 'Verið er að birta færsluna og þá er ekki hægt að breyta slóðinni.',
     failed: 'Ekki tókst að vista slóðina. Reyndu aftur.',
+    // A publish and a time for one, asked for from a page that showed another address than the entry has by then: a colleague changed
+    // it, or the same editor in another tab. Nothing was published or set.
+    changedPublish: 'Slóð færslunnar breyttist á meðan þú varst með hana opna og því var hún ekki birt. Skoðaðu slóðina og birtu svo aftur.',
+    changedSchedule: 'Slóð færslunnar breyttist á meðan þú varst með hana opna og því var tíminn ekki vistaður. Skoðaðu slóðina og veldu svo tímann aftur.',
     // For a screen reader, once the dialog has closed.
     chosenSaid: 'Slóðin er vistuð.',
     automaticSaid: 'Slóðin fylgir titlinum aftur.',
