@@ -2408,7 +2408,7 @@ The draft is then an outdated one: step 4 above brings it to the current version
 
 ### The switches
 
-A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last eight, the six of Phase V and the two of decision 113.3, are on for `demo`, and since 2027-01-02 six of them for `tort`, all but `share_card` and `photo_request`, and seven for `labak`, all but `photo_request`.** What is on now: the query below, and [status.md](status.md). Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing`, `link_check`, `shared_preview` and `photo_request` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. `share_card` has been tried on no client's site: after turning it on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch of decision 107 below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials. **The last eight, the six of Phase V and the two of decision 113.3, are on for `demo`, and since 2027-01-02 six of them for `tort`, all but `share_card` and `photo_request`, and seven for `labak` and `dld`, all but `photo_request`.** What is on now: the query below, and [status.md](status.md). Turning on one of the two of decision 113.3 is below ("Editor mail"); `scheduled_withdrawal`, `scheduled_publishing`, `link_check`, `shared_preview` and `photo_request` have a heading each, after section 13. `share_card` needs nothing set beforehand: `insert into cms.feature_switches (feature, tenant_id) select 'share_card', id from cms.tenants where slug = '<slug>';`, `demo` first. After turning it on for a tenant, open „Svona birtist færslan“ on one entry of each type and see that the page is read.
 
 | Switch | On | Taken back |
 |---|---|---|
@@ -2437,7 +2437,7 @@ Taking one back deletes its row for all and any row for a tenant: `delete from c
 
 ### Editor mail: its two switches and its record
 
-**HOSTED: Einar's word first, for each switch and each tenant.** Both are on for `demo` since 2026-12-30 and for `tort` since 2027-01-02, on his word, and no session turns one on by its own judgement (decision 107.10; `CLAUDE.md`). The mail principle and what each mail says are in §4.4 and §7.4.
+**HOSTED: Einar's word first, for each switch and each tenant.** Both are on for `demo` since 2026-12-30 and for `tort`, `labak` and `dld` since 2027-01-02, on his word, and no session turns one on by its own judgement (decision 107.10; `CLAUDE.md`). The mail principle and what each mail says are in §4.4 and §7.4.
 
 **Before either is turned on, check that the CMS can send:** the `vefstjorn` project has `CMS_ALERT_SMTP_HOST`, `CMS_ALERT_SMTP_USER`, `CMS_ALERT_SMTP_PASSWORD`, `CMS_ALERT_EMAIL_FROM`, `CMS_ALERT_EMAIL_TO`, `CMS_NOTIFY_EMAIL_FROM` and `CMS_PUBLIC_URL` ([environment.md](environment.md), sections 6 and 9; names only, Vercel doesn't show the values). Without the SMTP settings or the CMS's own address nothing is claimed and nothing sent, the sweep says so in the log, and the form says that the request could not be sent. The switch then does no harm, and no good.
 
@@ -2634,7 +2634,7 @@ It prints a line per day, kind and reason, then the totals, the greatest first. 
 
 ### Withdrawal at a chosen time: its switch, and stopping what waits
 
-**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort` since 2027-01-02, off elsewhere. It needs nothing set beforehand. `demo` first:
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort`, `labak` and `dld` since 2027-01-02, off elsewhere. It needs nothing set beforehand. `demo` first:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'scheduled_withdrawal', id from cms.tenants where slug = 'demo';
@@ -2660,7 +2660,7 @@ A late one in an active tenant means that the sweep's step fails (`schedules`, i
 
 ### Publication at a chosen time: its switch, and stopping what waits
 
-**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort` since 2027-01-02, off elsewhere. `demo` first:
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort`, `labak` and `dld` since 2027-01-02, off elsewhere. `demo` first:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'scheduled_publishing', id from cms.tenants where slug = 'demo';
@@ -2682,7 +2682,7 @@ What waits, read-only: the query under "Withdrawal at a chosen time" lists both 
 
 ### The weekly link check: its switch, and stopping it
 
-**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort` since 2027-01-02, off elsewhere. It needs nothing set beforehand. From then on the server asks the addresses in the tenant's published content, from the hosting service's own addresses. `demo` first:
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort`, `labak` and `dld` since 2027-01-02, off elsewhere. It needs nothing set beforehand. From then on the server asks the addresses in the tenant's published content, from the hosting service's own addresses. `demo` first:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'link_check', id from cms.tenants where slug = 'demo';
@@ -2708,7 +2708,7 @@ select t.slug, c.state, count(*), min(c.last_checked_at) as asked_longest_ago, m
 
 ### Shared previews: the switch, and ending what is open
 
-**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort` and `labak` since 2027-01-02, off elsewhere. **There is no statement for every tenant: it goes on for one at a time, and only when that tenant's own site runs SDK 0.5.2 with `CmsPreview` in its root layout.** On an older one, a preview left open over a deploy, or while another one was opened, can show the published page in its place, and the reader can't tell. On this one it doesn't, or the bar says that only published content is there, except in the cases architecture §7.5 lists ("One preview to a browser"). Check it in the site's repository, at the commit that is deployed: its vendored SDK is 0.5.2 or later, no link has `prefetch={true}`, which can draw a page that another preview read, and `cacheComponents` is not turned on in its `next.config`, which keeps the page that was left in the document. The tenant also needs one active site with a preview address and a preview secret, as „Forskoða“ does.
+**HOSTED: Einar's word first, for each tenant.** On for `demo` since 2026-12-30 and for `tort`, `labak` and `dld` since 2027-01-02, off elsewhere. **There is no statement for every tenant: it goes on for one at a time, and only when that tenant's own site runs SDK 0.5.2 with `CmsPreview` in its root layout.** On an older one, a preview left open over a deploy, or while another one was opened, can show the published page in its place, and the reader can't tell. On this one it doesn't, or the bar says that only published content is there, except in the cases architecture §7.5 lists ("One preview to a browser"). Check it in the site's repository, at the commit that is deployed: its vendored SDK is 0.5.2 or later, no link has `prefetch={true}`, which can draw a page that another preview read, and `cacheComponents` is not turned on in its `next.config`, which keeps the page that was left in the document. The tenant also needs one active site with a preview address and a preview secret, as „Forskoða“ does.
 
 `demo` first:
 
